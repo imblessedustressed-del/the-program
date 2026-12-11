@@ -4,7 +4,7 @@
 const FIRST = ["Aaron", "Abdul", "Adrian", "Ahmad", "Alonzo", "Amari", "Andre", "Andrew", "Anthony", "Antonio", "Ashton", "Austin", "Avery", "Beau", "Ben", "Blake", "Bo", "Brady", "Brandon", "Braxton", "Brock", "Bryce", "Bryson", "Cade", "Caleb", "Cameron", "Carson", "Cedric", "Chase", "Chris", "Clayton", "Cody", "Colby", "Cole", "Connor", "Corey", "Dakota", "Damon", "Dante", "Darius", "Darnell", "DeAndre", "Demarcus", "Derek", "Desmond", "Devin", "Dillon", "Dominic", "Donovan", "Drew", "Dylan", "Easton", "Eli", "Elijah", "Emmanuel", "Eric", "Ethan", "Evan", "Gabe", "Garrett", "Gavin", "Grant", "Greg", "Hayden", "Hunter", "Ian", "Isaiah", "Jabari", "Jace", "Jackson", "Jake", "Jalen", "Jamal", "Jamar", "Jarrett", "Jason", "Javon", "Jaxon", "Jayden", "Jaylen", "Jeremiah", "Jermaine", "Jesse", "Joel", "Jonah", "Jordan", "Josiah", "Juwan", "Kade", "Kaleb", "Keenan", "Kendrick", "Keon", "Keshawn", "Kevin", "Kobe", "Kyler", "Lamar", "Lance", "Landon", "Levi", "Logan", "Luis", "Luke", "Malik", "Marcus", "Marquise", "Mason", "Mateo", "Max", "Micah", "Miles", "Nate", "Nick", "Noah", "Omar", "Owen", "Pierce", "Quincy", "Quinton", "Rashad", "Reggie", "Reid", "Roman", "Ronnie", "Ryan", "Sam", "Sean", "Shane", "Shawn", "Silas", "Spencer", "Stefon", "Tanner", "Tavion", "Teddy", "Terrell", "Travis", "Tre", "Trey", "Tristan", "Troy", "Ty", "Tyler", "Tyree", "Tyrell", "Vince", "Wade", "Wesley", "Will", "Xavier", "Zach", "Zeke", "Zion"];
 const LAST = ["Adams", "Alexander", "Allen", "Anderson", "Armstrong", "Atkins", "Bailey", "Baker", "Banks", "Barnes", "Battle", "Baxter", "Bell", "Benson", "Blackwell", "Bolden", "Boyd", "Bradley", "Branch", "Bridges", "Brooks", "Brown", "Bryant", "Burke", "Butler", "Caldwell", "Campbell", "Cannon", "Carter", "Chambers", "Clark", "Cobb", "Coleman", "Collins", "Cooper", "Cox", "Crawford", "Crenshaw", "Cunningham", "Daniels", "Davis", "Dawson", "Dixon", "Douglas", "Dunn", "Edwards", "Ellis", "Evans", "Fields", "Fleming", "Fletcher", "Ford", "Foster", "Franklin", "Freeman", "Fuller", "Gaines", "Garrison", "Gibson", "Glover", "Gordon", "Graham", "Gray", "Green", "Griffin", "Hall", "Hamilton", "Hardy", "Harper", "Harris", "Hawkins", "Hayes", "Henderson", "Hill", "Holloway", "Holmes", "Howard", "Hudson", "Hughes", "Jackson", "James", "Jefferson", "Jenkins", "Johnson", "Jones", "Jordan", "Kelly", "Kimbrough", "King", "Knight", "Lawson", "Lee", "Lewis", "Lockett", "Lyons", "Marshall", "Martin", "Mason", "McCoy", "McDonald", "Meyer", "Miller", "Mitchell", "Moody", "Moore", "Morgan", "Morris", "Murphy", "Nelson", "Newton", "Norris", "Odom", "Owens", "Parker", "Patterson", "Payne", "Perry", "Phillips", "Porter", "Powell", "Price", "Pruitt", "Ramsey", "Reed", "Reynolds", "Richardson", "Rivera", "Robinson", "Ross", "Russell", "Sanders", "Scott", "Shaw", "Shelton", "Simmons", "Smith", "Snyder", "Stewart", "Stokes", "Sullivan", "Tatum", "Taylor", "Thomas", "Thompson", "Tucker", "Turner", "Vaughn", "Walker", "Wallace", "Ward", "Warren", "Washington", "Watkins", "Watson", "Webb", "Wells", "White", "Whitfield", "Wiggins", "Wilkins", "Williams", "Wilson", "Wright", "Young"];
 // how many of each position a roster carries, and how many start
-const POS = { QB: [4, 1], RB: [5, 2], WR: [9, 3], TE: [4, 1], OL: [15, 5], DL: [12, 4], LB: [9, 3], DB: [13, 5], K: [2, 1], P: [2, 1] };
+const POS = { QB: [4, 1], RB: [5, 2], WR: [9, 3], TE: [4, 1], OL: [15, 5], DE: [6, 2], DT: [6, 2], LB: [9, 3], CB: [7, 3], S: [6, 2], K: [2, 1], P: [2, 1] };
 // star -> overall range for a freshman; players gain about 3-4 a year
 const STAR_OVR = { 1: [45, 55], 2: [52, 61], 3: [58, 67], 4: [64, 73], 5: [70, 79] };
 const YEARS = ['FR', 'SO', 'JR', 'SR'];
@@ -37,11 +37,11 @@ const ATTR = ['SPD', 'STR', 'AGI', 'ACC', 'AWR', 'THP', 'THA', 'CAR', 'CTH', 'RT
 // weights: the attributes that make up the overall at each position
 const W = {
   QB: { THP: 3, THA: 4, AWR: 3, SPD: 1 }, RB: { SPD: 3, ACC: 2, AGI: 2, CAR: 2, BTK: 2, CTH: 1 }, WR: { SPD: 3, CTH: 3, RTE: 3, ACC: 2, AGI: 1 },
-  TE: { CTH: 2, RBK: 2, STR: 2, RTE: 1, SPD: 1 }, OL: { RBK: 3, PBK: 3, STR: 3, AWR: 1 }, DL: { PRS: 3, STR: 3, TAK: 2, ACC: 1 },
-  LB: { TAK: 3, AWR: 2, SPD: 2, HIT: 2, COV: 1, PRS: 1 }, DB: { COV: 3, SPD: 3, AGI: 2, ACC: 1, TAK: 1, CTH: 1 }, K: { KPW: 3, KAC: 3 }, P: { KPW: 3, KAC: 3 } };
+  TE: { CTH: 2, RBK: 2, STR: 2, RTE: 1, SPD: 1 }, OL: { RBK: 3, PBK: 3, STR: 3, AWR: 1 }, DE: { PRS: 3, SPD: 2, ACC: 2, STR: 2, TAK: 1 }, DT: { STR: 3, PRS: 2, TAK: 2, AWR: 1 },
+  LB: { TAK: 3, AWR: 2, SPD: 2, HIT: 2, COV: 1, PRS: 1 }, CB: { COV: 3, SPD: 3, AGI: 2, ACC: 2, CTH: 1 }, S: { COV: 2, TAK: 2, HIT: 2, SPD: 2, AWR: 2 }, K: { KPW: 3, KAC: 3 }, P: { KPW: 3, KAC: 3 } };
 // body type: how the other physical numbers sit next to the overall
 const BODY = { QB: { STR: -10, AGI: -4, ACC: -3 }, RB: { STR: -4, AWR: -4 }, WR: { STR: -12, AWR: -4 }, TE: { AGI: -8, ACC: -6, AWR: -3 }, OL: { SPD: -28, AGI: -20, ACC: -16 },
-  DL: { SPD: -12, AGI: -10, AWR: -5 }, LB: { STR: -2, AGI: -4, ACC: -2 }, DB: { STR: -14, AWR: -3 }, K: { SPD: -25, STR: -25, AGI: -20, ACC: -20, AWR: -5 }, P: { SPD: -25, STR: -25, AGI: -20, ACC: -20, AWR: -5 } };
+  DE: { AGI: -6, AWR: -5 }, DT: { SPD: -18, AGI: -14, ACC: -10, AWR: -4 }, LB: { STR: -2, AGI: -4, ACC: -2 }, CB: { STR: -16, AWR: -3 }, S: { STR: -8 }, K: { SPD: -25, STR: -25, AGI: -20, ACC: -20, AWR: -5 }, P: { SPD: -25, STR: -25, AGI: -20, ACC: -20, AWR: -5 } };
 const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909)) >>> 0) / 4294967296; };
 // each player keeps his own profile (offsets from his overall); the weighted ones average out to the overall itself
 function profile(p) {
@@ -59,7 +59,11 @@ function ratings(roster) {
     qb: d.QB[0] ? d.QB[0].ovr : 40, qbRun: d.QB[0] ? d.QB[0].run : 40,
     rb: d.RB[0] ? d.RB[0].ovr * .75 + avg(d.RB, 2) * .25 : 40,
     wr: avg(d.WR, 3) * .75 + (d.TE[0] ? d.TE[0].ovr : 40) * .25,
-    ol: avg(d.OL, 5), dl: avg(d.DL, 4), lb: avg(d.LB, 3), db: avg(d.DB, 5), k: d.K[0] ? d.K[0].ovr : 40,
+    ol: avg(d.OL, 5), dl: avg([...d.DE.slice(0, 2), ...d.DT.slice(0, 2)], 4), lb: avg(d.LB, 3), db: avg([...d.CB.slice(0, 3), ...d.S.slice(0, 2)], 5), k: d.K[0] ? d.K[0].ovr : 40,
   };
 }
-module.exports = { makeRoster, depth, ratings, POS, ATTR, W, attrs };
+function returner(roster, pick) {
+  const ok = roster.filter(p => !p.inj && ['RB', 'WR', 'CB', 'S'].includes(p.pos));
+  return (pick && ok.find(p => p.name === pick)) || ok.sort((a, b) => attrs(b).SPD - attrs(a).SPD)[0] || null;
+}
+module.exports = { returner, makeRoster, depth, ratings, POS, ATTR, W, attrs };

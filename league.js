@@ -29,6 +29,10 @@ function load(S) {
   const cls = S.cls.map(r => ({ ...r, interest: new Map(r.interest.map(([i, v]) => [T[i], v])), visited: new Set(r.visited.map(i => T[i])), committed: r.committed == null ? null : T[r.committed] }));
   T.forEach((t, i) => { t.signed = S.teams[i].signed.map(id => cls[id]); });
   for (const t of T) if (!t.staff.SC) { let c = pool.find(c => c.role === 'SC' && !c.taken && Math.abs(c.ovr - (40 + t.stars * 9)) < 10); if (!c) { c = P.makeCoach('SC', 40 + t.stars * 9); c.id = Math.max(...pool.map(x => x.id || 0)) + 1; pool.push(c); } c.taken = 1; P.hire(t, c); }
+  for (const t of T) for (const [old, a, b, na] of [['DL', 'DE', 'DT', 6], ['DB', 'CB', 'S', 7]]) {
+    const g = t.roster.filter(p => p.pos === old).sort((x, y) => y.ovr - x.ovr); g.forEach((p, k) => { p.pos = k % 2 === 0 && g.filter(q => q.pos === a).length < na ? a : (g.filter(q => q.pos === b).length < 13 - na ? b : a); });
+  }
+  for (const r of cls) if (r.pos === 'DL') r.pos = r.id % 2 ? 'DE' : 'DT'; else if (r.pos === 'DB') r.pos = r.id % 13 < 7 ? 'CB' : 'S';
   if (S.season === 1 && S.day === 0 && T.every(t => !t.cash)) for (const t of T) { t.nil = P.startNil(t); t.cash = P.startCash(t); }
   if (pool.filter(c => c.role === 'SC' && !c.taken).length < 30) for (let k = 0; k < 60; k++) { const c = P.makeCoach('SC'); c.id = Math.max(...pool.map(x => x.id || 0)) + 1; pool.push(c); }
   return { ...S, pool, teams: T, cls, schedule: S.schedule.map(r => r.map(([h, a]) => [T[h], T[a]])) };
@@ -63,6 +67,7 @@ function apply(L, acts) {
     else if (a.kind === 'recruit') t.recruitActs = (a.list || []).slice(0, 25).filter(x => ['offer', 'visit', 'nil'].includes(x.how));
     else if (a.kind === 'nil') t.nil = Math.max(0, Math.min(30e6, +a.amount || 0));
     else if (a.kind === 'facilities') { const amt = Math.max(0, Math.min(t.cash, +a.amount || 0)); t.cash -= amt; t.facilities = Math.min(100, t.facilities + amt / 1.2e6); }
+    else if (a.kind === 'depth' && (a.pos === 'KR' || a.pos === 'PR')) { const k = a.pos.toLowerCase(); if (a.auto) delete t[k]; else t[k] = (a.order || [])[0]; }
     else if (a.kind === 'depth') {   // the AD sets his own depth chart at a position, or hands it back to the staff
       const pl = t.roster.filter(p => p.pos === a.pos); for (const p of pl) delete p.ds;
       if (!a.auto) (a.order || []).forEach((n, k) => { const p = pl.find(p => p.name === n && !p._u); if (p) { p.ds = k; p._u = 1; } });

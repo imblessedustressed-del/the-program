@@ -139,9 +139,9 @@ function playGame(home, away, opts = {}) {
   const credit = (i, r) => {
     const d = D[i], od = D[1 - i]; if (!d) return;
     const qb = d.QB[0];
-    if (r.sack) { const s = R() < .7 ? d && od && od.DL[Math.floor(R() * 4)] : od && od.LB[Math.floor(R() * 3)]; if (s) ps(s).sk++; return; }
+    if (r.sack) { const s = R() < .7 ? d && od && [...od.DE.slice(0, 2), ...od.DT.slice(0, 2)][Math.floor(R() * 4)] : od && od.LB[Math.floor(R() * 3)]; if (s) ps(s).sk++; return; }
     if (r.pass) {
-      const q = ps(qb); q.att++; if (r.int) { q.int++; const t = R() < .8 ? od.DB[Math.floor(R() * 5)] : od.LB[Math.floor(R() * 3)]; if (t) ps(t).defint++; return; }
+      const q = ps(qb); q.att++; if (r.int) { q.int++; const t = R() < .8 ? [...od.CB.slice(0, 3), ...od.S.slice(0, 2)][Math.floor(R() * 5)] : od.LB[Math.floor(R() * 3)]; if (t) ps(t).defint++; return; }
       if (!r.comp) return;
       const x = R(), tgt = r.who === 'RB' ? d.RB[0] : r.who === 'TE' ? d.TE[0] : d.WR[x < .42 ? 0 : x < .74 ? 1 : 2];
       q.cmp++; q.py += r.yds; if (tgt) { const t = ps(tgt); t.rec++; t.recy += r.yds; if (r.td) { t.rectd++; } } if (r.td) q.ptd++;
@@ -153,7 +153,8 @@ function playGame(home, away, opts = {}) {
   const g = { q: 1, clock: 900, pos: R() < .5 ? 0 : 1, score: [0, 0], down: 1, togo: 10, ball: 25, st: [newTeamStats(), newTeamStats()], log: [], ot: 0 };
   const firstRecv = g.pos;
   const L = (t) => opts.log && g.log.push(`Q${g.q} ${Math.floor(g.clock / 60)}:${String(Math.round(g.clock % 60)).padStart(2, '0')} ${t}`);
-  const kickoff = (to) => { g.inRz = false; g.pos = to; g.down = 1; g.togo = 10; g.ball = R() < .62 ? 25 : Math.round(clamp(22 + gauss() * 7 + (R() < .015 ? 60 : 0), 5, 100)); if (g.ball >= 100) score(6, 'kick return TD'); else { g.st[g.pos].drives++; } };
+  const retMul = (i, kind) => { if (!T[i].roster) return 1; const p = RS.returner(T[i].roster, T[i][kind]); return p ? clamp(1 + (RS.attrs(p).SPD - 82) / 25, .6, 1.6) : 1; };
+  const kickoff = (to) => { g.inRz = false; g.pos = to; g.down = 1; g.togo = 10; g.ball = R() < .62 ? 25 : Math.round(clamp(22 + gauss() * 7 + (R() < .015 * retMul(to, 'kr') ? 60 : 0), 5, 100)); if (g.ball >= 100) score(6, 'kick return TD'); else { g.st[g.pos].drives++; } };
   const score = (pts, what) => {
     const t = g.pos; g.score[t] += pts; g.st[t].pts += pts;
     if (pts === 6) {
@@ -207,7 +208,7 @@ function playGame(home, away, opts = {}) {
       if (!goFor) {
         S.punts++; g.clock -= 8; const net = Math.round(clamp(39 + gauss() * 7, 20, 60));
         let spot = g.ball + net; spot = spot >= 100 ? 80 : spot;
-        L(`${off.name} punts`); turnover(spot); if (R() < .008) score(6, 'punt return TD'); continue;
+        L(`${off.name} punts`); turnover(spot); if (R() < .008 * retMul(g.pos, 'pr')) score(6, 'punt return TD'); continue;
       }
       S.fourth++;
     }
