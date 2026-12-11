@@ -100,6 +100,7 @@ async function loadCore() {
     sb.from('teams').select('id,name,nickname,division,conference,stars,colors,city,state,stadium,seats,w,l,cw,cl,rank,manager'),
     sb.from('managers').select('*').eq('user_id', ME.id).maybeSingle()]);
   LEAGUE = L; TEAMS = teams || []; MGR = m;
+  sb.from('dms').select('id', { count: 'exact', head: true }).eq('recipient', ME.id).eq('read', false).then(({ count }) => { const l = document.querySelector('nav a[href="#league"]'); if (l) l.innerHTML = 'League' + (count ? ` <span class="pill" style="background:#c8102e;margin-left:4px">${count}</span>` : ''); });
   TEAM = MGR && MGR.team != null ? (await sb.from('teams').select('*').eq('id', MGR.team).single()).data : null;
 }
 async function act(kind, payload) {
@@ -491,13 +492,43 @@ const pages = {
     app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { sessionStorage.rtabk = b.dataset.k; pages.rank(); });
   },
   async league() {
-    const [{ data: news }, { data: mgrs }, { data: inv }] = await Promise.all([sb.from('news').select('*').order('id', { ascending: false }).limit(60), sb.from('managers').select('name,team,rep'), sb.from('invites').select('*').order('created_at', { ascending: false })]);
-    app.innerHTML = `<div class="grid"><div class="card"><h2>Athletic directors</h2><table>${(mgrs || []).map(m => `<tr><td>${esc(m.name)}</td><td>${m.team != null ? tname(m.team) : '<span class="mute">looking for a job</span>'}</td><td class="r">rep ${m.rep}</td></tr>`).join('')}</table></div>
-    <div class="card"><h2>Invite a friend</h2><p class="mute">Each code works once. Up to 5 unused codes at a time.</p><button id="mk">Make an invite code</button>
-    <table>${(inv || []).map(i => `<tr><td><b>${esc(i.code)}</b></td><td class="mute">${i.used_by ? 'used' : 'unused'}</td></tr>`).join('')}</table><p class="mute">Send them this site's address and the code.</p></div></div>
-    <div class="card"><h2>League news</h2>${(news || []).map(n => `<p><span class="mute">S${n.season}</span> ${esc(n.txt)}</p>`).join('') || '<p class="mute">Nothing yet.</p>'}</div>`;
+    const [{ data: news }, { data: mgrs }, { data: inv }, { data: dms }, { data: blk }] = await Promise.all([sb.from('news').select('*').order('id', { ascending: false }).limit(40), sb.from('managers').select('user_id,name,team,rep'), sb.from('invites').select('*').order('created_at', { ascending: false }),
+      sb.from('dms').select('*').or(`sender.eq.${ME.id},recipient.eq.${ME.id}`).order('id', { ascending: false }).limit(300), sb.from('blocks').select('blocked')]);
+    const NM = new Map((mgrs || []).map(m => [m.user_id, m])), blocked = new Set((blk || []).map(b => b.blocked));
+    const threads = new Map(); for (const d of dms || []) { const o = d.sender === ME.id ? d.recipient : d.sender; if (!threads.has(o)) threads.set(o, { last: d, unread: 0 }); if (d.recipient === ME.id && !d.read) threads.get(o).unread++; }
+    const col = id => { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) | 0; return `hsl(${Math.abs(h) % 360} 55% 45%)`; };
+    const av = (id, n) => `<span style="display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:${col(id)};font:700 14px Oswald;flex:none">${esc((n || '?').slice(0, 2).toUpperCase())}</span>`;
+    app.innerHTML = `<style>.dc2{display:grid;grid-template-columns:minmax(0,1fr) 260px;background:#0e0f12;border:1px solid #23252b;border-radius:14px;overflow:hidden}@media(max-width:800px){.dc2{grid-template-columns:1fr}}
+      .dc2 .hd{padding:10px 14px;border-bottom:1px solid #23252b;font:700 16px Oswald;color:#ddd}.dc2 .ms{height:420px;overflow:auto;padding:10px 14px}.dc2 .m{display:flex;gap:10px;margin:8px 0}.dc2 .m b{font-weight:600}.dc2 .m .t{color:#777;font-size:12px;margin-left:6px}
+      .dc2 .in{display:flex;gap:8px;padding:10px 14px;border-top:1px solid #23252b}.dc2 .in input{flex:1;background:#1b1d22;border-color:#2a2d33}.dc2 .side{border-left:1px solid #23252b;background:#0a0b0d}.dc2 .side div.r2{display:flex;gap:8px;align-items:center;padding:6px 12px}</style>
+    <div class="dc2"><div><div class="hd"># league-chat</div><div class="ms" id="ms"><p class="mute">Loading…</p></div><div class="in"><input id="ci" maxlength="500" placeholder="Message #league-chat"><button id="cs">Send</button></div></div>
+      <div class="side"><div class="hd">Athletic directors — ${(mgrs || []).length}</div>${(mgrs || []).map(m => `<div class="r2">${av(m.user_id, m.name)}<div style="min-width:0"><div style="font-weight:600">${esc(m.name)}${m.user_id === ME.id ? ' <span class="mute">(you)</span>' : ''}</div><div class="mute" style="font-size:12px">${m.team != null ? tname(m.team) : 'job hunting'} · rep ${m.rep}</div></div>${m.user_id !== ME.id ? `<a href="#dm-${m.user_id}" title="Message" style="margin-left:auto">✉</a>` : ''}</div>`).join('')}</div></div>
+    <div class="grid" style="margin-top:16px"><div class="card"><h2>Messages</h2>${[...threads].map(([o, x]) => `<p style="margin:6px 0"><a href="#dm-${o}"><b>${esc((NM.get(o) || {}).name || 'AD')}</b></a>${x.unread ? ` <span class="pill" style="background:#c8102e">${x.unread} new</span>` : ''}${blocked.has(o) ? ' <span class="mute">(blocked)</span>' : ''}<br><span class="mute">${esc(x.last.body.slice(0, 70))}</span></p>`).join('') || '<p class="mute">No messages yet. Tap ✉ next to an AD to write one.</p>'}</div>
+      <div class="card"><h2>League news</h2>${(news || []).map(n => `<p style="margin:4px 0"><span class="mute">S${n.season}</span> ${esc(n.txt)}</p>`).join('') || '<p class="mute">Nothing yet.</p>'}</div>
+      <div class="card"><h2>Invite a friend</h2><p class="mute">Anyone can join at this site; codes are optional.</p><button id="mk">Make an invite code</button><table>${(inv || []).map(i => `<tr><td><b>${esc(i.code)}</b></td><td class="mute">${i.used_by ? 'used' : 'unused'}</td></tr>`).join('')}</table></div></div>`;
+    const draw = async () => { const el = $('#ms'); if (!el) return clearInterval(pages._chat); const { data } = await sb.from('chat').select('*').order('id', { ascending: false }).limit(100);
+      const atEnd = el.scrollTop + el.clientHeight >= el.scrollHeight - 30;
+      el.innerHTML = (data || []).reverse().map(c => { const m = NM.get(c.user_id) || { name: 'AD' }; return `<div class="m">${av(c.user_id, m.name)}<div><b style="color:${col(c.user_id)}">${esc(m.name)}</b>${m.team != null ? ` <span class="mute" style="font-size:12px">${tname(m.team)}</span>` : ''}<span class="t">${new Date(c.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span><div>${esc(c.body)}</div></div></div>`; }).join('') || '<p class="mute">Say hi to the league.</p>';
+      if (atEnd) el.scrollTop = el.scrollHeight; };
+    const send = async () => { const v = $('#ci').value.trim(); if (!v) return; const { error } = await sb.from('chat').insert({ body: v }); if (error) return say(error.message, 1); $('#ci').value = ''; draw(); };
+    $('#cs').onclick = send; $('#ci').onkeydown = e => { if (e.key === 'Enter') send(); };
+    clearInterval(pages._chat); pages._chat = setInterval(draw, 8000); await draw(); $('#ms').scrollTop = 1e9;
     $('#mk').onclick = async () => { const { error } = await sb.rpc('make_invite'); if (error) return say(error.message, 1); pages.league(); };
   },
+  async dm(other) {
+    const [{ data: m }, { data: msgs }, { data: bl }] = await Promise.all([sb.from('managers').select('name,team').eq('user_id', other).maybeSingle(), sb.from('dms').select('*').or(`and(sender.eq.${ME.id},recipient.eq.${other}),and(sender.eq.${other},recipient.eq.${ME.id})`).order('id').limit(300), sb.from('blocks').select('blocked').eq('blocked', other)]);
+    const isBlocked = (bl || []).length > 0, name = m ? m.name : 'AD';
+    await sb.from('dms').update({ read: true }).eq('recipient', ME.id).eq('sender', other).eq('read', false);
+    app.innerHTML = `<div class="card" style="max-width:760px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(name)}${m && m.team != null ? ` <span class="mute" style="font-size:16px">${tname(m.team)}</span>` : ''}</h2><button class="ghost" id="bk">${isBlocked ? 'Unblock' : 'Block'}</button></div>
+      ${isBlocked ? '<p class="mute">You blocked this AD: they can\'t message you and their chat lines are hidden from you.</p>' : ''}
+      <div id="th" style="max-height:55vh;overflow:auto;margin:12px 0">${(msgs || []).map(d => `<div style="display:flex;justify-content:${d.sender === ME.id ? 'flex-end' : 'flex-start'};margin:6px 0"><div style="max-width:75%;background:${d.sender === ME.id ? '#1d3b5a' : '#1b1d22'};border-radius:12px;padding:8px 12px">${esc(d.body)}<div class="mute" style="font-size:11px">${new Date(d.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</div></div></div>`).join('') || '<p class="mute">No messages yet.</p>'}</div>
+      <div class="row"><input id="dmi" maxlength="1000" placeholder="Write a message" style="flex:1"><button id="dms">Send</button></div><p><a href="#league">← Back to the league</a></p></div>`;
+    $('#th').scrollTop = 1e9;
+    const send = async () => { const v = $('#dmi').value.trim(); if (!v) return; const { error } = await sb.from('dms').insert({ recipient: other, body: v }); if (error) return say(error.message.includes('row-level') ? "This AD isn't taking your messages." : error.message, 1); pages.dm(other); };
+    $('#dms').onclick = send; $('#dmi').onkeydown = e => { if (e.key === 'Enter') send(); };
+    $('#bk').onclick = async () => { if (isBlocked) await sb.from('blocks').delete().eq('blocked', other); else await sb.from('blocks').insert({ blocked: other }); pages.dm(other); };
+  },
+
 };
 async function jobs() {
   const need = s => s.division === 'FCS' ? 0 : NEED[s.stars];
@@ -515,7 +546,7 @@ async function route() {
   const h = location.hash.slice(1) || 'main';
   document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + h));
   app.innerHTML = '<p class="mute">Loading…</p>';
-  try { if (h.startsWith('game-')) await pages.game(+h.slice(5)); else await (pages[h] || pages.home)(); window.scrollTo(0, 0); }
+  try { clearInterval(pages._chat); if (h.startsWith('dm-')) await pages.dm(h.slice(3)); else if (h.startsWith('game-')) await pages.game(+h.slice(5)); else await (pages[h] || pages.home)(); window.scrollTo(0, 0); }
   catch (e) { app.innerHTML = `<div class="msg err">Something went wrong: ${esc(e.message)}</div>`; }
 }
 async function boot() {
