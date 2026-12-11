@@ -1,7 +1,7 @@
 // The league as a saveable state machine: one step = one game day (or the postseason / offseason).
 // State is plain JSON so the runner can load it, step it and save it.
 'use strict';
-const PO = require('./polls'), SE = require('./season'), RC = require('./recruit'), P = require('./program'), AD = require('./ad'), RS = require('./roster');
+const AW = require('./awards'), PO = require('./polls'), SE = require('./season'), RC = require('./recruit'), P = require('./program'), AD = require('./ad'), RS = require('./roster');
 
 // ---------- save / load ----------
 function save(L) {
@@ -16,7 +16,7 @@ function save(L) {
       staff: Object.fromEntries(Object.entries(t.staff).map(([k, c]) => [k, coachId(c)])),
     })),
     cls: L.cls.map(r => ({ ...r, interest: [...r.interest].map(([t, v]) => [t.i, Math.round(v)]), visited: [...r.visited].map(ti), committed: ti(r.committed) })),
-    news: L.news.slice(-200), last: L.last, polls: L.polls, cfpOrder: L.cfpOrder,
+    news: L.news.slice(-200), last: L.last, polls: L.polls, cfpOrder: L.cfpOrder, awards: L.awards,
   };
 }
 const SKIP = new Set(['board', 'bonus', 'staff', 'games', 'signed']);
@@ -105,6 +105,8 @@ function step(L) {
   } else if (L.phase === 'post') {
     const log = [];
     const all = rankAll(L), fcs = all.filter(t => t.division === 'FCS');
+    const aw = AW.award(L); L.awards = (L.awards || []).filter(a => a.season !== L.season).concat([aw]).slice(-30);   // awards on the regular season, before the playoff
+    if (aw.heisman[0]) L.news.push({ s: L.season, txt: `${aw.heisman[0].n} (${T[aw.heisman[0].t].name} ${aw.heisman[0].pos}) wins the Heisman Trophy` });
     const com = PO.committee(L).order, fbs = com;                       // the committee seeds the FBS playoff
     const champ = SE.playoff(fbs, 'FBS', log), fcsChamp = SE.playoff(fcs, 'FCS', log);
     SE.bowls(fbs, log);
