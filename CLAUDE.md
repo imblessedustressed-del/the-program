@@ -71,3 +71,6 @@ awards.js, at the start of the postseason step (regular-season body of work, lik
 
 ## Claude as the owner's assistant AD (owner, Dec 11, 2026: "you're the assistant to the athletic director, take care of everything for my program... your objective is to win the conference title")
 Owner = AD "Bobby W", North Dakota State (team 46, 3★, Mountain West). Dec 11 moves (actions 2-5): hired SC Bill Dorsey (80, $430k) for Hugh Merritt (67); NIL $0 -> $2.5M; plans Balanced / Bend Don't Break (weak DL, good secondary); 20-man recruiting board at open spots (QB, WR, OL, CB, DT, LB, RB, TE, K), ND kids visited, NIL pitches on 3 top 4★s. Scheduled task "The Program: assistant AD for North Dakota State" (trig_01FJQfU453z23R9YN26BvPsF, Mon/Wed/Fri 5:41 PM Central, push report) keeps managing through public.actions.
+
+## Money help (owner, Dec 11, 2026: "help players with money and understanding how to set the NIL and invest")
+My Program money card: live preview under the NIL/facilities boxes (pitch money, how many 4-star pitch days, warning when NIL is over 1.5x the usual for the program's size, cash left after a facilities buy), and a "How money works" explainer with the suggested NIL for the program (startNil table). Help tab: how to play (jobs, staff, plans, depth, recruiting, money, season, climbing).

@@ -26,7 +26,7 @@ label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}.row{disp
 .auth{max-width:420px;margin:6vh auto}.bar{height:9px;border-radius:5px;background:var(--a)}
 @media(max-width:600px){nav a{padding:7px 8px;font-size:14px}td,th{padding:6px 4px}}
 </style></head><body>
-<nav id="nav" hidden><a href="#main" class="logo">THE PROGRAM</a><a href="#home">My Program</a><a href="#roster">Roster</a><a href="#recruit">Recruiting</a><a href="#coaches">Coaches</a><a href="#scores">Scores</a><a href="#rank">Rankings</a><a href="#league">League</a><a href="#stats">Stats</a><a href="#awards">Awards</a><span class="sp"></span><a href="#" id="out">Sign out</a></nav>
+<nav id="nav" hidden><a href="#main" class="logo">THE PROGRAM</a><a href="#home">My Program</a><a href="#roster">Roster</a><a href="#recruit">Recruiting</a><a href="#coaches">Coaches</a><a href="#scores">Scores</a><a href="#rank">Rankings</a><a href="#league">League</a><a href="#stats">Stats</a><a href="#awards">Awards</a><a href="#help">Help</a><span class="sp"></span><a href="#" id="out">Sign out</a></nav>
 <main id="app"><p class="mute">Loading…</p></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>{
@@ -133,6 +133,17 @@ const TROPHY = `<svg viewBox="0 0 120 170" width="120" height="170" aria-hidden=
   <rect x="52" y="86" width="16" height="30" fill="url(#gold)"/><path d="M34 116h52l8 16H26z" fill="url(#gold)"/><rect x="18" y="132" width="84" height="26" rx="3" fill="#2a1d08"/><rect x="24" y="137" width="72" height="16" rx="2" fill="url(#gold)" opacity=".85"/>
   <ellipse cx="60" cy="18" rx="38" ry="6" fill="#fff3c4" opacity=".6"/></svg>`;
 const pages = {
+  async help() {
+    app.innerHTML = `<div class="card" style="max-width:820px"><h2>How to play The Program</h2>
+      <h3>1. Get a job</h3><p>You start with no reputation, so FCS schools and 1-3 star FBS programs will hire you. Win, make money and beat expectations, and your reputation opens 4-star (35), 5-star (60) and 6-star (80) jobs.</p>
+      <h3>2. Your staff</h3><p>Head coach, offensive and defensive coordinators (they bring their schemes), recruiting coordinator (more recruiting points) and strength coach (players improve faster). Hire on the Coaches page; better coaches cost more.</p>
+      <h3>3. Game plans and depth chart</h3><p>Pick an offensive and a defensive game plan on My Program. Your staff sets the depth chart by overall, or you can set it yourself on Roster → Depth Chart, including kick and punt returners.</p>
+      <h3>4. Recruiting</h3><p>Put up to 25 recruits on your board. Every game day your points are split across the board. Offer = steady interest, Official Visit = one big boost, NIL Pitch = strong boost paid from your NIL collective. Recruits like their home state, playing time, NIL, facilities and winning programs. Target your open spots (the Team Needs strip) and players at your level. Anyone left signs on signing day after the bowls.</p>
+      <h3>5. Money</h3><p>Open "How money works" on My Program. In short: winning fills the stadium and brings boosters; NIL is a yearly cost, and half of it funds recruit pitches; spend spare cash on facilities; keep a cushion of about a quarter of a year's spending. Losing money or losing games heats up your seat.</p>
+      <h3>6. The season</h3><p>12 games, three game days a week (Monday, Wednesday, Friday about 8 PM Central). AP and Coaches polls every game day, the Playoff Committee from game day 8. The top 24 make the playoff, 6+ win teams go to bowls, then awards, signing day, the transfer portal and the offseason.</p>
+      <h3>7. Climbing</h3><p>Programs move from 1 to 4 stars by winning. 5 stars takes two big years with a playoff trip; 6 stars takes playoff runs.</p>
+      <p class="mute">Your decisions are saved right away and count from the next game day.</p></div>`;
+  },
   async awards() {
     const A = (LEAGUE.awards || []).slice().reverse(), sel = +(sessionStorage.aws || (A[0] ? A[0].season : 0)), a = A.find(x => x.season === sel);
     const W = LEAGUE.stats && LEAGUE.stats.watch;
@@ -205,6 +216,7 @@ const pages = {
     const t = TEAM, d = t.detail, c = t.colors;
     const { data: games } = await sb.from('games').select('id,season,round,home,away,hs,aws,att,conf').or(`home.eq.${t.id},away.eq.${t.id}`).eq('season', LEAGUE.season).order('round');
     const b = d.books;
+    const SUGG = t.division === 'FCS' ? 1e5 + t.stars * 1e5 : ({ 6: 20e6, 5: 14e6, 4: 8e6, 3: 3e6, 2: 1.2e6, 1: 4e5 })[t.stars];
     app.innerHTML = `<div class="hero" style="background:linear-gradient(120deg,${esc(c[0])} 60%,${esc(c[1])})">
       <div class="mute" style="color:#fff;opacity:.85">${esc(t.nickname)} · ${esc(t.conference)} · ${esc(t.division)}</div><h1>${esc(t.name)}</h1>
       <div class="rec">${t.w}-${t.l} <span class="crec">(${t.cw}-${t.cl})</span></div>
@@ -225,9 +237,20 @@ const pages = {
       <div class="card"><h2>Money</h2><div class="num" style="font-size:34px">${M(d.cash)}</div><p class="mute">cash on hand</p>
         ${b ? `<p class="mute">Last season: in ${M(b.income)}, out ${M(b.spend)}, net ${M(b.net)}</p>` : ''}
         <label>NIL collective per year (now ${M(d.nil)}; half of it goes to recruiting pitches)</label><div class="row"><input id="nil" type="number" step="0.5" min="0" max="30" value="${(d.nil / 1e6).toFixed(1)}" style="width:110px"><span>million</span><button id="snil">Set NIL</button></div>
-        <label>Facilities ${d.facilities}/100: spend cash to improve ($1.2M per point)</label><div class="row"><input id="fac" type="number" step="1" min="0" value="0" style="width:110px"><span>million</span><button id="sfac">Invest</button></div></div>
+        <label>Facilities ${d.facilities}/100: spend cash to improve ($1.2M per point)</label><div class="row"><input id="fac" type="number" step="1" min="0" value="0" style="width:110px"><span>million</span><button id="sfac">Invest</button></div>
+        <p class="mute" id="mprev"></p>
+        <details style="margin-top:10px"><summary><b>How money works (read me)</b></summary>
+          <p><b>Money in:</b> ticket sales (winning fills your stadium), conference TV, boosters, merchandise, bowl and playoff money${t.division === 'FCS' || !['SEC', 'Big Ten', 'ACC', 'Big 12'].includes(t.conference) ? ', and help from your university' : ''}. It's paid out after the season.</p>
+          <p><b>Money out:</b> coach salaries, running the program, ${['SEC', 'Big Ten', 'ACC', 'Big 12'].includes(t.conference) ? '$20.5M revenue sharing with players, ' : ''}and your NIL collective.</p>
+          <p><b>NIL collective:</b> the yearly amount your boosters' collective spends. The whole amount is a yearly cost. Half of it pays for NIL pitches on your recruiting board (a pitch costs $25K x stars², every game day: $400K a day for a 4-star). More NIL also makes recruits like you more. <b>A good starting point for a ${t.stars}-star ${t.division} program: ${M(SUGG)} a year.</b> Go higher only if your cash can carry it.</p>
+          <p><b>Facilities:</b> $1.2M per point, up to 100. Better facilities help recruiting. They lose 2 points a year, so plan on some upkeep. Spend spare cash here, not your cushion.</p>
+          <p><b>Rules of thumb:</b> keep cash above about a quarter of a year's spending, so a bad year doesn't sink you. Losing money heats up your seat, and ADs get fired for it. Winning first is the cheapest way to grow: crowds, boosters and ticket prices all go up after good seasons.</p>
+        </details></div>
       </div>`;
     $('#sp').onclick = () => act('plans', { oplan: $('#op').value, dplan: $('#dp').value });
+    const prev = () => { const n = +$('#nil').value * 1e6, f = +$('#fac').value * 1e6;
+      $('#mprev').innerHTML = `NIL ${M(n)}/yr gives you ${M(n / 2)} for recruit pitches (about ${Math.floor(n / 2 / 4e5)} 4-star pitch days)${n > SUGG * 1.5 ? ' · <span class="L">well above the usual for your size</span>' : ''}. ${f ? `Facilities +${Math.floor(f / 1.2e6)} points, cash left ${M(d.cash - f)}${d.cash - f < 0 ? ' <span class="L">(not enough cash)</span>' : ''}.` : ''}`; };
+    $('#nil').oninput = prev; $('#fac').oninput = prev; prev();
     $('#snil').onclick = () => act('nil', { amount: Math.round(+$('#nil').value * 1e6) });
     $('#sfac').onclick = () => act('facilities', { amount: Math.round(+$('#fac').value * 1e6) });
   },
