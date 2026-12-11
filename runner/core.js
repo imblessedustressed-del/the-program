@@ -1,7 +1,7 @@
 // League runner: load state, apply the ADs' decisions, play one step, publish results. db = supabase-js client (service role).
 'use strict';
 const RS = require('../roster'), PO = require('../polls'), LG = require('../league'), AD = require('../ad'), P = require('../program');
-const SCHOOLS = require('../data/schools.json');
+const SCHOOLS = require('../data/schools.json'), REAL = require('../data/real_history.json');
 
 // player bio: height, weight, hometown (fixed per player: a hash of his name)
 const CITIES = {}; for (const s of SCHOOLS) (CITIES[s.state] = CITIES[s.state] || []).push(s.city);
@@ -18,6 +18,7 @@ const teamRow = (t, L) => ({
   id: t.i, name: t.name, nickname: t.nickname, division: t.division, conference: t.conference, stars: t.stars, colors: t.colors,
   city: t.city, state: t.state, stadium: t.stadium, seats: t.seats, w: t.w, l: t.l, cw: t.cw || 0, cl: t.cl || 0, rank: t.rank || null,
   detail: {
+    real: REAL[t.name] || null,
     hist: t.history || [], hc: t.staff.HC ? { n: t.staff.HC.name, cw: t.staff.HC.cw || 0, cl: t.staff.HC.cl || 0, ti: t.staff.HC.titles || 0 } : null,
     rt: (() => { const r = RS.ratings(t.roster), b = P.staffBonus(t.staff), off = (r.qb * 1.5 + r.rb * .7 + r.wr + r.ol * 1.3) / 4.5 + b.off, def = (r.dl * 1.2 + r.lb * .8 + r.db * 1.2) / 3.2 + b.def; return { ovr: Math.round((off + def) / 2), off: Math.round(off), def: Math.round(def) }; })(),
     kr: (RS.returner(t.roster, t.kr) || {}).name || null, pr: (RS.returner(t.roster, t.pr) || {}).name || null, krSet: !!t.kr, prSet: !!t.pr,
