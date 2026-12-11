@@ -161,13 +161,48 @@ const pages = {
       .gd .intro.go{opacity:0;pointer-events:none}.gd .intro h1{font:700 clamp(36px,8vw,80px) Oswald;letter-spacing:4px;margin:0;animation:zoom 1.4s ease-out}
       @keyframes zoom{from{transform:scale(3);opacity:0}}
       .gd .cam{position:absolute;inset:0;animation:pan 14s ease-in-out infinite alternate}@keyframes pan{from{transform:scale(1.05) translateX(-2%)}to{transform:scale(1.12) translateX(2%)}}
+      .gd .hid{opacity:0;transform:scale(.6);pointer-events:none}.gd .sign,.gd .desk{transition:opacity .9s,transform .9s}.gd .desk.hid{transform:translateX(-50%) scale(.6)}
+      .gd .lower{position:absolute;left:0;right:0;top:12%;text-align:center;z-index:2;pointer-events:none}.gd .lower div{font:700 clamp(30px,7vw,72px)/1 Oswald;letter-spacing:3px;animation:zoom .9s ease-out;text-shadow:0 0 30px #000}
+      .gd .fx{position:absolute;inset:0;pointer-events:none;z-index:2}.gd .fx i{position:absolute;width:8px;height:14px;border-radius:2px;animation:fall 3.5s linear forwards}@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+      .gd .beam{position:absolute;bottom:0;width:120px;height:140%;transform-origin:50% 100%;background:linear-gradient(transparent,#fff3);filter:blur(6px);animation:sweep 3s ease-in-out infinite alternate}@keyframes sweep{from{transform:rotate(-25deg)}to{transform:rotate(25deg)}}
+      .gd.live .crowd i{animation-duration:.35s}
       @media (prefers-reduced-motion:reduce){.gd *{animation:none!important}}</style>
     <div class="gd"><div class="cam"><div class="sky"></div><div class="bowl"></div><div class="crowd">${crowd}</div><div class="field"></div></div>
-      ${[['GO ' + H.nickname.toUpperCase() + '!', hc, 8, 18], [esc(H.name).toUpperCase() + ' HOUSE', hc, 72, 22], ['G-DAY!', ac, 18, 48], [A.nickname.toUpperCase() + ' NATION', ac, 78, 52]].map(([t2, c2, x, y]) => `<div class="sign" style="left:${x}%;top:${y}%;background:${esc(c2[0])};color:${esc(c2[1])}">${esc(t2)}</div>`).join('')}
-      <div class="desk"><div class="logo">COLLEGE <span>G-DAY</span></div><div class="mu">${rk(G.ar)}${esc(A.name)} <span class="mute">at</span> ${rk(G.hr)}${esc(H.name)}</div><div class="where">Live from ${esc(G.stadium)} · ${esc(G.city)}, ${esc(G.state)} · ${G.seats.toLocaleString()} seats · game day ${G.round}</div></div>
-      <div class="intro" id="gi"><div class="mute">This week the show goes to</div><h1>${esc(G.city.toUpperCase())}</h1><button id="gg" style="margin-top:16px;font:700 20px Oswald;padding:12px 26px;background:${esc(hc[0])}">START THE SHOW</button></div></div>
+      ${[['GO ' + H.nickname.toUpperCase() + '!', hc, 8, 18], [esc(H.name).toUpperCase() + ' HOUSE', hc, 72, 22], ['G-DAY!', ac, 18, 48], [A.nickname.toUpperCase() + ' NATION', ac, 78, 52]].map(([t2, c2, x, y]) => `<div class="sign hid" style="left:${x}%;top:${y}%;background:${esc(c2[0])};color:${esc(c2[1])}">${esc(t2)}</div>`).join('')}
+      <div class="desk hid" id="gdesk"><div class="logo">COLLEGE <span>G-DAY</span></div><div class="mu">${rk(G.ar)}${esc(A.name)} <span class="mute">at</span> ${rk(G.hr)}${esc(H.name)}</div><div class="where">Live from ${esc(G.stadium)} · ${esc(G.city)}, ${esc(G.state)} · ${G.seats.toLocaleString()} seats · game day ${G.round}</div></div>
+      <div class="fx" id="gfx"></div><div class="lower" id="glow"></div><button id="gm" class="hid" style="position:absolute;top:10px;right:10px;z-index:4;background:#000a;border:1px solid #fff4">🔊 Sound on</button><div class="intro" id="gi"><div class="mute">This week the show goes to</div><h1>? ? ?</h1><div class="mute" style="margin-top:6px">Game of the week: hidden until the show</div><button id="gg" style="margin-top:16px;font:700 20px Oswald;padding:12px 26px;background:${esc(hc[0])}">START THE SHOW</button></div></div>
     <p class="mute">College G-Day goes to the biggest game of the next game day.</p>`;
-    $('#gg').onclick = () => $('#gi').classList.add('go');
+    let AC = null, on = true, master;
+    const tone = (f, t0, d, type = 'sawtooth', v = .12) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(v, t0 + .03); g.gain.exponentialRampToValueAtTime(.001, t0 + d); o.connect(g).connect(master); o.start(t0); o.stop(t0 + d + .05); };
+    const noise = (t0, d, v, f = 900, q = .6) => { const b = AC.createBuffer(1, AC.sampleRate * d, AC.sampleRate), x = b.getChannelData(0); for (let i = 0; i < x.length; i++) x[i] = Math.random() * 2 - 1; const s = AC.createBufferSource(), bp = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = b; bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(v, t0 + d * .3); g.gain.linearRampToValueAtTime(0, t0 + d); s.connect(bp).connect(g).connect(master); s.start(t0); };
+    const drum = (t0, low) => { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.setValueAtTime(low ? 120 : 220, t0); o.frequency.exponentialRampToValueAtTime(low ? 45 : 90, t0 + .15); g.gain.setValueAtTime(.5, t0); g.gain.exponentialRampToValueAtTime(.001, t0 + .2); o.connect(g).connect(master); o.start(t0); o.stop(t0 + .25); if (!low) noise(t0, .08, .25, 2500, 1); };
+    const fanfare = t0 => { [[262, 330, 392], [294, 370, 440], [330, 415, 494], [392, 494, 587, 784]].forEach((ch, i) => ch.forEach(f => { tone(f, t0 + i * .42, i === 3 ? 2.2 : .38, 'sawtooth', .07); tone(f / 2, t0 + i * .42, i === 3 ? 2.2 : .38, 'square', .03); })); };
+    const say = (txt, rate = 1.05, pitch = .8) => { if (!on || !window.speechSynthesis) return; const u = new SpeechSynthesisUtterance(txt); u.rate = rate; u.pitch = pitch; u.volume = 1; speechSynthesis.speak(u); };
+    const confetti = n => { const fx = $('#gfx'); if (!fx) return; for (let i = 0; i < n; i++) { const d = document.createElement('i'); d.style.left = Math.random() * 100 + '%'; d.style.top = -10 - Math.random() * 30 + '%'; d.style.background = [hc[0], hc[1], ac[0], ac[1], '#f5d57a'][i % 5]; d.style.animationDuration = 2.5 + Math.random() * 2.5 + 's'; d.style.animationDelay = Math.random() * 1.5 + 's'; fx.appendChild(d); } };
+    const low = (html, ms) => setTimeout(() => { const l = $('#glow'); if (l) l.innerHTML = html; }, ms);
+    $('#gg').onclick = () => {
+      $('#gi').classList.add('go'); const gd = document.querySelector('.gd'); gd.classList.add('live'); $('#gm').classList.remove('hid');
+      for (let i = 0; i < 4; i++) { const b = document.createElement('div'); b.className = 'beam'; b.style.left = (10 + i * 25) + '%'; b.style.animationDelay = i * .6 + 's'; gd.querySelector('.cam').appendChild(b); }
+      try { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = .9; master.connect(AC.destination); } catch (e) {}
+      if (AC) { const t = AC.currentTime + .1;
+        for (let b = 0; b < 32; b++) drum(t + b * .25, b % 4 === 0 || b % 4 === 3);          // drumline
+        fanfare(t + 2); noise(t, 9, .35, 700, .5); noise(t + 6.5, 5, .6, 500, .4);        // brass, crowd, roar
+        for (let b = 0; b < 24; b++) drum(t + 9.5 + b * .22, b % 2 === 0); fanfare(t + 11.5); noise(t + 11.5, 6, .7, 600, .4); }
+      say("It's game day! Welcome to College G-Day!", 1.05, .75);
+      low(`<div style="color:#f5d57a">COLLEGE G-DAY</div>`, 200);
+      setTimeout(() => say(`This week, we are live from ${G.city}, ${G.state}!`), 3200);
+      low(`<div>LIVE FROM</div><div style="color:${esc(hc[0])};-webkit-text-stroke:2px #fff">${esc(G.city.toUpperCase())}</div>`, 3600);
+      setTimeout(() => { confetti(80); document.querySelectorAll('.gd .sign').forEach((s, i) => setTimeout(() => s.classList.remove('hid'), i * 300)); }, 5200);
+      setTimeout(() => say(`${G.stadium}. ${G.seats.toLocaleString()} strong. And here is your game of the week!`), 6600);
+      low(`<div style="font-size:clamp(22px,4vw,40px)">GAME OF THE WEEK</div>`, 9200);
+      setTimeout(() => say(`${G.ar ? 'Number ' + G.ar + ', ' : ''}${A.name}, on the road at ${G.hr ? 'number ' + G.hr + ', ' : ''}${H.name}!`, 1, .8), 10200);
+      low(`<div style="color:${esc(ac[0])};-webkit-text-stroke:1px #fff">${rk(G.ar)}${esc(A.name.toUpperCase())}</div><div style="font-size:28px;margin:6px">AT</div><div style="color:${esc(hc[0])};-webkit-text-stroke:1px #fff">${rk(G.hr)}${esc(H.name.toUpperCase())}</div>`, 10400);
+      setTimeout(() => { confetti(160); $('#gdesk').classList.remove('hid'); }, 11600);
+      low('', 16500);
+      setTimeout(() => say(`Who you got? Kickoff is game day ${G.round}. Don't miss it!`), 16000);
+    };
+    $('#gm').onclick = () => { on = !on; if (master) master.gain.value = on ? .9 : 0; if (!on && window.speechSynthesis) speechSynthesis.cancel(); $('#gm').textContent = on ? '🔊 Sound on' : '🔇 Sound off'; };
+    const stop = () => { try { AC && AC.close(); } catch (e) {} window.speechSynthesis && speechSynthesis.cancel(); window.removeEventListener('hashchange', stop); }; window.addEventListener('hashchange', stop);
   },
   async standings() {
     const confs = [...new Set(TEAMS.map(t => t.division + '|' + t.conference))].sort((a, b) => a.localeCompare(b));
@@ -236,7 +271,7 @@ const pages = {
       ${t ? `<p><span class="dot" style="background:${esc(t.colors[0])}"></span><b>${esc(t.name)}</b> ${t.w}-${t.l} (${t.cw}-${t.cl}) · AD ${esc(MGR.name)} · reputation ${MGR.rep}${g0 ? ` · last game: ${g0.home === t.id ? 'vs' : 'at'} ${tname(g0.home === t.id ? g0.away : g0.home)} <a href="#game-${g0.id}">${g0.home === t.id ? g0.hs + '-' + g0.aws : g0.aws + '-' + g0.hs}</a>` : ''}</p><a href="#home"><button>Go to my program</button></a>` : `<a href="#home"><button>Find a job</button></a>`}</div>
     <div class="grid"><div class="card"><h2>AP Top 10</h2>${(P.ap || []).slice(0, 10).map((r, i) => `<p style="margin:4px 0">${i + 1}. <span class="dot" style="background:${esc(T(r.t).colors[0])}"></span>${tname(r.t)} <span class="mute">${r.w}-${r.l}</span></p>`).join('') || '<p class="mute">Coming soon.</p>'}<p><a href="#rank">Full rankings →</a></p></div>
       <div class="card"><h2>FCS Top 10</h2>${TEAMS.filter(x => x.division === 'FCS' && x.rank).sort((a, b) => a.rank - b.rank).slice(0, 10).map((x, i) => `<p style="margin:4px 0">${i + 1}. <span class="dot" style="background:${esc(x.colors[0])}"></span>${esc(x.name)} <span class="mute">${x.w}-${x.l}</span></p>`).join('') || '<p class="mute">Coming soon.</p>'}<p><a href="#rank">Full rankings →</a></p></div>
-      ${LEAGUE.gday ? `<div class="card" style="border-color:#5a4614"><h2>College G-Day</h2><p>This week the show is live from <b>${esc(LEAGUE.gday.city)}</b>: ${tname(LEAGUE.gday.away)} at ${tname(LEAGUE.gday.home)}.</p><a href="#gday"><button>Watch the show</button></a></div>` : ''}
+      ${LEAGUE.gday ? `<div class="card" style="border-color:#5a4614"><h2>College G-Day</h2><p>Where is the show going this week? What's the game of the week? <b>Watch to find out.</b></p><a href="#gday"><button>Watch the show</button></a></div>` : ''}
       <div class="card"><h2>Around the nation</h2>${(last || []).map(g => `<p style="margin:4px 0"><a href="#game-${g.id}">${tname(g.away)} ${g.aws}, ${tname(g.home)} ${g.hs}</a> <span class="mute">${g.att.toLocaleString()}</span></p>`).join('') || '<p class="mute">No games yet. Game day 1 is next.</p>'}<p><a href="#scores">All scores →</a></p></div>
       <div class="card"><h2>League news</h2>${(news || []).map(n => `<p style="margin:4px 0">${esc(n.txt)}</p>`).join('') || '<p class="mute">Nothing yet.</p>'}</div></div>`;
   },
