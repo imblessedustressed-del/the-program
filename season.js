@@ -58,7 +58,9 @@ function rank(T) {
 }
 
 function play(home, away, opts = {}) {
-  for (const t of [home, away]) t.bonus = P.staffBonus(t.staff);
+  for (const t of [home, away]) { t.bonus = P.staffBonus(t.staff);
+    if (t.install) { for (const side of ['off', 'def']) if (t.install[side] > 0) { t.bonus[side] -= 1.5 * t.install[side] / 8; t.install[side]--; } }   // installing a new system costs early in the year
+  }
   const att = opts.neutral ? 0 : P.gameAttendance(home, { w: home.w, l: home.l }, away);
   const g = SIM.playGame(home, away, opts), [a, b] = g.score;
   const rec = (t, us, them, opp, h) => { t.games.push({ opp, us, them, h, att, oplan: t.oplan || 'Balanced', dplan: t.dplan || 'Balanced' }); if (us > them) t.w++; else t.l++; };

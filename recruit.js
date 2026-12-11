@@ -29,7 +29,7 @@ function likes(r, t) {
   const fit = 1 - Math.abs(r.stars - Math.min(5, t.stars)) * .12 + (r.stars <= t.stars ? .1 : 0);   // aims for his level
   const home = r.state === t.state ? .35 : 0;
   const nil = Math.min(.5, t.nil / 30e6) * (r.stars / 3);                                         // stars care about NIL
-  const fac = (t.facilities - 50) / 200;
+  const fac = (t.facilities - 50) / 200 - (t.facilities < 40 ? .15 : 0) - (t.cash < 0 ? .2 : 0);   // run-down buildings and money trouble cost you recruits
   const room = t.roster.filter(p => p.pos === r.pos && p.yr !== 'SR').length < RS.POS[r.pos][0] ? .2 : -.15; // playing time
   return clamp(fit + home + nil + fac + room + t.stars * .12, .3, 3);
 }
@@ -118,10 +118,11 @@ function portal(T, log) {
     const d = RS.depth(t.roster);
     for (const pos in d) d[pos].forEach((p, i) => {
       if (p.yr === 'SR' || i < RS.POS[pos][1]) return;                       // starters and seniors stay
-      const chance = .06 + (p.stars > t.stars ? .1 : 0) + (i >= RS.POS[pos][1] + 2 ? .06 : 0);
+      const chance = .06 + (p.stars > t.stars ? .1 : 0) + (i >= RS.POS[pos][1] + 2 ? .06 : 0) + (t.churn || 0) * .04 + (t.w < t.l ? .03 : 0);   // coaching churn and losing push players out
       if (R() < chance) { t.roster.splice(t.roster.indexOf(p), 1); p.from = t.name; pool.push(p); }
     });
   }
+  for (const t of T) t.churn = 0;
   pool.sort((a, b) => b.ovr - a.ovr);
   // per team and position: how many he carries and the weakest starter, updated only when that team signs someone
   const info = new Map(), calc = t => { const d = RS.depth(t.roster), m = {}; for (const pos in RS.POS) { const n = RS.POS[pos][1]; m[pos] = { len: d[pos].length, weak: d[pos].length < n ? -1 : d[pos][n - 1].ovr }; } info.set(t, m); };

@@ -77,7 +77,10 @@ function apply(L, acts) {
     else if (a.kind === 'hire') {
       const c = L.pool.find(c => c.id === a.coach && !c.taken); if (!c) { out.push([a.id, 'coach not available']); continue; }
       const old = t.staff[c.role]; if (old) old.taken = 0; c.taken = 1; P.hire(t, c);
-      if (c.role === 'OC') t.off = c.off; if (c.role === 'DC') t.def = c.def;
+      t.install = t.install || {};
+      if (c.role === 'OC') { if (t.off !== c.off) t.install.off = 8; t.off = c.off; } if (c.role === 'DC') { if (t.def !== c.def) t.install.def = 8; t.def = c.def; }
+      if (c.role === 'HC') { t.churn = (t.churn || 0) + 1; }   // head coach churn unsettles the roster
+      if (old && old.years > 1) { const buy = Math.round(old.salary * (old.years - 1) * .5); t.cash -= buy; L.news.push({ s: L.season, txt: `${t.name} pays ${old.name} a $${(buy / 1e6).toFixed(1)}M buyout` }); }
       L.news.push({ s: L.season, txt: `${t.name} hires ${c.name} as ${P.ROLES[c.role]}` });
     }
     out.push([a.id, 'ok']);

@@ -51,7 +51,10 @@ function replace(t, role, pool, log, why) {
   let best = null; for (const c of pool) if (c.role === role && !c.taken && c.ask <= Math.max(cap, cur.salary) && c.ovr > cur.ovr && (!best || c.ovr > best.ovr)) best = c;
   if (!best) return;
   cur.taken = 0; best.taken = 1; P.hire(t, best);
-  if (role === 'OC') t.off = best.off; if (role === 'DC') t.def = best.def;
+  t.install = t.install || {};
+  if (role === 'OC') { if (t.off !== best.off) t.install.off = 8; t.off = best.off; } if (role === 'DC') { if (t.def !== best.def) t.install.def = 8; t.def = best.def; }
+  if (role === 'HC') t.churn = (t.churn || 0) + 1;
+  if (cur.years > 1) t.cash -= Math.round(cur.salary * (cur.years - 1) * .5);   // buyout
   log.push(`${why}; hires ${best.name} (${best.ovr})`);
 }
 // the coaching pool refreshes: old coaches retire, new ones come up, everyone a year older

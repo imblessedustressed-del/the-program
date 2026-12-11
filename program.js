@@ -94,6 +94,10 @@ function endSeason(p, s, books) {
   p.merchBase = clamp(p.merchBase * (1 + grow * .8), 1e5, 18e6);
   p.ticket = clamp(p.ticket * (1 + grow * .4), 10, 140);
   p.cash += books.net;
+  if (p.cash < 0) {   // in the red: the bank charges interest, boosters lose faith, fans notice
+    const interest = -p.cash * .08; p.cash -= interest; p.debtYears = (p.debtYears || 0) + 1;
+    p.boostBase *= .9; p.hype = Math.max(5, p.hype - 4 * p.debtYears);
+  } else p.debtYears = 0;
   // prestige: rolling, earned on the field; stars follow prestige
   p.brand = (p.brand || p.stars) * .9 + p.stars * .1;   // the name on the jersey changes slowly
   const X = pct * 45 + (s.inPlayoff ? 12 : 0) + s.playoffWins * 4 + p.facilities * .1 + p.brand * 4;
