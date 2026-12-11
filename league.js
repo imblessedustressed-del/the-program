@@ -1,7 +1,7 @@
 // The league as a saveable state machine: one step = one game day (or the postseason / offseason).
 // State is plain JSON so the runner can load it, step it and save it.
 'use strict';
-const SE = require('./season'), RC = require('./recruit'), P = require('./program'), AD = require('./ad'), RS = require('./roster');
+const PO = require('./polls'), SE = require('./season'), RC = require('./recruit'), P = require('./program'), AD = require('./ad'), RS = require('./roster');
 
 // ---------- save / load ----------
 function save(L) {
@@ -16,7 +16,7 @@ function save(L) {
       staff: Object.fromEntries(Object.entries(t.staff).map(([k, c]) => [k, coachId(c)])),
     })),
     cls: L.cls.map(r => ({ ...r, interest: [...r.interest].map(([t, v]) => [t.i, Math.round(v)]), visited: [...r.visited].map(ti), committed: ti(r.committed) })),
-    news: L.news.slice(-200), last: L.last,
+    news: L.news.slice(-200), last: L.last, polls: L.polls, cfpOrder: L.cfpOrder,
   };
 }
 const SKIP = new Set(['board', 'bonus', 'staff', 'games', 'signed']);
@@ -50,6 +50,7 @@ function newSeason(L) {
   T.forEach((t, i) => t.i = i);
   L.schedule = SE.schedule(T); L.cls = RC.makeClass(T); L.cls.forEach((r, i) => r.id = i);
   L.round = 0; L.phase = 'regular';
+  for (const t of T) t.power = 0; L.polls = null; PO.update(L);
 }
 
 // ---------- human decisions (from the website), applied before each step ----------
@@ -88,10 +89,11 @@ function step(L) {
     RC.recruitDay(T, L.cls, L.round, null, []);
     L.round++; L.day++;
     if (L.round >= 12) L.phase = 'post';
-    rankAll(L);
+    rankAll(L); PO.update(L);
   } else if (L.phase === 'post') {
     const log = [];
-    const all = rankAll(L), fbs = all.filter(t => t.division === 'FBS'), fcs = all.filter(t => t.division === 'FCS');
+    const all = rankAll(L), fcs = all.filter(t => t.division === 'FCS');
+    const com = PO.committee(L).order, fbs = com;                       // the committee seeds the FBS playoff
     const champ = SE.playoff(fbs, 'FBS', log), fcsChamp = SE.playoff(fcs, 'FCS', log);
     SE.bowls(fbs, log);
     RC.signingDay(T, L.cls, log);

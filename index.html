@@ -220,10 +220,25 @@ const pages = {
     ${g.box.injuries && g.box.injuries.length ? `<div class="card"><h3>Injuries</h3><p class="mute">${g.box.injuries.map(esc).join('<br>')}</p></div>` : ''}`;
   },
   async rank() {
-    const div = sessionStorage.rdiv || 'FBS', list = TEAMS.filter(t => t.division === div && t.rank).sort((a, b) => a.rank - b.rank).slice(0, 40);
-    app.innerHTML = `<div class="card"><h2>Computer rankings</h2><div class="row">${['FBS', 'FCS'].map(d => `<button class="${d === div ? '' : 'ghost'}" data-d="${d}">${d}</button>`).join('')}</div><p class="mute">The top 24 at the end of the regular season make the playoff.</p>
-    <table>${list.map((t, i) => `<tr><td class="r" style="width:2.5em">${i + 1}</td><td><span class="dot" style="background:${esc(t.colors[0])}"></span>${esc(t.name)}${t.manager ? '<span class="pill">human AD</span>' : ''}</td><td class="mute">${esc(t.conference)}</td><td class="r">${t.w}-${t.l} (${t.cw}-${t.cl})</td></tr>`).join('')}</table></div>`;
-    app.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { sessionStorage.rdiv = b.dataset.d; pages.rank(); });
+    const P = LEAGUE.polls || {}, tab = sessionStorage.rtabk || 'ap';
+    const mv = r => r.prev == null ? '<span class="mute">NR</span>' : r.prev === null ? '' : (() => { const i = P[tab].indexOf(r) + 1, d = r.prev - i; return d > 0 ? `<span class="W">▲${d}</span>` : d < 0 ? `<span class="L">▼${-d}</span>` : '<span class="mute">–</span>'; })();
+    const tr = (r, i, extra) => `<tr${i >= 25 ? ' class="mute"' : ''}><td class="r" style="width:2.5em">${i >= 25 ? '*' : ''}${i + 1}</td><td><span class="dot" style="background:${esc(T(r.t).colors[0])}"></span>${tname(r.t)}${T(r.t).manager ? '<span class="pill">human AD</span>' : ''}${r.fpv ? ` <span class="mute">(${r.fpv})</span>` : ''}</td><td class="r">${r.w}-${r.l}</td>${extra}<td class="r">${mv(r)}</td></tr>`;
+    let body = '';
+    if (tab === 'ap' || tab === 'coaches') {
+      const list = P[tab] || [], oth = P[tab + 'Others'] || [];
+      body = list.length ? `<p class="mute">${tab === 'ap' ? '62 media voters' : '66 head coaches'} · first-place votes in parentheses · ${P.round ? 'after game day ' + P.round : 'preseason'}</p>
+        <table><tr><th></th><th>Team</th><th class="r">Record</th><th class="r">Pts</th><th class="r">Move</th></tr>${list.map((r, i) => tr(r, i, `<td class="r">${r.pts}</td>`)).join('')}</table>
+        <p class="mute"><b>Others receiving votes:</b> ${oth.map(o => `${tname(o.t)} ${o.pts}`).join(', ') || 'none'}</p>` : '<p class="mute">The first poll comes out with the next game day.</p>';
+    } else if (tab === 'cfp') {
+      const list = P.cfp || [];
+      body = list.length ? `<p class="mute">The selection committee's ranking after game day ${P.cfpRound}. The top 24 at the end of the regular season make the playoff; seeds 1-8 get a bye. * = the next three teams out.</p>
+        <table><tr><th></th><th>Team</th><th class="r">Record</th><th class="r">Move</th></tr>${list.map((r, i) => tr(r, i, '')).join('')}</table>` : '<p class="mute">The playoff committee meets for the first time after game day 8.</p>';
+    } else {
+      const div = tab === 'fcs' ? 'FCS' : 'FBS', list = TEAMS.filter(t => t.division === div && t.rank).sort((a, b) => a.rank - b.rank).slice(0, 40);
+      body = `<p class="mute">Computer ranking: record, margin and strength of schedule${div === 'FCS' ? ' (seeds the FCS playoff)' : ''}.</p><table>${list.map((t, i) => `<tr><td class="r" style="width:2.5em">${i + 1}</td><td><span class="dot" style="background:${esc(t.colors[0])}"></span>${esc(t.name)}${t.manager ? '<span class="pill">human AD</span>' : ''}</td><td class="mute">${esc(t.conference)}</td><td class="r">${t.w}-${t.l} (${t.cw}-${t.cl})</td></tr>`).join('')}</table>`;
+    }
+    app.innerHTML = `<div class="card"><h2>Rankings</h2><div class="row">${[['ap', 'AP Top 25'], ['coaches', 'Coaches Poll'], ['cfp', 'Playoff Committee'], ['fbs', 'Computer FBS'], ['fcs', 'FCS']].map(([k, v]) => `<button class="${k === tab ? '' : 'ghost'}" data-k="${k}">${v}</button>`).join('')}</div>${body}</div>`;
+    app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { sessionStorage.rtabk = b.dataset.k; pages.rank(); });
   },
   async league() {
     const [{ data: news }, { data: mgrs }, { data: inv }] = await Promise.all([sb.from('news').select('*').order('id', { ascending: false }).limit(60), sb.from('managers').select('name,team,rep'), sb.from('invites').select('*').order('created_at', { ascending: false })]);

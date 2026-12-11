@@ -1,6 +1,6 @@
 // League runner: load state, apply the ADs' decisions, play one step, publish results. db = supabase-js client (service role).
 'use strict';
-const LG = require('../league'), AD = require('../ad'), P = require('../program');
+const PO = require('../polls'), LG = require('../league'), AD = require('../ad'), P = require('../program');
 const SCHOOLS = require('../data/schools.json');
 
 const teamRow = (t, L) => ({
@@ -39,6 +39,7 @@ async function run(db, { init = false } = {}) {
   const phaseBefore = L.phase, seasonBefore = L.season;
   const games = init ? [] : LG.step(L);
   if (init) LG.rankAll(L);
+  if (!L.polls) { if (L.round === 0) for (const t of L.teams) t.power = 0; PO.update(L); }
   // human ADs after the season: reputation and the hot seat
   if (phaseBefore === 'post') for (const m of mgrs || []) {
     const t = m.team != null && L.teams[m.team]; if (!t || !t.history || !t.history.length) continue;
@@ -50,7 +51,7 @@ async function run(db, { init = false } = {}) {
   // publish
   const S = LG.save(L);
   if ((error = (await db.rpc('runner_state_put', { body: JSON.stringify(S) })).error)) throw error;
-  await db.from('league').upsert({ id: 1, season: L.season, phase: L.phase, round: L.round, day: L.day, last_run: new Date().toISOString(), champ: L.champ ?? null, fcs_champ: L.fcsChamp ?? null, classes: L.classes || null, post: L.post || null });
+  await db.from('league').upsert({ id: 1, season: L.season, phase: L.phase, round: L.round, day: L.day, last_run: new Date().toISOString(), champ: L.champ ?? null, fcs_champ: L.fcsChamp ?? null, classes: L.classes || null, post: L.post || null, polls: L.polls || null });
   await chunked(db, 'teams', L.teams.map(t => ({ ...teamRow(t, L), manager: byTeam.get(t.i) ? byTeam.get(t.i).user_id : null })), 100);
   if (games.length) { const { error: e } = await db.from('games').insert(games.map(g => ({ season: g.season, round: g.round, home: g.home, away: g.away, hs: g.hs, aws: g.as, att: g.att, conf: g.conf, ot: g.ot, box: g.box }))); if (e) throw e; }
   if (init) await db.from('recruits').delete().gte('season', 0);
