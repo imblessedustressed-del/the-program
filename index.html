@@ -49,17 +49,16 @@ const phaseTxt = L => !L ? '' : L.phase === 'regular' ? `Season ${L.season}, gam
 // ---------- auth ----------
 function authView(mode = 'in') {
   $('#nav').hidden = true;
-  app.innerHTML = `<div class="auth card"><h1>The Program</h1><p class="mute">A private, invite-only college football league. You are the athletic director.</p>
-  ${mode === 'up' ? `<label>Invite code</label><input id="inv" autocomplete="off" style="width:100%"><label>Your AD name (what others see)</label><input id="nm" maxlength="30" style="width:100%">` : ''}
+  app.innerHTML = `<div class="auth card"><h1>The Program</h1><p class="mute">A college football league. You are the athletic director.</p>
+  ${mode === 'up' ? `<label>Your AD name (what others see)</label><input id="nm" maxlength="30" style="width:100%">` : ''}
   <label>Email</label><input id="em" type="email" autocomplete="email" style="width:100%"><label>Password</label><input id="pw" type="password" autocomplete="${mode === 'up' ? 'new-password' : 'current-password'}" style="width:100%">
-  <div class="row" style="margin-top:14px"><button id="go">${mode === 'up' ? 'Join the league' : 'Sign in'}</button><a href="#" id="sw" class="mute">${mode === 'up' ? 'I already have an account' : 'I have an invite code'}</a></div><p id="aerr" class="mute"></p></div>`;
+  <div class="row" style="margin-top:14px"><button id="go">${mode === 'up' ? 'Join the league' : 'Sign in'}</button><a href="#" id="sw" class="mute">${mode === 'up' ? 'I already have an account' : 'New here? Join the league'}</a></div><p id="aerr" class="mute"></p></div>`;
   $('#sw').onclick = e => { e.preventDefault(); authView(mode === 'up' ? 'in' : 'up'); };
   $('#go').onclick = async () => {
     const email = $('#em').value.trim(), password = $('#pw').value; $('#aerr').textContent = '';
     if (mode === 'up') {
-      const code = $('#inv').value.trim().toUpperCase(), name = $('#nm').value.trim();
-      const { data: ok } = await sb.rpc('check_invite', { code }); if (!ok) return $('#aerr').textContent = 'That invite code is not valid or was already used.';
-      const { data, error } = await sb.auth.signUp({ email, password, options: { data: { invite: code, name } } });
+      const name = $('#nm').value.trim();
+      const { data, error } = await sb.auth.signUp({ email, password, options: { data: { name } } });
       if (error) return $('#aerr').textContent = error.message;
       if (!data.session) return $('#aerr').textContent = 'Check your email to confirm your account, then sign in.';
     } else { const { error } = await sb.auth.signInWithPassword({ email, password }); if (error) return $('#aerr').textContent = error.message; }
