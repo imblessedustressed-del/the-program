@@ -104,7 +104,7 @@ function runPlay(g, off, def, call) {
 }
 
 // ---------- game ----------
-function newTeamStats() { return { pts: 0, plays: 0, yds: 0, passA: 0, passC: 0, passY: 0, passTD: 0, int: 0, rushA: 0, rushY: 0, rushTD: 0, sacks: 0, fumL: 0, third: 0, thirdC: 0, fourth: 0, fourthC: 0, fga: 0, fgm: 0, punts: 0, fd: 0, top: 0, drives: 0, rz: 0, rzTD: 0 }; }
+function newTeamStats() { return { pts: 0, plays: 0, yds: 0, passA: 0, passC: 0, passY: 0, passTD: 0, int: 0, rushA: 0, rushY: 0, rushTD: 0, sacks: 0, fumL: 0, third: 0, thirdC: 0, fourth: 0, fourthC: 0, fga: 0, fgm: 0, punts: 0, pen: 0, penY: 0, fd: 0, top: 0, drives: 0, rz: 0, rzTD: 0 }; }
 
 function playGame(home, away, opts = {}) {
   const form = (t) => { const f = gauss() * 2.5, base = t.roster ? RS.ratings(t.roster) : t.r, r = {}; for (const k in base) r[k] = base[k] + f + gauss() * 1.2; return { ...t, r, f }; };
@@ -190,6 +190,20 @@ function playGame(home, away, opts = {}) {
       S.fourth++;
     }
     if (g.down === 3) S.third++;
+    // penalties (~6 per team per game, ~50 yards, real mix of fouls)
+    if (R() < .083) {
+      const pr = R(), offFoul = pr < .52, P = offFoul ? S : g.st[1 - g.pos];
+      let y, name, auto = false;
+      if (offFoul) { if (pr < .22) { y = -5; name = 'false start'; } else if (pr < .44) { y = -10; name = 'holding'; } else { y = -15; name = 'personal foul'; } y = Math.max(y, -Math.floor(g.ball / 2)); }
+      else if (pr < .74) { y = 5; name = 'offside'; } else if (pr < .9) { y = 15; name = 'pass interference'; auto = true; } else { y = 15; name = 'roughing / personal foul'; auto = true; }
+      if (!offFoul) y = Math.min(y, Math.floor((100 - g.ball) / 2) || 1);
+      P.pen++; P.penY += Math.abs(y); g.clock -= 4;
+      L(`PENALTY ${offFoul ? off.name : def.name}: ${name}`);
+      g.ball += y; g.togo -= y;
+      if (g.down === 3) S.third--; if (g.down === 4) S.fourth--;
+      if (g.togo <= 0 || auto) { if (g.down === 3) { S.third++; S.thirdC++; } if (g.down === 4) { S.fourth++; S.fourthC++; } g.down = 1; g.togo = Math.min(10, 100 - g.ball); }
+      continue;
+    }
     const call = callPlay(g, off, def), r = runPlay(g, off, def, call), was = { down: g.down, togo: g.togo };
     S.plays++;
     r.td = !r.int && !r.sack && !(r.fum) && g.ball + r.yds >= 100;

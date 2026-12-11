@@ -13,3 +13,6 @@ Private, invite-only college football program sim (owner: imblessedustressed-del
 
 ## Engine (sim.js)
 Play-by-play: offense call from scheme + situation, defense front/blitz/man-zone, position-group ratings decide matchups. Game-day form +-2.5. Calibrated (cal.js, avg 70 teams, 6,000 games) to 2025 FBS: 25.6 pts, 71 plays, 5.8 ypp, 62% comp, 4.4 ypc, 41% 3rd down, 1.3 TO, 1.9 sacks, 78% FG. chk.js: schemes 46-52% vs equal field; +5 rating = ~75% wins, ~10 pts. roster.js: individual players (stars 1-5, FR-SR, overall), depth chart -> team ratings, per-player box score stats, in-game injuries (0.6% per touch, out 1-6 weeks). 6-star vs 3-star program: favorite wins ~84%. demo2.js = full-roster test game. Next: bigger name pool, penalties, kick returns, coordinator play-calling plans, schools/conferences table.
+
+## Schools (data/schools.json, Dec 11, 2026)
+266 schools (138 FBS, 128 FCS) with 2026 conferences, city/state, real stadium name and capacity (Wikipedia stadium lists), nickname, two school colors (hex), program stars 1-6 (12 six-star). No logos. Penalties added to the engine (~6.2 per team, 55 yds, real foul mix; defensive auto first downs count as 3rd-down conversions); name pool 154 first x 164 last.

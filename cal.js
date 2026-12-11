@@ -6,4 +6,4 @@ for(let i=0;i<N;i++){const r=S.playGame(mk(i),mk(i+1));games++;if(r.ot)ot++;for(
 const per=k=>t[k]/(games*2);
 console.log(JSON.stringify({pts:per('pts').toFixed(1),plays:per('plays').toFixed(1),ypp:(t.yds/t.plays).toFixed(2),yds:per('yds').toFixed(0),
 comp:(t.passC/t.passA*100).toFixed(1),ypa:(t.passY/t.passA).toFixed(1),passA:per('passA').toFixed(1),rushA:per('rushA').toFixed(1),ypc:(t.rushY/t.rushA).toFixed(2),
-third:(t.thirdC/t.third*100).toFixed(1),to:((t.int+t.fumL)/(games*2)).toFixed(2),sacks:per('sacks').toFixed(2),fg:(t.fgm/t.fga*100).toFixed(0),punts:per('punts').toFixed(1),ot:(ot/games*100).toFixed(1),drives:per("drives").toFixed(1),rz:per("rz").toFixed(2),rzTD:(t.rzTD/t.rz*100).toFixed(0),ppd:(t.pts/t.drives).toFixed(2)}));
+third:(t.thirdC/t.third*100).toFixed(1),to:((t.int+t.fumL)/(games*2)).toFixed(2),sacks:per('sacks').toFixed(2),fg:(t.fgm/t.fga*100).toFixed(0),punts:per('punts').toFixed(1),ot:(ot/games*100).toFixed(1),drives:per("drives").toFixed(1),rz:per("rz").toFixed(2),rzTD:(t.rzTD/t.rz*100).toFixed(0),pen:per('pen').toFixed(1),penY:per('penY').toFixed(0),ppd:(t.pts/t.drives).toFixed(2)}));

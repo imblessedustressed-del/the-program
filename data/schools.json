@@ -1,0 +1,3992 @@
+[
+{
+"school": "UCF",
+"nickname": "Knights",
+"division": "FBS",
+"conference": "Big 12",
+"city": "Orlando",
+"state": "FL",
+"stadium": "Acrisure Bounce House",
+"capacity": 44206,
+"colors": [
+"#000000",
+"#BA9B37"
+],
+"stars": 4
+},
+{
+"school": "Pittsburgh",
+"nickname": "Panthers",
+"division": "FBS",
+"conference": "ACC",
+"city": "Pittsburgh",
+"state": "PA",
+"stadium": "Acrisure Stadium",
+"capacity": 68400,
+"colors": [
+"#003594",
+"#FFB81C"
+],
+"stars": 4
+},
+{
+"school": "New Mexico State",
+"nickname": "Aggies",
+"division": "FBS",
+"conference": "CUSA",
+"city": "Las Cruces",
+"state": "NM",
+"stadium": "Aggie Memorial Stadium",
+"capacity": 28853,
+"colors": [
+"#861F41",
+"#FFFFFF"
+],
+"stars": 2
+},
+{
+"school": "UTSA",
+"nickname": "Roadrunners",
+"division": "FBS",
+"conference": "American",
+"city": "San Antonio",
+"state": "TX",
+"stadium": "Alamodome",
+"capacity": 64000,
+"colors": [
+"#0C2340",
+"#F15A22"
+],
+"stars": 3
+},
+{
+"school": "Washington",
+"nickname": "Huskies",
+"division": "FBS",
+"conference": "Big Ten",
+"city": "Seattle",
+"state": "WA",
+"stadium": "Husky Stadium",
+"capacity": 70083,
+"colors": [
+"#4B2E83",
+"#B7A57A"
+],
+"stars": 5
+},
+{
+"school": "Boise State",
+"nickname": "Broncos",
+"division": "FBS",
+"conference": "Pac-12",
+"city": "Boise",
+"state": "ID",
+"stadium": "Albertsons Stadium",
+"capacity": 36387,
+"colors": [
+"#0033A0",
+"#D64309"
+],
+"stars": 4
+},
+{
+"school": "Wake Forest",
+"nickname": "Demon Deacons",
+"division": "FBS",
+"conference": "ACC",
+"city": "Winston-Salem",
+"state": "NC",
+"stadium": "Allegacy Federal Credit Union Stadium",
+"capacity": 31500,
+"colors": [
+"#000000",
+"#9E7E38"
+],
+"stars": 3
+},
+{
+"school": "UNLV",
+"nickname": "Rebels",
+"division": "FBS",
+"conference": "Mountain West",
+"city": "Paradise",
+"state": "NV",
+"stadium": "Allegiant Stadium",
+"capacity": 65000,
+"colors": [
+"#CF0A2C",
+"#666666"
+],
+"stars": 3
+},
+{
+"school": "Georgia Southern",
+"nickname": "Eagles",
+"division": "FBS",
+"conference": "Sun Belt",
+"city": "Statesboro",
+"state": "GA",
+"stadium": "Allen E. Paulson Stadium",
+"capacity": 25000,
+"colors": [
+"#011E41",
+"#A3AAAE"
+],
+"stars": 2
+},
+{
+"school": "Boston College",
+"nickname": "Eagles",
+"division": "FBS",
+"conference": "ACC",
+"city": "Boston",
+"state": "MA",
+"stadium": "Alumni Stadium",
+"capacity": 44500,
+"colors": [
+"#8A100B",
+"#BC9B6A"
+],
+"stars": 3
+},
+{
+"school": "TCU",
+"nickname": "Horned Frogs",
+"division": "FBS",
+"conference": "Big 12",
+"city": "Fort Worth",
+"state": "TX",
+"stadium": "Amon G. Carter Stadium",
+"capacity": 47000,
+"colors": [
+"#4D1979",
+"#A3A9AC"
+],
+"stars": 4
+},
+{
+"school": "Liberty",
+"nickname": "Flames",
+"division": "FBS",
+"conference": "CUSA",
+"city": "Lynchburg",
+"state": "VA",
+"stadium": "Arthur L. Williams Stadium",
+"capacity": 25000,
+"colors": [
+"#0A254E",
+"#C41230"
+],
+"stars": 3
+},
+{
+"school": "Oregon",
+"nickname": "Ducks",
+"division": "FBS",
+"conference": "Big Ten",
+"city": "Eugene",
+"state": "OR",
+"stadium": "Autzen Stadium",
+"capacity": 54000,
+"colors": [
+"#154733",
+"#FEE123"
+],
+"stars": 6
+},
+{
+"school": "East Carolina",
+"nickname": "Pirates",
+"division": "FBS",
+"conference": "American",
+"city": "Greenville",
+"state": "NC",
+"stadium": "Bagwell Field at Dowdy-Ficklen Stadium",
+"capacity": 51000,
+"colors": [
+"#592A8A",
+"#FDC82F"
+],
+"stars": 3
+},
+{
+"school": "Penn State",
+"nickname": "Nittany Lions",
+"division": "FBS",
+"conference": "Big Ten",
+"city": "College Township",
+"state": "PA",
+"stadium": "Beaver Stadium",
+"capacity": 106572,
+"colors": [
+"#041E42",
+"#FFFFFF"
+],
+"stars": 6
+},
+{
+"school": "Tulane",
+"nickname": "Green Wave",
+"division": "FBS",
+"conference": "American",
+"city": "New Orleans",
+"state": "LA",
+"stadium": "Benson Field at Yulman Stadium",
+"capacity": 30000,
+"colors": [
+"#006747",
+"#418FDE"
+],
+"stars": 3
+},
+{
+"school": "Kansas State",
+"nickname": "Wildcats",
+"division": "FBS",
+"conference": "Big 12",
+"city": "Manhattan",
+"state": "KS",
+"stadium": "Bill Snyder Family Football Stadium",
+"capacity": 50000,
+"colors": [
+"#512888",
+"#A7A7A7"
+],
+"stars": 4
+},
+{
+"school": "Army",
+"nickname": "Black Knights",
+"division": "FBS",
+"conference": "American",
+"city": "West Point",
+"state": "NY",
+"stadium": "Blaik Field at Michie Stadium",
+"capacity": 30000,
+"colors": [
+"#000000",
+"#D4BF91"
+],
+"stars": 3
+},
+{
+"school": "Florida State",
+"nickname": "Seminoles",
+"division": "FBS",
+"conference": "ACC",
+"city": "Tallahassee",
+"state": "FL",
+"stadium": "Bobby Bowden Field at Doak S. Campbell Stadium",
+"capacity": 67277,
+"colors": [
+"#782F40",
+"#CEB888"
+],
+"stars": 5
+},
+{
+"school": "Georgia Tech",
+"nickname": "Yellow Jackets",
+"division": "FBS",
+"conference": "ACC",
+"city": "Atlanta",
+"state": "GA",
+"stadium": "Bobby Dodd Stadium at Hyundai Field",
+"capacity": 51913,
+"colors": [
+"#003057",
+"#B3A369"
+],
+"stars": 4
+},
+{
+"school": "Oklahoma State",
+"nickname": "Cowboys",
+"division": "FBS",
+"conference": "Big 12",
+"city": "Stillwater",
+"state": "OK",
+"stadium": "Boone Pickens Stadium",
+"capacity": 52305,
+"colors": [
+"#FF7300",
+"#000000"
+],
+"stars": 4
+},
+{
+"school": "James Madison",
+"nickname": "Dukes",
+"division": "FBS",
+"conference": "Sun Belt",
+"city": "Harrisonburg",
+"state": "VA",
+"stadium": "Bridgeforth Stadium",
+"capacity": 24877,
+"colors": [
+"#450084",
+"#CBB677"
+],
+"stars": 3
+},
+{
+"school": "NIU",
+"nickname": "Huskies",
+"division": "FBS",
+"conference": "Mountain West",
+"city": "DeKalb",
+"state": "IL",
+"stadium": "Brigham Field at Huskie Stadium",
+"capacity": 28211,
+"colors": [
+"#C8102E",
+"#000000"
+],
+"stars": 2
+},
+{
+"school": "Duke",
+"nickname": "Blue Devils",
+"division": "FBS",
+"conference": "ACC",
+"city": "Durham",
+"state": "NC",
+"stadium": "Brooks Field at Wallace Wade Stadium",
+"capacity": 35018,
+"colors": [
+"#003087",
+"#FFFFFF"
+],
+"stars": 3
+},
+{
+"school": "Coastal Carolina",
+"nickname": "Chanticleers",
+"division": "FBS",
+"conference": "Sun Belt",
+"city": "Conway",
+"state": "SC",
+"stadium": "Brooks Stadium",
+"capacity": 21000,
+"colors": [
+"#006F71",
+"#A27752"
+],
+"stars": 2
+},
+{
+"school": "Jacksonville State",
+"nickname": "Gamecocks",
+"division": "FBS",
+"conference": "CUSA",
+"city": "Jacksonville",
+"state": "AL",
+"stadium": "Burgess-Snow Field at AmFirst Stadium",
+"capacity": 22500,
+"colors": [
+"#CC0000",
+"#FFFFFF"
+],
+"stars": 2
+},
+{
+"school": "Louisiana",
+"nickname": "Ragin' Cajuns",
+"division": "FBS",
+"conference": "Sun Belt",
+"city": "Lafayette",
+"state": "LA",
+"stadium": "Cajun Field",
+"capacity": 30000,
+"colors": [
+"#CE181E",
+"#FFFFFF"
+],
+"stars": 2
+},
+{
+"school": "California",
+"nickname": "Golden Bears",
+"division": "FBS",
+"conference": "ACC",
+"city": "Berkeley",
+"state": "CA",
+"stadium": "California Memorial Stadium",
+"capacity": 62467,
+"colors": [
+"#003262",
+"#FDB515"
+],
+"stars": 3
+},
+{
+"school": "Wisconsin",
+"nickname": "Badgers",
+"division": "FBS",
+"conference": "Big Ten",
+"city": "Madison",
+"state": "WI",
+"stadium": "Camp Randall Stadium",
+"capacity": 76057,
+"colors": [
+"#C5050C",
+"#FFFFFF"
+],
+"stars": 4
+},
+{
+"school": "Virginia",
+"nickname": "Cavaliers",
+"division": "FBS",
+"conference": "ACC",
+"city": "Charlottesville",
+"state": "VA",
+"stadium": "Scott Stadium",
+"capacity": 61500,
+"colors": [
+"#232D4B",
+"#F84C1E"
+],
+"stars": 3
+},
+{
+"school": "Southern Miss",
+"nickname": "Golden Eagles",
+"division": "FBS",
+"conference": "Sun Belt",
+"city": "Hattiesburg",
+"state": "MS",
+"stadium": "M.M. Roberts Stadium",
+"capacity": 36000,
+"colors": [
+"#000000",
+"#FFAB00"
+],
+"stars": 2
+},
+{
+"school": "Arizona",
+"nickname": "Wildcats",
+"division": "FBS",
+"conference": "Big 12",
+"city": "Tucson",
+"state": "AZ",
+"stadium": "Casino Del Sol Stadium",
+"capacity": 50782,
+"colors": [
+"#CC0033",
+"#003366"
+],
+"stars": 3
+},
+{
+"school": "San Jose State",
+"nickname": "Spartans",
+"division": "FBS",
+"conference": "Mountain West",
+"city": "San Jose",
+"state": "CA",
+"stadium": "CEFCU Stadium",
+"capacity": 18203,
+"colors": [
+"#0055A2",
+"#E5A823"
+],
+"stars": 2
+},
+{
+"school": "Arkansas State",
+"nickname": "Red Wolves",
+"division": "FBS",
+"conference": "Sun Belt",
+"city": "Jonesboro",
+"state": "AR",
+"stadium": "Centennial Bank Stadium",
+"capacity": 30406,
+"colors": [
+"#CC092F",
+"#000000"
+],
+"stars": 2
+},
+{
+"school": "Georgia State",
+"nickname": "Panthers",
+"division": "FBS",
+"conference": "Sun Belt",
+"city": "Atlanta",
+"state": "GA",
+"stadium": "Center Parc Stadium",
+"capacity": 24333,
+"colors": [
+"#0039A6",
+"#C60C30"
+],
+"stars": 2
+},
+{
+"school": "Hawaii",
+"nickname": "Rainbow Warriors",
+"division": "FBS",
+"conference": "Mountain West",
+"city": "Honolulu",
+"state": "HI",
+"stadium": "Clarence T. C. Ching Athletics Complex",
+"capacity": 15194,
+"colors": [
+"#024731",
+"#FFFFFF"
+],
+"stars": 2
+},
+{
+"school": "Texas",
+"nickname": "Longhorns",
+"division": "FBS",
+"conference": "SEC",
+"city": "Austin",
+"state": "TX",
+"stadium": "Darrell K Royal-Texas Memorial Stadium",
+"capacity": 100119,
+"colors": [
+"#BF5700",
+"#FFFFFF"
+],
+"stars": 6
+},
+{
+"school": "North Texas",
+"nickname": "Mean Green",
+"division": "FBS",
+"conference": "American",
+"city": "Denton",
+"state": "TX",
+"stadium": "DATCU Stadium",
+"capacity": 30100,
+"colors": [
+"#00853E",
+"#FFFFFF"
+],
+"stars": 3
+},
+{
+"school": "Kansas",
+"nickname": "Jayhawks",
+"division": "FBS",
+"conference": "Big 12",
+"city": "Lawrence",
+"state": "KS",
+"stadium": "David Booth Kansas Memorial Stadium",
+"capacity": 41525,
+"colors": [
+"#0051BA",
+"#E8000D"
+],
+"stars": 3
+},
+{
+"school": "Mississippi State",
+"nickname": "Bulldogs",
+"division": "FBS",
+"conference": "SEC",
+"city": "Starkville",
+"state": "MS",
+"stadium": "Davis Wade Stadium at Scott Field",
+"capacity": 60311,
+"colors": [
+"#660000",
+"#FFFFFF"
+],
+"stars": 4
+},
+{
+"school": "Delaware",
+"nickname": "Fightin' Blue Hens",
+"division": "FBS",
+"conference": "CUSA",
+"city": "Newark",
+"state": "DE",
+"stadium": "Delaware Stadium",
+"capacity": 18500,
+"colors": [
+"#00539F",
+"#FFD200"
+],
+"stars": 2
+},
+{
+"school": "Kent State",
+"nickname": "Golden Flashes",
+"division": "FBS",
+"conference": "MAC",
+"city": "Kent",
+"state": "OH",
+"stadium": "Dix Stadium",
+"capacity": 25319,
+"colors": [
+"#002664",
+"#EAAB00"
+],
+"stars": 1
+},
+{
+"school": "Arkansas",
+"nickname": "Razorbacks",
+"division": "FBS",
+"conference": "SEC",
+"city": "Fayetteville",
+"state": "AR",
+"stadium": "Donald W. Reynolds Razorback Stadium",
+"capacity": 76212,
+"colors": [
+"#9D2235",
+"#FFFFFF"
+],
+"stars": 4
+},
+{
+"school": "Bowling Green",
+"nickname": "Falcons",
+"division": "FBS",
+"conference": "MAC",
+"city": "Bowling Green",
+"state": "OH",
+"stadium": "Doyt L. Perry Stadium",
+"capacity": 33572,
+"colors": [
+"#FE5000",
+"#4F2C1D"
+],
+"stars": 2
+},
+{
+"school": "Sam Houston",
+"nickname": "Bearkats",
+"division": "FBS",
+"conference": "CUSA",
+"city": "Huntsville",
+"state": "TX",
+"stadium": "Elliott T. Bowers Stadium",
+"capacity": 14000,
+"colors": [
+"#F56A00",
+"#FFFFFF"
+],
+"stars": 2
+},
+{
+"school": "Air Force",
+"nickname": "Falcons",
+"division": "FBS",
+"conference": "Mountain West",
+"city": "USAF Academy",
+"state": "CO",
+"stadium": "Falcon Stadium",
+"capacity": 39441,
+"colors": [
+"#003087",
+"#8A8D8F"
+],
+"stars": 3
+},
+{
+"school": "North Dakota State",
+"nickname": "Bison",
+"division": "FBS",
+"conference": "Mountain West",
+"city": "Fargo",
+"state": "ND",
+"stadium": "Fargodome",
+"capacity": 18700,
+"colors": [
+"#0A5640",
+"#FFC82E"
+],
+"stars": 3
+},
+{
+"school": "Missouri",
+"nickname": "Tigers",
+"division": "FBS",
+"conference": "SEC",
+"city": "Columbia",
+"state": "MO",
+"stadium": "Faurot Field at Memorial Stadium",
+"capacity": 65000,
+"colors": [
+"#F1B82D",
+"#000000"
+],
+"stars": 5
+},
+{
+"school": "Kennesaw State",
+"nickname": "Owls",
+"division": "FBS",
+"conference": "CUSA",
+"city": "Kennesaw",
+"state": "GA",
+"stadium": "Fifth Third Stadium",
+"capacity": 10200,
+"colors": [
+"#FDBB30",
+"#000000"
+],
+"stars": 1
+},
+{
+"school": "Vanderbilt",
+"nickname": "Commodores",
+"division": "FBS",
+"conference": "SEC",
+"city": "Nashville",
+"state": "TN",
+"stadium": "FirstBank Stadium",
+"capacity": 40350,
+"colors": [
+"#000000",
+"#866D4B"
+],
+"stars": 3
+},
+{
+"school": "Colorado",
+"nickname": "Buffaloes",
+"division": "FBS",
+"conference": "Big 12",
+"city": "Boulder",
+"state": "CO",
+"stadium": "Folsom Field",
+"capacity": 50183,
+"colors": [
+"#000000",
+"#CFB87C"
+],
+"stars": 4
+},
+{
+"school": "Clemson",
+"nickname": "Tigers",
+"division": "FBS",
+"conference": "ACC",
+"city": "Clemson",
+"state": "SC",
+"stadium": "Frank Howard Field at Clemson Memorial Stadium",
+"capacity": 81500,
+"colors": [
+"#F56600",
+"#522D80"
+],
+"stars": 6
+},
+{
+"school": "Arizona State",
+"nickname": "Sun Devils",
+"division": "FBS",
+"conference": "Big 12",
+"city": "Tempe",
+"state": "AZ",
+"stadium": "Mountain America Stadium",
+"capacity": 53599,
+"colors": [
+"#8C1D40",
+"#FFC627"
+],
+"stars": 4
+},
+{
+"school": "Miami (OH)",
+"nickname": "RedHawks",
+"division": "FBS",
+"conference": "MAC",
+"city": "Oxford",
+"state": "OH",
+"stadium": "Fred C. Yager Stadium",
+"capacity": 30087,
+"colors": [
+"#C3142D",
+"#FFFFFF"
+],
+"stars": 2
+},
+{
+"school": "Oklahoma",
+"nickname": "Sooners",
+"division": "FBS",
+"conference": "SEC",
+"city": "Norman",
+"state": "OK",
+"stadium": "Gaylord Family Oklahoma Memorial Stadium",
+"capacity": 80126,
+"colors": [
+"#841617",
+"#FDF9D8"
+],
+"stars": 6
+},
+{
+"school": "SMU",
+"nickname": "Mustangs",
+"division": "FBS",
+"conference": "ACC",
+"city": "University Park",
+"state": "TX",
+"stadium": "Gerald J. Ford Stadium",
+"capacity": 32000,
+"colors": [
+"#0033A0",
+"#C8102E"
+],
+"stars": 4
+},
+{
+"school": "Illinois",
+"nickname": "Fighting Illini",
+"division": "FBS",
+"conference": "Big Ten",
+"city": "Champaign",
+"state": "IL",
+"stadium": "Gies Memorial Stadium",
+"capacity": 60670,
+"colors": [
+"#13294B",
+"#E84A27"
+],
+"stars": 4
+},
+{
+"school": "Toledo",
+"nickname": "Rockets",
+"division": "FBS",
+"conference": "MAC",
+"city": "Toledo",
+"state": "OH",
+"stadium": "Glass Bowl",
+"capacity": 26038,
+"colors": [
+"#15397F",
+"#FFD200"
+],
+"stars": 3
+},
+{
+"school": "South Alabama",
+"nickname": "Jaguars",
+"division": "FBS",
+"conference": "Sun Belt",
+"city": "Mobile",
+"state": "AL",
+"stadium": "Hancock Whitney Stadium",
+"capacity": 25450,
+"colors": [
+"#00205B",
+"#BF0D3E"
+],
+"stars": 2
+},
+{
+"school": "Miami",
+"nickname": "Hurricanes",
+"division": "FBS",
+"conference": "ACC",
+"city": "Miami Gardens",
+"state": "FL",
+"stadium": "Hard Rock Stadium",
+"capacity": 64767,
+"colors": [
+"#F47321",
+"#005030"
+],
+"stars": 5
+},
+{
+"school": "Sacramento State",
+"nickname": "Hornets",
+"division": "FBS",
+"conference": "MAC",
+"city": "Sacramento",
+"state": "CA",
+"stadium": "Hornet Stadium",
+"capacity": 21195,
+"colors": [
+"#043927",
+"#C4B581"
+],
+"stars": 2
+},
+{
+"school": "Western Kentucky",
+"nickname": "Hilltoppers",
+"division": "FBS",
+"conference": "CUSA",
+"city": "Bowling Green",
+"state": "KY",
+"stadium": "Houchens Industries-L. T. Smith Stadium",
+"capacity": 22113,
+"colors": [
+"#C8102E",
+"#FFFFFF"
+],
+"stars": 2
+},
+{
+"school": "Florida Atlantic",
+"nickname": "Owls",
+"division": "FBS",
+"conference": "American",
+"city": "Boca Raton",
+"state": "FL",
+"stadium": "Flagler Credit Union Stadium",
+"capacity": 30000,
+"colors": [
+"#003366",
+"#CC0000"
+],
+"stars": 2
+},
+{
+"school": "Minnesota",
+"nickname": "Golden Gophers",
+"division": "FBS",
+"conference": "Big Ten",
+"city": "Minneapolis",
+"state": "MN",
+"stadium": "Huntington Bank Stadium",
+"capacity": 50805,
+"colors": [
+"#7A0019",
+"#FFCC33"
+],
+"stars": 4
+},
+{
+"school": "Akron",
+"nickname": "Zips",
+"division": "FBS",
+"conference": "MAC",
+"city": "Akron",
+"state": "OH",
+"stadium": "InfoCision Stadium",
+"capacity": 30000,
+"colors": [
+"#041E42",
+"#A89968"
+],
+"stars": 1
+},
+{
+"school": "Syracuse",
+"nickname": "Orange",
+"division": "FBS",
+"conference": "ACC",
+"city": "Syracuse",
+"state": "NY",
+"stadium": "JMA Wireless Dome",
+"capacity": 42784,
+"colors": [
+"#F76900",
+"#000E54"
+],
+"stars": 3
+},
+{
+"school": "Iowa State",
+"nickname": "Cyclones",
+"division": "FBS",
+"conference": "Big 12",
+"city": "Ames",
+"state": "IA",
+"stadium": "Jack Trice Stadium",
+"capacity": 61500,
+"colors": [
+"#C8102E",
+"#F1BE48"
+],
+"stars": 4
+},
+{
+"school": "Texas State",
+"nickname": "Bobcats",
+"division": "FBS",
+"conference": "Pac-12",
+"city": "San Marcos",
+"state": "TX",
+"stadium": "UFCU Stadium",
+"capacity": 28388,
+"colors": [
+"#501214",
+"#8D734A"
+],
+"stars": 3
+},
+{
+"school": "Marshall",
+"nickname": "Thundering Herd",
+"division": "FBS",
+"conference": "Sun Belt",
+"city": "Huntington",
+"state": "WV",
+"stadium": "Joan C. Edwards Stadium",
+"capacity": 30475,
+"colors": [
+"#00B140",
+"#FFFFFF"
+],
+"stars": 2
+},
+{
+"school": "Louisiana Tech",
+"nickname": "Bulldogs",
+"division": "FBS",
+"conference": "Sun Belt",
+"city": "Ruston",
+"state": "LA",
+"stadium": "Joe Aillet Stadium",
+"capacity": 28562,
+"colors": [
+"#002F8B",
+"#E31B23"
+],
+"stars": 2
+},
+{
+"school": "Houston",
+"nickname": "Cougars",
+"division": "FBS",
+"conference": "Big 12",
+"city": "Houston",
+"state": "TX",
+"stadium": "Space City Financial Stadium",
+"capacity": 39700,
+"colors": [
+"#C8102E",
+"#FFFFFF"
+],
+"stars": 3
+},
+{
+"school": "Middle Tennessee",
+"nickname": "Blue Raiders",
+"division": "FBS",
+"conference": "CUSA",
+"city": "Murfreesboro",
+"state": "TN",
+"stadium": "Johnny \"Red\" Floyd Stadium",
+"capacity": 27303,
+"colors": [
+"#0066CC",
+"#FFFFFF"
+],
+"stars": 2
+},
+{
+"school": "Wyoming",
+"nickname": "Cowboys",
+"division": "FBS",
+"conference": "Mountain West",
+"city": "Laramie",
+"state": "WY",
+"stadium": "Jonah Field at War Memorial Stadium",
+"capacity": 29811,
+"colors": [
+"#492F24",
+"#FFC425"
+],
+"stars": 2
+},
+{
+"school": "Texas Tech",
+"nickname": "Red Raiders",
+"division": "FBS",
+"conference": "Big 12",
+"city": "Lubbock",
+"state": "TX",
+"stadium": "Galaxy Stadium",
+"capacity": 60229,
+"colors": [
+"#CC0000",
+"#000000"
+],
+"stars": 5
+},
+{
+"school": "Central Michigan",
+"nickname": "Chippewas",
+"division": "FBS",
+"conference": "MAC",
+"city": "Mount Pleasant",
+"state": "MI",
+"stadium": "Kelly/Shorts Stadium",
+"capacity": 35127,
+"colors": [
+"#6A0032",
+"#FFC82E"
+],
+"stars": 2
+},
+{
+"school": "North Carolina",
+"nickname": "Tar Heels",
+"division": "FBS",
+"conference": "ACC",
+"city": "Chapel Hill",
+"state": "NC",
+"stadium": "Kenan Stadium",
+"capacity": 50500,
+"colors": [
+"#7BAFD4",
+"#13294B"
+],
+"stars": 4
+},
+{
+"school": "Appalachian State",
+"nickname": "Mountaineers",
+"division": "FBS",
+"conference": "Sun Belt",
+"city": "Boone",
+"state": "NC",
+"stadium": "Kidd Brewer Stadium",
+"capacity": 30000,
+"colors": [
+"#000000",
+"#FFCC00"
+],
+"stars": 3
+},
+{
+"school": "Iowa",
+"nickname": "Hawkeyes",
+"division": "FBS",
+"conference": "Big Ten",
+"city": "Iowa City",
+"state": "IA",
+"stadium": "Kinnick Stadium",
+"capacity": 69250,
+"colors": [
+"#FFCD00",
+"#000000"
+],
+"stars": 5
+},
+{
+"school": "Old Dominion",
+"nickname": "Monarchs",
+"division": "FBS",
+"conference": "Sun Belt",
+"city": "Norfolk",
+"state": "VA",
+"stadium": "S.B. Ballard Stadium",
+"capacity": 21944,
+"colors": [
+"#003057",
+"#7C878E"
+],
+"stars": 2
+},
+{
+"school": "Kentucky",
+"nickname": "Wildcats",
+"division": "FBS",
+"conference": "SEC",
+"city": "Lexington",
+"state": "KY",
+"stadium": "Kroger Field",
+"capacity": 61000,
+"colors": [
+"#0033A0",
+"#FFFFFF"
+],
+"stars": 4
+},
+{
+"school": "Texas A&M",
+"nickname": "Aggies",
+"division": "FBS",
+"conference": "SEC",
+"city": "College Station",
+"state": "TX",
+"stadium": "Kyle Field",
+"capacity": 102733,
+"colors": [
+"#500000",
+"#FFFFFF"
+],
+"stars": 5
+},
+{
+"school": "Louisville",
+"nickname": "Cardinals",
+"division": "FBS",
+"conference": "ACC",
+"city": "Louisville",
+"state": "KY",
+"stadium": "L&N Federal Credit Union Stadium",
+"capacity": 60800,
+"colors": [
+"#AD0000",
+"#000000"
+],
+"stars": 4
+},
+{
+"school": "Virginia Tech",
+"nickname": "Hokies",
+"division": "FBS",
+"conference": "ACC",
+"city": "Blacksburg",
+"state": "VA",
+"stadium": "Lane Stadium/Worsham Field",
+"capacity": 65632,
+"colors": [
+"#630031",
+"#CF4420"
+],
+"stars": 4
+},
+{
+"school": "BYU",
+"nickname": "Cougars",
+"division": "FBS",
+"conference": "Big 12",
+"city": "Provo",
+"state": "UT",
+"stadium": "LaVell Edwards Stadium",
+"capacity": 62073,
+"colors": [
+"#002E5D",
+"#FFFFFF"
+],
+"stars": 4
+},
+{
+"school": "Temple",
+"nickname": "Owls",
+"division": "FBS",
+"conference": "American",
+"city": "Philadelphia",
+"state": "PA",
+"stadium": "Lincoln Financial Field",
+"capacity": 67594,
+"colors": [
+"#9D2235",
+"#FFFFFF"
+],
+"stars": 2
+},
+{
+"school": "USC",
+"nickname": "Trojans",
+"division": "FBS",
+"conference": "Big Ten",
+"city": "Los Angeles",
+"state": "CA",
+"stadium": "Los Angeles Memorial Coliseum",
+"capacity": 77500,
+"colors": [
+"#990000",
+"#FFC72C"
+],
+"stars": 6
+},
+{
+"school": "Nevada",
+"nickname": "Wolf Pack",
+"division": "FBS",
+"conference": "Mountain West",
+"city": "Reno",
+"state": "NV",
+"stadium": "Mackay Stadium",
+"capacity": 27000,
+"colors": [
+"#003366",
+"#807F84"
+],
+"stars": 2
+},
+{
+"school": "Louisiana-Monroe",
+"nickname": "Warhawks",
+"division": "FBS",
+"conference": "Sun Belt",
+"city": "Monroe",
+"state": "LA",
+"stadium": "Malone Stadium",
+"capacity": 27617,
+"colors": [
+"#800029",
+"#BD955A"
+],
+"stars": 1
+},
+{
+"school": "Washington State",
+"nickname": "Cougars",
+"division": "FBS",
+"conference": "Pac-12",
+"city": "Pullman",
+"state": "WA",
+"stadium": "Martin Stadium",
+"capacity": 32952,
+"colors": [
+"#981E32",
+"#5E6A71"
+],
+"stars": 3
+},
+{
+"school": "Charlotte",
+"nickname": "49ers",
+"division": "FBS",
+"conference": "American",
+"city": "Charlotte",
+"state": "NC",
+"stadium": "Jerry Richardson Stadium",
+"capacity": 15314,
+"colors": [
+"#005035",
+"#A49665"
+],
+"stars": 1
+},
+{
+"school": "Baylor",
+"nickname": "Bears",
+"division": "FBS",
+"conference": "Big 12",
+"city": "Waco",
+"state": "TX",
+"stadium": "McLane Stadium",
+"capacity": 45140,
+"colors": [
+"#154734",
+"#FFB81C"
+],
+"stars": 4
+},
+{
+"school": "Indiana",
+"nickname": "Hoosiers",
+"division": "FBS",
+"conference": "Big Ten",
+"city": "Bloomington",
+"state": "IN",
+"stadium": "Memorial Stadium",
+"capacity": 53524,
+"colors": [
+"#990000",
+"#EEEDEB"
+],
+"stars": 5
+},
+{
+"school": "Nebraska",
+"nickname": "Cornhuskers",
+"division": "FBS",
+"conference": "Big Ten",
+"city": "Lincoln",
+"state": "NE",
+"stadium": "Memorial Stadium, Tom Osborne Field",
+"capacity": 85458,
+"colors": [
+"#E41C38",
+"#FFFFFF"
+],
+"stars": 5
+},
+{
+"school": "Utah State",
+"nickname": "Aggies",
+"division": "FBS",
+"conference": "Pac-12",
+"city": "Logan",
+"state": "UT",
+"stadium": "Maverik Stadium",
+"capacity": 25513,
+"colors": [
+"#0F2439",
+"#A2AAAD"
+],
+"stars": 2
+},
+{
+"school": "Michigan",
+"nickname": "Wolverines",
+"division": "FBS",
+"conference": "Big Ten",
+"city": "Ann Arbor",
+"state": "MI",
+"stadium": "Michigan Stadium",
+"capacity": 107601,
+"colors": [
+"#00274C",
+"#FFCB05"
+],
+"stars": 6
+},
+{
+"school": "West Virginia",
+"nickname": "Mountaineers",
+"division": "FBS",
+"conference": "Big 12",
+"city": "Morgantown",
+"state": "WV",
+"stadium": "Milan Puskar Stadium",
+"capacity": 60000,
+"colors": [
+"#002855",
+"#EAAA00"
+],
+"stars": 4
+},
+{
+"school": "Navy",
+"nickname": "Midshipmen",
+"division": "FBS",
+"conference": "American",
+"city": "Annapolis",
+"state": "MD",
+"stadium": "Navy-Marine Corps Memorial Stadium",
+"capacity": 34000,
+"colors": [
+"#00205B",
+"#C5B783"
+],
+"stars": 3
+},
+{
+"school": "Tennessee",
+"nickname": "Volunteers",
+"division": "FBS",
+"conference": "SEC",
+"city": "Knoxville",
+"state": "TN",
+"stadium": "Neyland Stadium",
+"capacity": 101915,
+"colors": [
+"#FF8200",
+"#FFFFFF"
+],
+"stars": 5
+},
+{
+"school": "Cincinnati",
+"nickname": "Bearcats",
+"division": "FBS",
+"conference": "Big 12",
+"city": "Cincinnati",
+"state": "OH",
+"stadium": "Nippert Stadium",
+"capacity": 38088,
+"colors": [
+"#E00122",
+"#000000"
+],
+"stars": 3
+},
+{
+"school": "Notre Dame",
+"nickname": "Fighting Irish",
+"division": "FBS",
+"conference": "Independent",
+"city": "Notre Dame",
+"state": "IN",
+"stadium": "Notre Dame Stadium",
+"capacity": 77622,
+"colors": [
+"#0C2340",
+"#C99700"
+],
+"stars": 6
+},
+{
+"school": "Ohio State",
+"nickname": "Buckeyes",
+"division": "FBS",
+"conference": "Big Ten",
+"city": "Columbus",
+"state": "OH",
+"stadium": "Ohio Stadium",
+"capacity": 102780,
+"colors": [
+"#BB0000",
+"#666666"
+],
+"stars": 6
+},
+{
+"school": "Auburn",
+"nickname": "Tigers",
+"division": "FBS",
+"conference": "SEC",
+"city": "Auburn",
+"state": "AL",
+"stadium": "Jordan-Hare Stadium",
+"capacity": 88043,
+"colors": [
+"#0C2340",
+"#E87722"
+],
+"stars": 5
+},
+{
+"school": "Ohio",
+"nickname": "Bobcats",
+"division": "FBS",
+"conference": "MAC",
+"city": "Athens",
+"state": "OH",
+"stadium": "Peden Stadium",
+"capacity": 24000,
+"colors": [
+"#00694E",
+"#FFFFFF"
+],
+"stars": 2
+},
+{
+"school": "FIU",
+"nickname": "Panthers",
+"division": "FBS",
+"conference": "CUSA",
+"city": "Miami",
+"state": "FL",
+"stadium": "Pitbull Stadium",
+"capacity": 20000,
+"colors": [
+"#081E3F",
+"#B6862C"
+],
+"stars": 1
+},
+{
+"school": "UConn",
+"nickname": "Huskies",
+"division": "FBS",
+"conference": "Independent",
+"city": "East Hartford",
+"state": "CT",
+"stadium": "Rentschler Field",
+"capacity": 38000,
+"colors": [
+"#000E2F",
+"#FFFFFF"
+],
+"stars": 2
+},
+{
+"school": "UAB",
+"nickname": "Blazers",
+"division": "FBS",
+"conference": "American",
+"city": "Birmingham",
+"state": "AL",
+"stadium": "Protective Stadium",
+"capacity": 47100,
+"colors": [
+"#1E6B52",
+"#F4C300"
+],
+"stars": 2
+},
+{
+"school": "South Florida",
+"nickname": "Bulls",
+"division": "FBS",
+"conference": "American",
+"city": "Tampa",
+"state": "FL",
+"stadium": "Raymond James Stadium",
+"capacity": 65857,
+"colors": [
+"#006747",
+"#CFC493"
+],
+"stars": 3
+},
+{
+"school": "Oregon State",
+"nickname": "Beavers",
+"division": "FBS",
+"conference": "Pac-12",
+"city": "Corvallis",
+"state": "OR",
+"stadium": "Reser Stadium",
+"capacity": 35548,
+"colors": [
+"#DC4405",
+"#000000"
+],
+"stars": 3
+},
+{
+"school": "Rice",
+"nickname": "Owls",
+"division": "FBS",
+"conference": "American",
+"city": "Houston",
+"state": "TX",
+"stadium": "Rice Stadium",
+"capacity": 47000,
+"colors": [
+"#00205B",
+"#C1C6C8"
+],
+"stars": 2
+},
+{
+"school": "Utah",
+"nickname": "Utes",
+"division": "FBS",
+"conference": "Big 12",
+"city": "Salt Lake City",
+"state": "UT",
+"stadium": "Rice-Eccles Stadium",
+"capacity": 51444,
+"colors": [
+"#CC0000",
+"#FFFFFF"
+],
+"stars": 4
+},
+{
+"school": "Missouri State",
+"nickname": "Bears",
+"division": "FBS",
+"conference": "CUSA",
+"city": "Springfield",
+"state": "MO",
+"stadium": "Robert W. Plaster Stadium",
+"capacity": 17500,
+"colors": [
+"#5E0009",
+"#FFFFFF"
+],
+"stars": 1
+},
+{
+"school": "UCLA",
+"nickname": "Bruins",
+"division": "FBS",
+"conference": "Big Ten",
+"city": "Pasadena",
+"state": "CA",
+"stadium": "Rose Bowl Stadium",
+"capacity": 89702,
+"colors": [
+"#2D68C4",
+"#F2A900"
+],
+"stars": 4
+},
+{
+"school": "Purdue",
+"nickname": "Boilermakers",
+"division": "FBS",
+"conference": "Big Ten",
+"city": "West Lafayette",
+"state": "IN",
+"stadium": "Ross-Ade Stadium",
+"capacity": 61441,
+"colors": [
+"#000000",
+"#CFB991"
+],
+"stars": 3
+},
+{
+"school": "Northwestern",
+"nickname": "Wildcats",
+"division": "FBS",
+"conference": "Big Ten",
+"city": "Evanston",
+"state": "IL",
+"stadium": "Ryan Field",
+"capacity": 35000,
+"colors": [
+"#4E2A84",
+"#FFFFFF"
+],
+"stars": 3
+},
+{
+"school": "Eastern Michigan",
+"nickname": "Eagles",
+"division": "FBS",
+"conference": "MAC",
+"city": "Ypsilanti",
+"state": "MI",
+"stadium": "Rynearson Stadium",
+"capacity": 26188,
+"colors": [
+"#006633",
+"#FFFFFF"
+],
+"stars": 1
+},
+{
+"school": "Alabama",
+"nickname": "Crimson Tide",
+"division": "FBS",
+"conference": "SEC",
+"city": "Tuscaloosa",
+"state": "AL",
+"stadium": "Bryant-Denny Stadium",
+"capacity": 100077,
+"colors": [
+"#9E1B32",
+"#FFFFFF"
+],
+"stars": 6
+},
+{
+"school": "Georgia",
+"nickname": "Bulldogs",
+"division": "FBS",
+"conference": "SEC",
+"city": "Athens",
+"state": "GA",
+"stadium": "Sanford Stadium",
+"capacity": 93033,
+"colors": [
+"#BA0C2F",
+"#000000"
+],
+"stars": 6
+},
+{
+"school": "Ball State",
+"nickname": "Cardinals",
+"division": "FBS",
+"conference": "MAC",
+"city": "Muncie",
+"state": "IN",
+"stadium": "Scheumann Stadium",
+"capacity": 22500,
+"colors": [
+"#BA0C2F",
+"#FFFFFF"
+],
+"stars": 1
+},
+{
+"school": "Maryland",
+"nickname": "Terrapins",
+"division": "FBS",
+"conference": "Big Ten",
+"city": "College Park",
+"state": "MD",
+"stadium": "SECU Stadium",
+"capacity": 46185,
+"colors": [
+"#E03A3E",
+"#FFD520"
+],
+"stars": 3
+},
+{
+"school": "Rutgers",
+"nickname": "Scarlet Knights",
+"division": "FBS",
+"conference": "Big Ten",
+"city": "Piscataway",
+"state": "NJ",
+"stadium": "SHI Stadium",
+"capacity": 52454,
+"colors": [
+"#CC0033",
+"#000000"
+],
+"stars": 3
+},
+{
+"school": "Memphis",
+"nickname": "Tigers",
+"division": "FBS",
+"conference": "American",
+"city": "Memphis",
+"state": "TN",
+"stadium": "Simmons Bank Liberty Stadium",
+"capacity": 50000,
+"colors": [
+"#003087",
+"#898D8D"
+],
+"stars": 3
+},
+{
+"school": "Tulsa",
+"nickname": "Golden Hurricane",
+"division": "FBS",
+"conference": "American",
+"city": "Tulsa",
+"state": "OK",
+"stadium": "H. A. Chapman Stadium",
+"capacity": 30000,
+"colors": [
+"#002D72",
+"#C5B783"
+],
+"stars": 2
+},
+{
+"school": "San Diego State",
+"nickname": "Aztecs",
+"division": "FBS",
+"conference": "Pac-12",
+"city": "San Diego",
+"state": "CA",
+"stadium": "Snapdragon Stadium",
+"capacity": 35000,
+"colors": [
+"#A6192E",
+"#000000"
+],
+"stars": 3
+},
+{
+"school": "Colorado State",
+"nickname": "Rams",
+"division": "FBS",
+"conference": "Pac-12",
+"city": "Fort Collins",
+"state": "CO",
+"stadium": "Canvas Stadium",
+"capacity": 41000,
+"colors": [
+"#1E4D2B",
+"#C8C372"
+],
+"stars": 2
+},
+{
+"school": "Michigan State",
+"nickname": "Spartans",
+"division": "FBS",
+"conference": "Big Ten",
+"city": "East Lansing",
+"state": "MI",
+"stadium": "Spartan Stadium",
+"capacity": 74866,
+"colors": [
+"#18453B",
+"#FFFFFF"
+],
+"stars": 4
+},
+{
+"school": "Stanford",
+"nickname": "Cardinal",
+"division": "FBS",
+"conference": "ACC",
+"city": "Stanford",
+"state": "CA",
+"stadium": "Stanford Stadium",
+"capacity": 50424,
+"colors": [
+"#8C1515",
+"#FFFFFF"
+],
+"stars": 3
+},
+{
+"school": "Florida",
+"nickname": "Gators",
+"division": "FBS",
+"conference": "SEC",
+"city": "Gainesville",
+"state": "FL",
+"stadium": "Ben Hill Griffin Stadium",
+"capacity": 88548,
+"colors": [
+"#0021A5",
+"#FA4616"
+],
+"stars": 5
+},
+{
+"school": "UTEP",
+"nickname": "Miners",
+"division": "FBS",
+"conference": "Mountain West",
+"city": "El Paso",
+"state": "TX",
+"stadium": "Sun Bowl Stadium",
+"capacity": 51500,
+"colors": [
+"#FF8200",
+"#041E42"
+],
+"stars": 1
+},
+{
+"school": "LSU",
+"nickname": "Tigers",
+"division": "FBS",
+"conference": "SEC",
+"city": "Baton Rouge",
+"state": "LA",
+"stadium": "Tiger Stadium",
+"capacity": 102321,
+"colors": [
+"#461D7C",
+"#FDD023"
+],
+"stars": 6
+},
+{
+"school": "Buffalo",
+"nickname": "Bulls",
+"division": "FBS",
+"conference": "MAC",
+"city": "Amherst",
+"state": "NY",
+"stadium": "UB Stadium",
+"capacity": 25013,
+"colors": [
+"#005BBB",
+"#FFFFFF"
+],
+"stars": 1
+},
+{
+"school": "New Mexico",
+"nickname": "Lobos",
+"division": "FBS",
+"conference": "Mountain West",
+"city": "Albuquerque",
+"state": "NM",
+"stadium": "University Stadium",
+"capacity": 39224,
+"colors": [
+"#BA0C2F",
+"#63666A"
+],
+"stars": 2
+},
+{
+"school": "Fresno State",
+"nickname": "Bulldogs",
+"division": "FBS",
+"conference": "Pac-12",
+"city": "Fresno",
+"state": "CA",
+"stadium": "Valley Children's Stadium",
+"capacity": 40727,
+"colors": [
+"#DB0032",
+"#002E6D"
+],
+"stars": 3
+},
+{
+"school": "Ole Miss",
+"nickname": "Rebels",
+"division": "FBS",
+"conference": "SEC",
+"city": "Oxford",
+"state": "MS",
+"stadium": "Vaught-Hemingway Stadium",
+"capacity": 64038,
+"colors": [
+"#CE1126",
+"#14213D"
+],
+"stars": 5
+},
+{
+"school": "Troy",
+"nickname": "Trojans",
+"division": "FBS",
+"conference": "Sun Belt",
+"city": "Troy",
+"state": "AL",
+"stadium": "Veterans Memorial Stadium",
+"capacity": 30470,
+"colors": [
+"#8A2432",
+"#B3B5B8"
+],
+"stars": 2
+},
+{
+"school": "Western Michigan",
+"nickname": "Broncos",
+"division": "FBS",
+"conference": "MAC",
+"city": "Kalamazoo",
+"state": "MI",
+"stadium": "Waldo Stadium",
+"capacity": 36361,
+"colors": [
+"#6C4023",
+"#B5A167"
+],
+"stars": 2
+},
+{
+"school": "UMass",
+"nickname": "Minutemen",
+"division": "FBS",
+"conference": "MAC",
+"city": "Hadley",
+"state": "MA",
+"stadium": "Warren McGuirk Alumni Stadium",
+"capacity": 17000,
+"colors": [
+"#881C1C",
+"#FFFFFF"
+],
+"stars": 1
+},
+{
+"school": "NC State",
+"nickname": "Wolfpack",
+"division": "FBS",
+"conference": "ACC",
+"city": "Raleigh",
+"state": "NC",
+"stadium": "Carter-Finley Stadium",
+"capacity": 56919,
+"colors": [
+"#CC0000",
+"#FFFFFF"
+],
+"stars": 4
+},
+{
+"school": "South Carolina",
+"nickname": "Gamecocks",
+"division": "FBS",
+"conference": "SEC",
+"city": "Columbia",
+"state": "SC",
+"stadium": "Williams-Brice Stadium",
+"capacity": 77559,
+"colors": [
+"#73000A",
+"#000000"
+],
+"stars": 4
+},
+{
+"school": "Southern",
+"nickname": "Jaguars",
+"division": "FCS",
+"conference": "SWAC",
+"city": "Baton Rouge",
+"state": "LA",
+"stadium": "A. W. Mumford Stadium",
+"capacity": 28500,
+"colors": [
+"#5C9CCE",
+"#FFC72C"
+],
+"stars": 2
+},
+{
+"school": "North Dakota",
+"nickname": "Fighting Hawks",
+"division": "FCS",
+"conference": "Missouri Valley",
+"city": "Grand Forks",
+"state": "ND",
+"stadium": "Alerus Center",
+"capacity": 12283,
+"colors": [
+"#009A44",
+"#000000"
+],
+"stars": 2
+},
+{
+"school": "Maine",
+"nickname": "Black Bears",
+"division": "FCS",
+"conference": "CAA",
+"city": "Orono",
+"state": "ME",
+"stadium": "Alfond Stadium",
+"capacity": 10000,
+"colors": [
+"#003263",
+"#B0D7FF"
+],
+"stars": 1
+},
+{
+"school": "VMI",
+"nickname": "Keydets",
+"division": "FCS",
+"conference": "Southern",
+"city": "Lexington",
+"state": "VA",
+"stadium": "Alumni Memorial Field",
+"capacity": 10000,
+"colors": [
+"#AE122A",
+"#FFD619"
+],
+"stars": 1
+},
+{
+"school": "Delaware State",
+"nickname": "Hornets",
+"division": "FCS",
+"conference": "MEAC",
+"city": "Dover",
+"state": "DE",
+"stadium": "Alumni Stadium",
+"capacity": 7000,
+"colors": [
+"#C8102E",
+"#00B5E2"
+],
+"stars": 1
+},
+{
+"school": "Abilene Christian",
+"nickname": "Wildcats",
+"division": "FCS",
+"conference": "UAC",
+"city": "Abilene",
+"state": "TX",
+"stadium": "Wildcat Stadium",
+"capacity": 12000,
+"colors": [
+"#4F2170",
+"#FFFFFF"
+],
+"stars": 2
+},
+{
+"school": "Hampton",
+"nickname": "Pirates",
+"division": "FCS",
+"conference": "CAA",
+"city": "Hampton",
+"state": "VA",
+"stadium": "Armstrong Stadium",
+"capacity": 12000,
+"colors": [
+"#0067AC",
+"#FFFFFF"
+],
+"stars": 1
+},
+{
+"school": "Duquesne",
+"nickname": "Dukes",
+"division": "FCS",
+"conference": "NEC",
+"city": "Pittsburgh",
+"state": "PA",
+"stadium": "Arthur J. Rooney Athletic Field",
+"capacity": 2200,
+"colors": [
+"#041E42",
+"#BA0C2F"
+],
+"stars": 1
+},
+{
+"school": "Central Connecticut",
+"nickname": "Blue Devils",
+"division": "FCS",
+"conference": "NEC",
+"city": "New Britain",
+"state": "CT",
+"stadium": "Arute Field",
+"capacity": 5500,
+"colors": [
+"#1B49A2",
+"#FFFFFF"
+],
+"stars": 1
+},
+{
+"school": "Alabama State",
+"nickname": "Hornets",
+"division": "FCS",
+"conference": "SWAC",
+"city": "Montgomery",
+"state": "AL",
+"stadium": "ASU Stadium",
+"capacity": 26500,
+"colors": [
+"#000000",
+"#C99700"
+],
+"stars": 1
+},
+{
+"school": "Presbyterian",
+"nickname": "Blue Hose",
+"division": "FCS",
+"conference": "Pioneer",
+"city": "Clinton",
+"state": "SC",
+"stadium": "Bailey Memorial Stadium",
+"capacity": 6500,
+"colors": [
+"#00338D",
+"#9D2235"
+],
+"stars": 1
+},
+{
+"school": "Campbell",
+"nickname": "Fighting Camels",
+"division": "FCS",
+"conference": "CAA",
+"city": "Buies Creek",
+"state": "NC",
+"stadium": "Barker-Lane Stadium",
+"capacity": 5000,
+"colors": [
+"#F47920",
+"#000000"
+],
+"stars": 1
+},
+{
+"school": "Bryant",
+"nickname": "Bulldogs",
+"division": "FCS",
+"conference": "CAA",
+"city": "Smithfield",
+"state": "RI",
+"stadium": "Beirne Stadium",
+"capacity": 4400,
+"colors": [
+"#000000",
+"#C5B783"
+],
+"stars": 1
+},
+{
+"school": "LIU",
+"nickname": "Sharks",
+"division": "FCS",
+"conference": "NEC",
+"city": "Brookville",
+"state": "NY",
+"stadium": "Bethpage Federal Credit Union Stadium",
+"capacity": 6000,
+"colors": [
+"#69B3E7",
+"#FFC72C"
+],
+"stars": 1
+},
+{
+"school": "Albany",
+"nickname": "Great Danes",
+"division": "FCS",
+"conference": "CAA",
+"city": "Albany",
+"state": "NY",
+"stadium": "Tom & Mary Casey Stadium",
+"capacity": 8500,
+"colors": [
+"#46166B",
+"#EEB211"
+],
+"stars": 1
+},
+{
+"school": "North Alabama",
+"nickname": "Lions",
+"division": "FCS",
+"conference": "UAC",
+"city": "Florence",
+"state": "AL",
+"stadium": "Bank Independent Stadium",
+"capacity": 10000,
+"colors": [
+"#46166B",
+"#DB9F11"
+],
+"stars": 1
+},
+{
+"school": "Montana State",
+"nickname": "Bobcats",
+"division": "FCS",
+"conference": "Big Sky",
+"city": "Bozeman",
+"state": "MT",
+"stadium": "Bobcat Stadium",
+"capacity": 20767,
+"colors": [
+"#00205B",
+"#B9975B"
+],
+"stars": 2
+},
+{
+"school": "Florida A&M",
+"nickname": "Rattlers",
+"division": "FCS",
+"conference": "SWAC",
+"city": "Tallahassee",
+"state": "FL",
+"stadium": "Bragg Memorial Stadium",
+"capacity": 19633,
+"colors": [
+"#F47321",
+"#00843D"
+],
+"stars": 2
+},
+{
+"school": "Valparaiso",
+"nickname": "Beacons",
+"division": "FCS",
+"conference": "Pioneer",
+"city": "Valparaiso",
+"state": "IN",
+"stadium": "Brown Field",
+"capacity": 5000,
+"colors": [
+"#613318",
+"#FFCC00"
+],
+"stars": 1
+},
+{
+"school": "Brown",
+"nickname": "Bears",
+"division": "FCS",
+"conference": "Ivy",
+"city": "Providence",
+"state": "RI",
+"stadium": "Brown Stadium",
+"capacity": 20000,
+"colors": [
+"#4E3629",
+"#C00404"
+],
+"stars": 1
+},
+{
+"school": "Charleston Southern",
+"nickname": "Buccaneers",
+"division": "FCS",
+"conference": "Ohio Valley",
+"city": "North Charleston",
+"state": "SC",
+"stadium": "Buccaneer Field",
+"capacity": 4000,
+"colors": [
+"#002649",
+"#A89968"
+],
+"stars": 1
+},
+{
+"school": "Butler",
+"nickname": "Bulldogs",
+"division": "FCS",
+"conference": "Pioneer",
+"city": "Indianapolis",
+"state": "IN",
+"stadium": "Bud and Jackie Sellick Bowl",
+"capacity": 5500,
+"colors": [
+"#13294B",
+"#FFFFFF"
+],
+"stars": 1
+},
+{
+"school": "Sacred Heart",
+"nickname": "Pioneers",
+"division": "FCS",
+"conference": "CAA",
+"city": "Fairfield",
+"state": "CT",
+"stadium": "Campus Field",
+"capacity": 4000,
+"colors": [
+"#CE1141",
+"#000000"
+],
+"stars": 1
+},
+{
+"school": "Alcorn State",
+"nickname": "Braves",
+"division": "FCS",
+"conference": "SWAC",
+"city": "Lorman",
+"state": "MS",
+"stadium": "Casem-Spinks Stadium",
+"capacity": 22500,
+"colors": [
+"#46166B",
+"#E9A713"
+],
+"stars": 1
+},
+{
+"school": "Bucknell",
+"nickname": "Bison",
+"division": "FCS",
+"conference": "Patriot",
+"city": "Lewisburg",
+"state": "PA",
+"stadium": "Christy Mathewson-Memorial Stadium",
+"capacity": 13100,
+"colors": [
+"#E87722",
+"#003865"
+],
+"stars": 1
+},
+{
+"school": "Fordham",
+"nickname": "Rams",
+"division": "FCS",
+"conference": "Patriot",
+"city": "Bronx",
+"state": "NY",
+"stadium": "Coffey Field",
+"capacity": 7000,
+"colors": [
+"#860038",
+"#FFFFFF"
+],
+"stars": 1
+},
+{
+"school": "Georgetown",
+"nickname": "Hoyas",
+"division": "FCS",
+"conference": "Patriot",
+"city": "Washington",
+"state": "DC",
+"stadium": "Cooper Field",
+"capacity": 3750,
+"colors": [
+"#041E42",
+"#8D817B"
+],
+"stars": 1
+},
+{
+"school": "Colgate",
+"nickname": "Raiders",
+"division": "FCS",
+"conference": "Patriot",
+"city": "Hamilton",
+"state": "NY",
+"stadium": "Andy Kerr Stadium",
+"capacity": 10221,
+"colors": [
+"#821019",
+"#FFFFFF"
+],
+"stars": 1
+},
+{
+"school": "South Dakota",
+"nickname": "Coyotes",
+"division": "FCS",
+"conference": "Missouri Valley",
+"city": "Vermillion",
+"state": "SD",
+"stadium": "DakotaDome",
+"capacity": 10000,
+"colors": [
+"#AD0000",
+"#FFFFFF"
+],
+"stars": 2
+},
+{
+"school": "South Dakota State",
+"nickname": "Jackrabbits",
+"division": "FCS",
+"conference": "Missouri Valley",
+"city": "Brookings",
+"state": "SD",
+"stadium": "Dana J. Dykhouse Stadium",
+"capacity": 19340,
+"colors": [
+"#0033A0",
+"#FFD100"
+],
+"stars": 2
+},
+{
+"school": "Bethune-Cookman",
+"nickname": "Wildcats",
+"division": "FCS",
+"conference": "SWAC",
+"city": "Daytona Beach",
+"state": "FL",
+"stadium": "Daytona Stadium",
+"capacity": 10000,
+"colors": [
+"#6F263D",
+"#F2A900"
+],
+"stars": 1
+},
+{
+"school": "Drake",
+"nickname": "Bulldogs",
+"division": "FCS",
+"conference": "Pioneer",
+"city": "Des Moines",
+"state": "IA",
+"stadium": "Drake Stadium",
+"capacity": 14557,
+"colors": [
+"#004477",
+"#FFFFFF"
+],
+"stars": 1
+},
+{
+"school": "Merrimack",
+"nickname": "Warriors",
+"division": "FCS",
+"conference": "Independent",
+"city": "North Andover",
+"state": "MA",
+"stadium": "Duane Stadium",
+"capacity": 3500,
+"colors": [
+"#003768",
+"#F2A900"
+],
+"stars": 1
+},
+{
+"school": "Richmond",
+"nickname": "Spiders",
+"division": "FCS",
+"conference": "Patriot",
+"city": "Richmond",
+"state": "VA",
+"stadium": "E. Claiborne Robins Stadium",
+"capacity": 8400,
+"colors": [
+"#990000",
+"#000066"
+],
+"stars": 1
+},
+{
+"school": "Western Carolina",
+"nickname": "Catamounts",
+"division": "FCS",
+"conference": "Southern",
+"city": "Cullowhee",
+"state": "NC",
+"stadium": "E. J. Whitmire Stadium",
+"capacity": 13742,
+"colors": [
+"#592C88",
+"#C1A875"
+],
+"stars": 1
+},
+{
+"school": "Southern Utah",
+"nickname": "Thunderbirds",
+"division": "FCS",
+"conference": "Big Sky",
+"city": "Cedar City",
+"state": "UT",
+"stadium": "Eccles Coliseum",
+"capacity": 8500,
+"colors": [
+"#C8102E",
+"#FFFFFF"
+],
+"stars": 1
+},
+{
+"school": "Grambling State",
+"nickname": "Tigers",
+"division": "FCS",
+"conference": "SWAC",
+"city": "Grambling",
+"state": "LA",
+"stadium": "Eddie G. Robinson Memorial Stadium",
+"capacity": 19600,
+"colors": [
+"#000000",
+"#FFC72C"
+],
+"stars": 2
+},
+{
+"school": "East Texas A&M",
+"nickname": "Lions",
+"division": "FCS",
+"conference": "Southland",
+"city": "Commerce",
+"state": "TX",
+"stadium": "Memorial Stadium",
+"capacity": 11582,
+"colors": [
+"#00386C",
+"#FFC333"
+],
+"stars": 1
+},
+{
+"school": "Gardner-Webb",
+"nickname": "Runnin' Bulldogs",
+"division": "FCS",
+"conference": "Ohio Valley",
+"city": "Boiling Springs",
+"state": "NC",
+"stadium": "Ernest W. Spangler Stadium",
+"capacity": 8500,
+"colors": [
+"#BB0000",
+"#000000"
+],
+"stars": 1
+},
+{
+"school": "Central Arkansas",
+"nickname": "Bears",
+"division": "FCS",
+"conference": "UAC",
+"city": "Conway",
+"state": "AR",
+"stadium": "Estes Stadium",
+"capacity": 10000,
+"colors": [
+"#4F2D7F",
+"#818286"
+],
+"stars": 1
+},
+{
+"school": "Chattanooga",
+"nickname": "Mocs",
+"division": "FCS",
+"conference": "Southern",
+"city": "Chattanooga",
+"state": "TN",
+"stadium": "Finley Stadium",
+"capacity": 20668,
+"colors": [
+"#00386B",
+"#E0AA0F"
+],
+"stars": 1
+},
+{
+"school": "Lafayette",
+"nickname": "Leopards",
+"division": "FCS",
+"conference": "Patriot",
+"city": "Easton",
+"state": "PA",
+"stadium": "Fisher Stadium",
+"capacity": 13132,
+"colors": [
+"#98002E",
+"#FFFFFF"
+],
+"stars": 1
+},
+{
+"school": "Holy Cross",
+"nickname": "Crusaders",
+"division": "FCS",
+"conference": "Patriot",
+"city": "Worcester",
+"state": "MA",
+"stadium": "Fitton Field",
+"capacity": 23500,
+"colors": [
+"#602D89",
+"#FFFFFF"
+],
+"stars": 1
+},
+{
+"school": "Austin Peay",
+"nickname": "Governors",
+"division": "FCS",
+"conference": "UAC",
+"city": "Clarksville",
+"state": "TN",
+"stadium": "Fortera Stadium",
+"capacity": 10000,
+"colors": [
+"#C41E3A",
+"#FFFFFF"
+],
+"stars": 1
+},
+{
+"school": "Penn",
+"nickname": "Quakers",
+"division": "FCS",
+"conference": "Ivy",
+"city": "Philadelphia",
+"state": "PA",
+"stadium": "Franklin Field",
+"capacity": 52593,
+"colors": [
+"#011F5B",
+"#990000"
+],
+"stars": 1
+},
+{
+"school": "Incarnate Word",
+"nickname": "Cardinals",
+"division": "FCS",
+"conference": "Southland",
+"city": "San Antonio",
+"state": "TX",
+"stadium": "Gayle and Tom Benson Stadium",
+"capacity": 6000,
+"colors": [
+"#CB333B",
+"#000000"
+],
+"stars": 1
+},
+{
+"school": "Wofford",
+"nickname": "Terriers",
+"division": "FCS",
+"conference": "Southern",
+"city": "Spartanburg",
+"state": "SC",
+"stadium": "Gibbs Stadium",
+"capacity": 13000,
+"colors": [
+"#886E4C",
+"#000000"
+],
+"stars": 1
+},
+{
+"school": "Lehigh",
+"nickname": "Mountain Hawks",
+"division": "FCS",
+"conference": "Patriot",
+"city": "Bethlehem",
+"state": "PA",
+"stadium": "Goodman Stadium",
+"capacity": 16000,
+"colors": [
+"#653600",
+"#FFFFFF"
+],
+"stars": 1
+},
+{
+"school": "Utah Tech",
+"nickname": "Trailblazers",
+"division": "FCS",
+"conference": "Big Sky",
+"city": "St. George",
+"state": "UT",
+"stadium": "Greater Zion Stadium",
+"capacity": 10500,
+"colors": [
+"#BA1C21",
+"#003058"
+],
+"stars": 1
+},
+{
+"school": "Illinois State",
+"nickname": "Redbirds",
+"division": "FCS",
+"conference": "Missouri Valley",
+"city": "Normal",
+"state": "IL",
+"stadium": "Hancock Stadium",
+"capacity": 13391,
+"colors": [
+"#CE1126",
+"#F9DD16"
+],
+"stars": 2
+},
+{
+"school": "Western Illinois",
+"nickname": "Leathernecks",
+"division": "FCS",
+"conference": "Ohio Valley",
+"city": "Macomb",
+"state": "IL",
+"stadium": "Hanson Field",
+"capacity": 16368,
+"colors": [
+"#663399",
+"#FFCC00"
+],
+"stars": 1
+},
+{
+"school": "UT Martin",
+"nickname": "Skyhawks",
+"division": "FCS",
+"conference": "Ohio Valley",
+"city": "Martin",
+"state": "TN",
+"stadium": "Hardy M. Graham Stadium",
+"capacity": 7500,
+"colors": [
+"#0E1C3C",
+"#F79728"
+],
+"stars": 1
+},
+{
+"school": "Lindenwood",
+"nickname": "Lions",
+"division": "FCS",
+"conference": "Ohio Valley",
+"city": "St. Charles",
+"state": "MO",
+"stadium": "Harlen C. Hunter Stadium",
+"capacity": 6000,
+"colors": [
+"#000000",
+"#B5A36A"
+],
+"stars": 1
+},
+{
+"school": "Northwestern State",
+"nickname": "Demons",
+"division": "FCS",
+"conference": "Southland",
+"city": "Natchitoches",
+"state": "LA",
+"stadium": "Harry Turpin Stadium",
+"capacity": 15971,
+"colors": [
+"#492F92",
+"#F58025"
+],
+"stars": 1
+},
+{
+"school": "Harvard",
+"nickname": "Crimson",
+"division": "FCS",
+"conference": "Ivy",
+"city": "Boston",
+"state": "MA",
+"stadium": "Harvard Stadium",
+"capacity": 25884,
+"colors": [
+"#A51C30",
+"#000000"
+],
+"stars": 1
+},
+{
+"school": "Portland State",
+"nickname": "Vikings",
+"division": "FCS",
+"conference": "Big Sky",
+"city": "Hillsboro",
+"state": "OR",
+"stadium": "Hillsboro Stadium",
+"capacity": 7600,
+"colors": [
+"#154734",
+"#FFFFFF"
+],
+"stars": 1
+},
+{
+"school": "Stephen F. Austin",
+"nickname": "Lumberjacks",
+"division": "FCS",
+"conference": "Southland",
+"city": "Nacogdoches",
+"state": "TX",
+"stadium": "Homer Bryce Stadium",
+"capacity": 14575,
+"colors": [
+"#3F2A56",
+"#FFFFFF"
+],
+"stars": 1
+},
+{
+"school": "Southeast Missouri",
+"nickname": "Redhawks",
+"division": "FCS",
+"conference": "Ohio Valley",
+"city": "Cape Girardeau",
+"state": "MO",
+"stadium": "Houck Stadium",
+"capacity": 11015,
+"colors": [
+"#C8102E",
+"#000000"
+],
+"stars": 1
+},
+{
+"school": "Morgan State",
+"nickname": "Bears",
+"division": "FCS",
+"conference": "MEAC",
+"city": "Baltimore",
+"state": "MD",
+"stadium": "Hughes Stadium",
+"capacity": 10000,
+"colors": [
+"#0033A1",
+"#F47937"
+],
+"stars": 1
+},
+{
+"school": "Houston Christian",
+"nickname": "Huskies",
+"division": "FCS",
+"conference": "Southland",
+"city": "Houston",
+"state": "TX",
+"stadium": "Husky Stadium",
+"capacity": 5000,
+"colors": [
+"#00559F",
+"#F47B20"
+],
+"stars": 1
+},
+{
+"school": "Idaho State",
+"nickname": "Bengals",
+"division": "FCS",
+"conference": "Big Sky",
+"city": "Pocatello",
+"state": "ID",
+"stadium": "ICCU Dome",
+"capacity": 12000,
+"colors": [
+"#F47920",
+"#000000"
+],
+"stars": 1
+},
+{
+"school": "Robert Morris",
+"nickname": "Colonials",
+"division": "FCS",
+"conference": "NEC",
+"city": "Moon Township",
+"state": "PA",
+"stadium": "Joe Walton Stadium",
+"capacity": 3000,
+"colors": [
+"#14234B",
+"#A6192E"
+],
+"stars": 1
+},
+{
+"school": "Towson",
+"nickname": "Tigers",
+"division": "FCS",
+"conference": "CAA",
+"city": "Towson",
+"state": "MD",
+"stadium": "Johnny Unitas Stadium",
+"capacity": 11198,
+"colors": [
+"#FFBB00",
+"#000000"
+],
+"stars": 1
+},
+{
+"school": "The Citadel",
+"nickname": "Bulldogs",
+"division": "FCS",
+"conference": "Southern",
+"city": "Charleston",
+"state": "SC",
+"stadium": "Johnson Hagood Stadium",
+"capacity": 13800,
+"colors": [
+"#3975B7",
+"#002D72"
+],
+"stars": 1
+},
+{
+"school": "Stony Brook",
+"nickname": "Seawolves",
+"division": "FCS",
+"conference": "CAA",
+"city": "Stony Brook",
+"state": "NY",
+"stadium": "Kenneth P. LaValle Stadium",
+"capacity": 12300,
+"colors": [
+"#990000",
+"#16243E"
+],
+"stars": 1
+},
+{
+"school": "Monmouth",
+"nickname": "Hawks",
+"division": "FCS",
+"conference": "CAA",
+"city": "West Long Branch",
+"state": "NJ",
+"stadium": "Kessler Field",
+"capacity": 4000,
+"colors": [
+"#041E42",
+"#FFFFFF"
+],
+"stars": 1
+},
+{
+"school": "Alabama A&M",
+"nickname": "Bulldogs",
+"division": "FCS",
+"conference": "SWAC",
+"city": "Normal",
+"state": "AL",
+"stadium": "Louis Crews Stadium",
+"capacity": 21000,
+"colors": [
+"#660000",
+"#FFFFFF"
+],
+"stars": 1
+},
+{
+"school": "Nicholls",
+"nickname": "Colonels",
+"division": "FCS",
+"conference": "Southland",
+"city": "Thibodaux",
+"state": "LA",
+"stadium": "John L. Guidry Stadium",
+"capacity": 10500,
+"colors": [
+"#C8102E",
+"#9EA2A2"
+],
+"stars": 1
+},
+{
+"school": "Rhode Island",
+"nickname": "Rams",
+"division": "FCS",
+"conference": "CAA",
+"city": "Kingston",
+"state": "RI",
+"stadium": "Meade Stadium",
+"capacity": 5180,
+"colors": [
+"#75B2DD",
+"#002147"
+],
+"stars": 1
+},
+{
+"school": "Dartmouth",
+"nickname": "Big Green",
+"division": "FCS",
+"conference": "Ivy",
+"city": "Hanover",
+"state": "NH",
+"stadium": "Memorial Field",
+"capacity": 11000,
+"colors": [
+"#00693E",
+"#FFFFFF"
+],
+"stars": 1
+},
+{
+"school": "Indiana State",
+"nickname": "Sycamores",
+"division": "FCS",
+"conference": "Missouri Valley",
+"city": "Terre Haute",
+"state": "IN",
+"stadium": "Memorial Stadium",
+"capacity": 12464,
+"colors": [
+"#00669A",
+"#FFFFFF"
+],
+"stars": 1
+},
+{
+"school": "Tarleton State",
+"nickname": "Texans",
+"division": "FCS",
+"conference": "UAC",
+"city": "Stephenville",
+"state": "TX",
+"stadium": "Memorial Stadium",
+"capacity": 24000,
+"colors": [
+"#4F2D7F",
+"#FFFFFF"
+],
+"stars": 2
+},
+{
+"school": "Jackson State",
+"nickname": "Tigers",
+"division": "FCS",
+"conference": "SWAC",
+"city": "Jackson",
+"state": "MS",
+"stadium": "Mississippi Veterans Memorial Stadium",
+"capacity": 60492,
+"colors": [
+"#002147",
+"#FFFFFF"
+],
+"stars": 2
+},
+{
+"school": "Cal Poly",
+"nickname": "Mustangs",
+"division": "FCS",
+"conference": "Big Sky",
+"city": "San Luis Obispo",
+"state": "CA",
+"stadium": "Mustang Memorial Field",
+"capacity": 11075,
+"colors": [
+"#154734",
+"#C69214"
+],
+"stars": 1
+},
+{
+"school": "Mercer",
+"nickname": "Bears",
+"division": "FCS",
+"conference": "Southern",
+"city": "Macon",
+"state": "GA",
+"stadium": "Five Star Stadium",
+"capacity": 10200,
+"colors": [
+"#F76800",
+"#000000"
+],
+"stars": 2
+},
+{
+"school": "McNeese",
+"nickname": "Cowboys",
+"division": "FCS",
+"conference": "Southland",
+"city": "Lake Charles",
+"state": "LA",
+"stadium": "Navarre Stadium",
+"capacity": 17410,
+"colors": [
+"#005CA9",
+"#FFD204"
+],
+"stars": 1
+},
+{
+"school": "Tennessee State",
+"nickname": "Tigers",
+"division": "FCS",
+"conference": "Ohio Valley",
+"city": "Nashville",
+"state": "TN",
+"stadium": "Nissan Stadium",
+"capacity": 68798,
+"colors": [
+"#00539F",
+"#FFFFFF"
+],
+"stars": 1
+},
+{
+"school": "Northern Colorado",
+"nickname": "Bears",
+"division": "FCS",
+"conference": "Big Sky",
+"city": "Greeley",
+"state": "CO",
+"stadium": "Nottingham Field",
+"capacity": 8533,
+"colors": [
+"#013C65",
+"#F6B000"
+],
+"stars": 1
+},
+{
+"school": "Eastern Illinois",
+"nickname": "Panthers",
+"division": "FCS",
+"conference": "Ohio Valley",
+"city": "Charleston",
+"state": "IL",
+"stadium": "O'Brien Field",
+"capacity": 10000,
+"colors": [
+"#004B83",
+"#A2AAAD"
+],
+"stars": 1
+},
+{
+"school": "North Carolina Central",
+"nickname": "Eagles",
+"division": "FCS",
+"conference": "MEAC",
+"city": "Durham",
+"state": "NC",
+"stadium": "O'Kelly-Riddick Stadium",
+"capacity": 10000,
+"colors": [
+"#880023",
+"#808285"
+],
+"stars": 1
+},
+{
+"school": "South Carolina State",
+"nickname": "Bulldogs",
+"division": "FCS",
+"conference": "MEAC",
+"city": "Orangeburg",
+"state": "SC",
+"stadium": "Oliver C. Dawson Stadium",
+"capacity": 22000,
+"colors": [
+"#841B2D",
+"#0039A6"
+],
+"stars": 1
+},
+{
+"school": "St. Thomas",
+"nickname": "Tommies",
+"division": "FCS",
+"conference": "Pioneer",
+"city": "Saint Paul",
+"state": "MN",
+"stadium": "O'Shaughnessy Stadium",
+"capacity": 5000,
+"colors": [
+"#500878",
+"#97999B"
+],
+"stars": 1
+},
+{
+"school": "Idaho",
+"nickname": "Vandals",
+"division": "FCS",
+"conference": "Big Sky",
+"city": "Moscow",
+"state": "ID",
+"stadium": "Kibbie Dome",
+"capacity": 16000,
+"colors": [
+"#B5985A",
+"#000000"
+],
+"stars": 2
+},
+{
+"school": "Furman",
+"nickname": "Paladins",
+"division": "FCS",
+"conference": "Southern",
+"city": "Greenville",
+"state": "SC",
+"stadium": "Paladin Stadium",
+"capacity": 16000,
+"colors": [
+"#582C83",
+"#FFFFFF"
+],
+"stars": 1
+},
+{
+"school": "Prairie View A&M",
+"nickname": "Panthers",
+"division": "FCS",
+"conference": "SWAC",
+"city": "Prairie View",
+"state": "TX",
+"stadium": "Panther Stadium",
+"capacity": 15000,
+"colors": [
+"#4F2683",
+"#FFC72C"
+],
+"stars": 1
+},
+{
+"school": "West Florida",
+"nickname": "Argonauts",
+"division": "FCS",
+"conference": "UAC",
+"city": "Pensacola",
+"state": "FL",
+"stadium": "PenAir Field",
+"capacity": 4000,
+"colors": [
+"#004C97",
+"#00A94F"
+],
+"stars": 1
+},
+{
+"school": "Samford",
+"nickname": "Bulldogs",
+"division": "FCS",
+"conference": "Southern",
+"city": "Homewood",
+"state": "AL",
+"stadium": "Pete Hanna Stadium",
+"capacity": 6700,
+"colors": [
+"#002469",
+"#C8102E"
+],
+"stars": 1
+},
+{
+"school": "Morehead State",
+"nickname": "Eagles",
+"division": "FCS",
+"conference": "Pioneer",
+"city": "Morehead",
+"state": "KY",
+"stadium": "Phil Simms Stadium",
+"capacity": 10000,
+"colors": [
+"#005EB8",
+"#FFC72C"
+],
+"stars": 1
+},
+{
+"school": "Princeton",
+"nickname": "Tigers",
+"division": "FCS",
+"conference": "Ivy",
+"city": "Princeton",
+"state": "NJ",
+"stadium": "Princeton Stadium",
+"capacity": 27800,
+"colors": [
+"#FF8F00",
+"#000000"
+],
+"stars": 1
+},
+{
+"school": "Lamar",
+"nickname": "Cardinals",
+"division": "FCS",
+"conference": "Southland",
+"city": "Beaumont",
+"state": "TX",
+"stadium": "Provost Umphrey Stadium",
+"capacity": 16000,
+"colors": [
+"#C8102E",
+"#FFFFFF"
+],
+"stars": 1
+},
+{
+"school": "New Haven",
+"nickname": "Chargers",
+"division": "FCS",
+"conference": "NEC",
+"city": "West Haven",
+"state": "CT",
+"stadium": "Ralph F. DellaCamera Stadium",
+"capacity": 5000,
+"colors": [
+"#0C2340",
+"#FFC72C"
+],
+"stars": 1
+},
+{
+"school": "Elon",
+"nickname": "Phoenix",
+"division": "FCS",
+"conference": "CAA",
+"city": "Elon",
+"state": "NC",
+"stadium": "Rhodes Stadium",
+"capacity": 11250,
+"colors": [
+"#73000A",
+"#B59A57"
+],
+"stars": 1
+},
+{
+"school": "Mississippi Valley State",
+"nickname": "Delta Devils",
+"division": "FCS",
+"conference": "SWAC",
+"city": "Itta Bena",
+"state": "MS",
+"stadium": "Rice-Totten Stadium",
+"capacity": 10000,
+"colors": [
+"#006747",
+"#C8102E"
+],
+"stars": 1
+},
+{
+"school": "Davidson",
+"nickname": "Wildcats",
+"division": "FCS",
+"conference": "Pioneer",
+"city": "Davidson",
+"state": "NC",
+"stadium": "Richardson Stadium",
+"capacity": 6000,
+"colors": [
+"#AC1A2F",
+"#000000"
+],
+"stars": 1
+},
+{
+"school": "UTRGV",
+"nickname": "Vaqueros",
+"division": "FCS",
+"conference": "Southland",
+"city": "Edinburg",
+"state": "TX",
+"stadium": "Robert and Janet Vackar Stadium",
+"capacity": 12000,
+"colors": [
+"#F05023",
+"#646469"
+],
+"stars": 1
+},
+{
+"school": "Columbia",
+"nickname": "Lions",
+"division": "FCS",
+"conference": "Ivy",
+"city": "New York",
+"state": "NY",
+"stadium": "Wien Stadium",
+"capacity": 17000,
+"colors": [
+"#B9D9EB",
+"#FFFFFF"
+],
+"stars": 1
+},
+{
+"school": "Eastern Washington",
+"nickname": "Eagles",
+"division": "FCS",
+"conference": "Big Sky",
+"city": "Cheney",
+"state": "WA",
+"stadium": "Roos Field",
+"capacity": 8600,
+"colors": [
+"#A10022",
+"#000000"
+],
+"stars": 2
+},
+{
+"school": "Eastern Kentucky",
+"nickname": "Colonels",
+"division": "FCS",
+"conference": "UAC",
+"city": "Richmond",
+"state": "KY",
+"stadium": "Roy Kidd Stadium",
+"capacity": 20000,
+"colors": [
+"#861F41",
+"#FFFFFF"
+],
+"stars": 1
+},
+{
+"school": "Murray State",
+"nickname": "Racers",
+"division": "FCS",
+"conference": "Missouri Valley",
+"city": "Murray",
+"state": "KY",
+"stadium": "Roy Stewart Stadium",
+"capacity": 16800,
+"colors": [
+"#002148",
+"#ECAC00"
+],
+"stars": 1
+},
+{
+"school": "Southern Illinois",
+"nickname": "Salukis",
+"division": "FCS",
+"conference": "Missouri Valley",
+"city": "Carbondale",
+"state": "IL",
+"stadium": "Saluki Stadium",
+"capacity": 15276,
+"colors": [
+"#720000",
+"#FFFFFF"
+],
+"stars": 2
+},
+{
+"school": "Mercyhurst",
+"nickname": "Lakers",
+"division": "FCS",
+"conference": "NEC",
+"city": "Erie",
+"state": "PA",
+"stadium": "Saxon Stadium",
+"capacity": 2300,
+"colors": [
+"#0A4130",
+"#FFFFFF"
+],
+"stars": 1
+},
+{
+"school": "Cornell",
+"nickname": "Big Red",
+"division": "FCS",
+"conference": "Ivy",
+"city": "Ithaca",
+"state": "NY",
+"stadium": "Schoellkopf Field",
+"capacity": 21500,
+"colors": [
+"#B31B1B",
+"#FFFFFF"
+],
+"stars": 1
+},
+{
+"school": "Chicago State",
+"nickname": "Cougars",
+"division": "FCS",
+"conference": "Independent",
+"city": "Bridgeview",
+"state": "IL",
+"stadium": "SeatGeek Stadium",
+"capacity": 20000,
+"colors": [
+"#006233",
+"#FFFFFF"
+],
+"stars": 1
+},
+{
+"school": "Texas Southern",
+"nickname": "Tigers",
+"division": "FCS",
+"conference": "SWAC",
+"city": "Houston",
+"state": "TX",
+"stadium": "Shell Energy Stadium",
+"capacity": 20656,
+"colors": [
+"#6E1D3F",
+"#A6A6A6"
+],
+"stars": 1
+},
+{
+"school": "Arkansas-Pine Bluff",
+"nickname": "Golden Lions",
+"division": "FCS",
+"conference": "SWAC",
+"city": "Pine Bluff",
+"state": "AR",
+"stadium": "Simmons Bank Field",
+"capacity": 16000,
+"colors": [
+"#000000",
+"#FFC72C"
+],
+"stars": 1
+},
+{
+"school": "Stetson",
+"nickname": "Hatters",
+"division": "FCS",
+"conference": "Pioneer",
+"city": "DeLand",
+"state": "FL",
+"stadium": "Spec Martin Stadium",
+"capacity": 6000,
+"colors": [
+"#006747",
+"#FFFFFF"
+],
+"stars": 1
+},
+{
+"school": "Youngstown State",
+"nickname": "Penguins",
+"division": "FCS",
+"conference": "Missouri Valley",
+"city": "Youngstown",
+"state": "OH",
+"stadium": "Stambaugh Stadium",
+"capacity": 20650,
+"colors": [
+"#C8102E",
+"#FFFFFF"
+],
+"stars": 2
+},
+{
+"school": "Weber State",
+"nickname": "Wildcats",
+"division": "FCS",
+"conference": "Big Sky",
+"city": "Ogden",
+"state": "UT",
+"stadium": "Stewart Stadium",
+"capacity": 17000,
+"colors": [
+"#492365",
+"#FFFFFF"
+],
+"stars": 2
+},
+{
+"school": "Southeastern Louisiana",
+"nickname": "Lions",
+"division": "FCS",
+"conference": "Southland",
+"city": "Hammond",
+"state": "LA",
+"stadium": "Strawberry Stadium",
+"capacity": 7408,
+"colors": [
+"#006341",
+"#EAAB00"
+],
+"stars": 1
+},
+{
+"school": "Marist",
+"nickname": "Red Foxes",
+"division": "FCS",
+"conference": "Pioneer",
+"city": "Poughkeepsie",
+"state": "NY",
+"stadium": "Tenney Stadium",
+"capacity": 5000,
+"colors": [
+"#C8102E",
+"#FFFFFF"
+],
+"stars": 1
+},
+{
+"school": "San Diego",
+"nickname": "Toreros",
+"division": "FCS",
+"conference": "Pioneer",
+"city": "San Diego",
+"state": "CA",
+"stadium": "Torero Stadium",
+"capacity": 6000,
+"colors": [
+"#002868",
+"#75B2DD"
+],
+"stars": 1
+},
+{
+"school": "North Carolina A&T",
+"nickname": "Aggies",
+"division": "FCS",
+"conference": "CAA",
+"city": "Greensboro",
+"state": "NC",
+"stadium": "Truist Stadium",
+"capacity": 21500,
+"colors": [
+"#004684",
+"#FDB927"
+],
+"stars": 2
+},
+{
+"school": "Tennessee Tech",
+"nickname": "Golden Eagles",
+"division": "FCS",
+"conference": "Southern",
+"city": "Cookeville",
+"state": "TN",
+"stadium": "Tucker Stadium",
+"capacity": 16500,
+"colors": [
+"#4F2984",
+"#FFDD00"
+],
+"stars": 1
+},
+{
+"school": "UC Davis",
+"nickname": "Aggies",
+"division": "FCS",
+"conference": "Big Sky",
+"city": "Davis",
+"state": "CA",
+"stadium": "UC Davis Health Stadium",
+"capacity": 10849,
+"colors": [
+"#002855",
+"#B3A369"
+],
+"stars": 2
+},
+{
+"school": "Northern Iowa",
+"nickname": "Panthers",
+"division": "FCS",
+"conference": "Missouri Valley",
+"city": "Cedar Falls",
+"state": "IA",
+"stadium": "UNI-Dome",
+"capacity": 16000,
+"colors": [
+"#4B116F",
+"#FFCC00"
+],
+"stars": 2
+},
+{
+"school": "West Georgia",
+"nickname": "Wolves",
+"division": "FCS",
+"conference": "UAC",
+"city": "Carrollton",
+"state": "GA",
+"stadium": "University Stadium",
+"capacity": 10000,
+"colors": [
+"#0656A5",
+"#D61F26"
+],
+"stars": 1
+},
+{
+"school": "Villanova",
+"nickname": "Wildcats",
+"division": "FCS",
+"conference": "Patriot",
+"city": "Villanova",
+"state": "PA",
+"stadium": "Villanova Stadium",
+"capacity": 12500,
+"colors": [
+"#00205B",
+"#13B5EA"
+],
+"stars": 2
+},
+{
+"school": "Wagner",
+"nickname": "Seahawks",
+"division": "FCS",
+"conference": "NEC",
+"city": "Staten Island",
+"state": "NY",
+"stadium": "Wagner College Stadium",
+"capacity": 3300,
+"colors": [
+"#00483A",
+"#FFFFFF"
+],
+"stars": 1
+},
+{
+"school": "Northern Arizona",
+"nickname": "Lumberjacks",
+"division": "FCS",
+"conference": "Big Sky",
+"city": "Flagstaff",
+"state": "AZ",
+"stadium": "Walkup Skydome",
+"capacity": 15300,
+"colors": [
+"#003466",
+"#FFD200"
+],
+"stars": 1
+},
+{
+"school": "Stonehill",
+"nickname": "Skyhawks",
+"division": "FCS",
+"conference": "NEC",
+"city": "Easton",
+"state": "MA",
+"stadium": "W.B. Mason Stadium",
+"capacity": 2400,
+"colors": [
+"#2F2975",
+"#FFFFFF"
+],
+"stars": 1
+},
+{
+"school": "Montana",
+"nickname": "Grizzlies",
+"division": "FCS",
+"conference": "Big Sky",
+"city": "Missoula",
+"state": "MT",
+"stadium": "Washington-Grizzly Stadium",
+"capacity": 25200,
+"colors": [
+"#70003C",
+"#9EA2A2"
+],
+"stars": 2
+},
+{
+"school": "Dayton",
+"nickname": "Flyers",
+"division": "FCS",
+"conference": "Pioneer",
+"city": "Dayton",
+"state": "OH",
+"stadium": "Welcome Stadium",
+"capacity": 11000,
+"colors": [
+"#CE1141",
+"#004B8D"
+],
+"stars": 1
+},
+{
+"school": "New Hampshire",
+"nickname": "Wildcats",
+"division": "FCS",
+"conference": "CAA",
+"city": "Durham",
+"state": "NH",
+"stadium": "Wildcat Stadium",
+"capacity": 11015,
+"colors": [
+"#003591",
+"#FFFFFF"
+],
+"stars": 1
+},
+{
+"school": "Norfolk State",
+"nickname": "Spartans",
+"division": "FCS",
+"conference": "MEAC",
+"city": "Norfolk",
+"state": "VA",
+"stadium": "William \"Dick\" Price Stadium",
+"capacity": 30000,
+"colors": [
+"#007A53",
+"#F3D03E"
+],
+"stars": 1
+},
+{
+"school": "East Tennessee State",
+"nickname": "Buccaneers",
+"division": "FCS",
+"conference": "Southern",
+"city": "Johnson City",
+"state": "TN",
+"stadium": "William B. Greene Jr. Stadium",
+"capacity": 7694,
+"colors": [
+"#041E42",
+"#FFC72C"
+],
+"stars": 1
+},
+{
+"school": "Howard",
+"nickname": "Bison",
+"division": "FCS",
+"conference": "MEAC",
+"city": "Washington",
+"state": "DC",
+"stadium": "William H. Greene Stadium",
+"capacity": 10000,
+"colors": [
+"#003A63",
+"#E51937"
+],
+"stars": 1
+},
+{
+"school": "Yale",
+"nickname": "Bulldogs",
+"division": "FCS",
+"conference": "Ivy",
+"city": "New Haven",
+"state": "CT",
+"stadium": "Yale Bowl",
+"capacity": 61446,
+"colors": [
+"#00356B",
+"#FFFFFF"
+],
+"stars": 1
+},
+{
+"school": "William & Mary",
+"nickname": "Tribe",
+"division": "FCS",
+"conference": "Patriot",
+"city": "Williamsburg",
+"state": "VA",
+"stadium": "Zable Stadium",
+"capacity": 12259,
+"colors": [
+"#115740",
+"#B9975B"
+],
+"stars": 1
+}
+]
