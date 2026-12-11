@@ -26,7 +26,7 @@ label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}.row{disp
 .auth{max-width:420px;margin:6vh auto}.bar{height:9px;border-radius:5px;background:var(--a)}
 @media(max-width:600px){nav a{padding:7px 8px;font-size:14px}td,th{padding:6px 4px}}
 </style></head><body>
-<nav id="nav" hidden><a href="#main" class="logo">THE PROGRAM</a><a href="#home">My Program</a><a href="#roster">Roster</a><a href="#recruit">Recruiting</a><a href="#coaches">Coaches</a><a href="#scores">Scores</a><a href="#standings">Standings</a><a href="#rank">Rankings</a><a href="#league">League</a><a href="#gday">G-Day</a><a href="#stats">Stats</a><a href="#awards">Awards</a><a href="#help">Help</a><span class="sp"></span><a href="#" id="out">Sign out</a></nav>
+<nav id="nav" hidden><a href="#main" class="logo">THE PROGRAM</a><a href="#home">My Program</a><a href="#roster">Roster</a><a href="#recruit">Recruiting</a><a href="#coaches">Coaches</a><a href="#scores">Scores</a><a href="#standings">Standings</a><a href="#rank">Rankings</a><a href="#league">League</a><a href="#gday">G-Day</a><a href="#stats">Stats</a><a href="#awards">Awards</a><a href="#help">Help</a><span class="sp"></span><a href="#" id="out">Sign out</a></nav><div id="tick" hidden style="background:#0b1530;border-bottom:2px solid #c8102e;overflow:hidden;white-space:nowrap;font:600 15px Oswald;color:#fff;position:sticky;top:0;z-index:5"><div id="tk" style="display:inline-block;padding:7px 0;animation:tk 90s linear infinite"></div></div><style>@keyframes tk{from{transform:translateX(0)}to{transform:translateX(-50%)}}#tick:hover #tk{animation-play-state:paused}#tk span.g{margin:0 26px}#tk b{color:#ffd24a}</style>
 <main id="app"><p class="mute">Loading…</p></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>{
@@ -99,7 +99,7 @@ async function loadCore() {
     sb.from('league').select('*').eq('id', 1).maybeSingle(),
     sb.from('teams').select('id,name,nickname,division,conference,stars,colors,city,state,stadium,seats,w,l,cw,cl,rank,manager'),
     sb.from('managers').select('*').eq('user_id', ME.id).maybeSingle()]);
-  LEAGUE = L; TEAMS = teams || []; MGR = m;
+  LEAGUE = L; TEAMS = teams || []; MGR = m; ticker();
   sb.from('dms').select('id', { count: 'exact', head: true }).eq('recipient', ME.id).eq('read', false).then(({ count }) => { const l = document.querySelector('nav a[href="#league"]'); if (l) l.innerHTML = 'League' + (count ? ` <span class="pill" style="background:#c8102e;margin-left:4px">${count}</span>` : ''); });
   TEAM = MGR && MGR.team != null ? (await sb.from('teams').select('*').eq('id', MGR.team).single()).data : null;
 }
@@ -550,6 +550,19 @@ async function route() {
   app.innerHTML = '<p class="mute">Loading…</p>';
   try { clearInterval(pages._chat); if (h.startsWith('dm-')) await pages.dm(h.slice(3)); else if (h.startsWith('game-')) await pages.game(+h.slice(5)); else await (pages[h] || pages.home)(); window.scrollTo(0, 0); }
   catch (e) { app.innerHTML = `<div class="msg err">Something went wrong: ${esc(e.message)}</div>`; }
+}
+
+async function ticker() {
+  const el = $('#tick'); if (!LEAGUE || !TEAMS.length) return;
+  const ap = new Map(((LEAGUE.polls || {}).ap || []).map((r, i) => [r.t, i + 1])), BIG = new Set(['Big Ten', 'ACC']);
+  const want = (h, a) => ap.get(h) <= 25 || ap.get(a) <= 25 || BIG.has(T(h).conference) || BIG.has(T(a).conference);
+  const nm = id => { const t = T(id), r = ap.get(id); return `<span class="dot" style="background:${esc(t.colors[0])}"></span>${r ? `<b>${r}</b> ` : ''}${esc(t.name).toUpperCase()} <span style="color:#9ab">${t.w}-${t.l}</span>`; };
+  const { data: g } = await sb.from('games').select('round,home,away,hs,aws,ot').eq('season', LEAGUE.season).order('round', { ascending: false }).limit(300);
+  const lr = g && g[0] ? g[0].round : null, fin = (g || []).filter(x => x.round === lr && want(x.home, x.away));
+  const nx = ((LEAGUE.stats || {}).next || []).filter(([h, a]) => want(h, a));
+  let s = (fin.length ? `<span class="g" style="color:#c8102e">FINAL</span>` + fin.map(x => `<span class="g">${nm(x.away)} ${x.aws} &nbsp;@&nbsp; ${nm(x.home)} ${x.hs}${x.ot ? ' (OT)' : ''}</span>`).join('') : '')
+    + (nx.length ? `<span class="g" style="color:#ffd24a">NEXT UP</span>` + nx.map(([h, a]) => `<span class="g">${nm(a)} &nbsp;AT&nbsp; ${nm(h)}</span>`).join('') : '');
+  if (!s) return; el.hidden = false; $('#tk').innerHTML = s + s;
 }
 async function boot() {
   const { data: { session } } = await sb.auth.getSession();

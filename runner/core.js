@@ -55,7 +55,8 @@ function stats(L) {
     for (const ps in slots) aa[ps] = C.filter(c => c.p.pos === ps).sort((a, b) => b.p.ovr - a.p.ovr || b.t.stars - a.t.stars).slice(0, slots[ps]).map(line);
     pre = { heisman: C.sort((a, b) => b.sc - a.sc).slice(0, 10).map(line), aa };
   }
-  return { season: L.season, lead, teams, coaches, watch: require('../awards').watch(L), pre: pre || (L.preAwards && L.preAwards.season === L.season ? L.preAwards.data : null) };
+  const next = L.phase === 'regular' && L.schedule[L.round] ? L.schedule[L.round].map(([h, a]) => [h.i, a.i]) : [];
+  return { season: L.season, next, lead, teams, coaches, watch: require('../awards').watch(L), pre: pre || (L.preAwards && L.preAwards.season === L.season ? L.preAwards.data : null) };
 }
 // College G-Day: the next game day's biggest matchup by AP rank (then the computer)
 function gday(L) {
