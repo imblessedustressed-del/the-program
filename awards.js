@@ -36,13 +36,21 @@ function award(L) {
   };
   // coach of the year: most wins above what his program was expected to win
   const coy = L.teams.filter(t => t.division === 'FBS' && t.staff.HC).map(t => ({ t, v: t.w - AD.EXPECT[t.stars] * (t.w + t.l) })).sort((a, b) => b.v - a.v)[0];
-  // All-America first team: the best at each spot by season value, then overall
-  const AA = {}; const slots = { QB: 1, RB: 2, WR: 3, TE: 1, OL: 5, DE: 2, DT: 2, LB: 3, CB: 3, S: 2, K: 1, P: 1 };
-  for (const p in slots) {
-    const pool = []; for (const t of L.teams) if (t.division === 'FBS') for (const q of t.roster) if (q.pos === p) pool.push({ p: q, t, sc: (q.ss ? score(q, t) : 0) + q.ovr * 1.2 });
-    AA[p] = pool.sort((a, b) => b.sc - a.sc).slice(0, slots[p]).map(line);
-  }
-  const out = { season: L.season, heisman: heis, awards: pos, coy: coy ? { n: coy.t.staff.HC.name, t: coy.t.i, rec: `${coy.t.w}-${coy.t.l}`, stars: coy.t.stars } : null, aa: AA };
+  // All-America teams: first, second, freshman; all-conference teams and conference awards
+  const slots = { QB: 1, RB: 2, WR: 3, TE: 1, OL: 5, DE: 2, DT: 2, LB: 3, CB: 3, S: 2, K: 1, P: 1 };
+  const team = (teams, ok = () => true, skip = new Set()) => { const o = {};
+    for (const p in slots) { const pool = []; for (const t of teams) for (const q of t.roster) if (q.pos === p && ok(q) && !skip.has(q)) pool.push({ p: q, t, sc: (q.ss ? score(q, t) : 0) + q.ovr * 1.2 });
+      const pick = pool.sort((a, b) => b.sc - a.sc).slice(0, slots[p]); pick.forEach(c => skip.add(c.p)); o[p] = pick.map(line); }
+    return o; };
+  const FBS = L.teams.filter(t => t.division === 'FBS'), used = new Set();
+  const AA = team(FBS, undefined, used), AA2 = team(FBS, undefined, used), AAFR = team(FBS, q => q.yr === 'FR');
+  const conf = {}, OFF = new Set(['QB', 'RB', 'WR', 'TE']);
+  for (const t of L.teams) if (t.conference && t.conference !== 'Independent') (conf[t.conference] = conf[t.conference] || []).push(t);
+  const confOut = {};
+  for (const [cn, ts] of Object.entries(conf)) { const P = []; for (const t of ts) for (const p of t.roster) if (p.ss) P.push({ p, t, sc: score(p, t) });
+    const top = f => { const c = P.filter(f).sort((a, b) => b.sc - a.sc)[0]; return c ? line(c) : null; };
+    confOut[cn] = { div: ts[0].division, opoy: top(c => OFF.has(c.p.pos)), dpoy: top(c => DEFP.has(c.p.pos)), foy: top(c => c.p.yr === 'FR'), team: team(ts) }; }
+  const out = { season: L.season, heisman: heis, awards: pos, coy: coy ? { n: coy.t.staff.HC.name, t: coy.t.i, rec: `${coy.t.w}-${coy.t.l}`, stars: coy.t.stars } : null, aa: AA, aa2: AA2, aafr: AAFR, conf: confOut };
   const w = heis[0]; if (w) { const pl = L.teams[w.t].roster.find(p => p.name === w.n); if (pl) pl.heisman = (pl.heisman || 0) + 1; }
   return out;
 }
