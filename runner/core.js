@@ -71,7 +71,8 @@ function stats(L) {
 function gday(L) {
   if (L.phase !== 'regular' || !L.schedule[L.round]) return null;
   const ap = new Map(((L.polls || {}).ap || []).map((r, i) => [r.t, i + 1])), sc = t => ap.has(t.i) ? 30 - ap.get(t.i) : Math.max(0, 10 - (t.rank || 99) / 10);
-  const g = L.schedule[L.round].filter(([h, a]) => h.division === 'FBS' && a.division === 'FBS').sort((x, y) => (Math.max(sc(y[0]), sc(y[1])) + 3 * Math.min(sc(y[0]), sc(y[1]))) - (Math.max(sc(x[0]), sc(x[1])) + 3 * Math.min(sc(x[0]), sc(x[1]))))[0];
+  const rr = L.schedule[L.round].filter(([h, a]) => ap.has(h.i) && ap.has(a.i)).sort((x, y) => Math.max(ap.get(x[0].i), ap.get(x[1].i)) - Math.max(ap.get(y[0].i), ap.get(y[1].i)) || (ap.get(x[0].i) + ap.get(x[1].i)) - (ap.get(y[0].i) + ap.get(y[1].i)));   // ranked vs ranked first, best lower-ranked team wins
+  const g = rr[0] || L.schedule[L.round].filter(([h, a]) => h.division === 'FBS' && a.division === 'FBS').sort((x, y) => (Math.max(sc(y[0]), sc(y[1])) + 3 * Math.min(sc(y[0]), sc(y[1]))) - (Math.max(sc(x[0]), sc(x[1])) + 3 * Math.min(sc(x[0]), sc(x[1]))))[0];
   return g && { round: L.round + 1, home: g[0].i, away: g[1].i, hr: ap.get(g[0].i) || null, ar: ap.get(g[1].i) || null, stadium: g[0].stadium, city: g[0].city, state: g[0].state, seats: g[0].seats };
 }
 async function chunked(db, table, rows, n = 500, opts) {
