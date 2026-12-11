@@ -3,6 +3,17 @@
 const RS = require('../roster'), PO = require('../polls'), LG = require('../league'), AD = require('../ad'), P = require('../program');
 const SCHOOLS = require('../data/schools.json');
 
+// player bio: height, weight, hometown (fixed per player: a hash of his name)
+const CITIES = {}; for (const s of SCHOOLS) (CITIES[s.state] = CITIES[s.state] || []).push(s.city);
+const STATES = Object.keys(CITIES);
+const HW = { QB: [73, 77, 205, 230], RB: [68, 72, 195, 225], WR: [70, 76, 180, 210], TE: [75, 78, 240, 260], OL: [75, 79, 295, 330], DE: [75, 78, 250, 280], DT: [74, 77, 290, 320], LB: [72, 76, 225, 245], CB: [69, 73, 180, 200], S: [70, 74, 195, 215], K: [70, 74, 180, 205], P: [72, 76, 195, 220] };
+function bio(name, pos, homeState) {
+  let h = 2166136261; for (let i = 0; i < name.length; i++) h = Math.imul(h ^ name.charCodeAt(i), 16777619);
+  const r = () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909)) >>> 0) / 4294967296;
+  const [a, b, c, d] = HW[pos] || [70, 75, 200, 230], ht = Math.round(a + r() * (b - a)), wt = Math.round((c + r() * (d - c)) / 5) * 5;
+  const st = homeState && r() < .55 ? homeState : STATES[Math.floor(r() * STATES.length)], cs = CITIES[st] || ['Springfield'];
+  return [ht, wt, cs[Math.floor(r() * cs.length)] + ', ' + st];
+}
 const teamRow = (t, L) => ({
   id: t.i, name: t.name, nickname: t.nickname, division: t.division, conference: t.conference, stars: t.stars, colors: t.colors,
   city: t.city, state: t.state, stadium: t.stadium, seats: t.seats, w: t.w, l: t.l, cw: t.cw || 0, cl: t.cl || 0, rank: t.rank || null,
@@ -15,7 +26,8 @@ const teamRow = (t, L) => ({
     off: t.off, def: t.def, oplan: t.oplan || 'Balanced', dplan: t.dplan || 'Balanced', hype: Math.round(t.hype), prestige: Math.round(t.prestige),
     facilities: Math.round(t.facilities), nil: Math.round(t.nil), cash: Math.round(t.cash), ticket: Math.round(t.ticket), brand: t.brand,
     staff: Object.fromEntries(Object.entries(t.staff).map(([k, c]) => [k, c && { id: c.id, name: c.name, ovr: c.ovr, age: c.age, recruit: c.recruit, develop: c.develop, calls: c.calls, off: c.off, def: c.def, salary: c.salary, years: c.years }])),
-    roster: t.roster.map(p => [p.name, p.pos, p.yr, p.stars, p.ovr, p.inj || 0, (a => RS.ATTR.map(k => a[k]))(RS.attrs(p)), p.ds ?? null]),
+    roster: t.roster.map(p => [p.name, p.pos, p.yr, p.stars, p.ovr, p.inj || 0, (a => RS.ATTR.map(k => a[k]))(RS.attrs(p)), p.ds ?? null, ...bio(p.name, p.pos, t.state)]),
+    schedule: (L.schedule || []).map((r, i) => { const g = r.find(([h, a]) => h === t || a === t); return g ? [i + 1, (g[0] === t ? g[1] : g[0]).i, g[0] === t ? 1 : 0] : [i + 1, null, 0]; }),
     books: t.books ? Object.fromEntries(Object.entries(t.books).map(([k, v]) => [k, typeof v === 'number' ? Math.round(v) : v])) : null,
     history: t.history, signed: (t.signed || []).map(r => r.id), board: t.human ? t.recruitActs || [] : undefined,
     seed: t.seed || null, inPlayoff: t.inPlayoff || 0, playoffWins: t.playoffWins || 0, bowl: t.bowl || 0, att: t.att,
@@ -34,7 +46,23 @@ function stats(L) {
   };
   const teams = L.teams.filter(t => t.ts).map(t => ({ t: t.i, d: t.division, ...t.ts }));
   const coaches = L.teams.map(t => { const c = t.staff.HC; return c && { t: t.i, d: t.division, n: c.name, ovr: c.ovr, off: c.off, def: c.def, sw: c.sw || 0, sl: c.sl || 0, cw: c.cw || 0, cl: c.cl || 0, ti: c.titles || 0 }; }).filter(Boolean);
-  return { season: L.season, lead, teams, coaches, watch: require('../awards').watch(L) };
+  const played = L.teams.some(t => t.games.length);
+  let pre = null;
+  if (!played) {   // preseason: on paper, the best players on the best teams
+    const C = []; for (const t of L.teams) if (t.division === 'FBS') for (const p of t.roster) C.push({ p, t, sc: p.ovr * 1.6 + t.stars * 4 + ({ QB: 14, RB: 9, WR: 7, TE: 2 }[p.pos] || (['DE', 'LB', 'CB'].includes(p.pos) ? 3 : -40)) + (p.yr === 'SR' || p.yr === 'JR' ? 3 : 0) });
+    const line = c => ({ n: c.p.name, pos: c.p.pos, yr: c.p.yr, t: c.t.i, ovr: c.p.ovr });
+    const slots = { QB: 1, RB: 2, WR: 3, TE: 1, OL: 5, DE: 2, DT: 2, LB: 3, CB: 3, S: 2, K: 1, P: 1 }, aa = {};
+    for (const ps in slots) aa[ps] = C.filter(c => c.p.pos === ps).sort((a, b) => b.p.ovr - a.p.ovr || b.t.stars - a.t.stars).slice(0, slots[ps]).map(line);
+    pre = { heisman: C.sort((a, b) => b.sc - a.sc).slice(0, 10).map(line), aa };
+  }
+  return { season: L.season, lead, teams, coaches, watch: require('../awards').watch(L), pre: pre || (L.preAwards && L.preAwards.season === L.season ? L.preAwards.data : null) };
+}
+// College G-Day: the next game day's biggest matchup by AP rank (then the computer)
+function gday(L) {
+  if (L.phase !== 'regular' || !L.schedule[L.round]) return null;
+  const ap = new Map(((L.polls || {}).ap || []).map((r, i) => [r.t, i + 1])), sc = t => ap.has(t.i) ? 30 - ap.get(t.i) : Math.max(0, 10 - (t.rank || 99) / 10);
+  const g = L.schedule[L.round].filter(([h, a]) => h.division === 'FBS' && a.division === 'FBS').sort((x, y) => (sc(y[0]) + sc(y[1]) + Math.min(sc(y[0]), sc(y[1]))) - (sc(x[0]) + sc(x[1]) + Math.min(sc(x[0]), sc(x[1]))))[0];
+  return g && { round: L.round + 1, home: g[0].i, away: g[1].i, hr: ap.get(g[0].i) || null, ar: ap.get(g[1].i) || null, stadium: g[0].stadium, city: g[0].city, state: g[0].state, seats: g[0].seats };
 }
 async function chunked(db, table, rows, n = 500, opts) {
   for (let i = 0; i < rows.length; i += n) { const { error } = await db.from(table).upsert(rows.slice(i, i + n), opts); if (error) throw new Error(table + ': ' + error.message); }
@@ -70,14 +98,15 @@ async function run(db, { init = false, publish = false } = {}) {
   // publish
   const S = LG.save(L);
   if ((error = (await db.rpc('runner_state_put', { body: JSON.stringify(S) })).error)) throw error;
-  await db.from('league').upsert({ id: 1, season: L.season, phase: L.phase, round: L.round, day: L.day, last_run: new Date().toISOString(), champ: L.champ ?? null, fcs_champ: L.fcsChamp ?? null, classes: L.classes || null, post: L.post || null, polls: L.polls || null, stats: stats(L), awards: L.awards || null });
+  await db.from('league').upsert({ id: 1, season: L.season, phase: L.phase, round: L.round, day: L.day, last_run: new Date().toISOString(), champ: L.champ ?? null, fcs_champ: L.fcsChamp ?? null, classes: L.classes || null, post: L.post || null, polls: L.polls || null, stats: (() => { const s = stats(L); if (s.pre && !L.teams.some(t => t.games.length)) L.preAwards = { season: L.season, data: s.pre }; return s; })(), awards: L.awards || null, gday: gday(L) });
   await chunked(db, 'teams', L.teams.map(t => ({ ...teamRow(t, L), manager: byTeam.get(t.i) ? byTeam.get(t.i).user_id : null })), 100);
   if (games.length) { const { error: e } = await db.from('games').insert(games.map(g => ({ season: g.season, round: g.round, home: g.home, away: g.away, hs: g.hs, aws: g.as, att: g.att, conf: g.conf, ot: g.ot, box: g.box }))); if (e) throw e; }
   if (init) await db.from('recruits').delete().gte('season', 0);
   else if (L.season !== seasonBefore) await db.from('recruits').delete().lt('season', L.season - 1);
   await chunked(db, 'recruits', L.cls.map(r => {
     const top = [...r.interest].sort((a, b) => b[1] - a[1]).slice(0, 5); const sum = top.reduce((a, x) => a + x[1], 0) || 1;
-    return { season: L.season, id: r.id, name: r.name, pos: r.pos, stars: r.stars, ovr: r.ovr, state: r.state, committed: r.committed ? r.committed.i : null, top: top.map(([t, v]) => [t.i, Math.round(100 * v / sum)]) };
+    const [ht, wt, town] = bio(r.name, r.pos, r.state);
+    return { ht, wt, town: town.split(', ')[0] + ', ' + r.state, season: L.season, id: r.id, name: r.name, pos: r.pos, stars: r.stars, ovr: r.ovr, state: r.state, committed: r.committed ? r.committed.i : null, top: top.map(([t, v]) => [t.i, Math.round(100 * v / sum)]) };
   }), 1000);
   await db.from('coaches').delete().gte('id', 0);
   await chunked(db, 'coaches', L.pool.map(c => ({ id: c.id, taken: !!c.taken, data: { name: c.name, role: c.role, ovr: c.ovr, age: c.age, recruit: c.recruit, develop: c.develop, calls: c.calls, off: c.off, def: c.def, ask: c.ask } })), 1000);

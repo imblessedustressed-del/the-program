@@ -26,7 +26,7 @@ label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}.row{disp
 .auth{max-width:420px;margin:6vh auto}.bar{height:9px;border-radius:5px;background:var(--a)}
 @media(max-width:600px){nav a{padding:7px 8px;font-size:14px}td,th{padding:6px 4px}}
 </style></head><body>
-<nav id="nav" hidden><a href="#main" class="logo">THE PROGRAM</a><a href="#home">My Program</a><a href="#roster">Roster</a><a href="#recruit">Recruiting</a><a href="#coaches">Coaches</a><a href="#scores">Scores</a><a href="#standings">Standings</a><a href="#rank">Rankings</a><a href="#league">League</a><a href="#stats">Stats</a><a href="#awards">Awards</a><a href="#help">Help</a><span class="sp"></span><a href="#" id="out">Sign out</a></nav>
+<nav id="nav" hidden><a href="#main" class="logo">THE PROGRAM</a><a href="#home">My Program</a><a href="#roster">Roster</a><a href="#recruit">Recruiting</a><a href="#coaches">Coaches</a><a href="#scores">Scores</a><a href="#standings">Standings</a><a href="#rank">Rankings</a><a href="#league">League</a><a href="#gday">G-Day</a><a href="#stats">Stats</a><a href="#awards">Awards</a><a href="#help">Help</a><span class="sp"></span><a href="#" id="out">Sign out</a></nav>
 <main id="app"><p class="mute">Loading…</p></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>{
@@ -128,11 +128,46 @@ const rcCss = c => `      .rc{background:linear-gradient(135deg,${esc(c[0])},#11
       .rc select,.rc button{min-height:38px}.rfoot{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
 .tbl tr.st1 td:first-child{color:#3ddc84;font-weight:700}`;
 const statLine = (p, s) => !s ? '' : p === 'QB' ? `${s.cmp}/${s.att}, ${s.py} yds, ${s.ptd} TD, ${s.int} INT${s.ry > 100 ? `, ${s.ry} rush yds` : ''}` : ['RB'].includes(p) ? `${s.car} car, ${s.ry} yds, ${s.rtd} TD${s.recy ? `, ${s.recy} rec yds` : ''}` : ['WR', 'TE'].includes(p) ? `${s.rec} rec, ${s.recy} yds, ${s.rectd} TD` : ['DE', 'DT', 'LB', 'CB', 'S'].includes(p) ? `${s.sk || 0} sacks, ${s.defint || 0} INT` : '';
-const TROPHY = `<svg viewBox="0 0 120 170" width="120" height="170" aria-hidden="true"><defs><linearGradient id="gold" x1="0" x2="1"><stop offset="0" stop-color="#8a6510"/><stop offset=".45" stop-color="#ffe39a"/><stop offset=".6" stop-color="#e2b13c"/><stop offset="1" stop-color="#7a560c"/></linearGradient></defs>
-  <path d="M22 18h76v14c0 30-16 50-38 54-22-4-38-24-38-54z" fill="url(#gold)"/><path d="M22 26H8c0 18 8 30 22 32M98 26h14c0 18-8 30-22 32" fill="none" stroke="url(#gold)" stroke-width="6"/>
-  <rect x="52" y="86" width="16" height="30" fill="url(#gold)"/><path d="M34 116h52l8 16H26z" fill="url(#gold)"/><rect x="18" y="132" width="84" height="26" rx="3" fill="#2a1d08"/><rect x="24" y="137" width="72" height="16" rx="2" fill="url(#gold)" opacity=".85"/>
-  <ellipse cx="60" cy="18" rx="38" ry="6" fill="#fff3c4" opacity=".6"/></svg>`;
+const TROPHY = `<svg viewBox="0 0 140 200" width="130" height="186" aria-hidden="true"><defs><linearGradient id="gold" x1="0" x2="1"><stop offset="0" stop-color="#7a560c"/><stop offset=".4" stop-color="#ffe39a"/><stop offset=".62" stop-color="#e2b13c"/><stop offset="1" stop-color="#6a4a08"/></linearGradient></defs>
+  <g fill="url(#gold)">
+    <circle cx="70" cy="26" r="11"/><path d="M60 22a11 11 0 0 1 20 0v4H60z" opacity=".9"/>
+    <path d="M57 40h26l5 42H52z"/>
+    <path d="M83 44l18-30 7 4-17 32z"/><ellipse cx="106" cy="12" rx="9" ry="6" transform="rotate(-35 106 12)"/>
+    <path d="M57 44l-14 20 6 5 14-17z"/><ellipse cx="45" cy="70" rx="8" ry="5" transform="rotate(25 45 70)"/>
+    <path d="M53 82h15l-3 42h-11z"/><path d="M72 82h15l-1 22 9 18-9 4-12-22z"/>
+    <path d="M50 124h17v6H48zM84 126l14-3 2 6-14 3z"/>
+  </g>
+  <rect x="30" y="134" width="80" height="12" rx="2" fill="url(#gold)"/><rect x="22" y="146" width="96" height="44" rx="4" fill="#24190a"/><rect x="28" y="152" width="84" height="32" rx="3" fill="url(#gold)" opacity=".9"/></svg>`;
 const pages = {
+  async gday() {
+    const G = LEAGUE.gday;
+    if (!G) { app.innerHTML = '<div class="card"><h2>College G-Day</h2><p class="mute">The show picks its host site before each regular-season game day.</p></div>'; return; }
+    const H = T(G.home), A = T(G.away), hc = H.colors, ac = A.colors, rk = r => r ? '#' + r + ' ' : '';
+    const crowd = Array.from({ length: 140 }, (_, i) => `<i style="left:${(i * 37) % 100}%;top:${(i * 53) % 100}%;background:${i % 3 ? esc(hc[0]) : esc(i % 2 ? hc[1] : ac[0])}"></i>`).join('');
+    app.innerHTML = `<style>
+      .gd{position:relative;height:min(78vh,620px);border-radius:18px;overflow:hidden;background:linear-gradient(#05070d,#101826 55%,#0b0b0b);perspective:900px;border:1px solid #222}
+      .gd .sky{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 10%,#ffffff22,transparent 60%)}
+      .gd .bowl{position:absolute;left:-10%;right:-10%;top:28%;height:70%;transform:rotateX(62deg);transform-origin:50% 0;border-radius:50%/40%;background:repeating-radial-gradient(ellipse at 50% 50%,${esc(hc[0])} 0 18px,#111 18px 22px);box-shadow:inset 0 0 120px #000}
+      .gd .field{position:absolute;left:28%;right:28%;top:40%;height:34%;transform:rotateX(62deg);transform-origin:50% 0;background:repeating-linear-gradient(90deg,#1f6b2a 0 6%,#237a30 6% 12%);border:3px solid #fff8}
+      .gd .crowd{position:absolute;left:5%;right:5%;top:30%;height:18%;transform:rotateX(55deg);transform-origin:50% 100%}.gd .crowd i{position:absolute;width:6px;height:9px;border-radius:3px;animation:bob 1.2s ease-in-out infinite alternate}
+      @keyframes bob{to{transform:translateY(-4px)}}
+      .gd .desk{position:absolute;left:50%;bottom:6%;width:min(560px,86%);transform:translateX(-50%) translateZ(60px);background:linear-gradient(#1b1b1b,#050505);border:2px solid ${esc(hc[0])};border-radius:14px;padding:14px 16px;text-align:center;box-shadow:0 20px 60px #000}
+      .gd .logo{font:700 clamp(26px,5vw,44px)/1 Oswald;letter-spacing:3px;color:#fff;text-shadow:0 0 18px ${esc(hc[0])}}.gd .logo span{color:#f5d57a}
+      .gd .mu{font:700 clamp(20px,3.6vw,32px) Oswald;margin-top:8px}.gd .where{color:#ccc;font:600 15px Barlow}
+      .gd .sign{position:absolute;padding:6px 10px;font:700 14px Oswald;border-radius:4px;transform:rotate(-6deg);animation:wave 1.6s ease-in-out infinite alternate;box-shadow:0 6px 16px #0008}
+      @keyframes wave{to{transform:rotate(6deg) translateY(-6px)}}
+      .gd .intro{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;background:#000d;transition:opacity .8s;z-index:3}
+      .gd .intro.go{opacity:0;pointer-events:none}.gd .intro h1{font:700 clamp(36px,8vw,80px) Oswald;letter-spacing:4px;margin:0;animation:zoom 1.4s ease-out}
+      @keyframes zoom{from{transform:scale(3);opacity:0}}
+      .gd .cam{position:absolute;inset:0;animation:pan 14s ease-in-out infinite alternate}@keyframes pan{from{transform:scale(1.05) translateX(-2%)}to{transform:scale(1.12) translateX(2%)}}
+      @media (prefers-reduced-motion:reduce){.gd *{animation:none!important}}</style>
+    <div class="gd"><div class="cam"><div class="sky"></div><div class="bowl"></div><div class="crowd">${crowd}</div><div class="field"></div></div>
+      ${[['GO ' + H.nickname.toUpperCase() + '!', hc, 8, 18], [esc(H.name).toUpperCase() + ' HOUSE', hc, 72, 22], ['G-DAY!', ac, 18, 48], [A.nickname.toUpperCase() + ' NATION', ac, 78, 52]].map(([t2, c2, x, y]) => `<div class="sign" style="left:${x}%;top:${y}%;background:${esc(c2[0])};color:${esc(c2[1])}">${esc(t2)}</div>`).join('')}
+      <div class="desk"><div class="logo">COLLEGE <span>G-DAY</span></div><div class="mu">${rk(G.ar)}${esc(A.name)} <span class="mute">at</span> ${rk(G.hr)}${esc(H.name)}</div><div class="where">Live from ${esc(G.stadium)} · ${esc(G.city)}, ${esc(G.state)} · ${G.seats.toLocaleString()} seats · game day ${G.round}</div></div>
+      <div class="intro" id="gi"><div class="mute">This week the show goes to</div><h1>${esc(G.city.toUpperCase())}</h1><button id="gg" style="margin-top:16px;font:700 20px Oswald;padding:12px 26px;background:${esc(hc[0])}">START THE SHOW</button></div></div>
+    <p class="mute">College G-Day goes to the biggest game of the next game day.</p>`;
+    $('#gg').onclick = () => $('#gi').classList.add('go');
+  },
   async standings() {
     const confs = [...new Set(TEAMS.map(t => t.division + '|' + t.conference))].sort((a, b) => a.localeCompare(b));
     const mine = TEAM ? TEAM.division + '|' + TEAM.conference : confs[0], cur = sessionStorage.stconf || mine, [div, conf] = cur.split('|');
@@ -170,9 +205,12 @@ const pages = {
       .dust{position:absolute;width:6px;height:6px;border-radius:50%;background:#f5d57a;top:-10px;animation:fall linear forwards;opacity:.9}@keyframes fall{to{transform:translateY(520px) rotate(360deg);opacity:0}}
       .awd{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin-top:16px}.awd .card{border-top:3px solid var(--b);margin:0}.awd h3{color:var(--b)}
       @media (prefers-reduced-motion:reduce){.winner,.dust{animation:none}}</style>`;
+    const PRE = LEAGUE.stats && LEAGUE.stats.pre, preHTML = PRE ? `<div class="awd" style="grid-template-columns:1fr"><div class="card"><h3>Preseason Heisman watch list</h3><div class="fins" style="text-align:left">${PRE.heisman.map((h, i) => `<div class="fin"><span class="mute">#${i + 1}</span><b>${esc(h.n)}</b><span class="mute">${h.pos} · ${h.yr} · ${tname(h.t)} · ${h.ovr} ovr</span></div>`).join('')}</div></div>
+      <div class="card"><h3>Preseason All-America team</h3><div class="scroll"><table>${Object.entries(PRE.aa).map(([p, L2]) => L2.map(x => `<tr><td><b>${p}</b></td><td>${esc(x.n)} <span class="mute">${x.yr}</span></td><td><span class="dot" style="background:${esc(T(x.t).colors[0])}"></span>${tname(x.t)}</td><td class="r">${x.ovr}</td></tr>`).join('')).join('')}</table></div></div></div>` : '';
     if (!a) {
-      app.innerHTML = css + `<div class="stage"><div class="sub">Season ${LEAGUE.season}</div><h1>HEISMAN WATCH</h1><div style="margin:8px auto">${TROPHY}</div><p class="mute">Finalists, the vote and the year's awards come out after game day 12.</p>
-        <div class="fins" style="text-align:left">${(W || []).map((h, i) => `<div class="fin"><span class="mute">#${i + 1}</span><b>${esc(h.n)}</b><span class="mute">${h.pos} · ${tname(h.t)} (${h.rec})</span><br><span style="font-size:13px">${statLine(h.pos, h.s)}</span></div>`).join('') || '<p class="mute">The watch list starts with game day 1.</p>'}</div></div>`;
+      const preseason = !(W && W.length);
+      app.innerHTML = css + (preseason ? `<div class="stage"><div class="sub">Season ${LEAGUE.season} · preseason</div><h1>PRESEASON HEISMAN</h1><div style="margin:8px auto">${TROPHY}</div><p class="mute">The favorites before a snap is played. The race starts with game day 1.</p></div>${preHTML}` : `<div class="stage"><div class="sub">Season ${LEAGUE.season}</div><h1>HEISMAN WATCH</h1><div style="margin:8px auto">${TROPHY}</div><p class="mute">Finalists, the vote and the year's awards come out after game day 12.</p>
+        <div class="fins" style="text-align:left">${(W || []).map((h, i) => `<div class="fin"><span class="mute">#${i + 1}</span><b>${esc(h.n)}</b><span class="mute">${h.pos} · ${tname(h.t)} (${h.rec})</span><br><span style="font-size:13px">${statLine(h.pos, h.s)}</span></div>`).join('') || '<p class="mute">The watch list starts with game day 1.</p>'}</div></div>${preHTML.replace('<div class="awd" style="grid-template-columns:1fr">', '<details style="margin-top:14px"><summary class="mute">Preseason picks</summary><div class="awd" style="grid-template-columns:1fr">').replace(/<\/div>$/, '</div></details>')}`);
       return;
     }
     const H = a.heisman, seen = sessionStorage['awr' + a.season];
@@ -195,6 +233,7 @@ const pages = {
       ${t ? `<p><span class="dot" style="background:${esc(t.colors[0])}"></span><b>${esc(t.name)}</b> ${t.w}-${t.l} (${t.cw}-${t.cl}) · AD ${esc(MGR.name)} · reputation ${MGR.rep}${g0 ? ` · last game: ${g0.home === t.id ? 'vs' : 'at'} ${tname(g0.home === t.id ? g0.away : g0.home)} <a href="#game-${g0.id}">${g0.home === t.id ? g0.hs + '-' + g0.aws : g0.aws + '-' + g0.hs}</a>` : ''}</p><a href="#home"><button>Go to my program</button></a>` : `<a href="#home"><button>Find a job</button></a>`}</div>
     <div class="grid"><div class="card"><h2>AP Top 10</h2>${(P.ap || []).slice(0, 10).map((r, i) => `<p style="margin:4px 0">${i + 1}. <span class="dot" style="background:${esc(T(r.t).colors[0])}"></span>${tname(r.t)} <span class="mute">${r.w}-${r.l}</span></p>`).join('') || '<p class="mute">Coming soon.</p>'}<p><a href="#rank">Full rankings →</a></p></div>
       <div class="card"><h2>FCS Top 10</h2>${TEAMS.filter(x => x.division === 'FCS' && x.rank).sort((a, b) => a.rank - b.rank).slice(0, 10).map((x, i) => `<p style="margin:4px 0">${i + 1}. <span class="dot" style="background:${esc(x.colors[0])}"></span>${esc(x.name)} <span class="mute">${x.w}-${x.l}</span></p>`).join('') || '<p class="mute">Coming soon.</p>'}<p><a href="#rank">Full rankings →</a></p></div>
+      ${LEAGUE.gday ? `<div class="card" style="border-color:#5a4614"><h2>College G-Day</h2><p>This week the show is live from <b>${esc(LEAGUE.gday.city)}</b>: ${tname(LEAGUE.gday.away)} at ${tname(LEAGUE.gday.home)}.</p><a href="#gday"><button>Watch the show</button></a></div>` : ''}
       <div class="card"><h2>Around the nation</h2>${(last || []).map(g => `<p style="margin:4px 0"><a href="#game-${g.id}">${tname(g.away)} ${g.aws}, ${tname(g.home)} ${g.hs}</a> <span class="mute">${g.att.toLocaleString()}</span></p>`).join('') || '<p class="mute">No games yet. Game day 1 is next.</p>'}<p><a href="#scores">All scores →</a></p></div>
       <div class="card"><h2>League news</h2>${(news || []).map(n => `<p style="margin:4px 0">${esc(n.txt)}</p>`).join('') || '<p class="mute">Nothing yet.</p>'}</div></div>`;
   },
@@ -237,8 +276,11 @@ const pages = {
       <div style="opacity:.9;margin-top:6px">${esc(t.stadium)}, ${esc(t.city)}, ${esc(t.state)} · ${t.seats.toLocaleString()} seats · AD ${esc(MGR.name)} (reputation ${MGR.rep}, hot seat ${MGR.heat})</div></div>
       <p class="mute">${phaseTxt(LEAGUE)}. Game days run Monday, Wednesday and Friday at 8 PM Central.</p>
       <div class="grid">
-      <div class="card"><h2>This season</h2>${games && games.length ? `<table>${games.map(g => { const home = g.home === t.id, us = home ? g.hs : g.aws, them = home ? g.aws : g.hs, o = home ? g.away : g.home;
-        return `<tr><td>${g.round}</td><td>${home ? 'vs' : 'at'} <a href="#game-${g.id}">${tname(o)}</a>${g.conf ? '<span class="pill">conf</span>' : ''}</td><td class="r ${us > them ? 'W' : 'L'}">${us > them ? 'W' : 'L'} ${us}-${them}</td><td class="r mute">${home ? g.att.toLocaleString() : ''}</td></tr>`; }).join('')}</table>` : '<p class="mute">No games played yet.</p>'}</div>
+      <div class="card"><h2>Schedule · season ${LEAGUE.season}</h2>${(d.schedule || []).length ? `<table>${d.schedule.map(([rd, o, home]) => { const g = (games || []).find(x => x.round === rd); if (o == null) return `<tr><td>${rd}</td><td class="mute">Open date</td><td></td><td></td></tr>`;
+        const conf = T(o).conference === t.conference && T(o).division === t.division;
+        if (!g) return `<tr><td>${rd}</td><td>${home ? 'vs' : 'at'} <span class="dot" style="background:${esc(T(o).colors[0])}"></span>${tname(o)}${conf ? '<span class="pill">conf</span>' : ''}</td><td class="r mute">${rd === LEAGUE.round + 1 && LEAGUE.phase === 'regular' ? 'next' : ''}</td><td></td></tr>`;
+        const us = home ? g.hs : g.aws, them = home ? g.aws : g.hs;
+        return `<tr><td>${rd}</td><td>${home ? 'vs' : 'at'} <span class="dot" style="background:${esc(T(o).colors[0])}"></span><a href="#game-${g.id}">${tname(o)}</a>${conf ? '<span class="pill">conf</span>' : ''}</td><td class="r ${us > them ? 'W' : 'L'}"><b>${us > them ? 'W' : 'L'}</b> ${us}-${them}</td><td class="r mute">${home ? g.att.toLocaleString() : ''}</td></tr>`; }).join('')}</table>` : '<p class="mute">The schedule shows after the next game day.</p>'}</div>
       <div class="card"><h2>Game plans</h2><p class="mute">Your coordinators call the game; you set the approach.</p>
         <label>Offense</label><select id="op">${OPL.map(p => `<option ${p === d.oplan ? 'selected' : ''}>${p}</option>`).join('')}</select>
         <label>Defense</label><select id="dp">${DPL.map(p => `<option ${p === d.dplan ? 'selected' : ''}>${p}</option>`).join('')}</select>
@@ -290,7 +332,8 @@ const pages = {
     const AT = ['SPD', 'STR', 'AGI', 'ACC', 'AWR', 'THP', 'THA', 'CAR', 'CTH', 'RTE', 'BTK', 'RBK', 'PBK', 'TAK', 'PRS', 'COV', 'HIT', 'KPW', 'KAC'];
     const KEY = { QB: ['THP', 'THA', 'AWR', 'SPD'], RB: ['SPD', 'ACC', 'AGI', 'CAR', 'BTK', 'CTH'], WR: ['SPD', 'CTH', 'RTE', 'ACC', 'AGI'], TE: ['CTH', 'RBK', 'STR', 'RTE', 'SPD'], OL: ['RBK', 'PBK', 'STR', 'AWR'], DE: ['PRS', 'SPD', 'ACC', 'STR', 'TAK'], DT: ['STR', 'PRS', 'TAK', 'AWR'], LB: ['TAK', 'AWR', 'SPD', 'HIT', 'COV', 'PRS'], CB: ['COV', 'SPD', 'AGI', 'ACC', 'CTH'], S: ['COV', 'TAK', 'HIT', 'SPD', 'AWR'], KR: ['SPD', 'ACC', 'AGI', 'CAR'], PR: ['SPD', 'ACC', 'AGI', 'CAR'], K: ['KPW', 'KAC'], P: ['KPW', 'KAC'] };
     const ANAME = { SPD: 'Speed', STR: 'Strength', AGI: 'Agility', ACC: 'Acceleration', AWR: 'Awareness', THP: 'Throw power', THA: 'Throw accuracy', CAR: 'Carrying', CTH: 'Catching', RTE: 'Route running', BTK: 'Break tackle', RBK: 'Run block', PBK: 'Pass block', TAK: 'Tackle', PRS: 'Pass rush', COV: 'Coverage', HIT: 'Hit power', KPW: 'Kick power', KAC: 'Kick accuracy' };
-    const R = t.detail.roster.map((p, i) => ({ i, name: p[0], pos: p[1], yr: p[2], stars: p[3], ovr: p[4], inj: p[5], a: p[6] ? Object.fromEntries(AT.map((k, j) => [k, p[6][j]])) : null, ds: p[7] ?? null }));
+    const R = t.detail.roster.map((p, i) => ({ i, name: p[0], pos: p[1], yr: p[2], stars: p[3], ovr: p[4], inj: p[5], a: p[6] ? Object.fromEntries(AT.map((k, j) => [k, p[6][j]])) : null, ds: p[7] ?? null, ht: p[8], wt: p[9], home: p[10] }));
+    const HT = x => x.ht ? `${Math.floor(x.ht / 12)}'${x.ht % 12}"` : '–';
     const av = (x, k) => x.a ? x.a[k] : '–';
     const PHY = ['SPD', 'STR', 'AGI', 'ACC', 'AWR'];
     let edit = null;   // a position being reordered by hand
@@ -303,18 +346,18 @@ const pages = {
     const card = () => { const x = R[pick]; if (!x) return `<div class="pc empty">Tap a player to see his card.</div>`;
       return `<div class="pc" style="border-top:6px solid ${esc(c[0])}"><div style="display:flex;justify-content:space-between;align-items:start"><div class="pcn">${esc(x.name.split(' ')[0])}<br><b>${esc(x.name.split(' ').slice(1).join(' '))}</b></div><div style="text-align:center;background:#fff;color:#111;border-radius:8px;padding:4px 10px;font:700 26px Oswald">${x.ovr}<div style="font:600 10px Barlow">OVR</div></div></div>
       <div class="st big">${'★'.repeat(x.stars)}<span class="off">${'★'.repeat(5 - x.stars)}</span></div>
-      <div class="pcg"><div><span>Position</span>${POSN[x.pos]}</div><div><span>Class</span>${yrs[x.yr] || x.yr}</div><div><span>Depth chart</span>${x.pos} #${slotOf(x)}${starter(x) ? ' · starter' : ''}</div><div><span>Status</span>${x.inj ? `<span class="L">Injured, ${x.inj} wk</span>` : 'Healthy'}</div></div>
+      <div class="pcg"><div><span>Position</span>${POSN[x.pos]}</div><div><span>Class</span>${yrs[x.yr] || x.yr}</div><div><span>Height / weight</span>${HT(x)} · ${x.wt || '–'} lbs</div><div><span>Hometown</span>${esc(x.home || '–')}</div><div><span>Depth chart</span>${x.pos} #${slotOf(x)}${starter(x) ? ' · starter' : ''}</div><div><span>Status</span>${x.inj ? `<span class="L">Injured, ${x.inj} wk</span>` : 'Healthy'}</div></div>
       <div class="pcg">${[...new Set([...KEY[x.pos], ...PHY])].map(k => `<div><span>${ANAME[k]}</span>${av(x, k)}${KEY[x.pos].includes(k) ? ' <span class="mute">★</span>' : ''}</div>`).join('')}</div>
       <p class="mute">★ = counts toward his overall at ${x.pos}. Players gain during the season and every offseason; young players and a good strength coach gain the most.</p></div>`; };
     const draw = () => {
       let body;
       if (tab === 'roster') {
         const list = R.slice().sort(sort === 'ovr' ? (a, b) => b.ovr - a.ovr : sort === 'yr' ? (a, b) => ['SR', 'JR', 'SO', 'FR'].indexOf(a.yr) - ['SR', 'JR', 'SO', 'FR'].indexOf(b.yr) || b.ovr - a.ovr : (a, b) => P.indexOf(a.pos) - P.indexOf(b.pos) || b.ovr - a.ovr);
-        body = `<table><tr><th>Player</th><th>Pos</th><th class="r">Ovr</th><th>Year</th>${PHY.map(k => `<th class="r">${k}</th>`).join('')}<th>Rating</th><th>Depth</th><th>Status</th></tr>${list.map(x => `<tr data-x="${x.i}" class="${x.i === pick ? 'sel' : ''}"><td class="nm">${esc(x.name)}</td><td><b>${x.pos}</b></td><td class="r"><b>${x.ovr}</b></td><td>${x.yr}</td>${PHY.map(k => `<td class="r">${av(x, k)}</td>`).join('')}<td class="st">${'★'.repeat(x.stars)}<span class="off">${'★'.repeat(5 - x.stars)}</span></td><td>${starter(x) ? '<span class="W">Starter</span>' : '#' + slotOf(x)}</td><td>${x.inj ? `<span class="L">Out ${x.inj} wk</span>` : ''}</td></tr>`).join('')}</table>`;
+        body = `<table><tr><th>Player</th><th>Pos</th><th class="r">Ovr</th><th>Year</th><th class="r">Ht</th><th class="r">Wt</th><th>Hometown</th>${PHY.map(k => `<th class="r">${k}</th>`).join('')}<th>Rating</th><th>Depth</th><th>Status</th></tr>${list.map(x => `<tr data-x="${x.i}" class="${x.i === pick ? 'sel' : ''}"><td class="nm">${esc(x.name)}</td><td><b>${x.pos}</b></td><td class="r"><b>${x.ovr}</b></td><td>${x.yr}</td><td class="r">${HT(x)}</td><td class="r">${x.wt || '–'}</td><td class="mute">${esc(x.home || '')}</td>${PHY.map(k => `<td class="r">${av(x, k)}</td>`).join('')}<td class="st">${'★'.repeat(x.stars)}<span class="off">${'★'.repeat(5 - x.stars)}</span></td><td>${starter(x) ? '<span class="W">Starter</span>' : '#' + slotOf(x)}</td><td>${x.inj ? `<span class="L">Out ${x.inj} wk</span>` : ''}</td></tr>`).join('')}</table>`;
       } else {
         const d = depth(pos); if (pos === 'KR' || pos === 'PR') START[pos] = 1;
         const cols = [...new Set([...KEY[pos], ...PHY])];
-        body = `<table><tr><th>Slot</th><th>Player</th><th class="r">Ovr</th><th>Year</th>${cols.map(k => `<th class="r">${k}</th>`).join('')}${edit ? '<th>Move</th>' : ''}<th>Rating</th><th>Status</th></tr>${d.map((x, k) => `<tr data-x="${x.i}" class="${x.i === pick ? 'sel' : ''}${k < START[pos] ? ' st1' : ''}"><td>${k + 1}.</td><td class="nm">${esc(x.name)}</td><td class="r"><b>${x.ovr}</b></td><td>${x.yr}</td>${cols.map(c2 => `<td class="r">${av(x, c2)}</td>`).join('')}${edit ? `<td><button class="ghost" data-up="${k}" ${k ? '' : 'disabled'}>▲</button> <button class="ghost" data-dn="${k}" ${k < d.length - 1 ? '' : 'disabled'}>▼</button></td>` : ''}<td class="st">${'★'.repeat(x.stars)}<span class="off">${'★'.repeat(5 - x.stars)}</span></td><td>${x.inj ? `<span class="L">Out ${x.inj} wk</span>` : k < START[pos] ? '<span class="W">Starter</span>' : ''}</td></tr>`).join('')}</table>`;
+        body = `<table><tr><th>Slot</th><th>Player</th><th class="r">Ovr</th><th>Year</th><th class="r">Ht</th><th class="r">Wt</th>${cols.map(k => `<th class="r">${k}</th>`).join('')}${edit ? '<th>Move</th>' : ''}<th>Rating</th><th>Status</th></tr>${d.map((x, k) => `<tr data-x="${x.i}" class="${x.i === pick ? 'sel' : ''}${k < START[pos] ? ' st1' : ''}"><td>${k + 1}.</td><td class="nm">${esc(x.name)}</td><td class="r"><b>${x.ovr}</b></td><td>${x.yr}</td><td class="r">${HT(x)}</td><td class="r">${x.wt || '–'}</td>${cols.map(c2 => `<td class="r">${av(x, c2)}</td>`).join('')}${edit ? `<td><button class="ghost" data-up="${k}" ${k ? '' : 'disabled'}>▲</button> <button class="ghost" data-dn="${k}" ${k < d.length - 1 ? '' : 'disabled'}>▼</button></td>` : ''}<td class="st">${'★'.repeat(x.stars)}<span class="off">${'★'.repeat(5 - x.stars)}</span></td><td>${x.inj ? `<span class="L">Out ${x.inj} wk</span>` : k < START[pos] ? '<span class="W">Starter</span>' : ''}</td></tr>`).join('')}</table>`;
       }
       app.innerHTML = `<style>${rcCss(c)}</style><div class="rc"><div class="rch"><h1>${tab === 'roster' ? 'ROSTER' : 'DEPTH CHART'}<small>${esc(t.name)} ${esc(t.nickname)}</small></h1>
         <div class="kp"><div>Players<b>${R.length}</b></div><div>Injured<b>${R.filter(x => x.inj).length}</b></div><div>Offense<b>${avg('QB') && Math.round((avg('QB') * 2 + avg('RB') + avg('WR') * 2 + avg('TE') + avg('OL') * 3) / 9)}</b></div><div>Defense<b>${Math.round((avg('DE') * 1.5 + avg('DT') * 1.5 + avg('LB') * 2 + avg('CB') * 1.5 + avg('S') * 1.5) / 8)}</b></div></div></div>
@@ -360,13 +403,13 @@ const pages = {
     const row = r => { const o = ours(r), on = board.find(b => b.id === r.id); return `<tr data-p="${r.id}" class="${r.id === pick ? 'sel' : ''}">
       <td>${on ? '<span class="tg on">●</span>' : '<span class="tg">○</span>'}</td><td class="r">${r.id + 1}</td><td><b>${r.pos}</b></td>
       <td>${need(r.pos) ? '<span class="nd">N</span>' : '<span class="mute">—</span>'}</td><td class="nm">${esc(r.name)}</td><td class="st">${'★'.repeat(r.stars)}<span class="off">${'★'.repeat(5 - r.stars)}</span></td>
-      <td class="r"><span class="nil">◆</span> ${(nilCost(r.stars) / 1000).toFixed(0)}K</td><td class="r">${o ? o.pct + '%' : '—'}</td><td>${stage(r)}</td><td>${esc(r.state)}</td><td class="r">${r.ovr}</td></tr>`; };
+      <td class="r"><span class="nil">◆</span> ${(nilCost(r.stars) / 1000).toFixed(0)}K</td><td class="r">${o ? o.pct + '%' : '—'}</td><td>${(r.top || []).map(([tid, p]) => `<span title="${esc(T(tid).name)} ${p}%" class="dot" style="background:${esc(T(tid).colors[0])};${tid === t.id ? 'outline:2px solid #fff;' : ''}margin-right:3px"></span>`).join('') || '<span class="mute">—</span>'}</td><td>${stage(r)}</td><td>${esc(r.state)}</td><td class="r">${r.ovr}</td></tr>`; };
     const card = () => { const r = find(pick); if (!r) return `<div class="pc empty">Tap a recruit to see his card.</div>`;
       const on = board.find(b => b.id === r.id);
       return `<div class="pc"><div class="pcn">${esc(r.name.split(' ')[0])}<br><b>${esc(r.name.split(' ').slice(1).join(' '))}</b></div>
       <div class="st big">${'★'.repeat(r.stars)}<span class="off">${'★'.repeat(5 - r.stars)}</span></div>
-      <div class="pcg"><div><span>Position</span>${r.pos}</div><div><span>National rank</span>#${r.id + 1}</div><div><span>Overall</span>${r.ovr}</div><div><span>Home state</span>${esc(r.state)}${r.state === t.state ? ' · in state' : ''}</div><div><span>NIL pitch</span>◆ $${(nilCost(r.stars) / 1000).toFixed(0)}K</div><div><span>Stage</span>${stage(r)}</div></div>
-      <div class="lead"><span>Leaders</span>${(r.top || []).map(([tid, p]) => `<div class="lb"><i style="width:${p}%;background:${esc(T(tid).colors[0])}"></i><em>${tname(tid)}</em><b>${p}%</b></div>`).join('') || '<p class="mute">No school is in on him yet.</p>'}</div>
+      <div class="pcg"><div><span>Position</span>${r.pos}</div><div><span>National rank</span>#${r.id + 1}</div><div><span>Height / weight</span>${r.ht ? `${Math.floor(r.ht / 12)}'${r.ht % 12}" · ${r.wt} lbs` : '–'}</div><div><span>Hometown</span>${esc(r.town || r.state)}</div><div><span>Overall</span>${r.ovr}</div><div><span>Home state</span>${esc(r.state)}${r.state === t.state ? ' · in state' : ''}</div><div><span>NIL pitch</span>◆ $${(nilCost(r.stars) / 1000).toFixed(0)}K</div><div><span>Stage</span>${stage(r)}</div></div>
+      <div class="lead"><span>Top 5 schools (share of his interest)</span>${(r.top || []).map(([tid, p]) => `<div class="lb"><i style="width:${p}%;background:${esc(T(tid).colors[0])}"></i><em>${tname(tid)}</em><b>${p}%</b></div>`).join('') || '<p class="mute">No school is in on him yet.</p>'}</div>
       ${r.committed != null ? `<p>Committed to <b>${tname(r.committed)}</b>.</p>` : on ? `<div class="row"><select id="cHow">${Object.entries(HOW).map(([k, v]) => `<option value="${k}" ${on.how === k ? 'selected' : ''}>${v}</option>`).join('')}</select><button class="ghost" id="cRem">Remove</button></div>` : `<button id="cAdd">Add to board</button>`}</div>`; };
     const draw = () => {
       const rows = tab === 'board' ? board.map(b => find(b.id)).filter(Boolean) : tab === 'signed' ? signed || [] : list || [];
@@ -376,8 +419,8 @@ const pages = {
       <div class="tabs">${[['board', 'Recruiting Board'], ['list', 'Prospect List'], ['signed', 'Signed']].map(([k, v]) => `<button class="${tab === k ? 'on' : ''}" data-tab="${k}">${v}</button>`).join('')}
         ${tab === 'list' ? `<select id="fp"><option value="">All positions</option>${Object.keys(MAX).map(p => `<option ${p === pos ? 'selected' : ''}>${p}</option>`).join('')}</select><select id="fs"><option value="">All stars</option>${[5, 4, 3, 2, 1].map(x => `<option value="${x}" ${String(x) === st ? 'selected' : ''}>${x} star</option>`).join('')}</select>` : ''}</div>
       <div class="needs"><div style="grid-column:1/-1;text-align:left;font:600 12px Barlow;opacity:.8">TEAM NEEDS · targets / open spots</div>${Object.keys(MAX).map(p => `<div class="${need(p) ? 'hot' : ''}">${tgt(p)}/${need(p)}<span>${p}</span></div>`).join('')}</div>
-      <div class="rw"><div class="tbl"><table><tr><th></th><th class="r">Rank</th><th>Pos</th><th>Need</th><th>Name</th><th>Rating</th><th class="r">NIL</th><th class="r">Int</th><th>Stage</th><th>St</th><th class="r">Ovr</th></tr>
-        ${rows.map(row).join('') || `<tr><td colspan="11" class="mute" style="padding:16px">${tab === 'board' ? 'Your board is empty. Add recruits from the Prospect List.' : 'Nobody here yet.'}</td></tr>`}</table></div>
+      <div class="rw"><div class="tbl"><table><tr><th></th><th class="r">Rank</th><th>Pos</th><th>Need</th><th>Name</th><th>Rating</th><th class="r">NIL</th><th class="r">Int</th><th>Top 5</th><th>Stage</th><th>St</th><th class="r">Ovr</th></tr>
+        ${rows.map(row).join('') || `<tr><td colspan="12" class="mute" style="padding:16px">${tab === 'board' ? 'Your board is empty. Add recruits from the Prospect List.' : 'Nobody here yet.'}</td></tr>`}</table></div>
         <div>${card()}</div></div>
       <div class="rfoot"><button id="sb">Save board</button><span class="mute">Each game day your points are split across your board. Visit = one big boost. NIL pitch = strong boost that spends NIL money. Changes count from the next game day.</span></div></div>`;
       app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { sessionStorage.rtab = b.dataset.tab; pages.recruit(); });

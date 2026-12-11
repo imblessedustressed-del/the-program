@@ -16,7 +16,7 @@ function save(L) {
       staff: Object.fromEntries(Object.entries(t.staff).map(([k, c]) => [k, coachId(c)])),
     })),
     cls: L.cls.map(r => ({ ...r, interest: [...r.interest].map(([t, v]) => [t.i, Math.round(v)]), visited: [...r.visited].map(ti), committed: ti(r.committed) })),
-    news: L.news.slice(-200), last: L.last, polls: L.polls, cfpOrder: L.cfpOrder, awards: L.awards,
+    news: L.news.slice(-200), last: L.last, polls: L.polls, cfpOrder: L.cfpOrder, awards: L.awards, preAwards: L.preAwards,
   };
 }
 const SKIP = new Set(['board', 'bonus', 'staff', 'games', 'signed']);
