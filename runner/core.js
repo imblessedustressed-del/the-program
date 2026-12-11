@@ -108,9 +108,10 @@ async function run(db, { init = false, publish = false, auto = false } = {}) {
     if (fired) { await db.from('teams').update({ manager: null }).eq('id', t.i); t.human = 0; L.news.push({ s: L.season, txt: `${m.name} is fired as athletic director at ${t.name}` }); }
   }
   // publish
+  const ST = stats(L); if (ST.pre && !L.teams.some(t => t.games.length)) L.preAwards = { season: L.season, data: ST.pre };
   const S = LG.save(L);
   if ((error = (await db.rpc('runner_state_put', { body: JSON.stringify(S) })).error)) throw error;
-  { const { error: le } = await db.from('league').upsert({ id: 1, season: L.season, phase: L.phase, round: L.round, day: L.day, last_run: new Date().toISOString(), champ: L.champ ?? null, fcs_champ: L.fcsChamp ?? null, classes: L.classes || null, post: L.post || null, polls: L.polls || null, stats: (() => { const s = stats(L); if (s.pre && !L.teams.some(t => t.games.length)) L.preAwards = { season: L.season, data: s.pre }; return s; })(), awards: L.awards || null, gday: gday(L) }); if (le) throw le; }
+  { const { error: le } = await db.from('league').upsert({ id: 1, season: L.season, phase: L.phase, round: L.round, day: L.day, last_run: new Date().toISOString(), champ: L.champ ?? null, fcs_champ: L.fcsChamp ?? null, classes: L.classes || null, post: L.post || null, polls: L.polls || null, stats: ST, awards: L.awards || null, gday: gday(L) }); if (le) throw le; }
   await chunked(db, 'teams', L.teams.map(t => ({ ...teamRow(t, L), manager: byTeam.get(t.i) ? byTeam.get(t.i).user_id : null })), 100);
   if (games.length) { const { error: e } = await db.from('games').insert(games.map(g => ({ season: g.season, round: g.round, home: g.home, away: g.away, hs: g.hs, aws: g.as, att: g.att, conf: g.conf, ot: g.ot, box: g.box, post: g.post || null, div: g.div || null }))); if (e) throw e; }
   if (init) await db.from('recruits').delete().gte('season', 0);
