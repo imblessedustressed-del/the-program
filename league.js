@@ -60,12 +60,25 @@ function create(schools, seed = 1) {
   newSeason(L);
   return L;
 }
+// non-conference schedule choice for human ADs: hard (any time), easy, cupcake (FCS); never the same non-hard pick twice in a row, and hard at least every third season
+const SCHED_LEVELS = ['hard', 'easy', 'cupcake'];
+function schedRule(t) { const h = t.schedHist || [], last = h[h.length - 1], mustHard = h.length >= 2 && h.slice(-2).every(x => x !== 'hard');
+  return { mustHard, ok: lv => lv === 'hard' || (!mustHard && lv !== last) }; }
+function setNonConf(L, t, level) {
+  const met = new Set(); for (const r of L.schedule) for (const [h, a] of r) { if (h === t) met.add(a); if (a === t) met.add(h); }
+  const fits = x => x !== t && !met.has(x) && x.conference !== t.conference && (level === 'cupcake' ? x.division === 'FCS' : x.division === 'FBS' && (level === 'hard' ? x.stars >= 4 : x.stars <= 2));
+  for (let r = 0; r < 3; r++) { const R = L.schedule[r], gi = R.findIndex(([h, a]) => h === t || a === t); if (gi < 0) continue;
+    const opp = R[gi][0] === t ? R[gi][1] : R[gi][0]; if (fits(opp)) continue;
+    let best = null; R.forEach(([h, a], j) => { if (j === gi) return; for (const [x, y] of [[h, a], [a, h]]) if (fits(x) && !met.has(y) && y !== opp) { const sc = level === 'hard' ? x.stars : -x.stars; if (!best || sc > best.sc) best = { j, x, y, sc }; } });
+    if (!best) continue; met.delete(opp); met.add(best.x); R[gi] = level === 'hard' && R[gi][1] === t ? [best.x, t] : [t, best.x]; R[best.j] = [best.y, opp]; }
+}
 function newSeason(L) {
   const T = L.teams;
   for (const t of T) { t.ts = null; for (const p of t.roster) delete p.ss; for (const k in t.staff) if (t.staff[k]) { t.staff[k].sw = 0; t.staff[k].sl = 0; }
     t.w = 0; t.l = 0; t.cw = 0; t.cl = 0; t.games = []; t.att = []; t.inPlayoff = 0; t.playoffWins = 0; t.bowl = 0; t.seed = 0; t.recruitActs = t.human ? [] : undefined; }
   T.forEach((t, i) => t.i = i);
   L.schedule = SE.schedule(T); L.cls = RC.makeClass(T); L.cls.forEach((r, i) => r.id = i);
+  for (const t of T) if (t.human || t.schedNext) { const lv = t.schedNext || (schedRule(t).mustHard ? 'hard' : null); if (lv) setNonConf(L, t, lv); (t.schedHist = t.schedHist || []).push(lv || 'normal'); delete t.schedNext; }
   L.round = 0; L.phase = 'regular';
   for (const t of T) t.power = 0; L.polls = null; rankAll(L); PO.update(L);
 }
@@ -77,6 +90,7 @@ function apply(L, acts) {
     const t = L.teams[a.team]; if (!t || !t.human) { out.push([a.id, 'not your team']); continue; }
     if (a.kind === 'plans') { if (a.oplan) t.oplan = a.oplan; if (a.dplan) t.dplan = a.dplan; }
     else if (a.kind === 'recruit') t.recruitActs = (a.list || []).slice(0, 25).filter(x => ['offer', 'visit', 'nil'].includes(x.how));
+    else if (a.kind === 'sched') { if (!SCHED_LEVELS.includes(a.level) || !schedRule(t).ok(a.level)) { out.push([a.id, 'not allowed']); continue; } t.schedNext = a.level; }
     else if (a.kind === 'nil') t.nil = Math.max(0, Math.min(30e6, +a.amount || 0));
     else if (a.kind === 'facilities') { const amt = Math.max(0, Math.min(t.cash, +a.amount || 0)); t.cash -= amt; t.facilities = Math.min(100, t.facilities + amt / 1.2e6); }
     else if (a.kind === 'depth' && (a.pos === 'KR' || a.pos === 'PR')) { const k = a.pos.toLowerCase(); if (a.auto) delete t[k]; else t[k] = (a.order || [])[0]; }
@@ -179,4 +193,4 @@ function gameRow(L, r, h, a, conf) {
   return { season: L.season, round: L.round + 1, home: h.i, away: a.i, hs: r.score[0], as: r.score[1], att: r.att, conf, ot: g.ot,
     box: { st: g.st, players: [top(0), top(1)], injuries: g.injuries } };
 }
-module.exports = { create, save, load, step, apply, rankAll };
+module.exports = { schedRule, setNonConf, create, save, load, step, apply, rankAll };
