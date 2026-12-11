@@ -29,6 +29,7 @@ function load(S) {
   const cls = S.cls.map(r => ({ ...r, interest: new Map(r.interest.map(([i, v]) => [T[i], v])), visited: new Set(r.visited.map(i => T[i])), committed: r.committed == null ? null : T[r.committed] }));
   T.forEach((t, i) => { t.signed = S.teams[i].signed.map(id => cls[id]); });
   for (const t of T) if (!t.staff.SC) { let c = pool.find(c => c.role === 'SC' && !c.taken && Math.abs(c.ovr - (40 + t.stars * 9)) < 10); if (!c) { c = P.makeCoach('SC', 40 + t.stars * 9); c.id = Math.max(...pool.map(x => x.id || 0)) + 1; pool.push(c); } c.taken = 1; P.hire(t, c); }
+  if (S.season === 1 && S.day === 0 && T.every(t => !t.cash)) for (const t of T) { t.nil = P.startNil(t); t.cash = P.startCash(t); }
   if (pool.filter(c => c.role === 'SC' && !c.taken).length < 30) for (let k = 0; k < 60; k++) { const c = P.makeCoach('SC'); c.id = Math.max(...pool.map(x => x.id || 0)) + 1; pool.push(c); }
   return { ...S, pool, teams: T, cls, schedule: S.schedule.map(r => r.map(([h, a]) => [T[h], T[a]])) };
 }
@@ -39,7 +40,7 @@ function create(schools, seed = 1) {
   const T = SE.setup(schools), pool = SE.setup.pool;
   for (const r of ['HC', 'OC', 'DC', 'RC', 'SC']) for (let k = 0; k < 60; k++) pool.push(P.makeCoach(r)); // coaches out of work, ready to hire
   let id = 1; for (const c of pool) c.id = id++; for (const t of T) for (const k in t.staff) if (!t.staff[k].id) { t.staff[k].id = id++; pool.push(t.staff[k]); }
-  T.forEach((t, i) => { t.i = i; t.id = i; t.games = []; t.att = []; t.w = 0; t.l = 0; t.signed = []; t.cash = t.cash || 0; });
+  T.forEach((t, i) => { t.i = i; t.id = i; t.games = []; t.att = []; t.w = 0; t.l = 0; t.signed = []; t.cash = P.startCash(t); });
   const L = { season: 1, phase: 'regular', round: 0, day: 0, seed, pool, teams: T, news: [], last: null };
   newSeason(L);
   return L;

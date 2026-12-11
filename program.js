@@ -41,10 +41,14 @@ const BASE = { // avg ticket $, booster $/yr, merch $/yr, starting hype 0-100
   2: { ticket: 25, boost: 2.5e6, merch: .6e6, hype: 42 },
   1: { ticket: 15, boost: .8e6, merch: .2e6, hype: 35 },
 };
+// NIL collective to start, roughly what real programs spend: blue bloods ~$20M, G5 $1-3M, FCS a few hundred thousand
+function startNil(s) { return s.division === 'FCS' ? 1e5 + s.stars * 1e5 : ({ 6: 20e6, 5: 14e6, 4: 8e6, 3: 3e6, 2: 1.2e6, 1: 4e5 })[s.stars]; }
+// starting bank account: about a quarter of a normal year's income, once the staff is hired
+function startCash(p) { return Math.round(seasonBooks(p, { home: 6, wins: 6, losses: 6, playoffWins: 0 }).income * .25 / 1e5) * 1e5; }
 function newProgram(school) {
   const b = BASE[school.stars], tv = school.division === 'FCS' ? .8e6 : (school.school === 'Notre Dame' ? 25e6 : TV[school.conference] || 3e6);
   return { ...school, stars: school.stars, hype: b.hype, prestige: school.stars * 15, brand: school.stars, boostBase: b.boost, ticket: b.ticket, merchBase: b.merch, tv,
-    facilities: 30 + school.stars * 10, nil: 0, cash: 0, history: [], staff: {}, seats: school.capacity };
+    facilities: 30 + school.stars * 10, nil: startNil(school), cash: 0, history: [], staff: {}, seats: school.capacity };
 }
 // Attendance for one home game: winning fills the stadium, during the season and year to year.
 // rec = home team's record going into the game {w, l}; opp = visiting program (stars, hype)
@@ -96,4 +100,4 @@ function endSeason(p, s, books) {
   return { streak, grow };
 }
 function hire(p, coach, years = 4) { coach.salary = coach.ask; coach.years = years; p.staff[coach.role] = coach; }
-module.exports = { gameAttendance, ROLES, makeCoach, coachPool, askingSalary, staffBonus, newProgram, seasonBooks, endSeason, hire, setSeed, TV };
+module.exports = { startNil, startCash, gameAttendance, ROLES, makeCoach, coachPool, askingSalary, staffBonus, newProgram, seasonBooks, endSeason, hire, setSeed, TV };
