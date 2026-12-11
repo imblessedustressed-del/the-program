@@ -10,6 +10,8 @@ const teamRow = (t, L) => ({
     kr: (RS.returner(t.roster, t.kr) || {}).name || null, pr: (RS.returner(t.roster, t.pr) || {}).name || null, krSet: !!t.kr, prSet: !!t.pr,
     proj: (() => { const g = t.w + t.l, w = g ? Math.round(12 * t.w / g) : 6, b = P.seasonBooks(t, { home: 6, wins: w, losses: 12 - w, playoffWins: 0 });   // this season's books at the current pace
       return Object.fromEntries(Object.entries(b).map(([k, v]) => [k, typeof v === 'number' ? Math.round(v) : v])); })(),
+    // what the program is worth: about 3.5 years of revenue, plus its name, its buildings and its stadium (real valuations put Ohio State, Texas near $1B+)
+    value: Math.round((P.seasonBooks(t, { home: 6, wins: 6, losses: 6, playoffWins: 0 }).income * 3.5 + t.prestige * 1.2e6 + t.facilities * 6e5 + t.seats * 250) / 1e5) * 1e5,
     off: t.off, def: t.def, oplan: t.oplan || 'Balanced', dplan: t.dplan || 'Balanced', hype: Math.round(t.hype), prestige: Math.round(t.prestige),
     facilities: Math.round(t.facilities), nil: Math.round(t.nil), cash: Math.round(t.cash), ticket: Math.round(t.ticket), brand: t.brand,
     staff: Object.fromEntries(Object.entries(t.staff).map(([k, c]) => [k, c && { id: c.id, name: c.name, ovr: c.ovr, age: c.age, recruit: c.recruit, develop: c.develop, calls: c.calls, off: c.off, def: c.def, salary: c.salary, years: c.years }])),

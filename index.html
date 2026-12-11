@@ -220,7 +220,7 @@ const pages = {
     app.innerHTML = `<div class="hero" style="background:linear-gradient(120deg,${esc(c[0])} 60%,${esc(c[1])})">
       <div class="mute" style="color:#fff;opacity:.85">${esc(t.nickname)} · ${esc(t.conference)} · ${esc(t.division)}</div><h1>${esc(t.name)}</h1>
       <div class="rec">${t.w}-${t.l} <span class="crec">(${t.cw}-${t.cl})</span></div>
-      <div><span class="st">${stars(t.stars)}</span> program${t.rank ? ` · #${t.rank} in the computer ranking` : ''}</div>
+      <div><span class="st">${stars(t.stars)}</span> program${t.rank ? ` · #${t.rank} in the computer ranking` : ''}${d.value ? ` · School value <b>${d.value >= 1e9 ? '$' + (d.value / 1e9).toFixed(2) + 'B' : M(d.value)}</b>` : ''}</div>
       <div style="opacity:.9;margin-top:6px">${esc(t.stadium)}, ${esc(t.city)}, ${esc(t.state)} · ${t.seats.toLocaleString()} seats · AD ${esc(MGR.name)} (reputation ${MGR.rep}, hot seat ${MGR.heat})</div></div>
       <p class="mute">${phaseTxt(LEAGUE)}. Game days run Monday, Wednesday and Friday at 8 PM Central.</p>
       <div class="grid">
