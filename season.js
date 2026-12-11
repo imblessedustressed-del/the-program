@@ -4,11 +4,12 @@ const SIM = require('./sim'), RS = require('./roster'), P = require('./program')
 let x = 1; const R = () => (x = (x * 16807) % 2147483647) / 2147483647;
 const seed = v => { x = v; SIM.setSeed(v); P.setSeed(v + 7); };
 const OP = Object.keys(SIM.OPLANS), DP = Object.keys(SIM.DPLANS);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 // ---------- setup ----------
 function setup(schools) {
-  const pool = P.coachPool(200);
+  const pool = P.coachPool(200); setup.pool = pool;
   const take = (role, level) => { // best available coach near this program's level the school can afford
     let best = null; for (const c of pool) if (c.role === role && !c.taken && Math.abs(c.ovr - level) < 8 && (!best || c.ovr > best.ovr)) best = c;
     best = best || P.makeCoach(role, level); best.taken = 1; return best;
@@ -60,7 +61,7 @@ function play(home, away, opts = {}) {
   for (const t of [home, away]) t.bonus = P.staffBonus(t.staff);
   const att = opts.neutral ? 0 : P.gameAttendance(home, { w: home.w, l: home.l }, away);
   const g = SIM.playGame(home, away, opts), [a, b] = g.score;
-  const rec = (t, us, them, opp, h) => { t.games.push({ opp, us, them, h, att }); if (us > them) t.w++; else t.l++; };
+  const rec = (t, us, them, opp, h) => { t.games.push({ opp, us, them, h, att, oplan: t.oplan || 'Balanced', dplan: t.dplan || 'Balanced' }); if (us > them) t.w++; else t.l++; };
   rec(home, a, b, away, !opts.neutral); rec(away, b, a, home, false);
   if (!opts.neutral) home.att.push(att);
   for (const t of [home, away]) for (const p of t.roster) if (p.inj > 0 && !g.injuries.some(s => s.startsWith(p.name))) p.inj--; // a week passes
@@ -103,7 +104,10 @@ function offseason(T) {
     const devB = (t.staff.HC.develop - 65) / 20; // a developer HC adds up to ~1.5 a year
     t.roster = t.roster.filter(p => p.yr !== 'SR');
     for (const p of t.roster) { p.yr = YRS[YRS.indexOf(p.yr) + 1]; p.ovr = Math.min(99, Math.round(p.ovr + 3 + R() * 2 + devB)); if (p.run) p.run = Math.min(99, p.run + 2); p.inj = 0; }
-    const fresh = RS.makeRoster(R, t.stars).filter(p => p.yr === 'FR' || R() < .1); // a class from this year's program level
+    // recruiting pull: program stars + recruiting coordinator + NIL collective + facilities (placeholder until real recruiting)
+    const pull = clamp(t.stars + (t.staff.RC.recruit - 65) / 30 + Math.min(1, t.nil / 16e6) + (t.facilities - 60) / 80, 1, 6);
+    const lvl = Math.floor(pull) + (R() < pull - Math.floor(pull) ? 1 : 0);
+    const fresh = RS.makeRoster(R, Math.min(6, lvl)).filter(p => p.yr === 'FR' || R() < .1); // a class from this year's program level
     for (const pos in RS.POS) { let have = t.roster.filter(p => p.pos === pos).length; for (const f of fresh.filter(p => p.pos === pos)) { if (have >= RS.POS[pos][0]) break; f.yr = 'FR'; t.roster.push(f); have++; } }
     for (const pos in RS.POS) while (t.roster.filter(p => p.pos === pos).length < RS.POS[pos][0]) { const f = RS.makeRoster(R, Math.max(1, t.stars - 1)).find(p => p.pos === pos); f.yr = 'FR'; t.roster.push(f); }
   }
