@@ -74,7 +74,7 @@ function seasonBooks(p, s) {
   const school = P4.has(p.conference) ? 0 : p.division === 'FCS' ? 6e6 : 10e6;
   const income = tickets + p.tv + boost + merch + post + school;
   const salaries = Object.values(p.staff).reduce((a, c) => a + (c ? c.salary : 0), 0);
-  const ops = 4e6 + p.stars * 3e6 + p.facilities * 1.5e5;           // travel, support staff, scholarships, upkeep
+  const ops = 3e6 + p.stars * 2.5e6 + p.facilities * 0.8e5;           // travel, support staff, scholarships, upkeep
   const share = P4.has(p.conference) ? 20.5e6 : 0;                   // revenue sharing paid straight to players (House settlement)
   const spend = salaries + ops + share + p.nil;
   return { fill, tickets, school, tv: p.tv, boost, merch, post, income, salaries, ops, share, nil: p.nil, spend, net: income - spend };
