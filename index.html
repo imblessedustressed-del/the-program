@@ -37,7 +37,7 @@ const M = n => (n < 0 ? '-' : '') + '$' + (Math.abs(n || 0) / 1e6).toFixed(1) + 
 const stars = n => '★'.repeat(n) + '☆'.repeat(Math.max(0, 6 - n));
 const OPL = ['Balanced', 'Ground and Pound', 'Air It Out', 'Ball Control', 'Go For It', 'Hurry-Up'];
 const DPL = ['Balanced', 'Bring the Heat', 'Stop the Run', "Bend Don't Break", 'Lock Down', 'Take It Away'];
-const ROLE = { HC: 'Head Coach', OC: 'Offensive Coordinator', DC: 'Defensive Coordinator', RC: 'Recruiting Coordinator' };
+const ROLE = { HC: 'Head Coach', OC: 'Offensive Coordinator', DC: 'Defensive Coordinator', RC: 'Recruiting Coordinator', SC: 'Strength Coach' };
 const NEED = { 1: 0, 2: 0, 3: 0, 4: 35, 5: 60, 6: 80 };
 let ME = null, MGR = null, LEAGUE = null, TEAMS = [], TEAM = null;
 const T = id => TEAMS.find(t => t.id === id) || { name: '?', colors: ['#888', '#888'] };

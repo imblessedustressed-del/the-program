@@ -16,7 +16,7 @@ function setup(schools) {
   };
   return schools.map((s) => {
     const p = P.newProgram(s), lvl = 38 + s.stars * 9 + (R() - .5) * 10;
-    for (const r of ['HC', 'OC', 'DC', 'RC']) P.hire(p, take(r, lvl));
+    for (const r of ['HC', 'OC', 'DC', 'RC', 'SC']) P.hire(p, take(r, lvl));
     p.off = p.staff.OC.off; p.def = p.staff.DC.def;
     p.oplan = R() < .5 ? 'Balanced' : OP[Math.floor(R() * OP.length)]; p.dplan = R() < .5 ? 'Balanced' : DP[Math.floor(R() * DP.length)];
     p.roster = RS.makeRoster(R, s.stars); p.abbr = s.school; p.name = s.school;
@@ -103,7 +103,7 @@ const MIXR = { 1: [.35, .45, .2, 0, 0], 2: [.15, .45, .35, .05, 0], 3: [.03, .3,
 const YRS = ['FR', 'SO', 'JR', 'SR'];
 function offseason(T) {
   for (const t of T) {
-    const devB = (t.staff.HC.develop - 65) / 20; // a developer HC adds up to ~1.5 a year
+    const devB = (t.staff.HC.develop - 65) / 20 + (t.staff.SC ? (t.staff.SC.ovr - 65) / 15 : 0); // developer HC and strength coach: up to about +3 a year together
     t.roster = t.roster.filter(p => p.yr !== 'SR');
     for (const p of t.roster) { p.yr = YRS[YRS.indexOf(p.yr) + 1]; p.ovr = Math.min(99, Math.round(p.ovr + 3 + R() * 2 + devB)); if (p.run) p.run = Math.min(99, p.run + 2); p.inj = 0; }
     for (const r of t.signed || []) t.roster.push(RC.toPlayer(r));

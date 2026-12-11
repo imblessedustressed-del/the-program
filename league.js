@@ -28,6 +28,8 @@ function load(S) {
   T.forEach((t, i) => { t.games = S.teams[i].games.map(g => ({ ...g, opp: T[g.opp] })); });
   const cls = S.cls.map(r => ({ ...r, interest: new Map(r.interest.map(([i, v]) => [T[i], v])), visited: new Set(r.visited.map(i => T[i])), committed: r.committed == null ? null : T[r.committed] }));
   T.forEach((t, i) => { t.signed = S.teams[i].signed.map(id => cls[id]); });
+  for (const t of T) if (!t.staff.SC) { let c = pool.find(c => c.role === 'SC' && !c.taken && Math.abs(c.ovr - (40 + t.stars * 9)) < 10); if (!c) { c = P.makeCoach('SC', 40 + t.stars * 9); c.id = Math.max(...pool.map(x => x.id || 0)) + 1; pool.push(c); } c.taken = 1; P.hire(t, c); }
+  if (pool.filter(c => c.role === 'SC' && !c.taken).length < 30) for (let k = 0; k < 60; k++) { const c = P.makeCoach('SC'); c.id = Math.max(...pool.map(x => x.id || 0)) + 1; pool.push(c); }
   return { ...S, pool, teams: T, cls, schedule: S.schedule.map(r => r.map(([h, a]) => [T[h], T[a]])) };
 }
 
@@ -35,7 +37,7 @@ function load(S) {
 function create(schools, seed = 1) {
   SE.seed(seed);
   const T = SE.setup(schools), pool = SE.setup.pool;
-  for (const r of ['HC', 'OC', 'DC', 'RC']) for (let k = 0; k < 60; k++) pool.push(P.makeCoach(r)); // coaches out of work, ready to hire
+  for (const r of ['HC', 'OC', 'DC', 'RC', 'SC']) for (let k = 0; k < 60; k++) pool.push(P.makeCoach(r)); // coaches out of work, ready to hire
   let id = 1; for (const c of pool) c.id = id++; for (const t of T) for (const k in t.staff) if (!t.staff[k].id) { t.staff[k].id = id++; pool.push(t.staff[k]); }
   T.forEach((t, i) => { t.i = i; t.id = i; t.games = []; t.att = []; t.w = 0; t.l = 0; t.signed = []; t.cash = t.cash || 0; });
   const L = { season: 1, phase: 'regular', round: 0, day: 0, seed, pool, teams: T, news: [], last: null };
@@ -80,6 +82,9 @@ function step(L) {
       if (conf) { (r.score[0] > r.score[1] ? (h.cw++, a.cl++) : (a.cw++, h.cl++)); }
       results.push(gameRow(L, r, h, a, conf));
     }
+    // players get better during the season: young players most, a good strength coach adds a lot
+    for (const t of T) { const sc = t.staff.SC ? t.staff.SC.ovr : 55, base = .02 + (sc - 50) / 900;
+      for (const p of t.roster) if (p.ovr < 99 && Math.random() < base * ({ FR: 1.6, SO: 1.3, JR: 1, SR: .7 }[p.yr] || 1)) p.ovr++; }
     RC.recruitDay(T, L.cls, L.round, null, []);
     L.round++; L.day++;
     if (L.round >= 12) L.phase = 'post';

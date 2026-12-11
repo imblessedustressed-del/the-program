@@ -6,7 +6,7 @@ const LAST = ['Haskins','Pruett','Lockhart','Callahan','McGraw','Whitaker','Bann
 const OFFS = ['Air Raid','Spread RPO','Pro Style','West Coast','Pistol Power','Run and Shoot','Wing-T','Triple Option'];
 const DEFS = ['4-3','3-4','4-2-5','3-3-5','Tampa 2','3-2-6','Cover 3','Multiple'];
 const pick = a => a[Math.floor(R() * a.length)];
-const ROLES = { HC: 'Head Coach', OC: 'Offensive Coordinator', DC: 'Defensive Coordinator', RC: 'Recruiting Coordinator' };
+const ROLES = { HC: 'Head Coach', OC: 'Offensive Coordinator', DC: 'Defensive Coordinator', RC: 'Recruiting Coordinator', SC: 'Strength Coach' };
 
 // Coach: overall 40-99; salaries follow the real market (2025: top HCs ~$10-13M, top coordinators ~$2-3M)
 function makeCoach(role, level = 60 + (R() - .5) * 40) {
@@ -18,7 +18,7 @@ function makeCoach(role, level = 60 + (R() - .5) * 40) {
   c.ask = askingSalary(c); return c;
 }
 function askingSalary(c) { // $ per year
-  const top = { HC: 12e6, OC: 2.6e6, DC: 2.4e6, RC: .9e6 }[c.role], low = { HC: 2.5e5, OC: 9e4, DC: 9e4, RC: 6e4 }[c.role];
+  const top = { HC: 12e6, OC: 2.6e6, DC: 2.4e6, RC: .9e6, SC: 1e6 }[c.role], low = { HC: 2.5e5, OC: 9e4, DC: 9e4, RC: 6e4, SC: 5e4 }[c.role];
   return Math.round((low + (top - low) * Math.pow((c.ovr - 35) / 64, 2.6)) / 1e4) * 1e4;
 }
 function coachPool(n = 120) { const p = []; for (const r of Object.keys(ROLES)) for (let i = 0; i < n; i++) p.push(makeCoach(r)); return p; }

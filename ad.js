@@ -34,6 +34,7 @@ function aiOffseason(t, pool, log) {
   const pf = t.games.reduce((a, g) => a + g.us, 0) / t.games.length, pa = t.games.reduce((a, g) => a + g.them, 0) / t.games.length;
   if (pf < 22 && pct(last) < exp) replace(t, 'OC', pool, log, `${t.name} replaces OC ${t.staff.OC.name}`);
   if (pa > 31 && pct(last) < exp) replace(t, 'DC', pool, log, `${t.name} replaces DC ${t.staff.DC.name}`);
+  if (t.staff.SC && t.staff.SC.ovr < 50 + t.stars * 6 && R() < .5) replace(t, 'SC', pool, log, `${t.name} hires a new strength coach`);
   if (t.staff.RC.ovr < 50 + t.stars * 6 && R() < .5) replace(t, 'RC', pool, log, `${t.name} hires a new recruiting coordinator`);
   // money: keep a reserve of a quarter-season's spending, then split the rest between facilities and the NIL collective
   const reserve = t.books.spend * .25, spare = t.cash - reserve;
@@ -56,7 +57,7 @@ function replace(t, role, pool, log, why) {
 // the coaching pool refreshes: old coaches retire, new ones come up, everyone a year older
 function agePool(pool) {
   for (let i = pool.length - 1; i >= 0; i--) { const c = pool[i]; c.age++; if (!c.taken && (c.age > 68 || R() < .05)) pool.splice(i, 1); }
-  for (const r of ['HC', 'OC', 'DC', 'RC']) for (let k = 0; k < 25; k++) pool.push(P.makeCoach(r));
+  for (const r of ['HC', 'OC', 'DC', 'RC', 'SC']) for (let k = 0; k < 25; k++) pool.push(P.makeCoach(r));
 }
 
 // ---------- the human AD ----------
