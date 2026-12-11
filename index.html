@@ -310,7 +310,7 @@ const pages = {
     const b = d.books;
     const SUGG = t.division === 'FCS' ? 1e5 + t.stars * 1e5 : ({ 6: 20e6, 5: 14e6, 4: 8e6, 3: 3e6, 2: 1.2e6, 1: 4e5 })[t.stars];
     app.innerHTML = `<div class="hero" style="background:linear-gradient(120deg,${esc(c[0])} 60%,${esc(c[1])})">
-      <div class="mute" style="color:#fff;opacity:.85">${esc(t.nickname)} · ${esc(t.conference)} · ${esc(t.division)}</div><h1>${esc(t.name)}</h1>
+      ${d.rt ? `<div style="float:right;display:flex;gap:10px;margin-left:12px">${[["OVR", d.rt.ovr], ["OFF", d.rt.off], ["DEF", d.rt.def]].map(([k, v]) => `<div style="background:#000a;border:2px solid #fff5;border-radius:12px;padding:8px 12px;text-align:center;min-width:64px"><div style="font:700 13px Oswald;opacity:.8;letter-spacing:2px">${k}</div><div style="font:700 clamp(28px,4vw,44px)/1 Oswald;color:${v >= 80 ? '#7CFC9A' : v >= 70 ? '#fff' : '#ffb4a0'}">${v}</div></div>`).join("")}</div>` : ""}<div class="mute" style="color:#fff;opacity:.85">${esc(t.nickname)} · ${esc(t.conference)} · ${esc(t.division)}</div><h1>${esc(t.name)}</h1>
       <div class="rec">${t.w}-${t.l} <span class="crec">(${t.cw}-${t.cl})</span></div>
       <div><span class="st">${stars(t.stars)}</span> program${t.rank ? ` · #${t.rank} in the computer ranking` : ''}${d.value ? ` · School value <b>${d.value >= 1e9 ? '$' + (d.value / 1e9).toFixed(2) + 'B' : M(d.value)}</b>` : ''}</div>
       <div style="opacity:.9;margin-top:6px">${esc(t.stadium)}, ${esc(t.city)}, ${esc(t.state)} · ${t.seats.toLocaleString()} seats · AD ${esc(MGR.name)} (reputation ${MGR.rep}, hot seat ${MGR.heat})</div></div>
