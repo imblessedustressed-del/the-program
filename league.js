@@ -55,7 +55,7 @@ function newSeason(L) {
   T.forEach((t, i) => t.i = i);
   L.schedule = SE.schedule(T); L.cls = RC.makeClass(T); L.cls.forEach((r, i) => r.id = i);
   L.round = 0; L.phase = 'regular';
-  for (const t of T) t.power = 0; L.polls = null; PO.update(L);
+  for (const t of T) t.power = 0; L.polls = null; rankAll(L); PO.update(L);
 }
 
 // ---------- human decisions (from the website), applied before each step ----------
@@ -123,7 +123,18 @@ function step(L) {
   L.last = new Date().toISOString();
   return results;
 }
-function rankAll(L) { const all = SE.rank(L.teams); all.forEach((t, i) => t.rank = i + 1); return all; }
+// projected strength before anyone has played: the roster's starters, the staff, the program
+function projected(t) { const r = RS.ratings(t.roster), b = P.staffBonus(t.staff); return (r.qb * 1.5 + r.rb * .7 + r.wr + r.ol * 1.3 + r.dl * 1.2 + r.lb * .8 + r.db * 1.2) / 7.7 + (b.off + b.def) / 2 + t.stars * .6; }
+function rankAll(L) {
+  if (L.teams.every(t => !t.games.length)) {   // preseason: rank on paper
+    const all = L.teams.slice().sort((a, b) => (b.division === 'FBS') - (a.division === 'FBS') || projected(b) - projected(a));
+    for (const d of ['FBS', 'FCS']) all.filter(t => t.division === d).forEach((t, i) => { t.proj = projected(t); });
+    const top = L.teams.map(t => t.proj).sort((a, b) => b - a)[0];
+    for (const t of L.teams) t.power = (t.proj - top) * 2 + 120 - (t.division === 'FCS' ? 8 : 0);
+    const ord = L.teams.slice().sort((a, b) => b.power - a.power); ord.forEach((t, i) => t.rank = i + 1); return ord;
+  }
+  const all = SE.rank(L.teams); all.forEach((t, i) => t.rank = i + 1); return all;
+}
 function gameRow(L, r, h, a, conf) {
   const g = r.g, top = (i) => [...g.players].filter(([p]) => L.teams[[h, a][i].i].roster.includes(p)).map(([p, s]) => ({ n: p.name, pos: p.pos, ...s }))
     .filter(x => x.att || x.car >= 3 || x.rec >= 2 || x.sk || x.defint).sort((x, y) => (y.py || 0) + (y.ry || 0) + (y.recy || 0) - (x.py || 0) - (x.ry || 0) - (x.recy || 0)).slice(0, 8);

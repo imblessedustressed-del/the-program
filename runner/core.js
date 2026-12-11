@@ -22,7 +22,7 @@ async function chunked(db, table, rows, n = 500, opts) {
   for (let i = 0; i < rows.length; i += n) { const { error } = await db.from(table).upsert(rows.slice(i, i + n), opts); if (error) throw new Error(table + ': ' + error.message); }
 }
 
-async function run(db, { init = false } = {}) {
+async function run(db, { init = false, publish = false } = {}) {
   const t0 = Date.now(), note = [];
   let { data: st, error } = await db.rpc('runner_state_get'); if (error) throw error;
   let L;
@@ -38,9 +38,9 @@ async function run(db, { init = false } = {}) {
   const res = LG.apply(L, (acts || []).map(a => ({ id: a.id, team: a.team, kind: a.kind, ...a.payload, user: a.user_id })).filter(a => byTeam.get(a.team) && byTeam.get(a.team).user_id === a.user));
   for (const [id, r] of res) await db.from('actions').update({ status: 'done', result: r }).eq('id', id);
   const phaseBefore = L.phase, seasonBefore = L.season;
-  const games = init ? [] : LG.step(L);
-  if (init) LG.rankAll(L);
-  if (!L.polls) { if (L.round === 0) for (const t of L.teams) t.power = 0; PO.update(L); }
+  const games = init || publish ? [] : LG.step(L);
+  if (init || (publish && L.round === 0)) { LG.rankAll(L); L.polls = null; }
+  if (!L.polls) PO.update(L);
   // human ADs after the season: reputation and the hot seat
   if (phaseBefore === 'post') for (const m of mgrs || []) {
     const t = m.team != null && L.teams[m.team]; if (!t || !t.history || !t.history.length) continue;

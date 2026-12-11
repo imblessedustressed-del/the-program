@@ -9,6 +9,6 @@ Deno.serve(async (req: Request) => {
     const code = await (await fetch(SRC + "?t=" + Date.now())).text();
     const g: any = {}; new Function("globalThis", code + ";globalThis.RUNNER=RUNNER;")(g);
     const u = new URL(req.url);
-    return Response.json(await g.RUNNER.run(db, { init: u.searchParams.get("init") === "1" }));
+    return Response.json(await g.RUNNER.run(db, { init: u.searchParams.get("init") === "1", publish: u.searchParams.get("publish") === "1" }));
   } catch (e) { return Response.json({ ok: false, error: String((e as any)?.message || e) }, { status: 500 }); }
 });

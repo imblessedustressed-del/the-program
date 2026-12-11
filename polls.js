@@ -8,7 +8,7 @@ const FBS = L => L.teams.filter(t => t.division === 'FBS');
 
 // a voter's view of a team: what it has shown (power) mixed with what he thought before (brand early in the year)
 function opinion(t, g, kind) {
-  const played = t.w + t.l, preseason = 100 + t.stars * 4 + t.prestige * .12;
+  const played = t.w + t.l, preseason = 100 + t.stars * 3 + t.prestige * .1 + ((t.proj || 70) - 70) * .35;
   const shown = (t.power || 0) + (t.w - t.l) * .9 - (t.l ? 2.5 * t.l : -3);        // losses hurt voters more than the computer
   const trust = Math.min(1, played / (kind === 'coaches' ? 9 : 7));                 // coaches hold on to preseason opinions longer
   return preseason * (1 - trust) + shown * trust;
