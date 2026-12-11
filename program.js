@@ -95,8 +95,14 @@ function endSeason(p, s, books) {
   p.brand = (p.brand || p.stars) * .9 + p.stars * .1;   // the name on the jersey changes slowly
   const X = pct * 45 + (s.inPlayoff ? 12 : 0) + s.playoffWins * 4 + p.facilities * .1 + p.brand * 4;
   p.prestige = clamp(p.prestige * .8 + X * .25, 5, 100);
-  const target = clamp(Math.round(p.prestige / 15), 1, 6);
-  if (target > p.stars) p.stars++; else if (target < p.stars) p.stars--;
+  // stars from prestige: 1-4 come easily, 5 and 6 have to be earned
+  const target = p.prestige < 22 ? 1 : p.prestige < 36 ? 2 : p.prestige < 50 ? 3 : p.prestige < 66 ? 4 : p.prestige < 84 ? 5 : 6;
+  const h = p.history, last2 = h.slice(-2), last3 = h.slice(-3);
+  const earned5 = last2.length === 2 && last2.every(x => x.w / (x.w + x.l) >= .75) && last2.some(x => x.po);   // two straight big years with a playoff trip
+  const earned6 = last3.filter(x => x.po).length >= 2 && last3.some(x => (x.pw || 0) >= 2);               // keeps making the playoff and winning there
+  if (target > p.stars && (p.stars < 4 || (p.stars === 4 && earned5) || (p.stars === 5 && earned6))) p.stars++;
+  else if (target < p.stars) { p.slide = (p.slide || 0) + 1; if (p.stars <= 4 || p.slide >= 2) { p.stars--; p.slide = 0; } }   // big programs only drop after two bad years
+  else p.slide = 0;
   return { streak, grow };
 }
 function hire(p, coach, years = 4) { coach.salary = coach.ask; coach.years = years; p.staff[coach.role] = coach; }

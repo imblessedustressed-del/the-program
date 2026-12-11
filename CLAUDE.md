@@ -50,3 +50,6 @@ polls.js, updated every game day (and preseason): AP (62 voters) and Coaches (66
 
 ## Starting money (owner, Dec 11, 2026: "everyone starts at zero or... the teams are financially?")
 program.startNil (FBS 6★ $20M, 5★ $14M, 4★ $8M, 3★ $3M, 2★ $1.2M, 1★ $0.4M; FCS $0.1M + $0.1M/star) and startCash (a quarter of a 6-6 year's income after staff salaries): Alabama $49M cash/$20M NIL, Iowa State $17M/$8M, Coastal Carolina $4.7M/$1.2M, Kent State $3.8M/$0.4M. The live league (no games yet, everyone at 0) gets these at its first game day (migration in league.load when season 1, day 0 and all cash 0).
+
+## Star climbing (owner, Dec 11, 2026: "easy going from one to four and make it harder to get five and six")
+endSeason: prestige -> target stars at 22/36/50/66/84. 1-4★ move a star a year toward the target. 4 -> 5★ also needs two straight 75%+ seasons with a playoff trip; 5 -> 6★ needs 2 playoff trips in the last 3 seasons and a season with 2+ playoff wins. 5-6★ programs only drop after two straight seasons under their level (p.slide). 10-season test: FBS 5★ 13 -> 15, 6★ 12 -> 17 (was 13 -> 21 / 12 -> 16 in 8 years before).
