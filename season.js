@@ -1,6 +1,6 @@
 // A full season: staffs, schedule (12 games, 3 a week), rankings, 24-team playoffs (FBS and FCS), bowls, money.
 'use strict';
-const SIM = require('./sim'), RS = require('./roster'), P = require('./program');
+const SIM = require('./sim'), RS = require('./roster'), P = require('./program'), RC = require('./recruit');
 let x = 1; const R = () => (x = (x * 16807) % 2147483647) / 2147483647;
 const seed = v => { x = v; SIM.setSeed(v); P.setSeed(v + 7); };
 const OP = Object.keys(SIM.OPLANS), DP = Object.keys(SIM.DPLANS);
@@ -84,17 +84,19 @@ function bowls(ranked, log) {
   for (let i = 0; i + 1 < elig.length && i / 2 < BOWLS.length; i += 2) { const a = elig[i], b = elig[i + 1]; a.bowl = b.bowl = 1; const r = play(a, b, { neutral: 1 }); log.push(`${BOWLS[i / 2]} Bowl: ${a.name} ${r.score[0]}, ${b.name} ${r.score[1]}`); }
 }
 
-function runSeason(T, { log = [] } = {}) {
+function runSeason(T, { log = [], human = null } = {}) {
   for (const t of T) { t.w = 0; t.l = 0; t.games = []; t.att = []; t.inPlayoff = 0; t.playoffWins = 0; t.bowl = 0; t.seed = 0; }
-  const rounds = schedule(T);
-  rounds.forEach((games, r) => { for (const [h, a] of games) play(h, a); if (r % 3 === 2) log.push(`-- end of week ${(r + 1) / 3}`); });
+  const rounds = schedule(T), cls = RC.makeClass(T);
+  rounds.forEach((games, r) => { for (const [h, a] of games) play(h, a); RC.recruitDay(T, cls, r, human, log); if (r % 3 === 2) log.push(`-- end of week ${(r + 1) / 3}`); });
   const all = rank(T), fbs = all.filter(t => t.division === 'FBS'), fcs = all.filter(t => t.division === 'FCS');
   const poll = fbs.slice(0, 25).map((t, i) => `${i + 1}. ${t.name} ${t.w}-${t.l}`);
   const champ = playoff(fbs, 'FBS', log), fcsChamp = playoff(fcs, 'FCS', log);
   bowls(fbs, log);
+  RC.signingDay(T, cls, log);
+  const classes = RC.classRank(T);
   // money and program growth
   for (const t of T) { const s = { home: t.att.length, att: t.att, wins: t.w, losses: t.l, inPlayoff: t.inPlayoff, playoffWins: t.playoffWins, bowl: t.bowl }; t.books = P.seasonBooks(t, s); t.growth = P.endSeason(t, s, t.books); }
-  return { poll, champ, fcsChamp, log, fbs, fcs };
+  return { poll, champ, fcsChamp, log, fbs, fcs, cls, classes };
 }
 // ---------- offseason: seniors leave, everyone else gets better, a new class signs (until real recruiting is built) ----------
 const MIXR = { 1: [.35, .45, .2, 0, 0], 2: [.15, .45, .35, .05, 0], 3: [.03, .3, .5, .16, .01], 4: [0, .12, .5, .33, .05], 5: [0, .04, .36, .48, .12], 6: [0, .01, .2, .54, .25] };
@@ -104,12 +106,12 @@ function offseason(T) {
     const devB = (t.staff.HC.develop - 65) / 20; // a developer HC adds up to ~1.5 a year
     t.roster = t.roster.filter(p => p.yr !== 'SR');
     for (const p of t.roster) { p.yr = YRS[YRS.indexOf(p.yr) + 1]; p.ovr = Math.min(99, Math.round(p.ovr + 3 + R() * 2 + devB)); if (p.run) p.run = Math.min(99, p.run + 2); p.inj = 0; }
-    // recruiting pull: program stars + recruiting coordinator + NIL collective + facilities (placeholder until real recruiting)
-    const pull = clamp(t.stars + (t.staff.RC.recruit - 65) / 30 + Math.min(1, t.nil / 16e6) + (t.facilities - 60) / 80, 1, 6);
-    const lvl = Math.floor(pull) + (R() < pull - Math.floor(pull) ? 1 : 0);
-    const fresh = RS.makeRoster(R, Math.min(6, lvl)).filter(p => p.yr === 'FR' || R() < .1); // a class from this year's program level
-    for (const pos in RS.POS) { let have = t.roster.filter(p => p.pos === pos).length; for (const f of fresh.filter(p => p.pos === pos)) { if (have >= RS.POS[pos][0]) break; f.yr = 'FR'; t.roster.push(f); have++; } }
-    for (const pos in RS.POS) while (t.roster.filter(p => p.pos === pos).length < RS.POS[pos][0]) { const f = RS.makeRoster(R, Math.max(1, t.stars - 1)).find(p => p.pos === pos); f.yr = 'FR'; t.roster.push(f); }
+    for (const r of t.signed || []) t.roster.push(RC.toPlayer(r));
+    t.signed = [];
+  }
+  offseason.portal = RC.portal(T, offseason.log = []);
+  for (const t of T) {
+    for (const pos in RS.POS) while (t.roster.filter(p => p.pos === pos).length < RS.POS[pos][0]) { const f = RS.makeRoster(R, 1).find(p => p.pos === pos); f.yr = 'FR'; f.walkon = 1; t.roster.push(f); } // walk-ons fill any hole
   }
 }
 module.exports = { offseason, setup, schedule, runSeason, rank, seed };
