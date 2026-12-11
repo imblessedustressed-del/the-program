@@ -52,8 +52,13 @@ function stats(L) {
     const C = []; for (const t of L.teams) if (t.division === 'FBS') for (const p of t.roster) C.push({ p, t, sc: p.ovr * 1.6 + t.stars * 4 + ({ QB: 14, RB: 9, WR: 7, TE: 2 }[p.pos] || (['DE', 'LB', 'CB'].includes(p.pos) ? 3 : -40)) + (p.yr === 'SR' || p.yr === 'JR' ? 3 : 0) });
     const line = c => ({ n: c.p.name, pos: c.p.pos, yr: c.p.yr, t: c.t.i, ovr: c.p.ovr });
     const slots = { QB: 1, RB: 2, WR: 3, TE: 1, OL: 5, DE: 2, DT: 2, LB: 3, CB: 3, S: 2, K: 1, P: 1 }, aa = {};
-    for (const ps in slots) aa[ps] = C.filter(c => c.p.pos === ps).sort((a, b) => b.p.ovr - a.p.ovr || b.t.stars - a.t.stars).slice(0, slots[ps]).map(line);
-    pre = { heisman: C.sort((a, b) => b.sc - a.sc).slice(0, 10).map(line), aa };
+    const pick = (pool, ok = () => true, skip) => { const o = {}; for (const ps in slots) { const s = pool.filter(c => c.p.pos === ps && ok(c.p) && !(skip && skip.has(c.p))).sort((a, b) => b.p.ovr - a.p.ovr || b.t.stars - a.t.stars).slice(0, slots[ps]); if (skip) s.forEach(c => skip.add(c.p)); o[ps] = s.map(line); } return o; };
+    const used = new Set(); Object.assign(aa, pick(C, undefined, used)); const aa2 = pick(C, undefined, used), aafr = pick(C, p => p.yr === 'FR');
+    const conf = {}, all = []; for (const t of L.teams) for (const p of t.roster) all.push({ p, t, sc: p.ovr * 1.6 + ({ QB: 14, RB: 9, WR: 7, TE: 2 }[p.pos] || 0) });
+    const by = {}; for (const c of all) if (c.t.conference && c.t.conference !== 'Independent') (by[c.t.conference] = by[c.t.conference] || []).push(c);
+    const top = (P, f) => { const c = P.filter(f).sort((a, b) => b.sc - a.sc)[0]; return c ? line(c) : null; };
+    for (const [cn, P] of Object.entries(by)) conf[cn] = { opoy: top(P, c => ['QB', 'RB', 'WR', 'TE'].includes(c.p.pos)), dpoy: top(P, c => ['DE', 'DT', 'LB', 'CB', 'S'].includes(c.p.pos)), foy: top(P, c => c.p.yr === 'FR'), team: pick(P) };
+    pre = { heisman: C.sort((a, b) => b.sc - a.sc).slice(0, 10).map(line), aa, aa2, aafr, conf };
   }
   const next = L.phase === 'regular' && L.schedule[L.round] ? L.schedule[L.round].map(([h, a]) => [h.i, a.i]) : [];
   return { season: L.season, next, lead, teams, coaches, watch: require('../awards').watch(L), pre: pre || (L.preAwards && L.preAwards.season === L.season ? L.preAwards.data : null) };
