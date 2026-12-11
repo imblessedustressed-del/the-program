@@ -121,29 +121,72 @@ const pages = {
   },
   async recruit() {
     if (!TEAM) return jobs();
-    const board = (TEAM.detail.board || []).slice();
+    const t = TEAM, c = t.colors, board = (t.detail.board || []).slice(), tab = sessionStorage.rtab || 'list';
     const pos = sessionStorage.rpos || '', st = sessionStorage.rst || '';
-    let q = sb.from('recruits').select('*').eq('season', LEAGUE.season).is('committed', null).order('stars', { ascending: false }).order('ovr', { ascending: false }).limit(150);
+    const MAX = { QB: 4, RB: 5, WR: 9, TE: 4, OL: 15, DL: 12, LB: 9, DB: 13, K: 2, P: 2 };
+    let q = sb.from('recruits').select('*').eq('season', LEAGUE.season).is('committed', null).order('id').limit(200);
     if (pos) q = q.eq('pos', pos); if (st) q = q.eq('stars', +st);
     const [{ data: list }, { data: mine }, { data: signed }] = await Promise.all([q,
       board.length ? sb.from('recruits').select('*').eq('season', LEAGUE.season).in('id', board.map(b => b.id)) : { data: [] },
-      sb.from('recruits').select('*').eq('season', LEAGUE.season).eq('committed', TEAM.id)]);
-    const HOW = { offer: 'Offer', visit: 'Official visit', nil: 'NIL pitch' };
-    const top = r => (r.top || []).map(([t, p]) => `${tname(t)} ${p}%`).join(', ') || 'no offers yet';
+      sb.from('recruits').select('*').eq('season', LEAGUE.season).eq('committed', t.id)]);
+    const keep = {}; for (const p of t.detail.roster) if (p[2] !== 'SR') keep[p[1]] = (keep[p[1]] || 0) + 1;
+    const got = {}; for (const r of signed || []) got[r.pos] = (got[r.pos] || 0) + 1;
+    const need = p => Math.max(0, MAX[p] - (keep[p] || 0) - (got[p] || 0)), tgt = p => board.filter(b => { const r = find(b.id); return r && r.pos === p; }).length;
+    const all = () => [...(mine || []), ...(list || [])], find = id => all().find(r => r.id === id);
+    const nilCost = s => 25000 * s * s, HOW = { offer: 'Offer', visit: 'Visit', nil: 'NIL pitch' };
+    const ours = r => { const i = (r.top || []).findIndex(x => x[0] === t.id); return i < 0 ? null : { rank: i + 1, pct: r.top[i][1] }; };
+    const stage = r => r.committed != null ? (r.committed === t.id ? 'Committed' : 'Gone') : ours(r) ? (ours(r).rank === 1 ? 'Leader' : 'Top ' + ours(r).rank) : (r.top || []).length ? 'Open' : 'Open';
+    const scholar = Object.keys(MAX).reduce((a, p) => a + need(p), 0);
+    let pick = +(sessionStorage.rpick || -1);
+    const row = r => { const o = ours(r), on = board.find(b => b.id === r.id); return `<tr data-p="${r.id}" class="${r.id === pick ? 'sel' : ''}">
+      <td>${on ? '<span class="tg on">●</span>' : '<span class="tg">○</span>'}</td><td class="r">${r.id + 1}</td><td><b>${r.pos}</b></td>
+      <td>${need(r.pos) ? '<span class="nd">N</span>' : '<span class="mute">—</span>'}</td><td class="nm">${esc(r.name)}</td><td class="st">${'★'.repeat(r.stars)}<span class="off">${'★'.repeat(5 - r.stars)}</span></td>
+      <td class="r"><span class="nil">◆</span> ${(nilCost(r.stars) / 1000).toFixed(0)}K</td><td class="r">${o ? o.pct + '%' : '—'}</td><td>${stage(r)}</td><td>${esc(r.state)}</td><td class="r">${r.ovr}</td></tr>`; };
+    const card = () => { const r = find(pick); if (!r) return `<div class="pc empty">Tap a recruit to see his card.</div>`;
+      const on = board.find(b => b.id === r.id);
+      return `<div class="pc"><div class="pcn">${esc(r.name.split(' ')[0])}<br><b>${esc(r.name.split(' ').slice(1).join(' '))}</b></div>
+      <div class="st big">${'★'.repeat(r.stars)}<span class="off">${'★'.repeat(5 - r.stars)}</span></div>
+      <div class="pcg"><div><span>Position</span>${r.pos}</div><div><span>National rank</span>#${r.id + 1}</div><div><span>Overall</span>${r.ovr}</div><div><span>Home state</span>${esc(r.state)}${r.state === t.state ? ' · in state' : ''}</div><div><span>NIL pitch</span>◆ $${(nilCost(r.stars) / 1000).toFixed(0)}K</div><div><span>Stage</span>${stage(r)}</div></div>
+      <div class="lead"><span>Leaders</span>${(r.top || []).map(([tid, p]) => `<div class="lb"><i style="width:${p}%;background:${esc(T(tid).colors[0])}"></i><em>${tname(tid)}</em><b>${p}%</b></div>`).join('') || '<p class="mute">No school is in on him yet.</p>'}</div>
+      ${r.committed != null ? `<p>Committed to <b>${tname(r.committed)}</b>.</p>` : on ? `<div class="row"><select id="cHow">${Object.entries(HOW).map(([k, v]) => `<option value="${k}" ${on.how === k ? 'selected' : ''}>${v}</option>`).join('')}</select><button class="ghost" id="cRem">Remove</button></div>` : `<button id="cAdd">Add to board</button>`}</div>`; };
     const draw = () => {
-      app.innerHTML = `<div class="card"><h2>Your board (${board.length}/25)</h2><p class="mute">Each game day your recruiting points are split across this board. A visit is a big one-time boost; an NIL pitch spends NIL money (more for higher stars). Save to send it to your staff.</p>
-      <div class="scroll"><table>${board.map((b, i) => { const r = (mine || []).find(x => x.id === b.id) || (list || []).find(x => x.id === b.id) || {}; return `<tr><td class="st">${'★'.repeat(r.stars || 0)}</td><td>${esc(r.name)} <span class="mute">${r.pos || ''} · ${r.ovr || ''} · ${r.state || ''}</span><br><span class="mute">${r.committed != null ? 'Committed to ' + tname(r.committed) : top(r)}</span></td><td><select data-i="${i}">${Object.entries(HOW).map(([k, v]) => `<option value="${k}" ${b.how === k ? 'selected' : ''}>${v}</option>`).join('')}</select></td><td><button class="ghost" data-x="${i}">Remove</button></td></tr>`; }).join('') || '<tr><td class="mute">Add recruits from the list below.</td></tr>'}</table></div>
-      <div style="margin-top:12px"><button id="sb">Save board</button></div></div>
-      <div class="card"><h2>Signed / committed (${(signed || []).length})</h2>${(signed || []).map(r => `<span class="pill">${'★'.repeat(r.stars)} ${esc(r.pos)} ${esc(r.name)} ${r.ovr}</span>`).join(' ') || '<span class="mute">None yet.</span>'}</div>
-      <div class="card"><h2>Available recruits</h2><div class="row"><select id="fp"><option value="">All positions</option>${['QB', 'RB', 'WR', 'TE', 'OL', 'DL', 'LB', 'DB', 'K', 'P'].map(p => `<option ${p === pos ? 'selected' : ''}>${p}</option>`).join('')}</select>
-      <select id="fs"><option value="">All stars</option>${[5, 4, 3, 2, 1].map(s => `<option value="${s}" ${String(s) === st ? 'selected' : ''}>${s} star</option>`).join('')}</select></div>
-      <div class="scroll"><table><tr><th></th><th>Recruit</th><th>Leaders</th><th></th></tr>${(list || []).map(r => `<tr><td class="st">${'★'.repeat(r.stars)}</td><td>${esc(r.name)} <span class="mute">${r.pos} · ${r.ovr} · ${esc(r.state)}</span></td><td class="mute">${top(r)}</td><td>${board.some(b => b.id === r.id) ? '<span class="mute">on board</span>' : `<button class="ghost" data-add="${r.id}">Add</button>`}</td></tr>`).join('')}</table></div></div>`;
-      app.querySelectorAll('select[data-i]').forEach(s => s.onchange = () => board[+s.dataset.i].how = s.value);
-      app.querySelectorAll('[data-x]').forEach(bt => bt.onclick = () => { board.splice(+bt.dataset.x, 1); draw(); });
-      app.querySelectorAll('[data-add]').forEach(bt => bt.onclick = () => { if (board.length >= 25) return say('Your board is full (25).', 1); const id = +bt.dataset.add; board.push({ id, how: 'offer' }); if (!(mine || []).some(x => x.id === id)) mine.push(list.find(x => x.id === id)); draw(); });
-      $('#sb').onclick = () => act('recruit', { list: board });
-      $('#fp').onchange = () => { sessionStorage.rpos = $('#fp').value; pages.recruit(); };
-      $('#fs').onchange = () => { sessionStorage.rst = $('#fs').value; pages.recruit(); };
+      const rows = tab === 'board' ? board.map(b => find(b.id)).filter(Boolean) : tab === 'signed' ? signed || [] : list || [];
+      app.innerHTML = `<style>
+      .rc{background:linear-gradient(135deg,${esc(c[0])},#111 75%);border-radius:16px;padding:16px;color:#f4f4f4;font-family:Barlow,sans-serif}
+      .rc .mute{color:#c8c8c8}.rch{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+      .rch h1{font:700 30px Oswald;letter-spacing:1px;margin:0}.rch h1 small{display:block;font:600 14px Barlow;opacity:.85;letter-spacing:0}
+      .kp{display:flex;gap:8px;flex-wrap:wrap}.kp div{background:#0008;border:1px solid #fff2;border-radius:10px;padding:6px 10px;font-size:12px;text-transform:uppercase;letter-spacing:.5px}.kp b{display:block;font:700 18px Oswald}
+      .tabs{display:flex;gap:6px;margin:12px 0;flex-wrap:wrap}.tabs button{background:#0007;border:1px solid #fff3;color:#fff;font-size:14px;min-height:36px;padding:6px 12px}.tabs button.on{background:#fff;color:#111}
+      .needs{background:#000a;border:1px solid #fff2;border-radius:12px;padding:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:6px;margin-bottom:12px}
+      .needs div{text-align:center;font:700 16px Oswald}.needs span{display:block;font:600 11px Barlow;opacity:.75}.needs .hot{color:${esc(c[1] === '#FFFFFF' ? '#ffd56a' : c[1])}}
+      .rw{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px}@media(max-width:900px){.rw{grid-template-columns:1fr}}
+      .tbl{background:#000b;border:1px solid #fff2;border-radius:12px;overflow:auto;max-height:70vh}.tbl table{color:#eee;font-size:13px}.tbl th{color:#aaa;background:#111;position:sticky;top:0;text-transform:uppercase;font-size:11px}
+      .tbl td{border-color:#ffffff14;white-space:nowrap}.tbl tr{cursor:pointer}.tbl tr:hover td{background:#ffffff10}.tbl tr.sel td{background:#fff;color:#111}.tbl tr.sel .mute{color:#555}
+      .tg{color:#888}.tg.on{color:#3ddc84}.nd{background:#e53935;color:#fff;font:700 11px Barlow;padding:1px 5px;border-radius:3px}.off{opacity:.25}.nil{color:#5ec8ff}
+      .pc{background:#000c;border:1px solid #fff3;border-radius:12px;padding:14px;position:sticky;top:70px}.pc.empty{color:#bbb}
+      .pcn{font:500 15px Oswald;text-transform:uppercase;line-height:1.1}.pcn b{font:700 28px Oswald}.st.big{font-size:20px;margin:6px 0}
+      .pcg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0;font:600 14px Barlow}.pcg span{display:block;font-size:11px;color:#aaa;text-transform:uppercase}
+      .lead>span{font-size:11px;color:#aaa;text-transform:uppercase}.lb{position:relative;background:#ffffff12;border-radius:6px;margin:5px 0;height:26px;overflow:hidden}
+      .lb i{position:absolute;inset:0 auto 0 0;opacity:.85}.lb em,.lb b{position:relative;font:600 13px/26px Barlow;padding:0 8px;font-style:normal}.lb b{float:right}
+      .rc select,.rc button{min-height:38px}.rfoot{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+      </style>
+      <div class="rc"><div class="rch"><h1>RECRUITING<small>${esc(t.name)} ${esc(t.nickname)}</small></h1>
+        <div class="kp"><div>Targets<b>${board.length}/25</b></div><div>Scholarships<b>${scholar}</b></div><div>Signed<b>${(signed || []).length}</b></div><div>NIL for pitches<b>${M((t.detail.nil || 0) / 2)}</b></div></div></div>
+      <div class="tabs">${[['board', 'Recruiting Board'], ['list', 'Prospect List'], ['signed', 'Signed']].map(([k, v]) => `<button class="${tab === k ? 'on' : ''}" data-tab="${k}">${v}</button>`).join('')}
+        ${tab === 'list' ? `<select id="fp"><option value="">All positions</option>${Object.keys(MAX).map(p => `<option ${p === pos ? 'selected' : ''}>${p}</option>`).join('')}</select><select id="fs"><option value="">All stars</option>${[5, 4, 3, 2, 1].map(x => `<option value="${x}" ${String(x) === st ? 'selected' : ''}>${x} star</option>`).join('')}</select>` : ''}</div>
+      <div class="needs"><div style="grid-column:1/-1;text-align:left;font:600 12px Barlow;opacity:.8">TEAM NEEDS · targets / open spots</div>${Object.keys(MAX).map(p => `<div class="${need(p) ? 'hot' : ''}">${tgt(p)}/${need(p)}<span>${p}</span></div>`).join('')}</div>
+      <div class="rw"><div class="tbl"><table><tr><th></th><th class="r">Rank</th><th>Pos</th><th>Need</th><th>Name</th><th>Rating</th><th class="r">NIL</th><th class="r">Int</th><th>Stage</th><th>St</th><th class="r">Ovr</th></tr>
+        ${rows.map(row).join('') || `<tr><td colspan="11" class="mute" style="padding:16px">${tab === 'board' ? 'Your board is empty. Add recruits from the Prospect List.' : 'Nobody here yet.'}</td></tr>`}</table></div>
+        <div>${card()}</div></div>
+      <div class="rfoot"><button id="sb">Save board</button><span class="mute">Each game day your points are split across your board. Visit = one big boost. NIL pitch = strong boost that spends NIL money. Changes count from the next game day.</span></div></div>`;
+      app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { sessionStorage.rtab = b.dataset.tab; pages.recruit(); });
+      app.querySelectorAll('[data-p]').forEach(tr => tr.onclick = () => { pick = +tr.dataset.p; sessionStorage.rpick = pick; draw(); });
+      const ad = $('#cAdd'); if (ad) ad.onclick = () => { if (board.length >= 25) return say('Your board is full (25).', 1); board.push({ id: pick, how: 'offer' }); if (!(mine || []).some(x => x.id === pick)) mine.push(find(pick)); draw(); };
+      const rm = $('#cRem'); if (rm) rm.onclick = () => { board.splice(board.findIndex(b => b.id === pick), 1); draw(); };
+      const hw = $('#cHow'); if (hw) hw.onchange = () => { board.find(b => b.id === pick).how = hw.value; };
+      $('#sb').onclick = async () => { await act('recruit', { list: board }); TEAM.detail.board = board.slice(); };
+      const fp = $('#fp'); if (fp) fp.onchange = () => { sessionStorage.rpos = fp.value; pages.recruit(); };
+      const fs = $('#fs'); if (fs) fs.onchange = () => { sessionStorage.rst = fs.value; pages.recruit(); };
     };
     draw();
   },
