@@ -78,8 +78,9 @@ async function chunked(db, table, rows, n = 500, opts) {
 
 const GAME_DAYS = [1, 3, 5, 6];   // regular season: Mon, Wed, Fri, Sat (4 a week = 12 games in 3 weeks); postseason and offseason run every day
 async function run(db, { init = false, publish = false, auto = false } = {}) {
+  let wd = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' })).getDay();
   if (auto && !init && !publish) {
-    const wd = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' })).getDay();
+    wd = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' })).getDay();
     const { data: lg } = await db.from('league').select('phase').eq('id', 1).maybeSingle();
     if (lg && lg.phase === 'regular' && !GAME_DAYS.includes(wd)) return { ok: true, skipped: 'not a game day', wd };
   }
@@ -98,7 +99,14 @@ async function run(db, { init = false, publish = false, auto = false } = {}) {
   const res = LG.apply(L, (acts || []).map(a => ({ id: a.id, team: a.team, kind: a.kind, ...a.payload, user: a.user_id })).filter(a => byTeam.get(a.team) && byTeam.get(a.team).user_id === a.user));
   for (const [id, r] of res) await db.from('actions').update({ status: 'done', result: r }).eq('id', id);
   const phaseBefore = L.phase, seasonBefore = L.season;
-  const games = init || publish ? [] : LG.step(L);
+  // four regular-season game days every week (Mon-Sun, Central): Saturday's run plays as many as it takes to make four
+  const games = [];
+  if (!init && !publish) {
+    const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' })), mon = new Date(now); mon.setDate(now.getDate() - ((now.getDay() + 6) % 7)); const wk = mon.toISOString().slice(0, 10);
+    let n = 1; if (L.phase === 'regular') { if (L.wkKey !== wk) { L.wkKey = wk; L.wkN = 0; } if (auto && wd === 6) n = Math.max(1, 4 - L.wkN); }
+    for (let k = 0; k < n; k++) { const reg = L.phase === 'regular'; games.push(...LG.step(L)); if (reg) L.wkN = (L.wkN || 0) + 1; if (L.phase !== 'regular') break; }
+    if (n > 1) note.push(`played ${n} game days to make four this week`);
+  }
   if (init || (publish && L.round === 0)) { LG.rankAll(L); L.polls = null; }
   if (!L.polls) PO.update(L);
   // human ADs after the season: reputation and the hot seat
