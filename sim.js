@@ -38,6 +38,16 @@ const pick = (a) => a[Math.floor(R() * a.length)];
 const edge = (o, d) => (o - d) / 25;
 
 // ---------- one play ----------
+// Game plans (simple, one per team per game)
+const PLANS = {
+  'Balanced':        { run: 1,    deep: 1,    tempo: 0,  go: 0, blitz: 1,   risk: 1   },
+  'Ground and Pound':{ run: 1.25, deep: .9,   tempo: 2,  go: 0, blitz: 1,   risk: .75, ypc: .35 },
+  'Air It Out':      { run: .7,   deep: 1.45, tempo: -2, go: 0, blitz: 1,   risk: 1.3 },
+  'Ball Control':    { run: 1.15, deep: .65,  tempo: 6,  go: 0, blitz: .85, risk: .8  },
+  'Go For It':       { run: 1,    deep: 1.2,  tempo: -3, go: 1, blitz: 1.2, risk: 1.05 },
+  'Bring the Heat':  { run: 1,    deep: 1,    tempo: 0,  go: 0, blitz: 1.7, risk: 1   },
+};
+const planOf = t => PLANS[t.plan] || PLANS.Balanced;
 function callPlay(g, off, def) {
   const s = OFF[off.off], d = g.down, togo = g.togo, lead = g.score[g.pos] - g.score[1 - g.pos], q = g.q, sec = g.clock;
   let run = s.run;
@@ -45,18 +55,18 @@ function callPlay(g, off, def) {
   if (q >= 4 && lead < 0 && sec < 360) run *= .45;           // behind late: throw
   if (q >= 4 && lead > 0 && sec < 420) run *= 1.6;           // ahead late: grind the clock
   if (q === 2 && sec < 120) run *= .5;
-  run = clamp(run * 1.08, .05, .92);
+  run = clamp(run * 1.08 * planOf(off).run, .05, .92);
   if (R() < run) {
     if (R() < s.rpo && !(q >= 4 && lead > 0)) return R() < .45 ? 'rpo-pass' : 'rpo-run';
     return R() < s.qbrun ? 'qb-run' : (R() < .55 ? 'inside-run' : 'outside-run');
   }
   if (R() < s.screen) return 'screen';
-  let deep = s.deep * (togo >= 15 ? 1.6 : 1) * (q >= 4 && lead < -8 ? 1.5 : 1);
+  let deep = s.deep * (togo >= 15 ? 1.6 : 1) * (q >= 4 && lead < -8 ? 1.5 : 1) * planOf(off).deep;
   if (R() < deep) return R() < s.pa * 1.8 ? 'pa-deep' : 'deep';
   return R() < s.short ? 'short' : (R() < s.pa ? 'pa-medium' : 'medium');
 }
 
-function defCall(g, def) { const s = DEF[def.def]; return { blitz: R() < s.blitz * (g.down === 3 ? 1.4 : 1), man: R() < s.man }; }
+function defCall(g, def) { const s = DEF[def.def]; return { blitz: R() < s.blitz * planOf(def).blitz * (g.down === 3 ? 1.4 : 1), man: R() < s.man }; }
 
 function runPlay(g, off, def, call) {
   const dc = defCall(g, def), D = DEF[def.def], O = off.r, X = def.r;
@@ -68,7 +78,7 @@ function runPlay(g, off, def, call) {
       : call === 'qb-run' ? edge(O.qbRun * .6 + O.ol * .4, X.lb * .6 + X.dl * .4)
       : edge(O.ol * .5 + O.rb * .5, X.dl * .5 + X.lb * .5)) / D.runD + (dc.blitz ? -.08 : .05);
     // run yards: lumpy, mostly 0-6, some losses, a long tail
-    let y = 3.0 + (OFF[off.off].runBonus || 0) + ed * 2.1 + gauss() * 3.1;
+    let y = 3.0 + (OFF[off.off].runBonus || 0) + (planOf(off).ypc || 0) + ed * 2.1 + gauss() * 3.1;
     if (R() < .10 + ed * .03) y += 8 + R() * 26 * (1 + ed * .5);       // breakaway
     if (R() < .11 - ed * .03) y = -1 - R() * 3;                          // stuffed
     if (g.ball >= 85) y += 2;   // goal line push
@@ -86,7 +96,7 @@ function runPlay(g, off, def, call) {
     if (call === 'rpo-pass' || depth === 'short') out.depth = 'short';
     const base = { short: .72, med: .57, deep: .37, screen: .82 }[depth];
     const compP = clamp(base + cover * .14 + edge(O.qb, 70) * .06 + pa + (dc.blitz ? .04 : 0) + (g.ball >= 80 ? .05 : 0), .15, .92);
-    const intP = clamp({ short: .018, med: .028, deep: .052, screen: .007 }[depth] - edge(O.qb, X.db) * .012, .003, .08);
+    const intP = clamp({ short: .018, med: .028, deep: .052, screen: .007 }[depth] - edge(O.qb, X.db) * .012, .003, .08) * planOf(off).risk;
     if (R() < intP) { out.int = true; out.yds = 0; return out; }
     if (R() < compP) {
       out.comp = true;
@@ -176,7 +186,7 @@ function playGame(home, away, opts = {}) {
     // 4th down
     if (g.down === 4) {
       const dist = 117 - g.ball, late = g.q === 4 && g.clock < 300;
-      const goFor = (g.togo <= 1 && g.ball >= 40) || (g.togo <= 3 && g.ball >= 55 && g.ball <= 70) || (late && lead < 0 && (lead >= -8 || g.clock < 120)) || (g.togo <= 2 && g.ball >= 75) || (g.togo <= 4 && g.ball >= 92);
+      const goFor = (g.togo <= 1 && g.ball >= 40) || (g.togo <= 3 && g.ball >= 55 && g.ball <= 70) || (late && lead < 0 && (lead >= -8 || g.clock < 120)) || (g.togo <= 2 && g.ball >= 75) || (g.togo <= 4 && g.ball >= 92) || (planOf(off).go && g.togo <= 3 && g.ball >= 35);
       if (!goFor && dist <= 53 && g.ball >= 58) {
         S.fga++; const ok = R() < fgProb(dist, off.r.k); g.clock -= 5;
         if (ok) { S.fgm++; score(3, `${dist}-yard field goal`); } else { L(`${off.name} misses a ${dist}-yard field goal`); turnover(Math.max(g.ball - 7, 20)); }
@@ -209,7 +219,7 @@ function playGame(home, away, opts = {}) {
     r.td = !r.int && !r.sack && !(r.fum) && g.ball + r.yds >= 100;
     credit(g.pos, r);
     // clock: runoff by tempo, hurry-up when behind late / two-minute drill
-    let run = OFF[off.off].tempo + 2 + gauss() * 4;
+    let run = OFF[off.off].tempo + 2 + planOf(off).tempo + gauss() * 4;
     if ((g.q === 2 || g.q === 4) && g.clock < 120 && lead <= 0) run = 14;
     if (g.q === 4 && lead > 0 && g.clock < 360) run = 40;
     if (r.inc || r.int) run = 7;
@@ -231,4 +241,4 @@ function playGame(home, away, opts = {}) {
 }
 function fgProb(dist, k) { return clamp(1.02 - Math.max(0, dist - 22) * .0115 - Math.max(0, dist - 45) * .012 + edge(k, 70) * .05, .05, .99); }
 
-module.exports = { playGame, OFF, DEF, setSeed };
+module.exports = { PLANS, playGame, OFF, DEF, setSeed };

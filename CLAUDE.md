@@ -16,3 +16,6 @@ Play-by-play: offense call from scheme + situation, defense front/blitz/man-zone
 
 ## Schools (data/schools.json, Dec 11, 2026)
 266 schools (138 FBS, 128 FCS) with 2026 conferences, city/state, real stadium name and capacity (Wikipedia stadium lists), nickname, two school colors (hex), program stars 1-6 (12 six-star). No logos. Penalties added to the engine (~6.2 per team, 55 yds, real foul mix; defensive auto first downs count as 3rd-down conversions); name pool 154 first x 164 last.
+
+## Game plans (owner, Dec 11, 2026: "make the game plans simple... six different game plans")
+`PLANS` in sim.js, one per team per game (`team.plan`, default Balanced): Balanced; Ground and Pound (more runs, +.35 ypc, fewer picks, slower); Air It Out (fewer runs, 1.45x deep shots, more picks); Ball Control (runs/short, slow tempo, fewest picks, blitzes less); Go For It (goes on 4th-and-3 or less past his own 35, more deep shots, faster); Bring the Heat (1.7x blitz on defense). plans.js = every plan vs every plan, equal teams: all 48-52% wins; scoring 24-30 pts, plays 64-73.
