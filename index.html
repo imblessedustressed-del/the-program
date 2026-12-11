@@ -556,12 +556,41 @@ const pages = {
       const list = P.cfp || [];
       body = list.length ? `<p class="mute">The selection committee's ranking after game day ${P.cfpRound}. The top 24 at the end of the regular season make the playoff; seeds 1-8 get a bye. * = the next three teams out.</p>
         <table><tr><th></th><th>Team</th><th class="r">Record</th><th class="r">Move</th></tr>${list.map((r, i) => tr(r, i, '')).join('')}</table>` : '<p class="mute">The playoff committee meets for the first time after game day 8.</p>';
+    } else if (tab === 'po') {
+      const div = sessionStorage.podiv || 'FBS', B = (LEAGUE.stats || {}).bracket, real = !!(B && B[div]);
+      const comp = TEAMS.filter(t => t.division === div && t.rank).sort((a, b) => a.rank - b.rank).map(t => t.id);
+      let order = real ? B[div] : div === 'FBS' ? [...(P.cfp || []).map(r => r.t), ...((P.ap || []).map(r => r.t)), ...comp] : comp;
+      order = [...new Set(order)]; const S = order.slice(0, 24), out = div === 'FBS' && P.cfp ? P.cfp.slice(24, 28).map(r => r.t) : order.slice(24, 28);
+      const { data: G } = real ? await sb.from('games').select('home,away,hs,aws,post,div').eq('season', LEAGUE.season).not('post', 'is', null) : { data: [] };
+      const gm = (a, b) => a != null && b != null && (G || []).find(g => (g.div || 'FBS') === div && ((g.home === a && g.away === b) || (g.home === b && g.away === a)));
+      const W = (a, b) => { const g = gm(a, b); return g ? (g.hs > g.aws ? g.home : g.away) : null; };
+      const seedOf = id => S.indexOf(id) + 1;
+      const r1 = [...Array(8)].map((_, k) => [S[8 + k], S[23 - k]]), r16 = [...Array(8)].map((_, j) => [S[j], W(...r1[7 - j])]);
+      const qf = [0, 1, 2, 3].map(i => [W(...r16[i]), W(...r16[7 - i])]), sf = [[W(...qf[0]), W(...qf[3])], [W(...qf[1]), W(...qf[2])]], fin = [W(...sf[0]), W(...sf[1])], champ = W(...fin);
+      const row = (id, g, w) => { if (id == null) return `<div class="bt tbd"><span class="sw" style="background:#555"></span><span class="sd"></span><span class="nm">TBD</span></div>`; const t = T(id), sc = g ? (g.home === id ? g.hs : g.aws) : '';
+        return `<div class="bt ${w != null && w !== id ? 'lost' : ''} ${w === id ? 'won' : ''}"><span class="sw" style="background:${esc(t.colors[0])};border-color:${esc(t.colors[1] || '#fff')}"></span><span class="sd">${seedOf(id) || ''}</span><a class="nm tl" href="#team-${id}">${esc(t.name).toUpperCase()}</a><span class="sc">${sc}</span></div>`; };
+      const box = ([a, b]) => { const g = gm(a, b), w = g ? W(a, b) : null; return `<div class="bg">${row(a, g, w)}${row(b, g, w)}</div>`; };
+      const LAB = { r1: 'First round', r16: 'Round of 16', qf: 'Quarterfinal', sf: 'Semifinal' }, col = (games, cls) => `<div class="bcol ${cls}"><div class="lab">${LAB[cls]}</div>${games.map(box).join('')}<div></div></div>`;
+      const L1 = [0, 7, 3, 4], R1 = [1, 6, 2, 5];
+      body = `<style>.cfpb{width:min(1500px,97vw);position:relative;left:50%;transform:translateX(-50%);background:linear-gradient(#2a2a2a,#111);border:2px solid #555;border-radius:6px;padding:0 0 14px;margin-top:10px}.cfpb .hd{background:#c8102e;color:#fff;font:700 clamp(18px,3vw,30px) Oswald;letter-spacing:2px;text-align:center;padding:8px;border-bottom:3px solid #fff;text-transform:uppercase}
+        .bwrap{display:flex;gap:5px;justify-content:center;padding:12px;overflow-x:auto;background:repeating-linear-gradient(45deg,#3a3a3a 0 2px,#333 2px 6px)}.bcol{display:flex;flex-direction:column;justify-content:space-around;min-width:150px;width:150px;gap:8px}.bg{background:#bbb;border:1px solid #fff;border-radius:3px;box-shadow:0 2px 6px #0008;position:relative}
+        .bt{display:flex;align-items:center;gap:6px;height:28px;padding:0 6px;background:linear-gradient(#f2f2f2,#cfcfcf);color:#222;font:700 11.5px Oswald;border-bottom:1px solid #999}.bt:last-child{border-bottom:0}.bt .sw{width:14px;height:14px;border:2px solid #fff;border-radius:2px;flex:none}.bt .sd{width:18px;text-align:right}.bt .nm{flex:1;color:#222;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bt .sc{min-width:22px;text-align:right}
+        .bt.lost{opacity:.45}.bt.won{background:linear-gradient(#fff,#e6e6e6)}.bt.tbd{color:#777;background:#9a9a9a}.bcol.fin{min-width:150px;width:150px}.bcol .lab{color:#ddd;font:600 11px Oswald;letter-spacing:1px;text-align:center;text-transform:uppercase}.bcol{position:relative}.champ{text-align:center;font:700 18px Oswald;color:#f5d57a;margin-top:6px}
+        .bout{text-align:center;margin-top:12px}.bout .hd2{display:inline-block;background:#c8102e;color:#fff;font:700 20px Oswald;padding:4px 30px;border:2px solid #fff;letter-spacing:2px}.bout .row2{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:8px}.bout .bt{min-width:200px;border:1px solid #fff}
+        .rlab{display:flex;gap:6px;padding:0 12px;color:#aaa;font:600 12px Oswald;letter-spacing:1px}.rlab span{min-width:170px;text-align:center}</style>
+        <div class="row">${['FBS', 'FCS'].map(d => `<button class="${d === div ? '' : 'ghost'} pod" data-d="${d}">${d}</button>`).join('')}</div>
+        <p class="mute">${real ? 'The playoff field, seeded by ' + (div === 'FBS' ? 'the selection committee' : 'the computer ranking') + '.' : 'Projected field if the season ended today (' + (div === 'FBS' ? (P.cfp ? 'committee ranking' : 'AP poll, then computer') : 'computer ranking') + '). Seeds 1-8 get a first-round bye.'}</p>
+        <div class="cfpb"><div class="hd">${div === 'FBS' ? 'College Football Playoff' : 'FCS Playoff'} ${real ? '' : 'Projection'}</div>
+        
+        <div class="bwrap">${col(L1.map(j => r1[7 - j]), 'r1')}${col(L1.map(j => r16[j]), 'r16')}${col([qf[0], qf[3]], 'qf')}${col([sf[0]], 'sf')}<div class="bcol fin"><div class="lab" style="color:#f5d57a">${div === 'FBS' ? 'National' : 'FCS'} title</div>${box(fin)}${champ ? `<div class="champ">🏆 ${esc(T(champ).name).toUpperCase()}</div>` : ''}</div>${col([sf[1]], 'sf')}${col([qf[1], qf[2]], 'qf')}${col(R1.map(j => r16[j]), 'r16')}${col(R1.map(j => r1[7 - j]), 'r1')}</div>
+        ${out.length ? `<div class="bout"><div class="hd2">FIRST ${out.length} OUT</div><div class="row2">${out.map((id, k) => row(id, null, null).replace('<span class="sd"></span>', '<span class="sd">' + (25 + k) + '</span>')).join('')}</div></div>` : ''}</div>`;
     } else {
       const div = tab === 'fcs' ? 'FCS' : 'FBS', list = TEAMS.filter(t => t.division === div && t.rank).sort((a, b) => a.rank - b.rank).slice(0, 40);
       body = `<p class="mute">Computer ranking: record, margin and strength of schedule${div === 'FCS' ? ' (seeds the FCS playoff)' : ''}.</p><table>${list.map((t, i) => `<tr><td class="r" style="width:2.5em">${i + 1}</td><td><span class="dot" style="background:${esc(t.colors[0])}"></span>${esc(t.name)}${t.manager ? '<span class="pill">human AD</span>' : ''}</td><td class="mute">${esc(t.conference)}</td><td class="r">${t.w}-${t.l} (${t.cw}-${t.cl})</td></tr>`).join('')}</table>`;
     }
-    app.innerHTML = `<div class="card"><h2>Rankings</h2><div class="row">${[['ap', 'AP Top 25'], ['coaches', 'Coaches Poll'], ['cfp', 'Playoff Committee'], ['fbs', 'Computer FBS'], ['fcs', 'FCS']].map(([k, v]) => `<button class="${k === tab ? '' : 'ghost'}" data-k="${k}">${v}</button>`).join('')}</div>${body}</div>`;
+    app.innerHTML = `<div class="card"><h2>Rankings</h2><div class="row">${[['ap', 'AP Top 25'], ['coaches', 'Coaches Poll'], ['cfp', 'Playoff Committee'], ['fbs', 'Computer FBS'], ['po', 'Playoff'], ['fcs', 'FCS']].map(([k, v]) => `<button class="${k === tab ? '' : 'ghost'}" data-k="${k}">${v}</button>`).join('')}</div>${body}</div>`;
     app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { sessionStorage.rtabk = b.dataset.k; pages.rank(); });
+    app.querySelectorAll('.pod').forEach(b => b.onclick = () => { sessionStorage.podiv = b.dataset.d; pages.rank(); });
   },
   async league() {
     const [{ data: news }, { data: mgrs }, { data: inv }, { data: dms }, { data: blk }] = await Promise.all([sb.from('news').select('*').order('id', { ascending: false }).limit(40), sb.from('managers').select('user_id,name,team,rep'), sb.from('invites').select('*').order('created_at', { ascending: false }),
