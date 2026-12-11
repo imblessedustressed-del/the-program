@@ -40,6 +40,12 @@ function load(S) {
   let schedule = S.schedule.map(r => r.map(([h, a]) => [T[h], T[a]]));
   if (S.day === 0 && S.round === 0) { const seen = new Set(); let rep = 0; for (const r of S.schedule) for (const [h, a] of r) { const k = Math.min(h, a) + '|' + Math.max(h, a); if (seen.has(k)) rep++; seen.add(k); }
     if (rep) schedule = SE.schedule(T); }   // Dec 11 2026: season 1's schedule had rematches; rebuilt before any game
+  { const nd = T.find(t => t.name === 'North Dakota State');   // owner, Dec 11 2026: easier non-conference games (keep Louisville, swap Michigan State and Iowa State), one time
+    if (nd && !nd.easySched && S.day === 0 && S.round === 0) { const met = new Set(); for (const r of schedule) for (const [h, a] of r) { if (h === nd) met.add(a); if (a === nd) met.add(h); }
+      for (let r = 0; r < 3; r++) { const R = schedule[r], gi = R.findIndex(([h, a]) => h === nd || a === nd); if (gi < 0) continue; const opp = R[gi][0] === nd ? R[gi][1] : R[gi][0]; if (!['Michigan State', 'Iowa State'].includes(opp.name)) continue;
+        const cand = R.map((g, j) => [g, j]).filter(([[h, a], j]) => j !== gi && h.division === 'FBS' && a.division === 'FBS' && Math.max(h.stars, a.stars) <= 2 && h.conference !== nd.conference && a.conference !== nd.conference && !met.has(h) && !met.has(a)).sort((x, y) => (x[0][0].stars + x[0][1].stars) - (y[0][0].stars + y[0][1].stars))[0];
+        if (!cand) continue; const [[h, a], j] = cand; met.add(h); R[gi] = [nd, h]; R[j] = [a, opp]; }
+      nd.easySched = 1; } }
   return { ...S, pool, teams: T, cls, schedule };
 }
 
