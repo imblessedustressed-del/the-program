@@ -63,6 +63,11 @@ function apply(L, acts) {
     else if (a.kind === 'recruit') t.recruitActs = (a.list || []).slice(0, 25).filter(x => ['offer', 'visit', 'nil'].includes(x.how));
     else if (a.kind === 'nil') t.nil = Math.max(0, Math.min(30e6, +a.amount || 0));
     else if (a.kind === 'facilities') { const amt = Math.max(0, Math.min(t.cash, +a.amount || 0)); t.cash -= amt; t.facilities = Math.min(100, t.facilities + amt / 1.2e6); }
+    else if (a.kind === 'depth') {   // the AD sets his own depth chart at a position, or hands it back to the staff
+      const pl = t.roster.filter(p => p.pos === a.pos); for (const p of pl) delete p.ds;
+      if (!a.auto) (a.order || []).forEach((n, k) => { const p = pl.find(p => p.name === n && !p._u); if (p) { p.ds = k; p._u = 1; } });
+      for (const p of pl) delete p._u;
+    }
     else if (a.kind === 'hire') {
       const c = L.pool.find(c => c.id === a.coach && !c.taken); if (!c) { out.push([a.id, 'coach not available']); continue; }
       const old = t.staff[c.role]; if (old) old.taken = 0; c.taken = 1; P.hire(t, c);

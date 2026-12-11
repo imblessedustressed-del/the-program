@@ -26,11 +26,31 @@ function makeRoster(R, programStars) {
   return roster;
 }
 
-// depth chart = healthy players by overall
+// depth chart = healthy players, in the AD's own order where he set one (p.ds), otherwise by overall
 function depth(roster) {
-  const d = {}; for (const pos in POS) d[pos] = roster.filter((p) => p.pos === pos && !p.inj).sort((a, b) => b.ovr - a.ovr);
+  const d = {}; for (const pos in POS) d[pos] = roster.filter((p) => p.pos === pos && !p.inj).sort((a, b) => ((a.ds ?? 1000) - (b.ds ?? 1000)) || b.ovr - a.ovr);
   return d;
 }
+
+// ---------- attributes (like the console games): what makes up a player's overall ----------
+const ATTR = ['SPD', 'STR', 'AGI', 'ACC', 'AWR', 'THP', 'THA', 'CAR', 'CTH', 'RTE', 'BTK', 'RBK', 'PBK', 'TAK', 'PRS', 'COV', 'HIT', 'KPW', 'KAC'];
+// weights: the attributes that make up the overall at each position
+const W = {
+  QB: { THP: 3, THA: 4, AWR: 3, SPD: 1 }, RB: { SPD: 3, ACC: 2, AGI: 2, CAR: 2, BTK: 2, CTH: 1 }, WR: { SPD: 3, CTH: 3, RTE: 3, ACC: 2, AGI: 1 },
+  TE: { CTH: 2, RBK: 2, STR: 2, RTE: 1, SPD: 1 }, OL: { RBK: 3, PBK: 3, STR: 3, AWR: 1 }, DL: { PRS: 3, STR: 3, TAK: 2, ACC: 1 },
+  LB: { TAK: 3, AWR: 2, SPD: 2, HIT: 2, COV: 1, PRS: 1 }, DB: { COV: 3, SPD: 3, AGI: 2, ACC: 1, TAK: 1, CTH: 1 }, K: { KPW: 3, KAC: 3 }, P: { KPW: 3, KAC: 3 } };
+// body type: how the other physical numbers sit next to the overall
+const BODY = { QB: { STR: -10, AGI: -4, ACC: -3 }, RB: { STR: -4, AWR: -4 }, WR: { STR: -12, AWR: -4 }, TE: { AGI: -8, ACC: -6, AWR: -3 }, OL: { SPD: -28, AGI: -20, ACC: -16 },
+  DL: { SPD: -12, AGI: -10, AWR: -5 }, LB: { STR: -2, AGI: -4, ACC: -2 }, DB: { STR: -14, AWR: -3 }, K: { SPD: -25, STR: -25, AGI: -20, ACC: -20, AWR: -5 }, P: { SPD: -25, STR: -25, AGI: -20, ACC: -20, AWR: -5 } };
+const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909)) >>> 0) / 4294967296; };
+// each player keeps his own profile (offsets from his overall); the weighted ones average out to the overall itself
+function profile(p) {
+  const r = hash(p.name + p.pos + p.stars), w = W[p.pos], o = {};
+  for (const k of ATTR) o[k] = w[k] ? Math.round((r() - .5) * 16) : k in (BODY[p.pos] || {}) ? BODY[p.pos][k] + Math.round((r() - .5) * 10) : ['SPD', 'STR', 'AGI', 'ACC', 'AWR'].includes(k) ? Math.round((r() - .5) * 12) - 3 : -38 + Math.round((r() - .5) * 16);
+  let sw = 0, sm = 0; for (const k in w) { sw += w[k]; sm += w[k] * o[k]; } const shift = Math.round(sm / sw); for (const k in w) o[k] -= shift;
+  return o;
+}
+function attrs(p) { const o = profile(p), a = {}; for (const k of ATTR) a[k] = Math.max(15, Math.min(99, p.ovr + o[k])); return a; }
 const avg = (a, n) => { const s = a.slice(0, n); return s.length ? s.reduce((t, p) => t + p.ovr, 0) / s.length : 40; };
 // team ratings the game engine uses, from the starters (the top starter counts a bit more at skill spots)
 function ratings(roster) {
@@ -42,4 +62,4 @@ function ratings(roster) {
     ol: avg(d.OL, 5), dl: avg(d.DL, 4), lb: avg(d.LB, 3), db: avg(d.DB, 5), k: d.K[0] ? d.K[0].ovr : 40,
   };
 }
-module.exports = { makeRoster, depth, ratings, POS };
+module.exports = { makeRoster, depth, ratings, POS, ATTR, W, attrs };

@@ -134,9 +134,15 @@ const pages = {
     if (!TEAM) return jobs();
     const t = TEAM, c = t.colors, tab = sessionStorage.rotab || 'roster', P = ['QB', 'RB', 'WR', 'TE', 'OL', 'DL', 'LB', 'DB', 'K', 'P'];
     const START = { QB: 1, RB: 2, WR: 3, TE: 1, OL: 5, DL: 4, LB: 3, DB: 5, K: 1, P: 1 }, POSN = { QB: 'Quarterback', RB: 'Running back', WR: 'Wide receiver', TE: 'Tight end', OL: 'Offensive line', DL: 'Defensive line', LB: 'Linebacker', DB: 'Defensive back', K: 'Kicker', P: 'Punter' };
-    const R = t.detail.roster.map((p, i) => ({ i, name: p[0], pos: p[1], yr: p[2], stars: p[3], ovr: p[4], inj: p[5] }));
+    const AT = ['SPD', 'STR', 'AGI', 'ACC', 'AWR', 'THP', 'THA', 'CAR', 'CTH', 'RTE', 'BTK', 'RBK', 'PBK', 'TAK', 'PRS', 'COV', 'HIT', 'KPW', 'KAC'];
+    const KEY = { QB: ['THP', 'THA', 'AWR', 'SPD'], RB: ['SPD', 'ACC', 'AGI', 'CAR', 'BTK', 'CTH'], WR: ['SPD', 'CTH', 'RTE', 'ACC', 'AGI'], TE: ['CTH', 'RBK', 'STR', 'RTE', 'SPD'], OL: ['RBK', 'PBK', 'STR', 'AWR'], DL: ['PRS', 'STR', 'TAK', 'ACC'], LB: ['TAK', 'AWR', 'SPD', 'HIT', 'COV', 'PRS'], DB: ['COV', 'SPD', 'AGI', 'ACC', 'TAK', 'CTH'], K: ['KPW', 'KAC'], P: ['KPW', 'KAC'] };
+    const ANAME = { SPD: 'Speed', STR: 'Strength', AGI: 'Agility', ACC: 'Acceleration', AWR: 'Awareness', THP: 'Throw power', THA: 'Throw accuracy', CAR: 'Carrying', CTH: 'Catching', RTE: 'Route running', BTK: 'Break tackle', RBK: 'Run block', PBK: 'Pass block', TAK: 'Tackle', PRS: 'Pass rush', COV: 'Coverage', HIT: 'Hit power', KPW: 'Kick power', KAC: 'Kick accuracy' };
+    const R = t.detail.roster.map((p, i) => ({ i, name: p[0], pos: p[1], yr: p[2], stars: p[3], ovr: p[4], inj: p[5], a: p[6] ? Object.fromEntries(AT.map((k, j) => [k, p[6][j]])) : null, ds: p[7] ?? null }));
+    const av = (x, k) => x.a ? x.a[k] : '–';
+    const PHY = ['SPD', 'STR', 'AGI', 'ACC', 'AWR'];
+    let edit = null;   // a position being reordered by hand
     let pos = sessionStorage.ropos || 'QB', pick = +(sessionStorage.ropick || -1), sort = sessionStorage.rosort || 'pos';
-    const depth = p => R.filter(x => x.pos === p).sort((a, b) => (a.inj > 0) - (b.inj > 0) || b.ovr - a.ovr);   // healthy first, best first (how the staff sets it)
+    const depth = p => edit && edit.pos === p ? edit.list : R.filter(x => x.pos === p).sort((a, b) => (a.inj > 0) - (b.inj > 0) || ((a.ds ?? 1000) - (b.ds ?? 1000)) || b.ovr - a.ovr);   // healthy first, then your order if you set one, else best first
     const slotOf = x => depth(x.pos).indexOf(x) + 1, starter = x => slotOf(x) <= START[x.pos] && !x.inj;
     const avg = p => { const d = depth(p).slice(0, START[p]); return d.length ? Math.round(d.reduce((a, x) => a + x.ovr, 0) / d.length) : 0; };
     const yrs = { FR: 'Freshman', SO: 'Sophomore', JR: 'Junior', SR: 'Senior' };
@@ -144,15 +150,17 @@ const pages = {
       return `<div class="pc" style="border-top:6px solid ${esc(c[0])}"><div style="display:flex;justify-content:space-between;align-items:start"><div class="pcn">${esc(x.name.split(' ')[0])}<br><b>${esc(x.name.split(' ').slice(1).join(' '))}</b></div><div style="text-align:center;background:#fff;color:#111;border-radius:8px;padding:4px 10px;font:700 26px Oswald">${x.ovr}<div style="font:600 10px Barlow">OVR</div></div></div>
       <div class="st big">${'★'.repeat(x.stars)}<span class="off">${'★'.repeat(5 - x.stars)}</span></div>
       <div class="pcg"><div><span>Position</span>${POSN[x.pos]}</div><div><span>Class</span>${yrs[x.yr] || x.yr}</div><div><span>Depth chart</span>${x.pos} #${slotOf(x)}${starter(x) ? ' · starter' : ''}</div><div><span>Status</span>${x.inj ? `<span class="L">Injured, ${x.inj} wk</span>` : 'Healthy'}</div></div>
-      <p class="mute">Players gain overall during the season and every offseason; young players and a good strength coach gain the most.</p></div>`; };
+      <div class="pcg">${[...new Set([...KEY[x.pos], ...PHY])].map(k => `<div><span>${ANAME[k]}</span>${av(x, k)}${KEY[x.pos].includes(k) ? ' <span class="mute">★</span>' : ''}</div>`).join('')}</div>
+      <p class="mute">★ = counts toward his overall at ${x.pos}. Players gain during the season and every offseason; young players and a good strength coach gain the most.</p></div>`; };
     const draw = () => {
       let body;
       if (tab === 'roster') {
         const list = R.slice().sort(sort === 'ovr' ? (a, b) => b.ovr - a.ovr : sort === 'yr' ? (a, b) => ['SR', 'JR', 'SO', 'FR'].indexOf(a.yr) - ['SR', 'JR', 'SO', 'FR'].indexOf(b.yr) || b.ovr - a.ovr : (a, b) => P.indexOf(a.pos) - P.indexOf(b.pos) || b.ovr - a.ovr);
-        body = `<table><tr><th>Player</th><th>Pos</th><th class="r">Ovr</th><th>Year</th><th>Rating</th><th>Depth</th><th>Status</th></tr>${list.map(x => `<tr data-x="${x.i}" class="${x.i === pick ? 'sel' : ''}"><td class="nm">${esc(x.name)}</td><td><b>${x.pos}</b></td><td class="r"><b>${x.ovr}</b></td><td>${x.yr}</td><td class="st">${'★'.repeat(x.stars)}<span class="off">${'★'.repeat(5 - x.stars)}</span></td><td>${starter(x) ? '<span class="W">Starter</span>' : '#' + slotOf(x)}</td><td>${x.inj ? `<span class="L">Out ${x.inj} wk</span>` : ''}</td></tr>`).join('')}</table>`;
+        body = `<table><tr><th>Player</th><th>Pos</th><th class="r">Ovr</th><th>Year</th>${PHY.map(k => `<th class="r">${k}</th>`).join('')}<th>Rating</th><th>Depth</th><th>Status</th></tr>${list.map(x => `<tr data-x="${x.i}" class="${x.i === pick ? 'sel' : ''}"><td class="nm">${esc(x.name)}</td><td><b>${x.pos}</b></td><td class="r"><b>${x.ovr}</b></td><td>${x.yr}</td>${PHY.map(k => `<td class="r">${av(x, k)}</td>`).join('')}<td class="st">${'★'.repeat(x.stars)}<span class="off">${'★'.repeat(5 - x.stars)}</span></td><td>${starter(x) ? '<span class="W">Starter</span>' : '#' + slotOf(x)}</td><td>${x.inj ? `<span class="L">Out ${x.inj} wk</span>` : ''}</td></tr>`).join('')}</table>`;
       } else {
         const d = depth(pos);
-        body = `<table><tr><th>Slot</th><th>Player</th><th>Pos</th><th class="r">Ovr</th><th>Year</th><th>Rating</th><th>Status</th></tr>${d.map((x, k) => `<tr data-x="${x.i}" class="${x.i === pick ? 'sel' : ''}${k < START[pos] ? ' st1' : ''}"><td>${k + 1}.</td><td class="nm">${esc(x.name)}</td><td><b>${x.pos}</b></td><td class="r"><b>${x.ovr}</b></td><td>${x.yr}</td><td class="st">${'★'.repeat(x.stars)}<span class="off">${'★'.repeat(5 - x.stars)}</span></td><td>${x.inj ? `<span class="L">Out ${x.inj} wk</span>` : k < START[pos] ? '<span class="W">Starter</span>' : ''}</td></tr>`).join('')}</table>`;
+        const cols = [...new Set([...KEY[pos], ...PHY])];
+        body = `<table><tr><th>Slot</th><th>Player</th><th class="r">Ovr</th><th>Year</th>${cols.map(k => `<th class="r">${k}</th>`).join('')}${edit ? '<th>Move</th>' : ''}<th>Rating</th><th>Status</th></tr>${d.map((x, k) => `<tr data-x="${x.i}" class="${x.i === pick ? 'sel' : ''}${k < START[pos] ? ' st1' : ''}"><td>${k + 1}.</td><td class="nm">${esc(x.name)}</td><td class="r"><b>${x.ovr}</b></td><td>${x.yr}</td>${cols.map(c2 => `<td class="r">${av(x, c2)}</td>`).join('')}${edit ? `<td><button class="ghost" data-up="${k}" ${k ? '' : 'disabled'}>▲</button> <button class="ghost" data-dn="${k}" ${k < d.length - 1 ? '' : 'disabled'}>▼</button></td>` : ''}<td class="st">${'★'.repeat(x.stars)}<span class="off">${'★'.repeat(5 - x.stars)}</span></td><td>${x.inj ? `<span class="L">Out ${x.inj} wk</span>` : k < START[pos] ? '<span class="W">Starter</span>' : ''}</td></tr>`).join('')}</table>`;
       }
       app.innerHTML = `<style>${rcCss(c)}</style><div class="rc"><div class="rch"><h1>${tab === 'roster' ? 'ROSTER' : 'DEPTH CHART'}<small>${esc(t.name)} ${esc(t.nickname)}</small></h1>
         <div class="kp"><div>Players<b>${R.length}</b></div><div>Injured<b>${R.filter(x => x.inj).length}</b></div><div>Offense<b>${avg('QB') && Math.round((avg('QB') * 2 + avg('RB') + avg('WR') * 2 + avg('TE') + avg('OL') * 3) / 9)}</b></div><div>Defense<b>${Math.round((avg('DL') * 3 + avg('LB') * 2 + avg('DB') * 3) / 8)}</b></div></div></div>
@@ -160,11 +168,17 @@ const pages = {
         ${tab === 'roster' ? `<select id="so"><option value="pos" ${sort === 'pos' ? 'selected' : ''}>Sort by position</option><option value="ovr" ${sort === 'ovr' ? 'selected' : ''}>Sort by overall</option><option value="yr" ${sort === 'yr' ? 'selected' : ''}>Sort by class</option></select>` : ''}</div>
       ${tab === 'depth' ? `<div class="needs">${P.map(p => `<div class="${p === pos ? 'hot' : ''}" data-pos="${p}" style="cursor:pointer">${avg(p)}<span>${p}${p === pos ? ' ●' : ''}</span></div>`).join('')}</div>` : ''}
       <div class="rw"><div class="tbl">${body}</div><div>${card()}</div></div>
-      <p class="mute" style="margin-top:10px">${tab === 'depth' ? `${POSN[pos]}: the top ${START[pos]} start (green). Your staff sets the depth chart by overall and moves injured players down.` : 'Tap a player for his card.'}</p></div>`;
+      ${tab === 'depth' ? `<div class="rfoot">${edit ? '<button id="dSave">Save my order</button><button class="ghost" id="dCancel">Cancel</button>' : '<button id="dEdit">Set it myself</button><button class="ghost" id="dAuto">Let my staff set it</button>'}<span class="mute">${POSN[pos]}: the top ${START[pos]} start (green). ${R.some(x => x.pos === pos && x.ds != null) ? 'You set this order yourself.' : 'Your staff sets this order by overall.'} Injured players always sit until healthy.</span></div>` : '<p class="mute" style="margin-top:10px">Tap a player for his card.</p>'}</div>`;
       app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { sessionStorage.rotab = b.dataset.tab; pages.roster(); });
-      app.querySelectorAll('[data-pos]').forEach(b => b.onclick = () => { sessionStorage.ropos = pos = b.dataset.pos; draw(); });
+      app.querySelectorAll('[data-pos]').forEach(b => b.onclick = () => { sessionStorage.ropos = pos = b.dataset.pos; edit = null; draw(); });
       app.querySelectorAll('[data-x]').forEach(tr => tr.onclick = () => { pick = +tr.dataset.x; sessionStorage.ropick = pick; draw(); });
       const so = $('#so'); if (so) so.onchange = () => { sessionStorage.rosort = sort = so.value; draw(); };
+      const de = $('#dEdit'); if (de) de.onclick = () => { edit = { pos, list: depth(pos).slice() }; draw(); };
+      const da = $('#dAuto'); if (da) da.onclick = async () => { await act('depth', { pos, auto: true }); R.forEach(x => { if (x.pos === pos) x.ds = null; }); draw(); };
+      const dc = $('#dCancel'); if (dc) dc.onclick = () => { edit = null; draw(); };
+      const ds = $('#dSave'); if (ds) ds.onclick = async () => { const order = edit.list.map(x => x.name); await act('depth', { pos, order }); edit.list.forEach((x, k) => x.ds = k); edit = null; draw(); };
+      app.querySelectorAll('[data-up]').forEach(b => b.onclick = e => { e.stopPropagation(); const k = +b.dataset.up, L = edit.list; [L[k - 1], L[k]] = [L[k], L[k - 1]]; draw(); });
+      app.querySelectorAll('[data-dn]').forEach(b => b.onclick = e => { e.stopPropagation(); const k = +b.dataset.dn, L = edit.list; [L[k + 1], L[k]] = [L[k], L[k + 1]]; draw(); });
     };
     draw();
   },
