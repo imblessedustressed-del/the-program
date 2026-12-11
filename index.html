@@ -9,7 +9,7 @@
 h1,h2,h3,.num{font-family:Oswald,Impact,sans-serif;font-weight:700;line-height:1.1;margin:0 0 10px}h2{font-size:24px}h3{font-size:18px}
 a{color:inherit}.mute{color:var(--mute);font-size:14px}.W{color:var(--win)}.L{color:var(--loss)}
 nav{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:10px max(4vw,12px);background:#000;border-bottom:1px solid #222;color:#fff;position:sticky;top:0;z-index:5}
-nav b{font:700 20px Oswald;margin-right:12px;letter-spacing:.5px}nav a{padding:8px 10px;border-radius:8px;text-decoration:none;font-weight:600;font-size:15px}nav a.on,nav a:hover{background:#333}
+nav .logo{font:700 20px Oswald;margin-right:12px;letter-spacing:.5px;color:var(--b)}nav .logo.on,nav .logo:hover{background:none}nav a{padding:8px 10px;border-radius:8px;text-decoration:none;font-weight:600;font-size:15px}nav a.on,nav a:hover{background:#333}
 nav .sp{flex:1}main{max-width:1180px;margin:0 auto;padding:18px max(4vw,12px) 60px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
@@ -26,7 +26,7 @@ label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}.row{disp
 .auth{max-width:420px;margin:6vh auto}.bar{height:9px;border-radius:5px;background:var(--a)}
 @media(max-width:600px){nav a{padding:7px 8px;font-size:14px}td,th{padding:6px 4px}}
 </style></head><body>
-<nav id="nav" hidden><b>THE PROGRAM</b><a href="#home">My Program</a><a href="#roster">Roster</a><a href="#recruit">Recruiting</a><a href="#coaches">Coaches</a><a href="#scores">Scores</a><a href="#rank">Rankings</a><a href="#league">League</a><span class="sp"></span><a href="#" id="out">Sign out</a></nav>
+<nav id="nav" hidden><a href="#main" class="logo">THE PROGRAM</a><a href="#home">My Program</a><a href="#roster">Roster</a><a href="#recruit">Recruiting</a><a href="#coaches">Coaches</a><a href="#scores">Scores</a><a href="#rank">Rankings</a><a href="#league">League</a><a href="#stats">Stats</a><span class="sp"></span><a href="#" id="out">Sign out</a></nav>
 <main id="app"><p class="mute">Loading…</p></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>{
@@ -47,23 +47,49 @@ const say = (txt, bad) => { const d = document.createElement('div'); d.className
 const phaseTxt = L => !L ? '' : L.phase === 'regular' ? `Season ${L.season}, game day ${L.round + 1} of 12 is next` : L.phase === 'post' ? `Season ${L.season}: playoffs and bowls are next` : `Season ${L.season}: offseason (portal and signing) is next`;
 
 // ---------- auth ----------
-function authView(mode = 'in') {
+function authView(mode = '') {
   $('#nav').hidden = true;
-  app.innerHTML = `<div class="auth card"><h1>The Program</h1><p class="mute">A college football league. You are the athletic director.</p>
-  ${mode === 'up' ? `<label>Your AD name (what others see)</label><input id="nm" maxlength="30" style="width:100%">` : ''}
-  <label>Email</label><input id="em" type="email" autocomplete="email" style="width:100%"><label>Password</label><input id="pw" type="password" autocomplete="${mode === 'up' ? 'new-password' : 'current-password'}" style="width:100%">
-  <div class="row" style="margin-top:14px"><button id="go">${mode === 'up' ? 'Join the league' : 'Sign in'}</button><a href="#" id="sw" class="mute">${mode === 'up' ? 'I already have an account' : 'New here? Join the league'}</a></div><p id="aerr" class="mute"></p></div>`;
-  $('#sw').onclick = e => { e.preventDefault(); authView(mode === 'up' ? 'in' : 'up'); };
-  $('#go').onclick = async () => {
-    const email = $('#em').value.trim(), password = $('#pw').value; $('#aerr').textContent = '';
-    if (mode === 'up') {
-      const name = $('#nm').value.trim();
-      const { data, error } = await sb.auth.signUp({ email, password, options: { data: { name } } });
-      if (error) return $('#aerr').textContent = error.message;
-      if (!data.session) return $('#aerr').textContent = 'Check your email to confirm your account, then sign in.';
-    } else { const { error } = await sb.auth.signInWithPassword({ email, password }); if (error) return $('#aerr').textContent = error.message; }
-    boot();
+  const form = m => `<div class="card auth" id="af" style="margin:0 auto"><h2>${m === 'up' ? 'Sign up (free)' : 'Sign in'}</h2>
+    ${m === 'up' ? `<label>Your AD name (what others see)</label><input id="nm" maxlength="30" style="width:100%">` : ''}
+    <label>Email</label><input id="em" type="email" autocomplete="email" style="width:100%"><label>Password</label><input id="pw" type="password" autocomplete="${m === 'up' ? 'new-password' : 'current-password'}" style="width:100%">
+    <div class="row" style="margin-top:14px"><button id="go">${m === 'up' ? 'Join the league' : 'Sign in'}</button><a href="#" id="sw" class="mute">${m === 'up' ? 'I already have an account' : 'New here? Sign up free'}</a></div><p id="aerr" class="mute"></p></div>`;
+  app.innerHTML = `<style>
+    .land{margin:-18px calc(-1 * max(4vw,12px)) 0;background:radial-gradient(ellipse at 50% 0,#3a2a00 0,#000 70%);padding:56px max(5vw,16px) 40px;text-align:center;border-bottom:1px solid #222}
+    .land h1{font:700 clamp(48px,10vw,110px)/.95 Oswald;letter-spacing:2px;margin:0;color:#fff}.land h1 span{color:var(--b)}
+    .land .tag{font:600 clamp(18px,2.6vw,24px) Barlow;color:#ddd;margin:14px auto 24px;max-width:720px}
+    .land .cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}.land .cta button{font:700 18px Oswald;letter-spacing:1px;padding:12px 26px;min-height:52px}
+    .big{background:#c8102e}.big2{background:transparent;border:2px solid var(--b)!important;color:var(--b)}
+    .feat{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;max-width:1100px;margin:28px auto}
+    .feat div{background:#0d0d0d;border:1px solid #222;border-left:4px solid var(--b);border-radius:10px;padding:16px;text-align:left}.feat b{font:700 18px Oswald;display:block;margin-bottom:4px;color:#fff}
+    .stripe{height:8px;background:repeating-linear-gradient(90deg,#fff 0 3px,transparent 3px 60px);opacity:.15;margin:26px 0 0}
+  </style>
+  <div class="land"><h1>THE <span>PROGRAM</span></h1><p class="tag">Run a college football program. You're the athletic director: hire the coaches, recruit, raise money, climb from the bottom to a national title.</p>
+    <div class="cta"><button class="big" id="bu">SIGN UP (FREE!)</button><button class="big2" id="bi">SIGN IN</button></div><div class="stripe"></div></div>
+  <div id="fbox" style="margin-top:22px">${mode ? form(mode) : ''}</div>
+  <div class="feat">
+    <div><b>266 real schools</b>Every FBS and FCS program, real stadiums and seats, school colors. Made-up players.</div>
+    <div><b>Start at the bottom</b>New ADs get FCS or 1-3 star jobs. Win and bigger schools come calling.</div>
+    <div><b>Hire your staff</b>Head coach, coordinators with real schemes, recruiting and strength coaches.</div>
+    <div><b>Recruit and NIL</b>About 6,000 recruits a year, visits, NIL pitches, the transfer portal.</div>
+    <div><b>Money matters</b>Ticket sales, TV, boosters. Winning fills the stadium and the bank.</div>
+    <div><b>Polls and a 24-team playoff</b>AP, Coaches, the Playoff Committee, bowls and a national champion.</div>
+  </div>`;
+  const show = m => { $('#fbox').innerHTML = form(m); wire(m); $('#fbox').scrollIntoView({ behavior: 'smooth' }); };
+  $('#bu').onclick = () => show('up'); $('#bi').onclick = () => show('in');
+  const wire = m => {
+    $('#sw').onclick = e => { e.preventDefault(); show(m === 'up' ? 'in' : 'up'); };
+    $('#go').onclick = async () => {
+      const email = $('#em').value.trim(), password = $('#pw').value; $('#aerr').textContent = '';
+      if (m === 'up') {
+        const name = $('#nm').value.trim();
+        const { data, error } = await sb.auth.signUp({ email, password, options: { data: { name }, emailRedirectTo: location.origin + location.pathname } });
+        if (error) return $('#aerr').textContent = error.message;
+        if (!data.session) return $('#aerr').textContent = 'Check your email and click the confirm link, then come back and sign in.';
+      } else { const { error } = await sb.auth.signInWithPassword({ email, password }); if (error) return $('#aerr').textContent = error.message; }
+      location.hash = 'main'; boot();
+    };
   };
+  if (mode) wire(mode);
 }
 $('#out').onclick = async e => { e.preventDefault(); await sb.auth.signOut(); location.hash = ''; boot(); };
 
@@ -102,6 +128,43 @@ const rcCss = c => `      .rc{background:linear-gradient(135deg,${esc(c[0])},#11
       .rc select,.rc button{min-height:38px}.rfoot{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
 .tbl tr.st1 td:first-child{color:#3ddc84;font-weight:700}`;
 const pages = {
+  async main() {
+    const P = LEAGUE.polls || {}, [{ data: news }, { data: last }] = await Promise.all([sb.from('news').select('*').order('id', { ascending: false }).limit(12), sb.from('games').select('id,round,home,away,hs,aws,att').eq('season', LEAGUE.season).order('round', { ascending: false }).order('att', { ascending: false }).limit(8)]);
+    const t = TEAM, my = t && last ? (await sb.from('games').select('id,round,home,away,hs,aws').or(`home.eq.${t.id},away.eq.${t.id}`).eq('season', LEAGUE.season).order('round', { ascending: false }).limit(1)).data : null;
+    const g0 = my && my[0];
+    app.innerHTML = `<style>.mh{background:radial-gradient(ellipse at 30% 0,#3a2a00,#000 70%);border:1px solid #222;border-radius:16px;padding:22px;margin-bottom:16px}.mh h1{font:700 clamp(34px,6vw,60px) Oswald;margin:0}.mh h1 span{color:var(--b)}</style>
+    <div class="mh"><h1>THE <span>PROGRAM</span></h1><p>Season ${LEAGUE.season} · ${phaseTxt(LEAGUE)}. Game days: Monday, Wednesday and Friday, about 8 PM Central.</p>
+      ${t ? `<p><span class="dot" style="background:${esc(t.colors[0])}"></span><b>${esc(t.name)}</b> ${t.w}-${t.l} (${t.cw}-${t.cl}) · AD ${esc(MGR.name)} · reputation ${MGR.rep}${g0 ? ` · last game: ${g0.home === t.id ? 'vs' : 'at'} ${tname(g0.home === t.id ? g0.away : g0.home)} <a href="#game-${g0.id}">${g0.home === t.id ? g0.hs + '-' + g0.aws : g0.aws + '-' + g0.hs}</a>` : ''}</p><a href="#home"><button>Go to my program</button></a>` : `<a href="#home"><button>Find a job</button></a>`}</div>
+    <div class="grid"><div class="card"><h2>AP Top 25</h2>${(P.ap || []).slice(0, 10).map((r, i) => `<p style="margin:4px 0">${i + 1}. <span class="dot" style="background:${esc(T(r.t).colors[0])}"></span>${tname(r.t)} <span class="mute">${r.w}-${r.l}</span></p>`).join('') || '<p class="mute">Coming soon.</p>'}<p><a href="#rank">Full rankings →</a></p></div>
+      <div class="card"><h2>Around the nation</h2>${(last || []).map(g => `<p style="margin:4px 0"><a href="#game-${g.id}">${tname(g.away)} ${g.aws}, ${tname(g.home)} ${g.hs}</a> <span class="mute">${g.att.toLocaleString()}</span></p>`).join('') || '<p class="mute">No games yet. Game day 1 is next.</p>'}<p><a href="#scores">All scores →</a></p></div>
+      <div class="card"><h2>League news</h2>${(news || []).map(n => `<p style="margin:4px 0">${esc(n.txt)}</p>`).join('') || '<p class="mute">Nothing yet.</p>'}</div></div>`;
+  },
+  async stats() {
+    const S = LEAGUE.stats, tab = sessionStorage.sttab || 'players', div = sessionStorage.stdiv || 'FBS';
+    if (!S || !S.lead) { app.innerHTML = '<div class="card"><h2>Stats</h2><p class="mute">Stats start with game day 1.</p></div>'; return; }
+    const cat = sessionStorage.stcat || 'pass', CATS = { pass: ['Passing yards', s => s.py, s => `${s.cmp}/${s.att}, ${s.ptd} TD, ${s.int} INT`], passTD: ['Passing TDs', s => s.ptd, s => `${s.py} yds`], rate: ['Passer rating*', s => ((s.py + 20 * s.ptd - 45 * s.int) / s.att).toFixed(1), s => `${s.cmp}/${s.att}, ${s.py} yds`],
+      rush: ['Rushing yards', s => s.ry, s => `${s.car} car, ${(s.ry / Math.max(1, s.car)).toFixed(1)} avg, ${s.rtd} TD`], rushTD: ['Rushing TDs', s => s.rtd, s => `${s.ry} yds`], rec: ['Receiving yards', s => s.recy, s => `${s.rec} rec, ${s.rectd} TD`], recN: ['Receptions', s => s.rec, s => `${s.recy} yds`], recTD: ['Receiving TDs', s => s.rectd, s => `${s.recy} yds`], sack: ['Sacks', s => s.sk, s => ''], int: ['Interceptions', s => s.defint, s => ''] };
+    let body = '';
+    if (tab === 'players') {
+      const [nm, val, ex] = CATS[cat], list = (S.lead[cat] || []).filter(x => div === 'All' || x.d === div).slice(0, 25);
+      body = `<div class="row" style="margin:10px 0"><select id="sc">${Object.entries(CATS).map(([k, v]) => `<option value="${k}" ${k === cat ? 'selected' : ''}>${v[0]}</option>`).join('')}</select></div>
+      <div class="scroll"><table><tr><th></th><th>Player</th><th>Team</th><th class="r">${nm}</th><th></th></tr>${list.map((x, i) => `<tr><td class="r">${i + 1}</td><td><b>${esc(x.n)}</b> <span class="mute">${x.pos} · ${x.yr}</span></td><td><span class="dot" style="background:${esc(T(x.t).colors[0])}"></span>${tname(x.t)}</td><td class="r"><b>${val(x.s)}</b></td><td class="mute">${ex(x.s)} · ${x.s.gp} g</td></tr>`).join('') || '<tr><td class="mute">None yet.</td></tr>'}</table></div>${cat === 'rate' ? '<p class="mute">* yards per attempt with TDs and interceptions counted in; at least 15 attempts a game.</p>' : ''}`;
+    } else if (tab === 'teams') {
+      const sk = sessionStorage.stts || 'pf', K = { pf: ['Points per game', x => x.pf / x.g, 1], pa: ['Points allowed', x => x.pa / x.g, -1], yds: ['Total yards', x => x.yds / x.g, 1], ya: ['Yards allowed', x => x.ya / x.g, -1], py: ['Passing yards', x => x.py / x.g, 1], ry: ['Rushing yards', x => x.ry / x.g, 1], tm: ['Turnover margin', x => x.tk - x.to, 1], sk: ['Sacks', x => x.sk, 1] };
+      const [nm, f, dir] = K[sk], list = S.teams.filter(x => div === 'All' || x.d === div).sort((a, b) => dir * (f(b) - f(a))).slice(0, 40);
+      body = `<div class="row" style="margin:10px 0"><select id="sts">${Object.entries(K).map(([k, v]) => `<option value="${k}" ${k === sk ? 'selected' : ''}>${v[0]}</option>`).join('')}</select></div>
+      <div class="scroll"><table><tr><th></th><th>Team</th><th class="r">G</th><th class="r">Pts</th><th class="r">Opp</th><th class="r">Yds</th><th class="r">Yds allowed</th><th class="r">Pass</th><th class="r">Rush</th><th class="r">TO +/-</th><th class="r">Sacks</th></tr>${list.map((x, i) => `<tr><td class="r">${i + 1}</td><td><span class="dot" style="background:${esc(T(x.t).colors[0])}"></span>${tname(x.t)}</td><td class="r">${x.g}</td><td class="r">${(x.pf / x.g).toFixed(1)}</td><td class="r">${(x.pa / x.g).toFixed(1)}</td><td class="r">${(x.yds / x.g).toFixed(0)}</td><td class="r">${(x.ya / x.g).toFixed(0)}</td><td class="r">${(x.py / x.g).toFixed(0)}</td><td class="r">${(x.ry / x.g).toFixed(0)}</td><td class="r">${x.tk - x.to > 0 ? '+' : ''}${x.tk - x.to}</td><td class="r">${x.sk}</td></tr>`).join('')}</table></div><p class="mute">Per game, except turnover margin and sacks (season totals).</p>`;
+    } else {
+      const list = S.coaches.filter(x => div === 'All' || x.d === div).sort((a, b) => b.cw - a.cw || b.sw - a.sw).slice(0, 60);
+      body = `<div class="scroll"><table><tr><th></th><th>Head coach</th><th>School</th><th>Schemes</th><th class="r">This season</th><th class="r">Career</th><th class="r">Titles</th></tr>${list.map((x, i) => `<tr><td class="r">${i + 1}</td><td><b>${esc(x.n)}</b> <span class="mute">${x.ovr}</span></td><td><span class="dot" style="background:${esc(T(x.t).colors[0])}"></span>${tname(x.t)}</td><td class="mute">${esc([x.off, x.def].filter(Boolean).join(' / '))}</td><td class="r">${x.sw}-${x.sl}</td><td class="r">${x.cw}-${x.cl}</td><td class="r">${x.ti || ''}</td></tr>`).join('')}</table></div><p class="mute">Records count from season 1 of this league.</p>`;
+    }
+    app.innerHTML = `<div class="card"><h2>Stats · season ${S.season}</h2><div class="row">${[['players', 'Player leaders'], ['teams', 'Team stats'], ['coaches', 'Coach records']].map(([k, v]) => `<button class="${k === tab ? '' : 'ghost'}" data-st="${k}">${v}</button>`).join('')}
+      <select id="sd">${['FBS', 'FCS', 'All'].map(d => `<option ${d === div ? 'selected' : ''}>${d}</option>`).join('')}</select></div>${body}</div>`;
+    app.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { sessionStorage.sttab = b.dataset.st; pages.stats(); });
+    $('#sd').onchange = () => { sessionStorage.stdiv = $('#sd').value; pages.stats(); };
+    const sc = $('#sc'); if (sc) sc.onchange = () => { sessionStorage.stcat = sc.value; pages.stats(); };
+    const st = $('#sts'); if (st) st.onchange = () => { sessionStorage.stts = st.value; pages.stats(); };
+  },
   async home() {
     if (!TEAM) return jobs();
     const t = TEAM, d = t.detail, c = t.colors;
@@ -319,7 +382,7 @@ async function jobs() {
 function confirmBox(txt) { return new Promise(res => { const d = document.createElement('div'); d.className = 'card'; d.style.cssText = 'position:fixed;inset:auto 12px 12px 12px;max-width:520px;margin:auto;z-index:9;box-shadow:0 10px 40px #0005'; d.innerHTML = `<p>${esc(txt)}</p><div class="row"><button id="cy">Yes</button><button class="ghost" id="cn">Cancel</button></div>`; document.body.append(d); d.querySelector('#cy').onclick = () => { d.remove(); res(true); }; d.querySelector('#cn').onclick = () => { d.remove(); res(false); }; }); }
 
 async function route() {
-  const h = location.hash.slice(1) || 'home';
+  const h = location.hash.slice(1) || 'main';
   document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + h));
   app.innerHTML = '<p class="mute">Loading…</p>';
   try { if (h.startsWith('game-')) await pages.game(+h.slice(5)); else await (pages[h] || pages.home)(); window.scrollTo(0, 0); }
@@ -327,7 +390,7 @@ async function route() {
 }
 async function boot() {
   const { data: { session } } = await sb.auth.getSession();
-  if (!session) return authView(location.hash === '#join' ? 'up' : 'in');
+  if (!session) return authView(location.hash === '#join' ? 'up' : location.hash === '#signin' ? 'in' : '');
   ME = session.user; $('#nav').hidden = false;
   await loadCore();
   if (!MGR) { app.innerHTML = '<div class="msg err">Your account has no AD profile. Ask the commissioner.</div>'; return; }

@@ -18,6 +18,20 @@ const teamRow = (t, L) => ({
   },
 });
 
+// season stats: player leaders, team stats, head coach records
+function stats(L) {
+  const P = []; for (const t of L.teams) for (const p of t.roster) if (p.ss) P.push([p, t]);
+  const top = (f, n = 50, min = () => true) => P.filter(([p]) => min(p.ss) && f(p.ss) > 0).sort((a, b) => f(b[0].ss) - f(a[0].ss)).slice(0, n)
+    .map(([p, t]) => ({ n: p.name, pos: p.pos, yr: p.yr, t: t.i, d: t.division, s: p.ss }));
+  const lead = {
+    pass: top(s => s.py, 50), passTD: top(s => s.ptd, 30), rate: top(s => s.att ? (s.py + 20 * s.ptd - 45 * s.int) / s.att : 0, 30, s => s.att >= 15 * (s.gp || 1)),
+    rush: top(s => s.ry, 50), rushTD: top(s => s.rtd, 30), rec: top(s => s.recy, 50), recN: top(s => s.rec, 30), recTD: top(s => s.rectd, 30),
+    sack: top(s => s.sk, 40), int: top(s => s.defint, 40),
+  };
+  const teams = L.teams.filter(t => t.ts).map(t => ({ t: t.i, d: t.division, ...t.ts }));
+  const coaches = L.teams.map(t => { const c = t.staff.HC; return c && { t: t.i, d: t.division, n: c.name, ovr: c.ovr, off: c.off, def: c.def, sw: c.sw || 0, sl: c.sl || 0, cw: c.cw || 0, cl: c.cl || 0, ti: c.titles || 0 }; }).filter(Boolean);
+  return { season: L.season, lead, teams, coaches };
+}
 async function chunked(db, table, rows, n = 500, opts) {
   for (let i = 0; i < rows.length; i += n) { const { error } = await db.from(table).upsert(rows.slice(i, i + n), opts); if (error) throw new Error(table + ': ' + error.message); }
 }
@@ -52,7 +66,7 @@ async function run(db, { init = false, publish = false } = {}) {
   // publish
   const S = LG.save(L);
   if ((error = (await db.rpc('runner_state_put', { body: JSON.stringify(S) })).error)) throw error;
-  await db.from('league').upsert({ id: 1, season: L.season, phase: L.phase, round: L.round, day: L.day, last_run: new Date().toISOString(), champ: L.champ ?? null, fcs_champ: L.fcsChamp ?? null, classes: L.classes || null, post: L.post || null, polls: L.polls || null });
+  await db.from('league').upsert({ id: 1, season: L.season, phase: L.phase, round: L.round, day: L.day, last_run: new Date().toISOString(), champ: L.champ ?? null, fcs_champ: L.fcsChamp ?? null, classes: L.classes || null, post: L.post || null, polls: L.polls || null, stats: stats(L) });
   await chunked(db, 'teams', L.teams.map(t => ({ ...teamRow(t, L), manager: byTeam.get(t.i) ? byTeam.get(t.i).user_id : null })), 100);
   if (games.length) { const { error: e } = await db.from('games').insert(games.map(g => ({ season: g.season, round: g.round, home: g.home, away: g.away, hs: g.hs, aws: g.as, att: g.att, conf: g.conf, ot: g.ot, box: g.box }))); if (e) throw e; }
   if (init) await db.from('recruits').delete().gte('season', 0);

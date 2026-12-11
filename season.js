@@ -64,6 +64,14 @@ function play(home, away, opts = {}) {
   const rec = (t, us, them, opp, h) => { t.games.push({ opp, us, them, h, att, oplan: t.oplan || 'Balanced', dplan: t.dplan || 'Balanced' }); if (us > them) t.w++; else t.l++; };
   rec(home, a, b, away, !opts.neutral); rec(away, b, a, home, false);
   if (!opts.neutral) home.att.push(att);
+  // season stats: team totals, player lines, head coach records
+  const ST = g.st;
+  [home, away].forEach((t, i) => {
+    const s = t.ts = t.ts || { g: 0, pf: 0, pa: 0, yds: 0, ya: 0, py: 0, ry: 0, pya: 0, rya: 0, to: 0, tk: 0, sk: 0 }, o = ST[1 - i], m = ST[i];
+    s.g++; s.pf += m.pts; s.pa += o.pts; s.yds += m.yds; s.ya += o.yds; s.py += m.passY; s.ry += m.rushY; s.pya += o.passY; s.rya += o.rushY; s.to += m.int + m.fumL; s.tk += o.int + o.fumL; s.sk += o.sacks;
+    const hc = t.staff && t.staff.HC; if (hc) { const won = i === 0 ? a > b : b > a; hc.sw = (hc.sw || 0) + (won ? 1 : 0); hc.sl = (hc.sl || 0) + (won ? 0 : 1); hc.cw = (hc.cw || 0) + (won ? 1 : 0); hc.cl = (hc.cl || 0) + (won ? 0 : 1); }
+  });
+  if (g.players) for (const [p, x] of g.players) { const s = p.ss = p.ss || {}; for (const k in x) if (typeof x[k] === 'number') s[k] = (s[k] || 0) + x[k]; s.gp = (s.gp || 0) + 1; }
   for (const t of [home, away]) for (const p of t.roster) if (p.inj > 0 && !g.injuries.some(s => s.startsWith(p.name))) p.inj--; // a week passes
   return { home, away, score: g.score, att, g };
 }
