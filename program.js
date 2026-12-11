@@ -67,17 +67,20 @@ function seasonBooks(p, s) {
   const att = s.att || Array.from({ length: s.home }, (_, i) => gameAttendance(p, { w: Math.round(s.wins * i / s.home), l: Math.round(s.losses * i / s.home) }, null));
   const fill = att.reduce((a, b) => a + b, 0) / (p.seats * att.length);
   const tickets = att.reduce((a, b) => a + b, 0) * p.ticket;
-  const boost = p.boostBase * (.6 + p.hype / 125) * (1 + (s.wins >= 10 ? .15 : 0));
+  const boost = (p.boostBase * (.6 + p.hype / 125) * (1 + (s.wins >= 10 ? .15 : 0))) * (.8 + (s.wins || 0) * .033);   // boosters give more during a winning year
   const merch = p.merchBase * (.5 + p.hype / 100);
   const post = (s.inPlayoff ? 4e6 + s.playoffWins * 4e6 : 0) + (s.bowl ? 1.5e6 : 0);
   // university support (student fees / school money): real G5 and FCS football runs on it; P4 mostly doesn't
-  const school = P4.has(p.conference) ? 0 : p.division === 'FCS' ? 6e6 : 10e6;
-  const income = tickets + p.tv + boost + merch + post + school;
+  const school = P4.has(p.conference) ? 0 : p.division === 'FCS' ? 6.5e6 : 7e6;
+  // game day: concessions and parking per fan in the seats; sponsors pay more for winners and big names
+  const fans = att.reduce((a, b) => a + b, 0), conc = fans * (p.division === 'FCS' ? 9 : 14);
+  const spons = (6e5 + p.stars * 1.2e6) * (.55 + p.hype / 110) * (1 + ((s.wins || 0) - 6) * .07);
+  const income = tickets + p.tv + boost + merch + post + school + conc + spons;
   const salaries = Object.values(p.staff).reduce((a, c) => a + (c ? c.salary : 0), 0);
   const ops = 3e6 + p.stars * 2.5e6 + p.facilities * 0.8e5;           // travel, support staff, scholarships, upkeep
   const share = P4.has(p.conference) ? 20.5e6 : 0;                   // revenue sharing paid straight to players (House settlement)
   const spend = salaries + ops + share + p.nil;
-  return { fill, tickets, school, tv: p.tv, boost, merch, post, income, salaries, ops, share, nil: p.nil, spend, net: income - spend };
+  return { fill, tickets, conc, spons, school, tv: p.tv, boost, merch, post, income, salaries, ops, share, nil: p.nil, spend, net: income - spend };
 }
 // after the season: hype, boosters and program stars move with results.
 // Momentum: two straight good years grow booster money and ticket prices for real, so a 2-3 star school can climb.
