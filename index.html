@@ -370,11 +370,11 @@ const pages = {
         if (!g) return `<tr><td>${rd}</td><td>${home ? 'vs' : 'at'} <span class="dot" style="background:${esc(T(o).colors[0])}"></span>${tname(o)}${conf ? '<span class="pill">conf</span>' : ''}</td><td class="r mute">${rd === LEAGUE.round + 1 && LEAGUE.phase === 'regular' ? 'next' : ''}</td><td></td></tr>`;
         const us = home ? g.hs : g.aws, them = home ? g.aws : g.hs;
         return `<tr><td>${rd}</td><td>${home ? 'vs' : 'at'} <span class="dot" style="background:${esc(T(o).colors[0])}"></span><a href="#game-${g.id}">${tname(o)}</a>${conf ? '<span class="pill">conf</span>' : ''}</td><td class="r ${us > them ? 'W' : 'L'}"><b>${us > them ? 'W' : 'L'}</b> ${us}-${them}</td><td class="r mute">${home ? g.att.toLocaleString() : ''}</td></tr>`; }).join('')}</table>` : '<p class="mute">The schedule shows after the next game day.</p>'}</div>
-      <div class="card"><h2>Next season's non-conference schedule</h2>${(() => { const s = d.sched || { hist: [], ok: ['hard', 'easy', 'cupcake'] }, nm = { hard: 'Hard', easy: 'Easy', cupcake: 'Cupcake (FCS)' }, ds = { hard: 'Three 4-6 star FBS programs. Big money, big risk, big reputation.', easy: 'Three 1-2 star FBS programs.', cupcake: 'Three FCS schools. Easy wins, small crowds.' };
+      ${(LEAGUE.phase === 'post' || LEAGUE.phase === 'off') && !(d.sched && d.sched.next) ? `<div id="schm" style="position:fixed;inset:0;background:#000c;z-index:50;display:flex;align-items:center;justify-content:center;padding:16px"><div class="card" style="max-width:560px;border:2px solid #f5d57a"><h2>Pick next season's non-conference schedule</h2>${(() => { const s = d.sched || { hist: [], ok: ['hard', 'easy', 'cupcake'] }, nm = { hard: 'Hard', easy: 'Easy', cupcake: 'Cupcake (FCS)' }, ds = { hard: 'Three 4-6 star FBS programs. Big money, big risk, big reputation.', easy: 'Three 1-2 star FBS programs.', cupcake: 'Three FCS schools. Easy wins, small crowds.' };
       return `<p class="mute">Pick for next season (it's set when the new season's schedule is made). You can't pick Easy or Cupcake twice in a row, and every third season has to be Hard.${s.mustHard ? ' <b style="color:#ffb4a0">Next season must be Hard.</b>' : ''}</p>
       ${['hard', 'easy', 'cupcake'].map(k => `<button class="schb" data-k="${k}" ${s.ok.includes(k) ? '' : 'disabled style="opacity:.35"'} style="margin:4px;${s.next === k ? 'outline:3px solid #f5d57a' : ''}">${nm[k]}</button>`).join('')}
       <p class="mute" style="font-size:13px">${s.next ? 'Picked: <b>' + nm[s.next] + '</b>. ' + ds[s.next] : 'No pick yet (you get a mixed schedule, or Hard if it is required).'}</p>
-      ${s.hist.length ? `<p class="mute" style="font-size:13px">Past seasons: ${s.hist.map((x, i) => 'S' + (i + 2) + ' ' + (nm[x] || 'Mixed')).join(' · ')}</p>` : ''}`; })()}</div>
+      ${s.hist.length ? `<p class="mute" style="font-size:13px">Past seasons: ${s.hist.map((x, i) => 'S' + (i + 2) + ' ' + (nm[x] || 'Mixed')).join(' · ')}</p>` : ''}`; })()}<p><a href="#" id="schx" class="mute" style="font-size:13px">Decide later</a></p></div></div>` : ''}
       <div class="card"><h2>Game plans</h2><p class="mute">Your coordinators call the game; you set the approach.</p>
         <label>Offense</label><select id="op">${OPL.map(p => `<option ${p === d.oplan ? 'selected' : ''}>${p}</option>`).join('')}</select>
         <label>Defense</label><select id="dp">${DPL.map(p => `<option ${p === d.dplan ? 'selected' : ''}>${p}</option>`).join('')}</select>
@@ -416,7 +416,8 @@ const pages = {
     const prev = () => { const n = +$('#nil').value * 1e6, f = +$('#fac').value * 1e6;
       $('#mprev').innerHTML = `NIL ${M(n)}/yr gives you ${M(n / 2)} for recruit pitches (about ${Math.floor(n / 2 / 4e5)} 4-star pitch days)${n > SUGG * 1.5 ? ' · <span class="L">well above the usual for your size</span>' : ''}. ${f ? `Facilities +${Math.floor(f / 1.2e6)} points, cash left ${M(d.cash - f)}${d.cash - f < 0 ? ' <span class="L">(not enough cash)</span>' : ''}.` : ''}`; };
     $('#nil').oninput = prev; $('#fac').oninput = prev; prev();
-    document.querySelectorAll('.schb').forEach(b => b.onclick = async () => { await act('sched', { level: b.dataset.k }); document.querySelectorAll('.schb').forEach(x => x.style.outline = x === b ? '3px solid #f5d57a' : ''); });
+    document.querySelectorAll('.schb').forEach(b => b.onclick = async () => { await act('sched', { level: b.dataset.k }); const m = $('#schm'); if (m) m.remove(); });
+    { const x = $('#schx'); if (x) x.onclick = e => { e.preventDefault(); $('#schm').remove(); }; }
     $('#snil').onclick = () => act('nil', { amount: Math.round(+$('#nil').value * 1e6) });
     $('#sfac').onclick = () => act('facilities', { amount: Math.round(+$('#fac').value * 1e6) });
   },
