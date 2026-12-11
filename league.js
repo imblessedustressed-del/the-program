@@ -142,6 +142,9 @@ function step(L) {
       const aw = AW.award(L); L.awards = (L.awards || []).filter(a => a.season !== L.season).concat([aw]).slice(-30);   // awards on the regular season, before the playoff
       if (aw.heisman[0]) L.news.push({ s: L.season, txt: `${aw.heisman[0].n} (${T[aw.heisman[0].t].name} ${aw.heisman[0].pos}) wins the Heisman Trophy` });
       const fbs = PO.committee(L).order;                                // the committee seeds the FBS playoff
+      { const G6 = new Set(['American', 'Sun Belt', 'MAC', 'CUSA', 'Mountain West', 'Pac-12']), pc = (w, l) => w + l ? w / (w + l) : 0, best = {};   // the highest-ranked Group of Six conference champion always gets in (seed 24 if needed)
+        for (const t of fbs) if (G6.has(t.conference)) { const b = best[t.conference]; if (!b || pc(t.cw, t.cl) > pc(b.cw, b.cl) || (pc(t.cw, t.cl) === pc(b.cw, b.cl) && t.cw > b.cw)) best[t.conference] = t; }
+        const champs = Object.values(best), top = fbs.find(t => champs.includes(t)); if (top && fbs.indexOf(top) >= 24) { fbs.splice(fbs.indexOf(top), 1); fbs.splice(23, 0, top); L.news.push({ s: L.season, txt: `${top.name} gets the Group of Six bid as the highest-ranked conference champion` }); } }
       for (const [div, list] of [['FBS', fbs], ['FCS', fcs]]) { const seeds = list.slice(0, 24); seeds.forEach((t, i) => { t.seed = i + 1; t.inPlayoff = 1; t.playoffWins = 0; }); B[div] = { seeds: seeds.map(t => t.i) }; }
       B.bowlTeams = fbs.filter(t => !t.inPlayoff && t.w >= 6).map(t => t.i);
       for (const div of ['FBS', 'FCS']) { const S = B[div].seeds.map(tm), r1 = []; for (let s2 = 9; s2 <= 16; s2++) r1.push(game(div, S[s2 - 1], S[32 - s2], 'First round', false)); B[div].r1 = r1.map(t => t.i); }
