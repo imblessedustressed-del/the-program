@@ -2,7 +2,7 @@
 'use strict';
 const SIM = require('./sim'), RS = require('./roster'), P = require('./program'), RC = require('./recruit');
 let x = 1; const R = () => (x = (x * 16807) % 2147483647) / 2147483647;
-const seed = v => { x = v; SIM.setSeed(v); P.setSeed(v + 7); };
+const seed = v => { x = v % 2147483646 + 1; SIM.setSeed(v); P.setSeed(v + 7); RC.setSeed(v + 13); require('./ad').setSeed(v + 29); };
 const OP = Object.keys(SIM.OPLANS), DP = Object.keys(SIM.DPLANS);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -114,4 +114,4 @@ function offseason(T) {
     for (const pos in RS.POS) while (t.roster.filter(p => p.pos === pos).length < RS.POS[pos][0]) { const f = RS.makeRoster(R, 1).find(p => p.pos === pos); f.yr = 'FR'; f.walkon = 1; t.roster.push(f); } // walk-ons fill any hole
   }
 }
-module.exports = { offseason, setup, schedule, runSeason, rank, seed };
+module.exports = { play, playoff, bowls, offseason, setup, schedule, runSeason, rank, seed };

@@ -77,4 +77,4 @@ function adSeason(ad) {
   if (fired) { t.human = 0; ad.school = null; ad.rep = Math.max(0, ad.rep - 15); }
   return fired;
 }
-module.exports = { aiOffseason, agePool, newAD, jobOpenings, takeJob, adSeason, EXPECT, JOB_REP };
+module.exports = { setSeed: v => { x = v % 2147483646 + 1; }, aiOffseason, agePool, newAD, jobOpenings, takeJob, adSeason, EXPECT, JOB_REP };

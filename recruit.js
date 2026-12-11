@@ -43,7 +43,9 @@ function aiBoard(t, cls, day) {
   for (const pos in open) {
     const need = open[pos] - (mine.get(pos) || 0); if (need <= 0) continue;
     const score = r => { const me = r.interest.get(t) || 0; let rivals = 0; for (const [s, v] of r.interest) if (s !== t && v > me) rivals++; return likes(r, t) * r.ovr / (1 + rivals * .5); };
-    const c = cls.filter(r => r.pos === pos && !r.committed && r.stars <= lvl + (R() < .2 ? 1 : 0) && r.stars >= lvl - reach).sort((a, b) => score(b) - score(a));
+    const lo = lvl - reach, byPos = cls._byPos && cls._byPos.get(pos) || cls.filter(r => r.pos === pos);
+    const c = []; for (const r of byPos) if (!r.committed && r.stars >= lo && r.stars <= lvl + (R() < .2 ? 1 : 0)) c.push([r, score(r)]);
+    c.sort((a, b) => b[1] - a[1]); for (let k = 0; k < c.length; k++) c[k] = c[k][0];
     board.push(...c.slice(0, need * 3));
   }
   return board.sort((a, b) => b.stars - a.stars || R() - .5).slice(0, 45);
@@ -56,8 +58,15 @@ function spend(t, r, pts, how) {
 }
 // one game day of recruiting. human = { team, actions: [{id, how}] } (how: offer | visit | nil)
 function recruitDay(T, cls, day, human, log) {
+  cls._byPos = new Map(); for (const r of cls) if (!r.committed) { if (!cls._byPos.has(r.pos)) cls._byPos.set(r.pos, []); cls._byPos.get(r.pos).push(r); }
   for (const t of T) {
     if (day === 0) { t.board = null; t.nilLeft = t.nil * .5; t.signed = []; }   // half the collective is for recruits
+    if (t.human) { // a human AD's own board: t.recruitActs = [{id, how}]
+      const acts = (t.recruitActs || []).filter(a => cls[a.id] && !cls[a.id].committed);
+      for (const a of acts) spend(t, cls[a.id], points(t) / Math.max(1, acts.length) * 1.1, a.how);
+      for (const a of t.recruitActs || []) if (a.how === 'visit') a.how = 'offer'; // a visit happens once
+      continue;
+    }
     if (human && t === human.team) {
       if (human.plan) human.actions = human.plan(cls, day, t) || [];
       const acts = human.actions.filter(a => !cls[a.id].committed);
@@ -82,14 +91,18 @@ function recruitDay(T, cls, day, human, log) {
 function commit(r, t, log) { r.committed = t; t.signed.push(r); if (log && r.stars >= 5) log.push(`5★ ${r.pos} ${r.name} commits to ${t.name}`); }
 // signing day: the rest pick the best school that still has room; leftover spots are walk-ons
 function signingDay(T, cls, log) {
+  const SL = new Map(T.map(t => [t, slots(t)])), cnt = new Map(T.map(t => [t, {}]));
+  for (const t of T) for (const r of t.signed) cnt.get(t)[r.pos] = (cnt.get(t)[r.pos] || 0) + 1;
+  const room = (t, pos) => (cnt.get(t)[pos] || 0) < SL.get(t)[pos];
+  const sign = (r, t, lg) => { commit(r, t, lg); cnt.get(t)[r.pos] = (cnt.get(t)[r.pos] || 0) + 1; };
   for (const r of cls) {
     if (r.committed) continue;
     const ord = [...r.interest].sort((a, b) => b[1] - a[1]);
-    for (const [t] of ord) if (t.signed.filter(p => p.pos === r.pos).length < slots(t)[r.pos]) { commit(r, t, log); break; }
+    for (const [t] of ord) if (room(t, r.pos)) { sign(r, t, log); break; }
   }
   for (const r of cls) if (!r.committed) { // nobody recruited him: lands with a school that needs his spot
-    const t = T.filter(t => t.signed.filter(p => p.pos === r.pos).length < slots(t)[r.pos]).sort((a, b) => Math.abs(a.stars - r.stars) - Math.abs(b.stars - r.stars))[0];
-    if (t) commit(r, t, null);
+    let t = null; for (const s2 of T) if (room(s2, r.pos) && (!t || Math.abs(s2.stars - r.stars) < Math.abs(t.stars - r.stars))) t = s2;
+    if (t) sign(r, t, null);
   }
 }
 const toPlayer = r => ({ name: r.name, pos: r.pos, yr: 'FR', stars: r.stars, ovr: r.ovr, run: r.pos === 'QB' ? Math.round(r.ovr - 15 + R() * 25) : undefined, inj: 0 });
@@ -110,11 +123,14 @@ function portal(T, log) {
     });
   }
   pool.sort((a, b) => b.ovr - a.ovr);
+  // per team and position: how many he carries and the weakest starter, updated only when that team signs someone
+  const info = new Map(), calc = t => { const d = RS.depth(t.roster), m = {}; for (const pos in RS.POS) { const n = RS.POS[pos][1]; m[pos] = { len: d[pos].length, weak: d[pos].length < n ? -1 : d[pos][n - 1].ovr }; } info.set(t, m); };
+  for (const t of T) calc(t);
   for (const p of pool) {
-    const best = T.filter(t => { const d = RS.depth(t.roster)[p.pos]; return d.length < RS.POS[p.pos][0] + 1 && (d.length < RS.POS[p.pos][1] || d[RS.POS[p.pos][1] - 1].ovr < p.ovr); })
-      .map(t => ({ t, v: t.stars + Math.min(2, t.nil / 10e6) + R() })).sort((a, b) => b.v - a.v)[0];
-    if (best) { best.t.roster.push(p); if (log && p.ovr >= 80) log.push(`Portal: ${p.pos} ${p.name} (${p.ovr}) ${p.from} -> ${best.t.name}`); }
+    let best = null, bv = -1;
+    for (const t of T) { const m = info.get(t)[p.pos]; if (m.len < RS.POS[p.pos][0] + 1 && m.weak < p.ovr) { const v = t.stars + Math.min(2, t.nil / 10e6) + R(); if (v > bv) { bv = v; best = t; } } }
+    if (best) { best.roster.push(p); calc(best); if (log && p.ovr >= 80) log.push(`Portal: ${p.pos} ${p.name} (${p.ovr}) ${p.from} -> ${best.name}`); }
   }
   return pool.length;
 }
-module.exports = { makeClass, recruitDay, signingDay, toPlayer, classRank, portal, likes, points };
+module.exports = { setSeed: v => { x = v % 2147483646 + 1; }, makeClass, recruitDay, signingDay, toPlayer, classRank, portal, likes, points };
