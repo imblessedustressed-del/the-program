@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Program</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--a:#1d3b2a;--b:#c9a227;--bg:#f2f4f3;--card:#fff;--ink:#132018;--mute:#5d6b63;--line:#dde4e0;--win:#0b7a3b;--loss:#b42318}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1412;--card:#18201c;--ink:#e6efe9;--mute:#94a59b;--line:#27332d;--win:#4ade80;--loss:#f87171}}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif}
+h1,h2,h3,.num{font-family:Oswald,Impact,sans-serif;font-weight:700;line-height:1.1;margin:0 0 10px}h2{font-size:24px}h3{font-size:18px}
+a{color:inherit}.mute{color:var(--mute);font-size:14px}.W{color:var(--win)}.L{color:var(--loss)}
+nav{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:10px max(4vw,12px);background:#111;color:#fff;position:sticky;top:0;z-index:5}
+nav b{font:700 20px Oswald;margin-right:12px;letter-spacing:.5px}nav a{padding:8px 10px;border-radius:8px;text-decoration:none;font-weight:600;font-size:15px}nav a.on,nav a:hover{background:#333}
+nav .sp{flex:1}main{max-width:1180px;margin:0 auto;padding:18px max(4vw,12px) 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.hero{color:#fff;border-radius:16px;padding:22px;margin-bottom:16px;position:relative;overflow:hidden}
+.hero h1{font-size:clamp(32px,5vw,52px)}.hero .rec{font:700 clamp(44px,7vw,72px) Oswald}.hero .crec{font-size:.45em;opacity:.9}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}th{font-size:12px;color:var(--mute);font-weight:600}
+.r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.scroll{overflow-x:auto}
+button,select,input{font:inherit;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:9px 12px;min-height:42px}
+button{background:var(--a);color:#fff;border:0;font-weight:600;cursor:pointer}button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}button:disabled{opacity:.5}
+label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;vertical-align:middle}.st{color:#d4a017;white-space:nowrap}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;background:var(--line);font-size:12px;margin-left:6px}
+.msg{padding:10px 14px;border-radius:10px;background:#fff6d6;color:#5a4700;margin-bottom:12px}.err{background:#fde2e1;color:#7a1c16}
+.auth{max-width:420px;margin:6vh auto}.bar{height:9px;border-radius:5px;background:var(--a)}
+@media(max-width:600px){nav a{padding:7px 8px;font-size:14px}td,th{padding:6px 4px}}
+</style></head><body>
+<nav id="nav" hidden><b>THE PROGRAM</b><a href="#home">My Program</a><a href="#roster">Roster</a><a href="#recruit">Recruiting</a><a href="#coaches">Coaches</a><a href="#scores">Scores</a><a href="#rank">Rankings</a><a href="#league">League</a><span class="sp"></span><a href="#" id="out">Sign out</a></nav>
+<main id="app"><p class="mute">Loading…</p></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>{
+const sb = supabase.createClient('https://zvvratnamsheikbroixu.supabase.co', 'sb_publishable_4Z8diXh-IRmori8goTVEcw_RBj4L5ZL');
+const $ = s => document.querySelector(s), app = $('#app');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const M = n => (n < 0 ? '-' : '') + '$' + (Math.abs(n || 0) / 1e6).toFixed(1) + 'M';
+const stars = n => '★'.repeat(n) + '☆'.repeat(Math.max(0, 6 - n));
+const OPL = ['Balanced', 'Ground and Pound', 'Air It Out', 'Ball Control', 'Go For It', 'Hurry-Up'];
+const DPL = ['Balanced', 'Bring the Heat', 'Stop the Run', "Bend Don't Break", 'Lock Down', 'Take It Away'];
+const ROLE = { HC: 'Head Coach', OC: 'Offensive Coordinator', DC: 'Defensive Coordinator', RC: 'Recruiting Coordinator' };
+const NEED = { 1: 0, 2: 0, 3: 0, 4: 35, 5: 60, 6: 80 };
+let ME = null, MGR = null, LEAGUE = null, TEAMS = [], TEAM = null;
+const T = id => TEAMS.find(t => t.id === id) || { name: '?', colors: ['#888', '#888'] };
+const tname = id => esc(T(id).name);
+const say = (txt, bad) => { const d = document.createElement('div'); d.className = 'msg' + (bad ? ' err' : ''); d.textContent = txt; app.prepend(d); setTimeout(() => d.remove(), 7000); };
+const phaseTxt = L => !L ? '' : L.phase === 'regular' ? `Season ${L.season}, game day ${L.round + 1} of 12 is next` : L.phase === 'post' ? `Season ${L.season}: playoffs and bowls are next` : `Season ${L.season}: offseason (portal and signing) is next`;
+
+// ---------- auth ----------
+function authView(mode = 'in') {
+  $('#nav').hidden = true;
+  app.innerHTML = `<div class="auth card"><h1>The Program</h1><p class="mute">A private, invite-only college football league. You are the athletic director.</p>
+  ${mode === 'up' ? `<label>Invite code</label><input id="inv" autocomplete="off" style="width:100%"><label>Your AD name (what others see)</label><input id="nm" maxlength="30" style="width:100%">` : ''}
+  <label>Email</label><input id="em" type="email" autocomplete="email" style="width:100%"><label>Password</label><input id="pw" type="password" autocomplete="${mode === 'up' ? 'new-password' : 'current-password'}" style="width:100%">
+  <div class="row" style="margin-top:14px"><button id="go">${mode === 'up' ? 'Join the league' : 'Sign in'}</button><a href="#" id="sw" class="mute">${mode === 'up' ? 'I already have an account' : 'I have an invite code'}</a></div><p id="aerr" class="mute"></p></div>`;
+  $('#sw').onclick = e => { e.preventDefault(); authView(mode === 'up' ? 'in' : 'up'); };
+  $('#go').onclick = async () => {
+    const email = $('#em').value.trim(), password = $('#pw').value; $('#aerr').textContent = '';
+    if (mode === 'up') {
+      const code = $('#inv').value.trim().toUpperCase(), name = $('#nm').value.trim();
+      const { data: ok } = await sb.rpc('check_invite', { code }); if (!ok) return $('#aerr').textContent = 'That invite code is not valid or was already used.';
+      const { data, error } = await sb.auth.signUp({ email, password, options: { data: { invite: code, name } } });
+      if (error) return $('#aerr').textContent = error.message;
+      if (!data.session) return $('#aerr').textContent = 'Check your email to confirm your account, then sign in.';
+    } else { const { error } = await sb.auth.signInWithPassword({ email, password }); if (error) return $('#aerr').textContent = error.message; }
+    boot();
+  };
+}
+$('#out').onclick = async e => { e.preventDefault(); await sb.auth.signOut(); location.hash = ''; boot(); };
+
+// ---------- data ----------
+async function loadCore() {
+  const [{ data: L }, { data: teams }, { data: m }] = await Promise.all([
+    sb.from('league').select('*').eq('id', 1).maybeSingle(),
+    sb.from('teams').select('id,name,nickname,division,conference,stars,colors,city,state,stadium,seats,w,l,cw,cl,rank,manager'),
+    sb.from('managers').select('*').eq('user_id', ME.id).maybeSingle()]);
+  LEAGUE = L; TEAMS = teams || []; MGR = m;
+  TEAM = MGR && MGR.team != null ? (await sb.from('teams').select('*').eq('id', MGR.team).single()).data : null;
+}
+async function act(kind, payload) {
+  const { error } = await sb.from('actions').insert({ team: MGR.team, kind, payload });
+  if (error) return say(error.message, 1);
+  say('Saved. It takes effect at the next game day.');
+}
+
+// ---------- pages ----------
+const pages = {
+  async home() {
+    if (!TEAM) return jobs();
+    const t = TEAM, d = t.detail, c = t.colors;
+    const { data: games } = await sb.from('games').select('id,season,round,home,away,hs,aws,att,conf').or(`home.eq.${t.id},away.eq.${t.id}`).eq('season', LEAGUE.season).order('round');
+    const b = d.books;
+    app.innerHTML = `<div class="hero" style="background:linear-gradient(120deg,${esc(c[0])} 60%,${esc(c[1])})">
+      <div class="mute" style="color:#fff;opacity:.85">${esc(t.nickname)} · ${esc(t.conference)} · ${esc(t.division)}</div><h1>${esc(t.name)}</h1>
+      <div class="rec">${t.w}-${t.l} <span class="crec">(${t.cw}-${t.cl})</span></div>
+      <div><span class="st">${stars(t.stars)}</span> program${t.rank ? ` · #${t.rank} in the computer ranking` : ''}</div>
+      <div style="opacity:.9;margin-top:6px">${esc(t.stadium)}, ${esc(t.city)}, ${esc(t.state)} · ${t.seats.toLocaleString()} seats · AD ${esc(MGR.name)} (reputation ${MGR.rep}, hot seat ${MGR.heat})</div></div>
+      <p class="mute">${phaseTxt(LEAGUE)}. Game days run Monday, Wednesday and Friday at 8 PM Central.</p>
+      <div class="grid">
+      <div class="card"><h2>This season</h2>${games && games.length ? `<table>${games.map(g => { const home = g.home === t.id, us = home ? g.hs : g.aws, them = home ? g.aws : g.hs, o = home ? g.away : g.home;
+        return `<tr><td>${g.round}</td><td>${home ? 'vs' : 'at'} <a href="#game-${g.id}">${tname(o)}</a>${g.conf ? '<span class="pill">conf</span>' : ''}</td><td class="r ${us > them ? 'W' : 'L'}">${us > them ? 'W' : 'L'} ${us}-${them}</td><td class="r mute">${home ? g.att.toLocaleString() : ''}</td></tr>`; }).join('')}</table>` : '<p class="mute">No games played yet.</p>'}</div>
+      <div class="card"><h2>Game plans</h2><p class="mute">Your coordinators call the game; you set the approach.</p>
+        <label>Offense</label><select id="op">${OPL.map(p => `<option ${p === d.oplan ? 'selected' : ''}>${p}</option>`).join('')}</select>
+        <label>Defense</label><select id="dp">${DPL.map(p => `<option ${p === d.dplan ? 'selected' : ''}>${p}</option>`).join('')}</select>
+        <div style="margin-top:12px"><button id="sp">Save game plans</button></div>
+        <p class="mute">Offense: ${esc(d.off)} · Defense: ${esc(d.def)}</p></div>
+      <div class="card"><h2>Staff</h2><table>${Object.entries(ROLE).map(([k, r]) => { const s = d.staff[k]; return `<tr><td>${r}<br><b>${esc(s && s.name)}</b></td><td class="r">${s ? s.ovr : ''}<br><span class="mute">${s ? M(s.salary) : ''}</span></td></tr>`; }).join('')}</table><p><a href="#coaches">Hire or replace coaches →</a></p></div>
+      <div class="card"><h2>Money</h2><div class="num" style="font-size:34px">${M(d.cash)}</div><p class="mute">cash on hand</p>
+        ${b ? `<p class="mute">Last season: in ${M(b.income)}, out ${M(b.spend)}, net ${M(b.net)}</p>` : ''}
+        <label>NIL collective per year (now ${M(d.nil)}; half of it goes to recruiting pitches)</label><div class="row"><input id="nil" type="number" step="0.5" min="0" max="30" value="${(d.nil / 1e6).toFixed(1)}" style="width:110px"><span>million</span><button id="snil">Set NIL</button></div>
+        <label>Facilities ${d.facilities}/100: spend cash to improve ($1.2M per point)</label><div class="row"><input id="fac" type="number" step="1" min="0" value="0" style="width:110px"><span>million</span><button id="sfac">Invest</button></div></div>
+      </div>`;
+    $('#sp').onclick = () => act('plans', { oplan: $('#op').value, dplan: $('#dp').value });
+    $('#snil').onclick = () => act('nil', { amount: Math.round(+$('#nil').value * 1e6) });
+    $('#sfac').onclick = () => act('facilities', { amount: Math.round(+$('#fac').value * 1e6) });
+  },
+  async roster() {
+    if (!TEAM) return jobs();
+    const r = TEAM.detail.roster.slice().sort((a, b) => a[1].localeCompare(b[1]) || b[4] - a[4]);
+    app.innerHTML = `<div class="card"><h2>${esc(TEAM.name)} roster</h2><div class="scroll"><table><tr><th>Pos</th><th>Name</th><th>Yr</th><th>Stars</th><th class="r">Ovr</th><th></th></tr>
+    ${r.map(p => `<tr><td>${p[1]}</td><td>${esc(p[0])}</td><td>${p[2]}</td><td class="st">${'★'.repeat(p[3])}</td><td class="r">${p[4]}</td><td class="mute">${p[5] ? 'hurt ' + p[5] + ' wk' : ''}</td></tr>`).join('')}</table></div></div>`;
+  },
+  async recruit() {
+    if (!TEAM) return jobs();
+    const board = (TEAM.detail.board || []).slice();
+    const pos = sessionStorage.rpos || '', st = sessionStorage.rst || '';
+    let q = sb.from('recruits').select('*').eq('season', LEAGUE.season).is('committed', null).order('stars', { ascending: false }).order('ovr', { ascending: false }).limit(150);
+    if (pos) q = q.eq('pos', pos); if (st) q = q.eq('stars', +st);
+    const [{ data: list }, { data: mine }, { data: signed }] = await Promise.all([q,
+      board.length ? sb.from('recruits').select('*').eq('season', LEAGUE.season).in('id', board.map(b => b.id)) : { data: [] },
+      sb.from('recruits').select('*').eq('season', LEAGUE.season).eq('committed', TEAM.id)]);
+    const HOW = { offer: 'Offer', visit: 'Official visit', nil: 'NIL pitch' };
+    const top = r => (r.top || []).map(([t, p]) => `${tname(t)} ${p}%`).join(', ') || 'no offers yet';
+    const draw = () => {
+      app.innerHTML = `<div class="card"><h2>Your board (${board.length}/25)</h2><p class="mute">Each game day your recruiting points are split across this board. A visit is a big one-time boost; an NIL pitch spends NIL money (more for higher stars). Save to send it to your staff.</p>
+      <div class="scroll"><table>${board.map((b, i) => { const r = (mine || []).find(x => x.id === b.id) || (list || []).find(x => x.id === b.id) || {}; return `<tr><td class="st">${'★'.repeat(r.stars || 0)}</td><td>${esc(r.name)} <span class="mute">${r.pos || ''} · ${r.ovr || ''} · ${r.state || ''}</span><br><span class="mute">${r.committed != null ? 'Committed to ' + tname(r.committed) : top(r)}</span></td><td><select data-i="${i}">${Object.entries(HOW).map(([k, v]) => `<option value="${k}" ${b.how === k ? 'selected' : ''}>${v}</option>`).join('')}</select></td><td><button class="ghost" data-x="${i}">Remove</button></td></tr>`; }).join('') || '<tr><td class="mute">Add recruits from the list below.</td></tr>'}</table></div>
+      <div style="margin-top:12px"><button id="sb">Save board</button></div></div>
+      <div class="card"><h2>Signed / committed (${(signed || []).length})</h2>${(signed || []).map(r => `<span class="pill">${'★'.repeat(r.stars)} ${esc(r.pos)} ${esc(r.name)} ${r.ovr}</span>`).join(' ') || '<span class="mute">None yet.</span>'}</div>
+      <div class="card"><h2>Available recruits</h2><div class="row"><select id="fp"><option value="">All positions</option>${['QB', 'RB', 'WR', 'TE', 'OL', 'DL', 'LB', 'DB', 'K', 'P'].map(p => `<option ${p === pos ? 'selected' : ''}>${p}</option>`).join('')}</select>
+      <select id="fs"><option value="">All stars</option>${[5, 4, 3, 2, 1].map(s => `<option value="${s}" ${String(s) === st ? 'selected' : ''}>${s} star</option>`).join('')}</select></div>
+      <div class="scroll"><table><tr><th></th><th>Recruit</th><th>Leaders</th><th></th></tr>${(list || []).map(r => `<tr><td class="st">${'★'.repeat(r.stars)}</td><td>${esc(r.name)} <span class="mute">${r.pos} · ${r.ovr} · ${esc(r.state)}</span></td><td class="mute">${top(r)}</td><td>${board.some(b => b.id === r.id) ? '<span class="mute">on board</span>' : `<button class="ghost" data-add="${r.id}">Add</button>`}</td></tr>`).join('')}</table></div></div>`;
+      app.querySelectorAll('select[data-i]').forEach(s => s.onchange = () => board[+s.dataset.i].how = s.value);
+      app.querySelectorAll('[data-x]').forEach(bt => bt.onclick = () => { board.splice(+bt.dataset.x, 1); draw(); });
+      app.querySelectorAll('[data-add]').forEach(bt => bt.onclick = () => { if (board.length >= 25) return say('Your board is full (25).', 1); const id = +bt.dataset.add; board.push({ id, how: 'offer' }); if (!(mine || []).some(x => x.id === id)) mine.push(list.find(x => x.id === id)); draw(); });
+      $('#sb').onclick = () => act('recruit', { list: board });
+      $('#fp').onchange = () => { sessionStorage.rpos = $('#fp').value; pages.recruit(); };
+      $('#fs').onchange = () => { sessionStorage.rst = $('#fs').value; pages.recruit(); };
+    };
+    draw();
+  },
+  async coaches() {
+    if (!TEAM) return jobs();
+    const role = sessionStorage.crole || 'HC';
+    const { data } = await sb.from('coaches').select('*').eq('taken', false).eq('data->>role', role).order('data->ovr', { ascending: false }).limit(60);
+    const cur = TEAM.detail.staff[role];
+    app.innerHTML = `<div class="card"><h2>Hire a coach</h2><div class="row">${Object.entries(ROLE).map(([k, v]) => `<button class="${k === role ? '' : 'ghost'}" data-r="${k}">${v}</button>`).join('')}</div>
+    <p class="mute">Current ${ROLE[role]}: <b>${esc(cur && cur.name)}</b> (${cur ? cur.ovr : '-'}, ${cur ? M(cur.salary) : ''}). Hiring replaces him at the next game day; the new coach is paid his asking salary.</p>
+    <div class="scroll"><table><tr><th>Coach</th><th class="r">Ovr</th><th class="r">Recruit</th><th class="r">Develop</th><th class="r">Calls</th><th>Style</th><th class="r">Asks</th><th></th></tr>
+    ${(data || []).map(c => { const x = c.data; return `<tr><td>${esc(x.name)} <span class="mute">${x.age}</span></td><td class="r"><b>${x.ovr}</b></td><td class="r">${x.recruit}</td><td class="r">${x.develop}</td><td class="r">${x.calls}</td><td class="mute">${esc([x.off, x.def].filter(Boolean).join(' / '))}</td><td class="r">${M(x.ask)}</td><td><button class="ghost" data-h="${c.id}">Hire</button></td></tr>`; }).join('')}</table></div></div>`;
+    app.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { sessionStorage.crole = b.dataset.r; pages.coaches(); });
+    app.querySelectorAll('[data-h]').forEach(b => b.onclick = () => act('hire', { coach: +b.dataset.h }));
+  },
+  async scores() {
+    const { data: last } = await sb.from('games').select('round').eq('season', LEAGUE.season).order('round', { ascending: false }).limit(1);
+    const rd = +(sessionStorage.srd || (last && last[0] ? last[0].round : 1));
+    const { data } = await sb.from('games').select('id,home,away,hs,aws,att,conf,ot').eq('season', LEAGUE.season).eq('round', rd).order('id');
+    const max = last && last[0] ? last[0].round : 1;
+    app.innerHTML = `<div class="card"><h2>Scores · season ${LEAGUE.season}</h2><div class="row"><select id="rd">${Array.from({ length: max }, (_, i) => `<option ${i + 1 === rd ? 'selected' : ''} value="${i + 1}">Game day ${i + 1}</option>`).join('')}</select></div>
+    <div class="scroll"><table>${(data || []).map(g => `<tr><td><span class="dot" style="background:${esc(T(g.away).colors[0])}"></span>${tname(g.away)} <b class="${g.aws > g.hs ? 'W' : ''}">${g.aws}</b></td><td>at <span class="dot" style="background:${esc(T(g.home).colors[0])}"></span>${tname(g.home)} <b class="${g.hs > g.aws ? 'W' : ''}">${g.hs}</b>${g.ot ? ' <span class="pill">OT</span>' : ''}</td><td class="r mute">${g.att.toLocaleString()}</td><td><a href="#game-${g.id}">Box</a></td></tr>`).join('') || '<tr><td class="mute">No games yet.</td></tr>'}</table></div></div>`;
+    $('#rd').onchange = () => { sessionStorage.srd = $('#rd').value; pages.scores(); };
+  },
+  async game(id) {
+    const { data: g } = await sb.from('games').select('*').eq('id', id).single(); if (!g) return;
+    const S = g.box.st, cols = [['pts', 'Points'], ['yds', 'Total yards'], ['passC', 'Completions'], ['passA', 'Pass attempts'], ['passY', 'Pass yards'], ['rushA', 'Rushes'], ['rushY', 'Rush yards'], ['fd', 'First downs'], ['third', '3rd downs'], ['int', 'Interceptions thrown'], ['fumL', 'Fumbles lost'], ['sacks', 'Sacked'], ['pen', 'Penalties'], ['punts', 'Punts']];
+    const pl = i => (g.box.players[i] || []).map(p => `<tr><td>${esc(p.pos)} ${esc(p.n)}</td><td class="mute">${[p.att ? `${p.cmp}/${p.att} ${p.py} yds ${p.ptd} TD ${p.int} INT` : '', p.car ? `${p.car} car ${p.ry} yds ${p.rtd} TD` : '', p.rec ? `${p.rec} rec ${p.recy} yds ${p.rectd} TD` : '', p.sk ? `${p.sk} sack` : '', p.defint ? `${p.defint} INT` : ''].filter(Boolean).join(', ')}</td></tr>`).join('');
+    app.innerHTML = `<div class="card"><h2>${tname(g.away)} ${g.aws}, ${tname(g.home)} ${g.hs}${g.ot ? ' (OT)' : ''}</h2><p class="mute">Season ${g.season}, game day ${g.round} · ${g.att ? g.att.toLocaleString() + ' at ' + esc(T(g.home).stadium) : 'neutral site'}</p>
+    <div class="scroll"><table><tr><th></th><th class="r">${tname(g.away)}</th><th class="r">${tname(g.home)}</th></tr>${cols.map(([k, n]) => `<tr><td>${n}</td><td class="r">${k === 'third' ? `${S[1].thirdC}/${S[1].third}` : S[1][k]}</td><td class="r">${k === 'third' ? `${S[0].thirdC}/${S[0].third}` : S[0][k]}</td></tr>`).join('')}</table></div></div>
+    <div class="grid"><div class="card"><h3>${tname(g.away)}</h3><table>${pl(1)}</table></div><div class="card"><h3>${tname(g.home)}</h3><table>${pl(0)}</table></div></div>
+    ${g.box.injuries && g.box.injuries.length ? `<div class="card"><h3>Injuries</h3><p class="mute">${g.box.injuries.map(esc).join('<br>')}</p></div>` : ''}`;
+  },
+  async rank() {
+    const div = sessionStorage.rdiv || 'FBS', list = TEAMS.filter(t => t.division === div && t.rank).sort((a, b) => a.rank - b.rank).slice(0, 40);
+    app.innerHTML = `<div class="card"><h2>Computer rankings</h2><div class="row">${['FBS', 'FCS'].map(d => `<button class="${d === div ? '' : 'ghost'}" data-d="${d}">${d}</button>`).join('')}</div><p class="mute">The top 24 at the end of the regular season make the playoff.</p>
+    <table>${list.map((t, i) => `<tr><td class="r" style="width:2.5em">${i + 1}</td><td><span class="dot" style="background:${esc(t.colors[0])}"></span>${esc(t.name)}${t.manager ? '<span class="pill">human AD</span>' : ''}</td><td class="mute">${esc(t.conference)}</td><td class="r">${t.w}-${t.l} (${t.cw}-${t.cl})</td></tr>`).join('')}</table></div>`;
+    app.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { sessionStorage.rdiv = b.dataset.d; pages.rank(); });
+  },
+  async league() {
+    const [{ data: news }, { data: mgrs }, { data: inv }] = await Promise.all([sb.from('news').select('*').order('id', { ascending: false }).limit(60), sb.from('managers').select('name,team,rep'), sb.from('invites').select('*').order('created_at', { ascending: false })]);
+    app.innerHTML = `<div class="grid"><div class="card"><h2>Athletic directors</h2><table>${(mgrs || []).map(m => `<tr><td>${esc(m.name)}</td><td>${m.team != null ? tname(m.team) : '<span class="mute">looking for a job</span>'}</td><td class="r">rep ${m.rep}</td></tr>`).join('')}</table></div>
+    <div class="card"><h2>Invite a friend</h2><p class="mute">Each code works once. Up to 5 unused codes at a time.</p><button id="mk">Make an invite code</button>
+    <table>${(inv || []).map(i => `<tr><td><b>${esc(i.code)}</b></td><td class="mute">${i.used_by ? 'used' : 'unused'}</td></tr>`).join('')}</table><p class="mute">Send them this site's address and the code.</p></div></div>
+    <div class="card"><h2>League news</h2>${(news || []).map(n => `<p><span class="mute">S${n.season}</span> ${esc(n.txt)}</p>`).join('') || '<p class="mute">Nothing yet.</p>'}</div>`;
+    $('#mk').onclick = async () => { const { error } = await sb.rpc('make_invite'); if (error) return say(error.message, 1); pages.league(); };
+  },
+};
+async function jobs() {
+  const need = s => s.division === 'FCS' ? 0 : NEED[s.stars];
+  const open = TEAMS.filter(t => !t.manager && MGR.rep >= need(t)).sort((a, b) => b.stars - a.stars || a.name.localeCompare(b.name));
+  const f = sessionStorage.jf || 'FBS';
+  app.innerHTML = `<div class="card"><h2>Find a job, ${esc(MGR.name)}</h2><p class="mute">You start with no reputation, so only FCS schools and 1-3 star FBS programs will hire you (reputation ${MGR.rep}). Win, make money and climb.</p>
+  <div class="row">${['FBS', 'FCS'].map(d => `<button class="${d === f ? '' : 'ghost'}" data-f="${d}">${d}</button>`).join('')}</div>
+  <div class="scroll"><table><tr><th>School</th><th>Conference</th><th>Stadium</th><th class="r">Seats</th><th></th></tr>${open.filter(t => t.division === f).map(t => `<tr><td><span class="dot" style="background:${esc(t.colors[0])}"></span><b>${esc(t.name)}</b> <span class="st">${'★'.repeat(t.stars)}</span></td><td class="mute">${esc(t.conference)}</td><td class="mute">${esc(t.stadium)}, ${esc(t.state)}</td><td class="r">${t.seats.toLocaleString()}</td><td><button class="ghost" data-j="${t.id}">Take the job</button></td></tr>`).join('')}</table></div></div>`;
+  app.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { sessionStorage.jf = b.dataset.f; jobs(); });
+  app.querySelectorAll('[data-j]').forEach(b => b.onclick = async () => { const t = T(+b.dataset.j); const ok = await confirmBox(`Take the job at ${t.name}?`); if (!ok) return; const { error } = await sb.rpc('take_job', { team_id: t.id }); if (error) return say(error.message, 1); await loadCore(); location.hash = 'home'; route(); });
+}
+function confirmBox(txt) { return new Promise(res => { const d = document.createElement('div'); d.className = 'card'; d.style.cssText = 'position:fixed;inset:auto 12px 12px 12px;max-width:520px;margin:auto;z-index:9;box-shadow:0 10px 40px #0005'; d.innerHTML = `<p>${esc(txt)}</p><div class="row"><button id="cy">Yes</button><button class="ghost" id="cn">Cancel</button></div>`; document.body.append(d); d.querySelector('#cy').onclick = () => { d.remove(); res(true); }; d.querySelector('#cn').onclick = () => { d.remove(); res(false); }; }); }
+
+async function route() {
+  const h = location.hash.slice(1) || 'home';
+  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + h));
+  app.innerHTML = '<p class="mute">Loading…</p>';
+  try { if (h.startsWith('game-')) await pages.game(+h.slice(5)); else await (pages[h] || pages.home)(); window.scrollTo(0, 0); }
+  catch (e) { app.innerHTML = `<div class="msg err">Something went wrong: ${esc(e.message)}</div>`; }
+}
+async function boot() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return authView(location.hash === '#join' ? 'up' : 'in');
+  ME = session.user; $('#nav').hidden = false;
+  await loadCore();
+  if (!MGR) { app.innerHTML = '<div class="msg err">Your account has no AD profile. Ask the commissioner.</div>'; return; }
+  route();
+}
+window.addEventListener('hashchange', () => ME && route());
+boot();
+}</script></body></html>
