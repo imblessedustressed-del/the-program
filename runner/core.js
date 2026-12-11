@@ -104,7 +104,7 @@ async function run(db, { init = false, publish = false, auto = false } = {}) {
   const games = [];
   if (!init && !publish) {
     const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' })), mon = new Date(now); mon.setDate(now.getDate() - ((now.getDay() + 6) % 7)); const wk = mon.toISOString().slice(0, 10);
-    let n = 1; if (L.phase === 'regular') { if (L.wkKey !== wk) { L.wkKey = wk; L.wkN = 0; } if (auto && wd === 6) n = Math.max(1, 4 - L.wkN); }
+    let n = 1; if (L.phase === 'regular') { if (L.wkKey !== wk) { L.wkKey = wk; L.wkN = 0; } if (auto && GAME_DAYS.includes(wd)) { const left = GAME_DAYS.filter(d => d >= wd).length; n = Math.max(1, Math.ceil((4 - L.wkN) / left)); } }
     for (let k = 0; k < n; k++) { const reg = L.phase === 'regular'; games.push(...LG.step(L)); if (reg) L.wkN = (L.wkN || 0) + 1; if (L.phase !== 'regular') break; }
     if (n > 1) note.push(`played ${n} game days to make four this week`);
   }
