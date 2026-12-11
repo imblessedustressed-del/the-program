@@ -82,6 +82,24 @@ async function act(kind, payload) {
 }
 
 // ---------- pages ----------
+const rcCss = c => `      .rc{background:linear-gradient(135deg,${esc(c[0])},#111 75%);border-radius:16px;padding:16px;color:#f4f4f4;font-family:Barlow,sans-serif}
+      .rc .mute{color:#c8c8c8}.rch{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+      .rch h1{font:700 30px Oswald;letter-spacing:1px;margin:0}.rch h1 small{display:block;font:600 14px Barlow;opacity:.85;letter-spacing:0}
+      .kp{display:flex;gap:8px;flex-wrap:wrap}.kp div{background:#0008;border:1px solid #fff2;border-radius:10px;padding:6px 10px;font-size:12px;text-transform:uppercase;letter-spacing:.5px}.kp b{display:block;font:700 18px Oswald}
+      .tabs{display:flex;gap:6px;margin:12px 0;flex-wrap:wrap}.tabs button{background:#0007;border:1px solid #fff3;color:#fff;font-size:14px;min-height:36px;padding:6px 12px}.tabs button.on{background:#fff;color:#111}
+      .needs{background:#000a;border:1px solid #fff2;border-radius:12px;padding:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:6px;margin-bottom:12px}
+      .needs div{text-align:center;font:700 16px Oswald}.needs span{display:block;font:600 11px Barlow;opacity:.75}.needs .hot{color:${esc(c[1] === '#FFFFFF' ? '#ffd56a' : c[1])}}
+      .rw{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px}@media(max-width:900px){.rw{grid-template-columns:1fr}}
+      .tbl{background:#000b;border:1px solid #fff2;border-radius:12px;overflow:auto;max-height:70vh}.tbl table{color:#eee;font-size:13px}.tbl th{color:#aaa;background:#111;position:sticky;top:0;text-transform:uppercase;font-size:11px}
+      .tbl td{border-color:#ffffff14;white-space:nowrap}.tbl tr{cursor:pointer}.tbl tr:hover td{background:#ffffff10}.tbl tr.sel td{background:#fff;color:#111}.tbl tr.sel .mute{color:#555}
+      .tg{color:#888}.tg.on{color:#3ddc84}.nd{background:#e53935;color:#fff;font:700 11px Barlow;padding:1px 5px;border-radius:3px}.off{opacity:.25}.nil{color:#5ec8ff}
+      .pc{background:#000c;border:1px solid #fff3;border-radius:12px;padding:14px;position:sticky;top:70px}.pc.empty{color:#bbb}
+      .pcn{font:500 15px Oswald;text-transform:uppercase;line-height:1.1}.pcn b{font:700 28px Oswald}.st.big{font-size:20px;margin:6px 0}
+      .pcg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0;font:600 14px Barlow}.pcg span{display:block;font-size:11px;color:#aaa;text-transform:uppercase}
+      .lead>span{font-size:11px;color:#aaa;text-transform:uppercase}.lb{position:relative;background:#ffffff12;border-radius:6px;margin:5px 0;height:26px;overflow:hidden}
+      .lb i{position:absolute;inset:0 auto 0 0;opacity:.85}.lb em,.lb b{position:relative;font:600 13px/26px Barlow;padding:0 8px;font-style:normal}.lb b{float:right}
+      .rc select,.rc button{min-height:38px}.rfoot{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+.tbl tr.st1 td:first-child{color:#3ddc84;font-weight:700}`;
 const pages = {
   async home() {
     if (!TEAM) return jobs();
@@ -114,9 +132,41 @@ const pages = {
   },
   async roster() {
     if (!TEAM) return jobs();
-    const r = TEAM.detail.roster.slice().sort((a, b) => a[1].localeCompare(b[1]) || b[4] - a[4]);
-    app.innerHTML = `<div class="card"><h2>${esc(TEAM.name)} roster</h2><div class="scroll"><table><tr><th>Pos</th><th>Name</th><th>Yr</th><th>Stars</th><th class="r">Ovr</th><th></th></tr>
-    ${r.map(p => `<tr><td>${p[1]}</td><td>${esc(p[0])}</td><td>${p[2]}</td><td class="st">${'★'.repeat(p[3])}</td><td class="r">${p[4]}</td><td class="mute">${p[5] ? 'hurt ' + p[5] + ' wk' : ''}</td></tr>`).join('')}</table></div></div>`;
+    const t = TEAM, c = t.colors, tab = sessionStorage.rotab || 'roster', P = ['QB', 'RB', 'WR', 'TE', 'OL', 'DL', 'LB', 'DB', 'K', 'P'];
+    const START = { QB: 1, RB: 2, WR: 3, TE: 1, OL: 5, DL: 4, LB: 3, DB: 5, K: 1, P: 1 }, POSN = { QB: 'Quarterback', RB: 'Running back', WR: 'Wide receiver', TE: 'Tight end', OL: 'Offensive line', DL: 'Defensive line', LB: 'Linebacker', DB: 'Defensive back', K: 'Kicker', P: 'Punter' };
+    const R = t.detail.roster.map((p, i) => ({ i, name: p[0], pos: p[1], yr: p[2], stars: p[3], ovr: p[4], inj: p[5] }));
+    let pos = sessionStorage.ropos || 'QB', pick = +(sessionStorage.ropick || -1), sort = sessionStorage.rosort || 'pos';
+    const depth = p => R.filter(x => x.pos === p).sort((a, b) => (a.inj > 0) - (b.inj > 0) || b.ovr - a.ovr);   // healthy first, best first (how the staff sets it)
+    const slotOf = x => depth(x.pos).indexOf(x) + 1, starter = x => slotOf(x) <= START[x.pos] && !x.inj;
+    const avg = p => { const d = depth(p).slice(0, START[p]); return d.length ? Math.round(d.reduce((a, x) => a + x.ovr, 0) / d.length) : 0; };
+    const yrs = { FR: 'Freshman', SO: 'Sophomore', JR: 'Junior', SR: 'Senior' };
+    const card = () => { const x = R[pick]; if (!x) return `<div class="pc empty">Tap a player to see his card.</div>`;
+      return `<div class="pc" style="border-top:6px solid ${esc(c[0])}"><div style="display:flex;justify-content:space-between;align-items:start"><div class="pcn">${esc(x.name.split(' ')[0])}<br><b>${esc(x.name.split(' ').slice(1).join(' '))}</b></div><div style="text-align:center;background:#fff;color:#111;border-radius:8px;padding:4px 10px;font:700 26px Oswald">${x.ovr}<div style="font:600 10px Barlow">OVR</div></div></div>
+      <div class="st big">${'★'.repeat(x.stars)}<span class="off">${'★'.repeat(5 - x.stars)}</span></div>
+      <div class="pcg"><div><span>Position</span>${POSN[x.pos]}</div><div><span>Class</span>${yrs[x.yr] || x.yr}</div><div><span>Depth chart</span>${x.pos} #${slotOf(x)}${starter(x) ? ' · starter' : ''}</div><div><span>Status</span>${x.inj ? `<span class="L">Injured, ${x.inj} wk</span>` : 'Healthy'}</div></div>
+      <p class="mute">Players gain overall during the season and every offseason; young players and a good strength coach gain the most.</p></div>`; };
+    const draw = () => {
+      let body;
+      if (tab === 'roster') {
+        const list = R.slice().sort(sort === 'ovr' ? (a, b) => b.ovr - a.ovr : sort === 'yr' ? (a, b) => ['SR', 'JR', 'SO', 'FR'].indexOf(a.yr) - ['SR', 'JR', 'SO', 'FR'].indexOf(b.yr) || b.ovr - a.ovr : (a, b) => P.indexOf(a.pos) - P.indexOf(b.pos) || b.ovr - a.ovr);
+        body = `<table><tr><th>Player</th><th>Pos</th><th class="r">Ovr</th><th>Year</th><th>Rating</th><th>Depth</th><th>Status</th></tr>${list.map(x => `<tr data-x="${x.i}" class="${x.i === pick ? 'sel' : ''}"><td class="nm">${esc(x.name)}</td><td><b>${x.pos}</b></td><td class="r"><b>${x.ovr}</b></td><td>${x.yr}</td><td class="st">${'★'.repeat(x.stars)}<span class="off">${'★'.repeat(5 - x.stars)}</span></td><td>${starter(x) ? '<span class="W">Starter</span>' : '#' + slotOf(x)}</td><td>${x.inj ? `<span class="L">Out ${x.inj} wk</span>` : ''}</td></tr>`).join('')}</table>`;
+      } else {
+        const d = depth(pos);
+        body = `<table><tr><th>Slot</th><th>Player</th><th>Pos</th><th class="r">Ovr</th><th>Year</th><th>Rating</th><th>Status</th></tr>${d.map((x, k) => `<tr data-x="${x.i}" class="${x.i === pick ? 'sel' : ''}${k < START[pos] ? ' st1' : ''}"><td>${k + 1}.</td><td class="nm">${esc(x.name)}</td><td><b>${x.pos}</b></td><td class="r"><b>${x.ovr}</b></td><td>${x.yr}</td><td class="st">${'★'.repeat(x.stars)}<span class="off">${'★'.repeat(5 - x.stars)}</span></td><td>${x.inj ? `<span class="L">Out ${x.inj} wk</span>` : k < START[pos] ? '<span class="W">Starter</span>' : ''}</td></tr>`).join('')}</table>`;
+      }
+      app.innerHTML = `<style>${rcCss(c)}</style><div class="rc"><div class="rch"><h1>${tab === 'roster' ? 'ROSTER' : 'DEPTH CHART'}<small>${esc(t.name)} ${esc(t.nickname)}</small></h1>
+        <div class="kp"><div>Players<b>${R.length}</b></div><div>Injured<b>${R.filter(x => x.inj).length}</b></div><div>Offense<b>${avg('QB') && Math.round((avg('QB') * 2 + avg('RB') + avg('WR') * 2 + avg('TE') + avg('OL') * 3) / 9)}</b></div><div>Defense<b>${Math.round((avg('DL') * 3 + avg('LB') * 2 + avg('DB') * 3) / 8)}</b></div></div></div>
+      <div class="tabs">${[['roster', 'Roster'], ['depth', 'Depth Chart']].map(([k, v]) => `<button class="${tab === k ? 'on' : ''}" data-tab="${k}">${v}</button>`).join('')}
+        ${tab === 'roster' ? `<select id="so"><option value="pos" ${sort === 'pos' ? 'selected' : ''}>Sort by position</option><option value="ovr" ${sort === 'ovr' ? 'selected' : ''}>Sort by overall</option><option value="yr" ${sort === 'yr' ? 'selected' : ''}>Sort by class</option></select>` : ''}</div>
+      ${tab === 'depth' ? `<div class="needs">${P.map(p => `<div class="${p === pos ? 'hot' : ''}" data-pos="${p}" style="cursor:pointer">${avg(p)}<span>${p}${p === pos ? ' ●' : ''}</span></div>`).join('')}</div>` : ''}
+      <div class="rw"><div class="tbl">${body}</div><div>${card()}</div></div>
+      <p class="mute" style="margin-top:10px">${tab === 'depth' ? `${POSN[pos]}: the top ${START[pos]} start (green). Your staff sets the depth chart by overall and moves injured players down.` : 'Tap a player for his card.'}</p></div>`;
+      app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { sessionStorage.rotab = b.dataset.tab; pages.roster(); });
+      app.querySelectorAll('[data-pos]').forEach(b => b.onclick = () => { sessionStorage.ropos = pos = b.dataset.pos; draw(); });
+      app.querySelectorAll('[data-x]').forEach(tr => tr.onclick = () => { pick = +tr.dataset.x; sessionStorage.ropick = pick; draw(); });
+      const so = $('#so'); if (so) so.onchange = () => { sessionStorage.rosort = sort = so.value; draw(); };
+    };
+    draw();
   },
   async recruit() {
     if (!TEAM) return jobs();
@@ -150,25 +200,7 @@ const pages = {
       ${r.committed != null ? `<p>Committed to <b>${tname(r.committed)}</b>.</p>` : on ? `<div class="row"><select id="cHow">${Object.entries(HOW).map(([k, v]) => `<option value="${k}" ${on.how === k ? 'selected' : ''}>${v}</option>`).join('')}</select><button class="ghost" id="cRem">Remove</button></div>` : `<button id="cAdd">Add to board</button>`}</div>`; };
     const draw = () => {
       const rows = tab === 'board' ? board.map(b => find(b.id)).filter(Boolean) : tab === 'signed' ? signed || [] : list || [];
-      app.innerHTML = `<style>
-      .rc{background:linear-gradient(135deg,${esc(c[0])},#111 75%);border-radius:16px;padding:16px;color:#f4f4f4;font-family:Barlow,sans-serif}
-      .rc .mute{color:#c8c8c8}.rch{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
-      .rch h1{font:700 30px Oswald;letter-spacing:1px;margin:0}.rch h1 small{display:block;font:600 14px Barlow;opacity:.85;letter-spacing:0}
-      .kp{display:flex;gap:8px;flex-wrap:wrap}.kp div{background:#0008;border:1px solid #fff2;border-radius:10px;padding:6px 10px;font-size:12px;text-transform:uppercase;letter-spacing:.5px}.kp b{display:block;font:700 18px Oswald}
-      .tabs{display:flex;gap:6px;margin:12px 0;flex-wrap:wrap}.tabs button{background:#0007;border:1px solid #fff3;color:#fff;font-size:14px;min-height:36px;padding:6px 12px}.tabs button.on{background:#fff;color:#111}
-      .needs{background:#000a;border:1px solid #fff2;border-radius:12px;padding:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:6px;margin-bottom:12px}
-      .needs div{text-align:center;font:700 16px Oswald}.needs span{display:block;font:600 11px Barlow;opacity:.75}.needs .hot{color:${esc(c[1] === '#FFFFFF' ? '#ffd56a' : c[1])}}
-      .rw{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px}@media(max-width:900px){.rw{grid-template-columns:1fr}}
-      .tbl{background:#000b;border:1px solid #fff2;border-radius:12px;overflow:auto;max-height:70vh}.tbl table{color:#eee;font-size:13px}.tbl th{color:#aaa;background:#111;position:sticky;top:0;text-transform:uppercase;font-size:11px}
-      .tbl td{border-color:#ffffff14;white-space:nowrap}.tbl tr{cursor:pointer}.tbl tr:hover td{background:#ffffff10}.tbl tr.sel td{background:#fff;color:#111}.tbl tr.sel .mute{color:#555}
-      .tg{color:#888}.tg.on{color:#3ddc84}.nd{background:#e53935;color:#fff;font:700 11px Barlow;padding:1px 5px;border-radius:3px}.off{opacity:.25}.nil{color:#5ec8ff}
-      .pc{background:#000c;border:1px solid #fff3;border-radius:12px;padding:14px;position:sticky;top:70px}.pc.empty{color:#bbb}
-      .pcn{font:500 15px Oswald;text-transform:uppercase;line-height:1.1}.pcn b{font:700 28px Oswald}.st.big{font-size:20px;margin:6px 0}
-      .pcg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0;font:600 14px Barlow}.pcg span{display:block;font-size:11px;color:#aaa;text-transform:uppercase}
-      .lead>span{font-size:11px;color:#aaa;text-transform:uppercase}.lb{position:relative;background:#ffffff12;border-radius:6px;margin:5px 0;height:26px;overflow:hidden}
-      .lb i{position:absolute;inset:0 auto 0 0;opacity:.85}.lb em,.lb b{position:relative;font:600 13px/26px Barlow;padding:0 8px;font-style:normal}.lb b{float:right}
-      .rc select,.rc button{min-height:38px}.rfoot{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
-      </style>
+      app.innerHTML = `<style>${rcCss(c)}</style>
       <div class="rc"><div class="rch"><h1>RECRUITING<small>${esc(t.name)} ${esc(t.nickname)}</small></h1>
         <div class="kp"><div>Targets<b>${board.length}/25</b></div><div>Scholarships<b>${scholar}</b></div><div>Signed<b>${(signed || []).length}</b></div><div>NIL for pitches<b>${M((t.detail.nil || 0) / 2)}</b></div></div></div>
       <div class="tabs">${[['board', 'Recruiting Board'], ['list', 'Prospect List'], ['signed', 'Signed']].map(([k, v]) => `<button class="${tab === k ? 'on' : ''}" data-tab="${k}">${v}</button>`).join('')}
