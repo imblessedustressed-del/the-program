@@ -35,6 +35,7 @@ function load(S) {
 function create(schools, seed = 1) {
   SE.seed(seed);
   const T = SE.setup(schools), pool = SE.setup.pool;
+  for (const r of ['HC', 'OC', 'DC', 'RC']) for (let k = 0; k < 60; k++) pool.push(P.makeCoach(r)); // coaches out of work, ready to hire
   let id = 1; for (const c of pool) c.id = id++; for (const t of T) for (const k in t.staff) if (!t.staff[k].id) { t.staff[k].id = id++; pool.push(t.staff[k]); }
   T.forEach((t, i) => { t.i = i; t.id = i; t.games = []; t.att = []; t.w = 0; t.l = 0; t.signed = []; t.cash = t.cash || 0; });
   const L = { season: 1, phase: 'regular', round: 0, day: 0, seed, pool, teams: T, news: [], last: null };
