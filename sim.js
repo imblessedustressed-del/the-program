@@ -2,6 +2,7 @@
 // Every play: offense picks a call from its scheme + situation, defense picks a front/coverage,
 // the matchup of position-group ratings shifts the outcome, randomness does the rest.
 'use strict';
+const RS = require('./roster');
 
 // ---------- schemes ----------
 // run: share of called runs; deep/short: pass depth mix; tempo: seconds per snap; qbrun: QB carries;
@@ -106,8 +107,27 @@ function runPlay(g, off, def, call) {
 function newTeamStats() { return { pts: 0, plays: 0, yds: 0, passA: 0, passC: 0, passY: 0, passTD: 0, int: 0, rushA: 0, rushY: 0, rushTD: 0, sacks: 0, fumL: 0, third: 0, thirdC: 0, fourth: 0, fourthC: 0, fga: 0, fgm: 0, punts: 0, fd: 0, top: 0, drives: 0, rz: 0, rzTD: 0 }; }
 
 function playGame(home, away, opts = {}) {
-  const form = (t) => { const f = gauss() * 2.5, r = {}; for (const k in t.r) r[k] = t.r[k] + f + gauss() * 1.2; return { ...t, r }; };
+  const form = (t) => { const f = gauss() * 2.5, base = t.roster ? RS.ratings(t.roster) : t.r, r = {}; for (const k in base) r[k] = base[k] + f + gauss() * 1.2; return { ...t, r, f }; };
   const T = [form(home), form(away)];
+  const PS = new Map(); // player -> stat line
+  const ps = (p) => { if (!PS.has(p)) PS.set(p, { cmp: 0, att: 0, py: 0, ptd: 0, int: 0, car: 0, ry: 0, rtd: 0, rec: 0, recy: 0, rectd: 0, sk: 0, defint: 0 }); return PS.get(p); };
+  const D = [0, 1].map((i) => T[i].roster ? RS.depth(T[i].roster) : null);
+  const injuries = [];
+  const hurt = (i, p) => { if (!p || R() > .006) return; p.inj = 1 + Math.floor(R() * R() * 6); injuries.push(`${p.name} (${T[i].abbr} ${p.pos}) hurt, out ${p.inj} wk`); D[i] = RS.depth(T[i].roster); const nr = RS.ratings(T[i].roster); for (const k in nr) T[i].r[k] = nr[k] + T[i].f; };
+  const credit = (i, r) => {
+    const d = D[i], od = D[1 - i]; if (!d) return;
+    const qb = d.QB[0];
+    if (r.sack) { const s = R() < .7 ? d && od && od.DL[Math.floor(R() * 4)] : od && od.LB[Math.floor(R() * 3)]; if (s) ps(s).sk++; return; }
+    if (r.pass) {
+      const q = ps(qb); q.att++; if (r.int) { q.int++; const t = R() < .8 ? od.DB[Math.floor(R() * 5)] : od.LB[Math.floor(R() * 3)]; if (t) ps(t).defint++; return; }
+      if (!r.comp) return;
+      const x = R(), tgt = r.who === 'RB' ? d.RB[0] : r.who === 'TE' ? d.TE[0] : d.WR[x < .42 ? 0 : x < .74 ? 1 : 2];
+      q.cmp++; q.py += r.yds; if (tgt) { const t = ps(tgt); t.rec++; t.recy += r.yds; if (r.td) { t.rectd++; } } if (r.td) q.ptd++;
+      hurt(i, tgt); return;
+    }
+    const c = r.who === 'QB' ? qb : d.RB[R() < .68 ? 0 : 1]; if (!c) return;
+    const t = ps(c); t.car++; t.ry += r.yds; if (r.td) t.rtd++; hurt(i, c);
+  };
   const g = { q: 1, clock: 900, pos: R() < .5 ? 0 : 1, score: [0, 0], down: 1, togo: 10, ball: 25, st: [newTeamStats(), newTeamStats()], log: [], ot: 0 };
   const firstRecv = g.pos;
   const L = (t) => opts.log && g.log.push(`Q${g.q} ${Math.floor(g.clock / 60)}:${String(Math.round(g.clock % 60)).padStart(2, '0')} ${t}`);
@@ -172,6 +192,8 @@ function playGame(home, away, opts = {}) {
     if (g.down === 3) S.third++;
     const call = callPlay(g, off, def), r = runPlay(g, off, def, call), was = { down: g.down, togo: g.togo };
     S.plays++;
+    r.td = !r.int && !r.sack && !(r.fum) && g.ball + r.yds >= 100;
+    credit(g.pos, r);
     // clock: runoff by tempo, hurry-up when behind late / two-minute drill
     let run = OFF[off.off].tempo + 2 + gauss() * 4;
     if ((g.q === 2 || g.q === 4) && g.clock < 120 && lead <= 0) run = 14;
@@ -191,7 +213,7 @@ function playGame(home, away, opts = {}) {
     if (g.togo <= 0) { S.fd++; if (was.down === 3) S.thirdC++; if (was.down === 4) S.fourthC++; g.down = 1; g.togo = Math.min(10, 100 - g.ball); }
     else if (++g.down > 4) { L(`${off.name} turned over on downs`); turnover(g.ball); }
   }
-  return { score: g.score, st: g.st, log: g.log, ot: g.ot };
+  return { score: g.score, st: g.st, log: g.log, ot: g.ot, players: PS, injuries, teams: T };
 }
 function fgProb(dist, k) { return clamp(1.02 - Math.max(0, dist - 22) * .0115 - Math.max(0, dist - 45) * .012 + edge(k, 70) * .05, .05, .99); }
 
