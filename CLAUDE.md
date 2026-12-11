@@ -121,3 +121,4 @@ Group of Six bid (owner, Dec 11: 'the highest ranked group of six... just like t
 Two-ranked-G6 rule (owner, Dec 11): if 2+ G6 teams are in the committee's final top 25, the top two G6 teams are both locked in (moved to seeds 24/23 if outside); otherwise the single G6 champion bid applies.
 Schedule pick is now a pop-up (owner, Dec 11): only during the postseason/offseason while no pick is saved; picking (or 'Decide later') closes it; it comes back on My Program until a pick is made. Hidden during the regular season. No pick by the new season = a random allowed level (rules still apply).
 Game Day pick (owner, Dec 11: 'always rank on rank'): any AP-ranked vs AP-ranked game wins, best lower-ranked team first (then best rank sum); only if none, score = best team + 3 x the weaker team.
+Ticker font 15 -> 18px (owner, Dec 11).
