@@ -16,7 +16,7 @@ function save(L) {
       staff: Object.fromEntries(Object.entries(t.staff).map(([k, c]) => [k, coachId(c)])),
     })),
     cls: L.cls.map(r => ({ ...r, interest: [...r.interest].map(([t, v]) => [t.i, Math.round(v)]), visited: [...r.visited].map(ti), committed: ti(r.committed) })),
-    news: L.news.slice(-200), last: L.last, polls: L.polls, cfpOrder: L.cfpOrder, awards: L.awards, preAwards: L.preAwards,
+    news: L.news.slice(-200), last: L.last, pday: L.pday, bracket: L.bracket, post: L.post, polls: L.polls, cfpOrder: L.cfpOrder, awards: L.awards, preAwards: L.preAwards,
   };
 }
 const SKIP = new Set(['board', 'bonus', 'staff', 'games', 'signed']);
@@ -106,19 +106,37 @@ function step(L) {
     if (L.round >= 12) L.phase = 'post';
     rankAll(L); PO.update(L);
   } else if (L.phase === 'post') {
-    const log = [];
-    const all = rankAll(L), fcs = all.filter(t => t.division === 'FCS');
-    const aw = AW.award(L); L.awards = (L.awards || []).filter(a => a.season !== L.season).concat([aw]).slice(-30);   // awards on the regular season, before the playoff
-    if (aw.heisman[0]) L.news.push({ s: L.season, txt: `${aw.heisman[0].n} (${T[aw.heisman[0].t].name} ${aw.heisman[0].pos}) wins the Heisman Trophy` });
-    const com = PO.committee(L).order, fbs = com;                       // the committee seeds the FBS playoff
-    const champ = SE.playoff(fbs, 'FBS', log), fcsChamp = SE.playoff(fcs, 'FCS', log);
-    SE.bowls(fbs, log);
-    RC.signingDay(T, L.cls, log);
-    for (const t of T) { const s = { home: t.att.length, att: t.att, wins: t.w, losses: t.l, inPlayoff: t.inPlayoff, playoffWins: t.playoffWins, bowl: t.bowl }; t.books = P.seasonBooks(t, s); t.growth = P.endSeason(t, s, t.books); }
-    L.news.push({ s: L.season, txt: `${champ.name} win the national championship` }, { s: L.season, txt: `${fcsChamp.name} win the FCS championship` });
-    if (champ.staff.HC) champ.staff.HC.titles = (champ.staff.HC.titles || 0) + 1;
-    L.post = log; L.champ = champ.i; L.fcsChamp = fcsChamp.i; L.classes = RC.classRank(T).slice(0, 25).map(c => c.t.i);
-    L.phase = 'off'; L.day++;
+    // postseason over 5 days: 1 first round, 2 round of 16 + bowls, 3 quarterfinals, 4 semifinals, 5 title games + signing day + the books
+    const log = L.post = L.post && L.pday ? L.post : [], d = (L.pday || 0) + 1;
+    const B = L.bracket = d === 1 ? {} : L.bracket, tm = i => T[i];
+    const game = (div, a, b, round, neutral) => { const r = SE.play(a, b, { neutral }); const w = r.score[0] > r.score[1] ? a : b, lo = w === a ? b : a; w.playoffWins++;
+      log.push(`${div} ${round}: #${a.seed} ${a.name} ${r.score[0]}, #${b.seed} ${b.name} ${r.score[1]}${neutral ? '' : ` (${r.att.toLocaleString()} at ${a.stadium})`}`);
+      results.push({ ...gameRow(L, r, a, b, false), round: 12 + d, post: round, div }); return w; };
+    if (d === 1) {
+      const all = rankAll(L), fcs = all.filter(t => t.division === 'FCS');
+      const aw = AW.award(L); L.awards = (L.awards || []).filter(a => a.season !== L.season).concat([aw]).slice(-30);   // awards on the regular season, before the playoff
+      if (aw.heisman[0]) L.news.push({ s: L.season, txt: `${aw.heisman[0].n} (${T[aw.heisman[0].t].name} ${aw.heisman[0].pos}) wins the Heisman Trophy` });
+      const fbs = PO.committee(L).order;                                // the committee seeds the FBS playoff
+      for (const [div, list] of [['FBS', fbs], ['FCS', fcs]]) { const seeds = list.slice(0, 24); seeds.forEach((t, i) => { t.seed = i + 1; t.inPlayoff = 1; t.playoffWins = 0; }); B[div] = { seeds: seeds.map(t => t.i) }; }
+      B.bowlTeams = fbs.filter(t => !t.inPlayoff && t.w >= 6).map(t => t.i);
+      for (const div of ['FBS', 'FCS']) { const S = B[div].seeds.map(tm), r1 = []; for (let s2 = 9; s2 <= 16; s2++) r1.push(game(div, S[s2 - 1], S[32 - s2], 'First round', false)); B[div].r1 = r1.map(t => t.i); }
+    } else if (d === 2) {
+      for (const div of ['FBS', 'FCS']) { const S = B[div].seeds.map(tm), r1 = B[div].r1.map(tm), r16 = []; for (let s2 = 1; s2 <= 8; s2++) r16.push(game(div, S[s2 - 1], r1[8 - s2], 'Round of 16', false)); B[div].r16 = r16.map(t => t.i); }
+      const bt = B.bowlTeams.map(tm); for (let i = 0; i + 1 < bt.length && i / 2 < SE.BOWLS.length; i += 2) { const a = bt[i], b2 = bt[i + 1]; a.bowl = b2.bowl = 1; const r = SE.play(a, b2, { neutral: 1 }); log.push(`${SE.BOWLS[i / 2]} Bowl: ${a.name} ${r.score[0]}, ${b2.name} ${r.score[1]}`); results.push({ ...gameRow(L, r, a, b2, false), round: 12 + d, post: SE.BOWLS[i / 2] + ' Bowl', div: 'FBS' }); }
+    } else if (d === 3) {
+      for (const div of ['FBS', 'FCS']) { const r = B[div].r16.map(tm), qf = []; for (let i = 0; i < 4; i++) qf.push(game(div, r[i], r[7 - i], 'Quarterfinal', true)); B[div].qf = qf.map(t => t.i); }
+    } else if (d === 4) {
+      for (const div of ['FBS', 'FCS']) { const q = B[div].qf.map(tm); B[div].sf = [game(div, q[0], q[3], 'Semifinal', true), game(div, q[1], q[2], 'Semifinal', true)].map(t => t.i); }
+    } else {
+      const champ = game('FBS', tm(B.FBS.sf[0]), tm(B.FBS.sf[1]), 'NATIONAL CHAMPIONSHIP', true), fcsChamp = game('FCS', tm(B.FCS.sf[0]), tm(B.FCS.sf[1]), 'FCS CHAMPIONSHIP', true);
+      RC.signingDay(T, L.cls, log);
+      for (const t of T) { const s = { home: t.att.length, att: t.att, wins: t.w, losses: t.l, inPlayoff: t.inPlayoff, playoffWins: t.playoffWins, bowl: t.bowl }; t.books = P.seasonBooks(t, s); t.growth = P.endSeason(t, s, t.books); }
+      L.news.push({ s: L.season, txt: `${champ.name} win the national championship` }, { s: L.season, txt: `${fcsChamp.name} win the FCS championship` });
+      if (champ.staff.HC) champ.staff.HC.titles = (champ.staff.HC.titles || 0) + 1;
+      L.champ = champ.i; L.fcsChamp = fcsChamp.i; L.classes = RC.classRank(T).slice(0, 25).map(c => c.t.i);
+      L.phase = 'off'; L.pday = 0; L.day++; L.last = new Date().toISOString(); return results;
+    }
+    L.pday = d; L.day++;
   } else { // offseason: AD moves, portal, aging, new season
     const log = [];
     for (const t of T) if (!t.human) AD.aiOffseason(t, L.pool, log);

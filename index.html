@@ -44,7 +44,7 @@ let ME = null, MGR = null, LEAGUE = null, TEAMS = [], TEAM = null;
 const T = id => TEAMS.find(t => t.id === id) || { name: '?', colors: ['#888', '#888'] };
 const tname = id => esc(T(id).name);
 const say = (txt, bad) => { const d = document.createElement('div'); d.className = 'msg' + (bad ? ' err' : ''); d.textContent = txt; app.prepend(d); setTimeout(() => d.remove(), 7000); };
-const phaseTxt = L => !L ? '' : L.phase === 'regular' ? `Season ${L.season}, game day ${L.round + 1} of 12 is next` : L.phase === 'post' ? `Season ${L.season}: playoffs and bowls are next` : `Season ${L.season}: offseason (portal and signing) is next`;
+const phaseTxt = L => !L ? '' : L.phase === 'regular' ? `Season ${L.season}, game day ${L.round + 1} of 12 is next` : L.phase === 'post' ? `Season ${L.season}: postseason night ${(L.pday || 0) + 1} of 5 is next` : `Season ${L.season}: offseason (portal and signing) is next`;
 
 // ---------- auth ----------
 function authView(mode = '') {
@@ -188,7 +188,7 @@ const pages = {
       <h3>3. Game plans and depth chart</h3><p>Pick an offensive and a defensive game plan on My Program. Your staff sets the depth chart by overall, or you can set it yourself on Roster → Depth Chart, including kick and punt returners.</p>
       <h3>4. Recruiting</h3><p>Put up to 25 recruits on your board. Every game day your points are split across the board. Offer = steady interest, Official Visit = one big boost, NIL Pitch = strong boost paid from your NIL collective. Recruits like their home state, playing time, NIL, facilities and winning programs. Target your open spots (the Team Needs strip) and players at your level. Anyone left signs on signing day after the bowls.</p>
       <h3>5. Money</h3><p>Open "How money works" on My Program. In short: winning fills the stadium and brings boosters; NIL is a yearly cost, and half of it funds recruit pitches; spend spare cash on facilities; keep a cushion of about a quarter of a year's spending. Losing money or losing games heats up your seat.</p>
-      <h3>6. The season</h3><p>12 games, three game days a week (Monday, Wednesday, Friday about 8 PM Central). AP and Coaches polls every game day, the Playoff Committee from game day 8. The top 24 make the playoff, 6+ win teams go to bowls, then awards, signing day, the transfer portal and the offseason.</p>
+      <h3>6. The season</h3><p>12 games over 3 weeks: four game days a week (Monday, Wednesday, Friday, Saturday, about 8 PM Central). Then 5 straight nights of postseason: first round, round of 16 and bowls, quarterfinals, semifinals, and the title games. AP and Coaches polls every game day, the Playoff Committee from game day 8. The top 24 make the playoff, 6+ win teams go to bowls, then awards, signing day, the transfer portal and the offseason.</p>
       <h3>7. Climbing</h3><p>Programs move from 1 to 4 stars by winning. 5 stars takes two big years with a playoff trip; 6 stars takes playoff runs.</p>
       <p class="mute">Your decisions are saved right away and count from the next game day.</p></div>`;
   },
@@ -229,7 +229,7 @@ const pages = {
     const t = TEAM, my = t && last ? (await sb.from('games').select('id,round,home,away,hs,aws').or(`home.eq.${t.id},away.eq.${t.id}`).eq('season', LEAGUE.season).order('round', { ascending: false }).limit(1)).data : null;
     const g0 = my && my[0];
     app.innerHTML = `<style>.mh{background:radial-gradient(ellipse at 30% 0,#3a2a00,#000 70%);border:1px solid #222;border-radius:16px;padding:22px;margin-bottom:16px}.mh h1{font:700 clamp(34px,6vw,60px) Oswald;margin:0}.mh h1 span{color:var(--b)}</style>
-    <div class="mh"><h1>THE <span>PROGRAM</span></h1><p>Season ${LEAGUE.season} · ${phaseTxt(LEAGUE)}. Game days: Monday, Wednesday and Friday, about 8 PM Central.</p>
+    <div class="mh"><h1>THE <span>PROGRAM</span></h1><p>Season ${LEAGUE.season} · ${phaseTxt(LEAGUE)}. Regular-season game days: Monday, Wednesday, Friday and Saturday, about 8 PM Central (12 games in 3 weeks); the postseason runs 5 nights in a row.</p>
       ${t ? `<p><span class="dot" style="background:${esc(t.colors[0])}"></span><b>${esc(t.name)}</b> ${t.w}-${t.l} (${t.cw}-${t.cl}) · AD ${esc(MGR.name)} · reputation ${MGR.rep}${g0 ? ` · last game: ${g0.home === t.id ? 'vs' : 'at'} ${tname(g0.home === t.id ? g0.away : g0.home)} <a href="#game-${g0.id}">${g0.home === t.id ? g0.hs + '-' + g0.aws : g0.aws + '-' + g0.hs}</a>` : ''}</p><a href="#home"><button>Go to my program</button></a>` : `<a href="#home"><button>Find a job</button></a>`}</div>
     <div class="grid"><div class="card"><h2>AP Top 10</h2>${(P.ap || []).slice(0, 10).map((r, i) => `<p style="margin:4px 0">${i + 1}. <span class="dot" style="background:${esc(T(r.t).colors[0])}"></span>${tname(r.t)} <span class="mute">${r.w}-${r.l}</span></p>`).join('') || '<p class="mute">Coming soon.</p>'}<p><a href="#rank">Full rankings →</a></p></div>
       <div class="card"><h2>FCS Top 10</h2>${TEAMS.filter(x => x.division === 'FCS' && x.rank).sort((a, b) => a.rank - b.rank).slice(0, 10).map((x, i) => `<p style="margin:4px 0">${i + 1}. <span class="dot" style="background:${esc(x.colors[0])}"></span>${esc(x.name)} <span class="mute">${x.w}-${x.l}</span></p>`).join('') || '<p class="mute">Coming soon.</p>'}<p><a href="#rank">Full rankings →</a></p></div>
@@ -274,7 +274,7 @@ const pages = {
       <div class="rec">${t.w}-${t.l} <span class="crec">(${t.cw}-${t.cl})</span></div>
       <div><span class="st">${stars(t.stars)}</span> program${t.rank ? ` · #${t.rank} in the computer ranking` : ''}${d.value ? ` · School value <b>${d.value >= 1e9 ? '$' + (d.value / 1e9).toFixed(2) + 'B' : M(d.value)}</b>` : ''}</div>
       <div style="opacity:.9;margin-top:6px">${esc(t.stadium)}, ${esc(t.city)}, ${esc(t.state)} · ${t.seats.toLocaleString()} seats · AD ${esc(MGR.name)} (reputation ${MGR.rep}, hot seat ${MGR.heat})</div></div>
-      <p class="mute">${phaseTxt(LEAGUE)}. Game days run Monday, Wednesday and Friday at 8 PM Central.</p>
+      <p class="mute">${phaseTxt(LEAGUE)}. Game days: Monday, Wednesday, Friday and Saturday at about 8 PM Central; the postseason runs 5 nights in a row.</p>
       <div class="grid">
       <div class="card"><h2>Schedule · season ${LEAGUE.season}</h2>${(d.schedule || []).length ? `<table>${d.schedule.map(([rd, o, home]) => { const g = (games || []).find(x => x.round === rd); if (o == null) return `<tr><td>${rd}</td><td class="mute">Open date</td><td></td><td></td></tr>`;
         const conf = T(o).conference === t.conference && T(o).division === t.division;
@@ -454,10 +454,10 @@ const pages = {
   async scores() {
     const { data: last } = await sb.from('games').select('round').eq('season', LEAGUE.season).order('round', { ascending: false }).limit(1);
     const rd = +(sessionStorage.srd || (last && last[0] ? last[0].round : 1));
-    const { data } = await sb.from('games').select('id,home,away,hs,aws,att,conf,ot').eq('season', LEAGUE.season).eq('round', rd).order('id');
+    const { data } = await sb.from('games').select('id,home,away,hs,aws,att,conf,ot,post,div').eq('season', LEAGUE.season).eq('round', rd).order('id');
     const max = last && last[0] ? last[0].round : 1;
-    app.innerHTML = `<div class="card"><h2>Scores · season ${LEAGUE.season}</h2><div class="row"><select id="rd">${Array.from({ length: max }, (_, i) => `<option ${i + 1 === rd ? 'selected' : ''} value="${i + 1}">Game day ${i + 1}</option>`).join('')}</select></div>
-    <div class="scroll"><table>${(data || []).map(g => `<tr><td><span class="dot" style="background:${esc(T(g.away).colors[0])}"></span>${tname(g.away)} <b class="${g.aws > g.hs ? 'W' : ''}">${g.aws}</b></td><td>at <span class="dot" style="background:${esc(T(g.home).colors[0])}"></span>${tname(g.home)} <b class="${g.hs > g.aws ? 'W' : ''}">${g.hs}</b>${g.ot ? ' <span class="pill">OT</span>' : ''}</td><td class="r mute">${g.att.toLocaleString()}</td><td><a href="#game-${g.id}">Box</a></td></tr>`).join('') || '<tr><td class="mute">No games yet.</td></tr>'}</table></div></div>`;
+    app.innerHTML = `<div class="card"><h2>Scores · season ${LEAGUE.season}</h2><div class="row"><select id="rd">${Array.from({ length: max }, (_, i) => `<option ${i + 1 === rd ? 'selected' : ''} value="${i + 1}">${i < 12 ? 'Game day ' + (i + 1) : 'Postseason night ' + (i - 11)}</option>`).join('')}</select></div>
+    <div class="scroll"><table>${(data || []).map(g => `<tr><td><span class="dot" style="background:${esc(T(g.away).colors[0])}"></span>${tname(g.away)} <b class="${g.aws > g.hs ? 'W' : ''}">${g.aws}</b></td><td>at <span class="dot" style="background:${esc(T(g.home).colors[0])}"></span>${tname(g.home)} <b class="${g.hs > g.aws ? 'W' : ''}">${g.hs}</b>${g.ot ? ' <span class="pill">OT</span>' : ''}</td><td class="r mute">${g.att.toLocaleString()}</td><td class="mute">${g.post ? esc((g.div === 'FCS' ? 'FCS ' : '') + g.post) : ''}</td><td><a href="#game-${g.id}">Box</a></td></tr>`).join('') || '<tr><td class="mute">No games yet.</td></tr>'}</table></div></div>`;
     $('#rd').onchange = () => { sessionStorage.srd = $('#rd').value; pages.scores(); };
   },
   async game(id) {

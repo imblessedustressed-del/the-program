@@ -124,4 +124,4 @@ function offseason(T) {
     for (const pos in RS.POS) while (t.roster.filter(p => p.pos === pos).length < RS.POS[pos][0]) { const f = RS.makeRoster(R, 1).find(p => p.pos === pos); f.yr = 'FR'; f.walkon = 1; t.roster.push(f); } // walk-ons fill any hole
   }
 }
-module.exports = { play, playoff, bowls, offseason, setup, schedule, runSeason, rank, seed };
+module.exports = { BOWLS, play, playoff, bowls, offseason, setup, schedule, runSeason, rank, seed };

@@ -87,3 +87,11 @@ More revenue, tied to winning (owner, Dec 11, 2026: "win you make more money... 
 - Facilities under 40: recruits like the school .15 less (they already lose 2 a year).
 - Coaching changes (human and computer): firing a coach with years left = buyout of half his remaining salary; a new OC/DC with a different scheme costs up to -1.5 rating on that side, fading over 8 games (t.install); a head coach change adds churn: +4% portal chance per change that year; losing seasons +3%.
 - Site: red warning in the finance tips when in the red; Coaches page explains buyouts, installs and transfers.
+
+## Dec 11 afternoon batch (owner)
+- My Program schedule card: the whole season from detail.schedule [round, opponent, home] with W/L and score as games are played, "next" marker, conference tag.
+- Recruiting: Top 5 column (school-color dots, yours outlined) and "Top 5 schools" bars on the card; recruits get height, weight, hometown (recruits.ht/wt/town).
+- Players: height, weight, hometown (runner bio(): fixed hash per name; 55% from the school's state; real city names from schools.json) in roster arrays (index 8-10); shown on Roster, Depth Chart, player card.
+- Awards: preseason Heisman watch list (on paper: ovr, team stars, position) and preseason All-America (stats.pre, kept in L.preAwards for the season); new original trophy drawing (runner holding the ball up, not the real trophy's pose).
+- College G-Day: league.gday = next game day's biggest FBS matchup by AP rank; G-Day tab with a CSS 3D stadium show (crowd in the host's colors, fan signs, desk, START THE SHOW intro) and a home-page card.
+- Four game days a week (owner: "switching to four games a week... the real season for 3 weeks then... the playoffs in about 5 days"): pg_cron program-game-day runs nightly 02:07 UTC (8:07 PM CST) with ?auto=1; the runner plays regular-season game days only Mon/Wed/Fri/Sat Central (GAME_DAYS) and the postseason every night: night 1 awards + committee seeds + first round (FBS and FCS), 2 round of 16 + bowls, 3 quarterfinals, 4 semifinals, 5 title games + signing day + books; then the offseason the next night. Postseason games are saved in games (round 13-17, post = round/bowl name, div).
