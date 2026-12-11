@@ -26,7 +26,7 @@ label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}.row{disp
 .auth{max-width:420px;margin:6vh auto}.bar{height:9px;border-radius:5px;background:var(--a)}
 @media(max-width:600px){nav a{padding:7px 8px;font-size:14px}td,th{padding:6px 4px}}
 </style></head><body>
-<nav id="nav" hidden><a href="#main" class="logo">THE PROGRAM</a><a href="#home">My Program</a><a href="#roster">Roster</a><a href="#recruit">Recruiting</a><a href="#coaches">Coaches</a><a href="#scores">Scores</a><a href="#rank">Rankings</a><a href="#league">League</a><a href="#stats">Stats</a><a href="#awards">Awards</a><a href="#help">Help</a><span class="sp"></span><a href="#" id="out">Sign out</a></nav>
+<nav id="nav" hidden><a href="#main" class="logo">THE PROGRAM</a><a href="#home">My Program</a><a href="#roster">Roster</a><a href="#recruit">Recruiting</a><a href="#coaches">Coaches</a><a href="#scores">Scores</a><a href="#standings">Standings</a><a href="#rank">Rankings</a><a href="#league">League</a><a href="#stats">Stats</a><a href="#awards">Awards</a><a href="#help">Help</a><span class="sp"></span><a href="#" id="out">Sign out</a></nav>
 <main id="app"><p class="mute">Loading…</p></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>{
@@ -133,6 +133,19 @@ const TROPHY = `<svg viewBox="0 0 120 170" width="120" height="170" aria-hidden=
   <rect x="52" y="86" width="16" height="30" fill="url(#gold)"/><path d="M34 116h52l8 16H26z" fill="url(#gold)"/><rect x="18" y="132" width="84" height="26" rx="3" fill="#2a1d08"/><rect x="24" y="137" width="72" height="16" rx="2" fill="url(#gold)" opacity=".85"/>
   <ellipse cx="60" cy="18" rx="38" ry="6" fill="#fff3c4" opacity=".6"/></svg>`;
 const pages = {
+  async standings() {
+    const confs = [...new Set(TEAMS.map(t => t.division + '|' + t.conference))].sort((a, b) => a.localeCompare(b));
+    const mine = TEAM ? TEAM.division + '|' + TEAM.conference : confs[0], cur = sessionStorage.stconf || mine, [div, conf] = cur.split('|');
+    const ap = new Map(((LEAGUE.polls || {}).ap || []).map((r, i) => [r.t, i + 1]));
+    const pct = (w, l) => w + l ? w / (w + l) : 0;
+    const list = TEAMS.filter(t => t.division === div && t.conference === conf).sort((a, b) => pct(b.cw, b.cl) - pct(a.cw, a.cl) || b.cw - a.cw || pct(b.w, b.l) - pct(a.w, a.l) || (a.rank || 999) - (b.rank || 999));
+    const lead = list[0], gb = t => lead ? ((lead.cw - t.cw) + (t.cl - lead.cl)) / 2 : 0;
+    app.innerHTML = `<div class="card"><h2>Conference standings</h2><div class="row"><select id="cf">${confs.map(c => `<option value="${esc(c)}" ${c === cur ? 'selected' : ''}>${esc(c.split('|')[1])} (${c.split('|')[0]})${c === mine ? ' · yours' : ''}</option>`).join('')}</select></div>
+      <div class="scroll"><table><tr><th></th><th>Team</th><th class="r">Conf</th><th class="r">GB</th><th class="r">Overall</th><th class="r">AP</th><th class="r">Computer</th></tr>
+      ${list.map((t, i) => `<tr style="${TEAM && t.id === TEAM.id ? 'background:#1d1a0a' : ''}"><td class="r">${i + 1}</td><td><span class="dot" style="background:${esc(t.colors[0])}"></span><b>${esc(t.name)}</b> <span class="st">${'★'.repeat(t.stars)}</span>${t.manager ? '<span class="pill">human AD</span>' : ''}</td><td class="r"><b>${t.cw}-${t.cl}</b></td><td class="r mute">${i && gb(t) ? gb(t) : '-'}</td><td class="r">${t.w}-${t.l}</td><td class="r">${ap.get(t.id) ? '#' + ap.get(t.id) : ''}</td><td class="r mute">${t.rank ? '#' + t.rank : ''}</td></tr>`).join('')}</table></div>
+      <p class="mute">The conference champion is the team with the best conference record (no title game). Ties go to overall record, then the computer ranking.</p></div>`;
+    $('#cf').onchange = () => { sessionStorage.stconf = $('#cf').value; pages.standings(); };
+  },
   async help() {
     app.innerHTML = `<div class="card" style="max-width:820px"><h2>How to play The Program</h2>
       <h3>1. Get a job</h3><p>You start with no reputation, so FCS schools and 1-3 star FBS programs will hire you. Win, make money and beat expectations, and your reputation opens 4-star (35), 5-star (60) and 6-star (80) jobs.</p>
