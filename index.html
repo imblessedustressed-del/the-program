@@ -499,7 +499,7 @@ const pages = {
     const col = id => { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) | 0; return `hsl(${Math.abs(h) % 360} 55% 45%)`; };
     const av = (id, n) => `<span style="display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:${col(id)};font:700 14px Oswald;flex:none">${esc((n || '?').slice(0, 2).toUpperCase())}</span>`;
     const UNR = (dms || []).filter(d => d.recipient === ME.id && !d.read).length;
-    app.innerHTML = `<style>.adr:hover{background:#1b1d22}.dc2.adr:hover{background:#1b1d22}</style>{display:grid;grid-template-columns:minmax(0,1fr) 260px;background:#0e0f12;border:1px solid #23252b;border-radius:14px;overflow:hidden}@media(max-width:800px){.dc2{grid-template-columns:1fr}}
+    app.innerHTML = `<style>.adr:hover{background:#1b1d22}.dc2{display:grid;grid-template-columns:minmax(0,1fr) 260px;background:#0e0f12;border:1px solid #23252b;border-radius:14px;overflow:hidden}@media(max-width:800px){.dc2{grid-template-columns:1fr}}
       .dc2 .hd{padding:10px 14px;border-bottom:1px solid #23252b;font:700 16px Oswald;color:#ddd}.dc2 .ms{height:420px;overflow:auto;padding:10px 14px}.dc2 .m{display:flex;gap:10px;margin:8px 0}.dc2 .m b{font-weight:600}.dc2 .m .t{color:#777;font-size:12px;margin-left:6px}
       .dc2 .in{display:flex;gap:8px;padding:10px 14px;border-top:1px solid #23252b}.dc2 .in input{flex:1;background:#1b1d22;border-color:#2a2d33}.dc2 .side{border-left:1px solid #23252b;background:#0a0b0d}.dc2 .side div.r2{display:flex;gap:8px;align-items:center;padding:6px 12px}</style>
     <div class="grid"><div class="card" style="background:#0e0f12;border-color:#23252b"><h2 style="font-size:16px;color:#aaa;letter-spacing:.05em">ATHLETIC DIRECTORS — ${(mgrs||[]).length}</h2>
