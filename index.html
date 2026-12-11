@@ -37,6 +37,7 @@ const M = n => (n < 0 ? '-' : '') + '$' + (Math.abs(n || 0) / 1e6).toFixed(1) + 
 const stars = n => '★'.repeat(n) + '☆'.repeat(Math.max(0, 6 - n));
 const OPL = ['Balanced', 'Ground and Pound', 'Air It Out', 'Ball Control', 'Go For It', 'Hurry-Up'];
 const DPL = ['Balanced', 'Bring the Heat', 'Stop the Run', "Bend Don't Break", 'Lock Down', 'Take It Away'];
+const OFFS = ['Air Raid', 'Spread RPO', 'Pro Style', 'West Coast', 'Pistol Power', 'Run and Shoot', 'Wing-T', 'Triple Option'], DEFS = ['4-3', '3-4', '4-2-5', '3-3-5', 'Tampa 2', '3-2-6', 'Cover 3', 'Multiple'];
 const ROLE = { HC: 'Head Coach', OC: 'Offensive Coordinator', DC: 'Defensive Coordinator', RC: 'Recruiting Coordinator', SC: 'Strength Coach' };
 const NEED = { 1: 0, 2: 0, 3: 0, 4: 35, 5: 60, 6: 80 };
 let ME = null, MGR = null, LEAGUE = null, TEAMS = [], TEAM = null;
@@ -119,8 +120,10 @@ const pages = {
         <label>Offense</label><select id="op">${OPL.map(p => `<option ${p === d.oplan ? 'selected' : ''}>${p}</option>`).join('')}</select>
         <label>Defense</label><select id="dp">${DPL.map(p => `<option ${p === d.dplan ? 'selected' : ''}>${p}</option>`).join('')}</select>
         <div style="margin-top:12px"><button id="sp">Save game plans</button></div>
-        <p class="mute">Offense: ${esc(d.off)} · Defense: ${esc(d.def)}</p></div>
-      <div class="card"><h2>Staff</h2><table>${Object.entries(ROLE).map(([k, r]) => { const s = d.staff[k]; return `<tr><td>${r}<br><b>${esc(s && s.name)}</b></td><td class="r">${s ? s.ovr : ''}<br><span class="mute">${s ? M(s.salary) : ''}</span></td></tr>`; }).join('')}</table><p><a href="#coaches">Hire or replace coaches →</a></p></div>
+        <p class="mute">Scheme: ${esc(d.off)} offense, ${esc(d.def)} defense (set by your coordinators)</p></div>
+      <div class="card"><h2>Staff</h2><p class="mute">Your team runs your OC's offense and your DC's defense.</p><div class="row" style="gap:8px;margin-bottom:8px"><span class="pill" style="margin:0;font-size:14px;padding:6px 12px">Offense: <b>${esc(d.off)}</b></span><span class="pill" style="margin:0;font-size:14px;padding:6px 12px">Defense: <b>${esc(d.def)}</b></span></div>
+        <table>${Object.entries(ROLE).map(([k, r]) => { const s = d.staff[k]; const sch = s ? [s.off && (k !== 'DC') ? 'Offense: ' + s.off : '', s.def && (k !== 'OC') ? 'Defense: ' + s.def : ''].filter(Boolean).join(' · ') : '';
+          return `<tr><td>${r}<br><b>${esc(s && s.name)}</b>${sch ? `<br><span class="mute">${esc(sch)}</span>` : ''}${s ? `<br><span class="mute">Calls ${s.calls} · Recruit ${s.recruit} · Develop ${s.develop} · age ${s.age}</span>` : ''}</td><td class="r"><b>${s ? s.ovr : ''}</b><br><span class="mute">${s ? M(s.salary) : ''}</span><br><span class="mute">${s && s.years ? s.years + ' yr' : ''}</span></td></tr>`; }).join('')}</table><p><a href="#coaches">Hire or replace coaches →</a></p></div>
       <div class="card"><h2>Money</h2><div class="num" style="font-size:34px">${M(d.cash)}</div><p class="mute">cash on hand</p>
         ${b ? `<p class="mute">Last season: in ${M(b.income)}, out ${M(b.spend)}, net ${M(b.net)}</p>` : ''}
         <label>NIL collective per year (now ${M(d.nil)}; half of it goes to recruiting pitches)</label><div class="row"><input id="nil" type="number" step="0.5" min="0" max="30" value="${(d.nil / 1e6).toFixed(1)}" style="width:110px"><span>million</span><button id="snil">Set NIL</button></div>
@@ -241,14 +244,19 @@ const pages = {
   async coaches() {
     if (!TEAM) return jobs();
     const role = sessionStorage.crole || 'HC';
-    const { data } = await sb.from('coaches').select('*').eq('taken', false).eq('data->>role', role).order('data->ovr', { ascending: false }).limit(60);
+    const sch = sessionStorage.csch || '';
+    let cq = sb.from('coaches').select('*').eq('taken', false).eq('data->>role', role).order('data->ovr', { ascending: false }).limit(80);
+    if (sch) cq = cq.or(`data->>off.eq.${sch},data->>def.eq.${sch}`);
+    const { data } = await cq;
     const cur = TEAM.detail.staff[role];
     app.innerHTML = `<div class="card"><h2>Hire a coach</h2><div class="row">${Object.entries(ROLE).map(([k, v]) => `<button class="${k === role ? '' : 'ghost'}" data-r="${k}">${v}</button>`).join('')}</div>
-    <p class="mute">Current ${ROLE[role]}: <b>${esc(cur && cur.name)}</b> (${cur ? cur.ovr : '-'}, ${cur ? M(cur.salary) : ''}). Hiring replaces him at the next game day; the new coach is paid his asking salary.</p>
-    <div class="scroll"><table><tr><th>Coach</th><th class="r">Ovr</th><th class="r">Recruit</th><th class="r">Develop</th><th class="r">Calls</th><th>Style</th><th class="r">Asks</th><th></th></tr>
+    ${['HC', 'OC', 'DC'].includes(role) ? `<div class="row" style="margin:10px 0"><select id="csch"><option value="">Any scheme</option>${(role === 'DC' ? DEFS : role === 'OC' ? OFFS : [...OFFS, ...DEFS]).map(x => `<option ${x === sch ? 'selected' : ''}>${x}</option>`).join('')}</select><span class="mute">${role === 'OC' ? 'Your OC brings his offense.' : role === 'DC' ? 'Your DC brings his defense.' : 'A head coach runs his offense and defense through his coordinators.'}</span></div>` : ''}
+    <p class="mute">Current ${ROLE[role]}: <b>${esc(cur && cur.name)}</b> (${cur ? cur.ovr : '-'}, ${cur ? M(cur.salary) : ''}${cur && (cur.off || cur.def) ? ', runs ' + esc([cur.off, cur.def].filter(Boolean).join(' / ')) : ''}). Hiring replaces him at the next game day; the new coach is paid his asking salary.</p>
+    <div class="scroll"><table><tr><th>Coach</th><th class="r">Ovr</th><th class="r">Recruit</th><th class="r">Develop</th><th class="r">Calls</th><th>Scheme</th><th class="r">Asks</th><th></th></tr>
     ${(data || []).map(c => { const x = c.data; return `<tr><td>${esc(x.name)} <span class="mute">${x.age}</span></td><td class="r"><b>${x.ovr}</b></td><td class="r">${x.recruit}</td><td class="r">${x.develop}</td><td class="r">${x.calls}</td><td class="mute">${esc([x.off, x.def].filter(Boolean).join(' / '))}</td><td class="r">${M(x.ask)}</td><td><button class="ghost" data-h="${c.id}">Hire</button></td></tr>`; }).join('')}</table></div></div>`;
     app.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { sessionStorage.crole = b.dataset.r; pages.coaches(); });
     app.querySelectorAll('[data-h]').forEach(b => b.onclick = () => act('hire', { coach: +b.dataset.h }));
+    const cs = $('#csch'); if (cs) cs.onchange = () => { sessionStorage.csch = cs.value; pages.coaches(); };
   },
   async scores() {
     const { data: last } = await sb.from('games').select('round').eq('season', LEAGUE.season).order('round', { ascending: false }).limit(1);
