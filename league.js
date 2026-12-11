@@ -78,7 +78,7 @@ function newSeason(L) {
     t.w = 0; t.l = 0; t.cw = 0; t.cl = 0; t.games = []; t.att = []; t.inPlayoff = 0; t.playoffWins = 0; t.bowl = 0; t.seed = 0; t.recruitActs = t.human ? [] : undefined; }
   T.forEach((t, i) => t.i = i);
   L.schedule = SE.schedule(T); L.cls = RC.makeClass(T); L.cls.forEach((r, i) => r.id = i);
-  for (const t of T) if (t.human || t.schedNext) { const lv = t.schedNext || (schedRule(t).mustHard ? 'hard' : null); if (lv) setNonConf(L, t, lv); (t.schedHist = t.schedHist || []).push(lv || 'normal'); delete t.schedNext; }
+  for (const t of T) if (t.human || t.schedNext) { const ok = SCHED_LEVELS.filter(schedRule(t).ok), lv = t.schedNext || ok[Math.floor(Math.random() * ok.length)]; if (lv) setNonConf(L, t, lv); (t.schedHist = t.schedHist || []).push(lv || 'normal'); delete t.schedNext; }
   L.round = 0; L.phase = 'regular';
   for (const t of T) t.power = 0; L.polls = null; rankAll(L); PO.update(L);
 }
