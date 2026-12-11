@@ -34,8 +34,13 @@ function load(S) {
   }
   for (const r of cls) if (r.pos === 'DL') r.pos = r.id % 2 ? 'DE' : 'DT'; else if (r.pos === 'DB') r.pos = r.id % 13 < 7 ? 'CB' : 'S';
   if (S.season === 1 && S.day === 0 && T.every(t => !t.cash)) for (const t of T) { t.nil = P.startNil(t); t.cash = P.startCash(t); }
+  { const nd = T.find(t => t.name === 'North Dakota State');   // owner, Dec 11 2026: NDSU's defense to a B (one-time, starters +3)
+    if (nd && !nd.defBoost) { const RS = require('./roster'), d = RS.depth(nd.roster); for (const [ps, n] of [['DE', 2], ['DT', 2], ['LB', 3], ['CB', 3], ['S', 2]]) (d[ps] || []).slice(0, n).forEach(p => p.ovr = Math.min(99, p.ovr + 3)); nd.defBoost = 1; } }
   if (pool.filter(c => c.role === 'SC' && !c.taken).length < 30) for (let k = 0; k < 60; k++) { const c = P.makeCoach('SC'); c.id = Math.max(...pool.map(x => x.id || 0)) + 1; pool.push(c); }
-  return { ...S, pool, teams: T, cls, schedule: S.schedule.map(r => r.map(([h, a]) => [T[h], T[a]])) };
+  let schedule = S.schedule.map(r => r.map(([h, a]) => [T[h], T[a]]));
+  if (S.day === 0 && S.round === 0) { const seen = new Set(); let rep = 0; for (const r of S.schedule) for (const [h, a] of r) { const k = Math.min(h, a) + '|' + Math.max(h, a); if (seen.has(k)) rep++; seen.add(k); }
+    if (rep) schedule = SE.schedule(T); }   // Dec 11 2026: season 1's schedule had rematches; rebuilt before any game
+  return { ...S, pool, teams: T, cls, schedule };
 }
 
 // ---------- new league ----------
@@ -130,7 +135,9 @@ function step(L) {
     } else {
       const champ = game('FBS', tm(B.FBS.sf[0]), tm(B.FBS.sf[1]), 'NATIONAL CHAMPIONSHIP', true), fcsChamp = game('FCS', tm(B.FCS.sf[0]), tm(B.FCS.sf[1]), 'FCS CHAMPIONSHIP', true);
       RC.signingDay(T, L.cls, log);
-      for (const t of T) { const s = { home: t.att.length, att: t.att, wins: t.w, losses: t.l, inPlayoff: t.inPlayoff, playoffWins: t.playoffWins, bowl: t.bowl }; t.books = P.seasonBooks(t, s); t.growth = P.endSeason(t, s, t.books); }
+      const ccs = new Set(); { const by = {}; for (const t of T) if (t.conference && t.conference !== 'Independent') (by[t.conference] = by[t.conference] || []).push(t);
+        const pc = (w, l) => w + l ? w / (w + l) : 0; for (const ts of Object.values(by)) { const c = ts.slice().sort((a, b) => pc(b.cw, b.cl) - pc(a.cw, a.cl) || b.cw - a.cw || pc(b.w, b.l) - pc(a.w, a.l) || (a.rank || 999) - (b.rank || 999))[0]; if (c) ccs.add(c); } }
+      for (const t of T) { const s = { home: t.att.length, att: t.att, wins: t.w, losses: t.l, inPlayoff: t.inPlayoff, playoffWins: t.playoffWins, bowl: t.bowl, season: L.season, cw: t.cw, cl: t.cl, cc: ccs.has(t) ? 1 : 0, nc: t === champ || t === fcsChamp ? 1 : 0, rank: t.rank || null, conf: t.conference }; t.books = P.seasonBooks(t, s); t.growth = P.endSeason(t, s, t.books); }
       L.news.push({ s: L.season, txt: `${champ.name} win the national championship` }, { s: L.season, txt: `${fcsChamp.name} win the FCS championship` });
       if (champ.staff.HC) champ.staff.HC.titles = (champ.staff.HC.titles || 0) + 1;
       L.champ = champ.i; L.fcsChamp = fcsChamp.i; L.classes = RC.classRank(T).slice(0, 25).map(c => c.t.i);

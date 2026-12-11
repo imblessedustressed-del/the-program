@@ -25,7 +25,7 @@ label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}.row{disp
 .msg{padding:10px 14px;border-radius:10px;background:#3a3000;color:#ffe08a;margin-bottom:12px}.err{background:#3a0d0b;color:#ffb4ab}
 .auth{max-width:420px;margin:6vh auto}.bar{height:9px;border-radius:5px;background:var(--a)}
 @media(max-width:600px){nav a{padding:7px 8px;font-size:14px}td,th{padding:6px 4px}}
-</style></head><body>
+</style><style>a.tl{color:inherit;text-decoration:none}a.tl:hover{text-decoration:underline}</style></head><body>
 <nav id="nav" hidden><a href="#main" class="logo">THE PROGRAM</a><a href="#home">My Program</a><a href="#roster">Roster</a><a href="#recruit">Recruiting</a><a href="#coaches">Coaches</a><a href="#scores">Scores</a><a href="#standings">Standings</a><a href="#rank">Rankings</a><a href="#league">League</a><a href="#gday">Game Day</a><a href="#stats">Stats</a><a href="#awards">Awards</a><a href="#help">Help</a><span class="sp"></span><a href="#" id="out">Sign out</a></nav><div id="tick" hidden style="background:#0b1530;border-bottom:2px solid #c8102e;overflow:hidden;white-space:nowrap;font:600 15px Oswald;color:#fff;position:sticky;top:0;z-index:5"><div id="tk" style="display:inline-block;padding:7px 0;animation:tk 90s linear infinite"></div></div><style>@keyframes tk{from{transform:translateX(0)}to{transform:translateX(-50%)}}#tick:hover #tk{animation-play-state:paused}#tk span.g{margin:0 26px}#tk b{color:#ffd24a}</style>
 <main id="app"><p class="mute">Loading…</p></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -43,7 +43,7 @@ const NEED = { 1: 0, 2: 0, 3: 0, 4: 35, 5: 60, 6: 80 };
 let ME = null, MGR = null, LEAGUE = null, TEAMS = [], TEAM = null;
 const GR = v => [[84,'A+'],[82,'A'],[80,'A-'],[78,'B+'],[76,'B'],[74,'B-'],[72,'C+'],[70,'C'],[68,'C-'],[66,'D+'],[64,'D'],[62,'D-']].find(([n]) => v >= n)?.[1] || 'F';
 const T = id => TEAMS.find(t => t.id === id) || { name: '?', colors: ['#888', '#888'] };
-const tname = id => esc(T(id).name);
+const tname = id => `<a class="tl" href="#team-${id}">${esc(T(id).name)}</a>`;
 const say = (txt, bad) => { const d = document.createElement('div'); d.className = 'msg' + (bad ? ' err' : ''); d.textContent = txt; app.prepend(d); setTimeout(() => d.remove(), 7000); };
 const phaseTxt = L => !L ? '' : L.phase === 'regular' ? `Season ${L.season}, game day ${L.round + 1} of 12 is next` : L.phase === 'post' ? `Season ${L.season}: postseason night ${(L.pday || 0) + 1} of 5 is next` : `Season ${L.season}: offseason (portal and signing) is next`;
 
@@ -214,7 +214,7 @@ const pages = {
     const lead = list[0], gb = t => lead ? ((lead.cw - t.cw) + (t.cl - lead.cl)) / 2 : 0;
     app.innerHTML = `<div class="card"><h2>Conference standings</h2><div class="row"><select id="cf">${confs.map(c => `<option value="${esc(c)}" ${c === cur ? 'selected' : ''}>${esc(c.split('|')[1])} (${c.split('|')[0]})${c === mine ? ' · yours' : ''}</option>`).join('')}</select></div>
       <div class="scroll"><table><tr><th></th><th>Team</th><th class="r">Conf</th><th class="r">GB</th><th class="r">Overall</th><th class="r">AP</th><th class="r">Computer</th></tr>
-      ${list.map((t, i) => `<tr style="${TEAM && t.id === TEAM.id ? 'background:#1d1a0a' : ''}"><td class="r">${i + 1}</td><td><span class="dot" style="background:${esc(t.colors[0])}"></span><b>${esc(t.name)}</b> <span class="st">${'★'.repeat(t.stars)}</span>${t.manager ? '<span class="pill">human AD</span>' : ''}</td><td class="r"><b>${t.cw}-${t.cl}</b></td><td class="r mute">${i && gb(t) ? gb(t) : '-'}</td><td class="r">${t.w}-${t.l}</td><td class="r">${ap.get(t.id) ? '#' + ap.get(t.id) : ''}</td><td class="r mute">${t.rank ? '#' + t.rank : ''}</td></tr>`).join('')}</table></div>
+      ${list.map((t, i) => `<tr style="${TEAM && t.id === TEAM.id ? 'background:#1d1a0a' : ''}"><td class="r">${i + 1}</td><td><span class="dot" style="background:${esc(t.colors[0])}"></span><b><a class="tl" href="#team-${t.id}">${esc(t.name)}</a></b> <span class="st">${'★'.repeat(t.stars)}</span>${t.manager ? '<span class="pill">human AD</span>' : ''}</td><td class="r"><b>${t.cw}-${t.cl}</b></td><td class="r mute">${i && gb(t) ? gb(t) : '-'}</td><td class="r">${t.w}-${t.l}</td><td class="r">${ap.get(t.id) ? '#' + ap.get(t.id) : ''}</td><td class="r mute">${t.rank ? '#' + t.rank : ''}</td></tr>`).join('')}</table></div>
       <p class="mute">The conference champion is the team with the best conference record (no title game). Ties go to overall record, then the computer ranking.</p></div>`;
     $('#cf').onchange = () => { sessionStorage.stconf = $('#cf').value; pages.standings(); };
   },
@@ -303,6 +303,30 @@ const pages = {
     $('#sd').onchange = () => { sessionStorage.stdiv = $('#sd').value; pages.stats(); };
     const sc = $('#sc'); if (sc) sc.onchange = () => { sessionStorage.stcat = sc.value; pages.stats(); };
     const st = $('#sts'); if (st) st.onchange = () => { sessionStorage.stts = st.value; pages.stats(); };
+  },
+  async team(id) {
+    const [{ data: t }, { data: g }, { data: m }] = await Promise.all([sb.from('teams').select('*').eq('id', id).maybeSingle(), sb.from('games').select('id,round,home,away,hs,aws,post').or(`home.eq.${id},away.eq.${id}`).eq('season', LEAGUE.season).order('round'), sb.from('managers').select('name,rep').eq('team', id)]);
+    if (!t) { app.innerHTML = '<div class="card">Team not found.</div>'; return; }
+    const d = t.detail || {}, c = t.colors, H = (d.hist || []).filter(x => x.s), ap = new Map(((LEAGUE.polls || {}).ap || []).map((r, i) => [r.t, i + 1]));
+    const all = H.reduce((a, x) => [a[0] + x.w, a[1] + x.l], [0, 0]), aw = all[0] + t.w, al = all[1] + t.l;
+    const cc = H.filter(x => x.cc), nc = H.filter(x => x.nc), po = H.filter(x => x.po), bw = H.filter(x => x.bowl);
+    const byR = new Map((g || []).map(x => [x.round, x])), top = (d.roster || []).slice().sort((a, b) => b[4] - a[4]).slice(0, 12), S = d.staff || {};
+    const box = (k, v) => `<div style="background:#000a;border:2px solid #fff5;border-radius:12px;padding:8px 12px;text-align:center;min-width:64px"><div style="font:700 13px Oswald;opacity:.8;letter-spacing:2px">${k}</div><div style="font:700 clamp(26px,4vw,40px)/1 Oswald">${v}</div></div>`;
+    app.innerHTML = `<div class="hero" style="background:linear-gradient(120deg,${esc(c[0])} 60%,${esc(c[1])})">
+      ${d.rt ? `<div style="float:right;display:flex;gap:10px;margin-left:12px">${box('OVR', GR(d.rt.ovr))}${box('OFF', GR(d.rt.off))}${box('DEF', GR(d.rt.def))}</div>` : ''}
+      <div style="color:#fff;opacity:.85">${esc(t.nickname)} · ${esc(t.conference)} · ${esc(t.division)}</div><h1>${ap.get(t.id) ? '#' + ap.get(t.id) + ' ' : ''}${esc(t.name)}</h1>
+      <div class="rec">${t.w}-${t.l} <span class="crec">(${t.cw}-${t.cl})</span></div>
+      <div><span class="st">${stars(t.stars)}</span> program${t.rank ? ` · #${t.rank} in the computer ranking` : ''}${d.value ? ` · School value <b>${d.value >= 1e9 ? '$' + (d.value / 1e9).toFixed(2) + 'B' : M(d.value)}</b>` : ''}</div>
+      <div style="opacity:.9;margin-top:6px">${esc(t.stadium)}, ${esc(t.city)}, ${esc(t.state)} · ${t.seats.toLocaleString()} seats · AD ${m && m[0] ? esc(m[0].name) + ' (human)' : 'computer'}</div></div>
+    <div class="grid">
+      <div class="card"><h2>Program history</h2><div style="display:flex;gap:10px;flex-wrap:wrap">${[['All-time', aw + '-' + al], ['Conf titles', cc.length], ['National titles', nc.length], ['Playoff trips', po.length], ['Bowl trips', bw.length], ['Seasons', H.length + 1]].map(([k, v]) => `<div style="background:#111;border:1px solid #333;border-radius:10px;padding:8px 12px"><div class="mute" style="font-size:12px">${k}</div><b style="font:700 22px Oswald">${v}</b></div>`).join('')}</div>
+        ${H.length ? `<div class="scroll" style="margin-top:10px"><table><tr><th>Season</th><th class="r">Record</th><th class="r">Conf</th><th class="r">Final rank</th><th>Postseason</th></tr>${H.slice().reverse().map(x => `<tr><td>${x.s}</td><td class="r">${x.w}-${x.l}</td><td class="r">${x.cw ?? ''}-${x.cl ?? ''}${x.cc ? ' 🏆' : ''}</td><td class="r">${x.rank ? '#' + x.rank : ''}</td><td>${x.nc ? '<b style="color:#f5d57a">NATIONAL CHAMPIONS</b>' : x.po ? 'Playoff, ' + x.pw + ' win' + (x.pw === 1 ? '' : 's') : x.bowl ? 'Bowl' : ''}</td></tr>`).join('')}</table></div>` : '<p class="mute">Season 1 is the first season in this league. History builds from here.</p>'}</div>
+      <div class="card"><h2>Season ${LEAGUE.season} schedule</h2><table>${(d.schedule || []).map(([r, o, hm]) => { const x = byR.get(r - 1) || byR.get(r); const gm = x && (x.home === o || x.away === o) ? x : null; const us = gm ? (gm.home === t.id ? gm.hs : gm.aws) : null, th = gm ? (gm.home === t.id ? gm.aws : gm.hs) : null;
+        return `<tr><td class="r">${r}</td><td>${o == null ? '<span class="mute">bye</span>' : `${hm ? 'vs' : 'at'} <span class="dot" style="background:${esc(T(o).colors[0])}"></span>${tname(o)}`}</td><td class="r">${gm ? `<a href="#game-${gm.id}"><b style="color:${us > th ? '#7CFC9A' : '#ff8a7a'}">${us > th ? 'W' : 'L'} ${us}-${th}</b></a>` : ''}</td></tr>`; }).join('')}</table></div>
+      <div class="card"><h2>Coaching staff</h2>${['HC', 'OC', 'DC', 'RC', 'SC'].map(k => S[k] ? `<p style="margin:5px 0"><span class="mute">${k}</span> <b>${esc(S[k].name)}</b> <span class="mute">${S[k].ovr} ovr${S[k].off ? ' · ' + esc(S[k].off) : ''}${S[k].def ? ' · ' + esc(S[k].def) : ''}</span></p>` : '').join('')}
+        ${d.hc ? `<p class="mute">Head coach record: ${d.hc.cw}-${d.hc.cl} career${d.hc.ti ? ', ' + d.hc.ti + ' national title' + (d.hc.ti > 1 ? 's' : '') : ''}</p>` : ''}</div>
+      <div class="card"><h2>Top players</h2><table>${top.map(p => `<tr><td><b>${p[1]}</b></td><td>${esc(p[0])} <span class="mute">${p[2]} · ${'★'.repeat(p[3])}</span></td><td class="r">${p[4]}</td></tr>`).join('')}</table></div>
+    </div>`;
   },
   async home() {
     if (!TEAM) return jobs();
@@ -576,7 +600,7 @@ async function jobs() {
   const f = sessionStorage.jf || 'FBS';
   app.innerHTML = `<div class="card"><h2>Find a job, ${esc(MGR.name)}</h2><p class="mute">You start with no reputation, so only FCS schools and 1-3 star FBS programs will hire you (reputation ${MGR.rep}). Win, make money and climb.</p>
   <div class="row">${['FBS', 'FCS'].map(d => `<button class="${d === f ? '' : 'ghost'}" data-f="${d}">${d}</button>`).join('')}</div>
-  <div class="scroll"><table><tr><th>School</th><th>Conference</th><th>Stadium</th><th class="r">Seats</th><th></th></tr>${open.filter(t => t.division === f).map(t => `<tr><td><span class="dot" style="background:${esc(t.colors[0])}"></span><b>${esc(t.name)}</b> <span class="st">${'★'.repeat(t.stars)}</span></td><td class="mute">${esc(t.conference)}</td><td class="mute">${esc(t.stadium)}, ${esc(t.state)}</td><td class="r">${t.seats.toLocaleString()}</td><td><button class="ghost" data-j="${t.id}">Take the job</button></td></tr>`).join('')}</table></div></div>`;
+  <div class="scroll"><table><tr><th>School</th><th>Conference</th><th>Stadium</th><th class="r">Seats</th><th></th></tr>${open.filter(t => t.division === f).map(t => `<tr><td><span class="dot" style="background:${esc(t.colors[0])}"></span><b><a class="tl" href="#team-${t.id}">${esc(t.name)}</a></b> <span class="st">${'★'.repeat(t.stars)}</span></td><td class="mute">${esc(t.conference)}</td><td class="mute">${esc(t.stadium)}, ${esc(t.state)}</td><td class="r">${t.seats.toLocaleString()}</td><td><button class="ghost" data-j="${t.id}">Take the job</button></td></tr>`).join('')}</table></div></div>`;
   app.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { sessionStorage.jf = b.dataset.f; jobs(); });
   app.querySelectorAll('[data-j]').forEach(b => b.onclick = async () => { const t = T(+b.dataset.j); const ok = await confirmBox(`Take the job at ${t.name}?`); if (!ok) return; const { error } = await sb.rpc('take_job', { team_id: t.id }); if (error) return say(error.message, 1); await loadCore(); location.hash = 'home'; route(); });
 }
@@ -586,7 +610,7 @@ async function route() {
   const h = location.hash.slice(1) || 'main';
   document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + h));
   app.innerHTML = '<p class="mute">Loading…</p>';
-  try { clearInterval(pages._chat); if (h.startsWith('dm-')) await pages.dm(h.slice(3)); else if (h.startsWith('game-')) await pages.game(+h.slice(5)); else await (pages[h] || pages.home)(); window.scrollTo(0, 0); }
+  try { clearInterval(pages._chat); if (h.startsWith('dm-')) await pages.dm(h.slice(3)); else if (h.startsWith('team-')) await pages.team(+h.slice(5)); else if (h.startsWith('game-')) await pages.game(+h.slice(5)); else await (pages[h] || pages.home)(); window.scrollTo(0, 0); }
   catch (e) { app.innerHTML = `<div class="msg err">Something went wrong: ${esc(e.message)}</div>`; }
 }
 

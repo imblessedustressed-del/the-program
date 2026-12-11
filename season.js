@@ -27,18 +27,30 @@ function setup(schools) {
 // ---------- schedule: 3 non-conference games, then 9 conference games (fewer in small leagues) ----------
 function schedule(T) {
   const rounds = [], met = new Set(), key = (a, b) => a < b ? a + '|' + b : b + '|' + a;
-  const pairUp = (list, ok) => { // greedy pairing of a shuffled list
-    const g = [], left = shuffle(list.slice());
-    while (left.length > 1) { const a = left.shift(); let j = left.findIndex(b => ok(a, b) && !met.has(key(a.i, b.i))); if (j < 0) j = left.findIndex(b => !met.has(key(a.i, b.i))); if (j < 0) j = 0; const b = left.splice(j, 1)[0]; met.add(key(a.i, b.i)); g.push(R() < .5 ? [a, b] : [b, a]); }
-    return { g, bye: left };
-  };
+  const greedy = (list, ok) => { const g = [], left = shuffle(list.slice()); let bad = 0;
+    while (left.length > 1) { const a = left.shift(); let j = left.findIndex(b => ok(a, b) && !met.has(key(a.i, b.i))); if (j < 0) j = left.findIndex(b => !met.has(key(a.i, b.i))); if (j < 0) { j = 0; bad++; } g.push([a, left.splice(j, 1)[0]]); }
+    return { g, bye: left, bad }; };
+  const pairUp = (list, ok) => { let best = null;   // try several shuffles, keep the one with no rematches
+    for (let k = 0; k < 60; k++) { const r = greedy(list, ok); if (!best || r.bad < best.bad) best = r; if (!r.bad) break; }
+    for (const [a, b] of best.g) met.add(key(a.i, b.i));
+    return { g: best.g.map(([a, b]) => R() < .5 ? [a, b] : [b, a]), bye: best.bye }; };
+  const circle = list => { const p = shuffle(list.slice()); if (p.length % 2) p.push(null); const n = p.length, out = [];   // round robin: everyone meets once
+    for (let r = 0; r < n - 1; r++) { const g = [], bye = []; for (let i = 0; i < n / 2; i++) { const a = p[i], b = p[n - 1 - i]; if (a && b) g.push([a, b]); else bye.push(a || b); } out.push({ g, bye }); p.splice(1, 0, p.pop()); }
+    return shuffle(out); };
   T.forEach((t, i) => t.i = i);
   const conf = {}; for (const t of T) (conf[t.division + t.conference] = conf[t.division + t.conference] || []).push(t);
+  const CIR = {};
   for (let r = 0; r < 12; r++) {
     let games = [], spare = [];
     if (r < 3) { // non-conference: mostly your own division, FBS sometimes buys an FCS game
       for (const d of ['FBS', 'FCS']) { const res = pairUp(T.filter(t => t.division === d), (a, b) => a.conference !== b.conference); games.push(...res.g); spare.push(...res.bye); }
-    } else for (const c in conf) { const ind = conf[c][0].conference === 'Independent'; const res = ind ? { g: [], bye: conf[c] } : pairUp(conf[c], () => true); games.push(...res.g); spare.push(...res.bye); }
+    } else for (const c in conf) { const ind = conf[c][0].conference === 'Independent';
+      if (ind) { spare.push(...conf[c]); continue; }
+      const rr = CIR[c] || (CIR[c] = circle(conf[c])), slot = rr[r - 3];
+      if (!slot) { spare.push(...conf[c]); continue; }   // small league: played everyone, fill with a non-conference game
+      const ok = slot && slot.g.every(([a, b]) => !met.has(key(a.i, b.i)));
+      const res = ok ? (slot.g.forEach(([a, b]) => met.add(key(a.i, b.i))), { g: slot.g.map(([a, b]) => R() < .5 ? [a, b] : [b, a]), bye: slot.bye }) : pairUp(conf[c], () => true);
+      games.push(...res.g); spare.push(...res.bye); }
     games.push(...pairUp(spare, (a, b) => a.division === b.division).g);
     rounds.push(games);
   }

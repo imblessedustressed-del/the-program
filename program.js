@@ -86,7 +86,7 @@ function seasonBooks(p, s) {
 // Momentum: two straight good years grow booster money and ticket prices for real, so a 2-3 star school can climb.
 function endSeason(p, s, books) {
   const pct = s.wins / (s.wins + s.losses), good = pct >= .75 || s.inPlayoff;
-  p.history.push({ w: s.wins, l: s.losses, po: s.inPlayoff, pw: s.playoffWins, net: books.net });
+  p.history.push({ w: s.wins, l: s.losses, po: s.inPlayoff, pw: s.playoffWins, net: books.net, s: s.season, cw: s.cw, cl: s.cl, cc: s.cc, nc: s.nc, bowl: s.bowl, rank: s.rank, conf: s.conf });
   p.hype = clamp(p.hype * .55 + (pct * 100) * .45 + (s.inPlayoff ? 8 : 0) + s.playoffWins * 3, 5, 100);
   const streak = (() => { let n = 0; for (let i = p.history.length - 1; i >= 0; i--) { const h = p.history[i]; if (h.w / (h.w + h.l) >= .75 || h.po) n++; else break; } return n; })();
   const grow = good ? .18 + .12 * Math.min(streak - 1, 3) : pct < .4 ? -.08 : 0;  // 12% after one good year, 22% after two, up to 42%
