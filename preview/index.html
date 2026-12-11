@@ -1,0 +1,83 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Program preview</title>
+<meta name="claude:search" content="A preview of The Program, a college football program management game: an athletic director's home page for one school after a simulated season. It shows the schedule with scores and crowds, the money, the signed recruiting class and the national picture, in the school's own colors. Like a team page from a sports site or a franchise mode hub.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: game-day program hub, confident and sporty
+   IDEA: the printed game-day program / stadium scoreboard
+   PICTURE: the season as a scoreboard strip of 13 games with crowd bars
+   COLOUR+TYPE: school colors (teal field, bronze accent), Oswald scoreboard numbers + Barlow
+   LAYOUT: color band header, scoreboard, then money / class / nation */
+:root{color-scheme:light dark;--a:var(--c1);--b:var(--c2);--bg:light-dark(#f4f6f6,#0f1414);--card:light-dark(#fff,#172020);--ink:light-dark(#102020,#e8f0ef);--mute:light-dark(#5a6b6b,#93a6a5);--line:light-dark(#dde5e4,#263433);--win:light-dark(#0b7a3b,#4ade80);--loss:light-dark(#b42318,#f87171)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:Oswald,Impact,sans-serif;font-weight:700;line-height:1.05;margin:0}h2{font-size:24px;margin-bottom:14px}
+.band{padding:clamp(22px,4vw,48px) max(5vw,16px)}.wrap{max-width:1180px;margin:0 auto}.mute{color:var(--mute);font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+.hero{background:var(--a);color:#fff;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;inset:auto -10% -60% 40%;height:140%;background:var(--b);opacity:.35;transform:rotate(-12deg)}
+.hero .wrap{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;align-items:end}
+.hero h1{font-size:clamp(38px,6vw,64px)}.hero .nick{font:600 20px Barlow;opacity:.9}
+.rec{font-size:clamp(56px,9vw,96px)}.stars{color:#ffd56a;letter-spacing:2px;font-size:22px}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px;font-size:15px}.facts b{display:block;font:500 12px Barlow;opacity:.8}
+.tag{display:inline-block;background:rgba(0,0,0,.25);padding:3px 10px;border-radius:99px;font-size:13px;margin-top:10px}
+@media(max-width:700px){.hero .wrap{grid-template-columns:1fr}}
+</style>
+<header class="band hero"><div class="wrap">
+<div><div class="nick" id="hNick"></div><h1 id="hName"></h1><div class="stars" id="hStars"></div>
+<div class="tag">Sample season played by the game engine: you are the athletic director</div></div>
+<div><div class="rec num" id="hRec"></div><div class="facts" id="hFacts"></div></div>
+</div></header>
+
+<style>
+.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.g{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;border-top:5px solid var(--oc)}
+.g .wk{font-size:12px;color:var(--mute)}.g .op{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.g .sc{font:700 26px Oswald}.W{color:var(--win)}.L{color:var(--loss)}
+.crowd{height:8px;background:var(--line);border-radius:4px;margin-top:8px;overflow:hidden}.crowd i{display:block;height:100%;background:var(--a)}
+</style>
+<section class="band"><div class="wrap"><h2>The season</h2><p class="mute" id="sNote"></p><div class="board" id="board"></div></div></section>
+
+<style>
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}@media(max-width:980px){.grid3{grid-template-columns:1fr}}
+.row{display:grid;grid-template-columns:7.5em minmax(0,1fr) 5.5em;gap:8px;align-items:center;font-size:14px;margin:7px 0}
+.bar{height:12px;border-radius:6px;background:var(--a)}.bar.out{background:var(--b)}.r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.big{font-size:40px}.pos{color:var(--win)}.neg{color:var(--loss)}
+table{width:100%;border-collapse:collapse;font-size:14px}td{padding:6px 4px;border-bottom:1px solid var(--line)}
+.st{color:#d4a017;white-space:nowrap}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:middle}
+.list{max-height:420px;overflow:auto}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap grid3">
+<div class="card"><h2>The money</h2><div class="mute">Net for the year</div><div class="num big" id="net"></div><div id="money"></div></div>
+<div class="card"><h2>Recruiting class</h2><div class="mute" id="cNote"></div><div class="list"><table id="cls"></table></div></div>
+<div class="card"><h2>The nation</h2><div class="mute" id="champ"></div><table id="top"></table><p class="mute" id="topc"></p></div>
+</div></section>
+<footer class="band mute" style="padding-top:0"><div class="wrap">Real school names, colors and stadiums; made-up players and coaches; no logos. Private and invite-only.</div></footer>
+<script>{
+const D={"school":{"name":"Coastal Carolina","nick":"Chanticleers","conf":"Sun Belt","city":"Conway","state":"SC","stadium":"Brooks Stadium","seats":21000,"colors":["#006F71","#A27752"],"stars":2,"coach":"Greg Fennell","oc":"Brent Kincaid (Triple Option)","dc":"Les Underwood (4-3)","rc":"Bobby Tillman","w":9,"l":4,"rank":81,"seed":null},"games":[{"opp":"Akron","c":"#041E42","h":false,"us":23,"them":13,"att":16219},{"opp":"UMass","c":"#881C1C","h":true,"us":31,"them":17,"att":13652},{"opp":"East Carolina","c":"#592A8A","h":false,"us":7,"them":30,"att":40126},{"opp":"Louisiana Tech","c":"#002F8B","h":false,"us":34,"them":21,"att":13977},{"opp":"Old Dominion","c":"#003057","h":false,"us":20,"them":23,"att":6439},{"opp":"James Madison","c":"#450084","h":true,"us":21,"them":33,"att":14780},{"opp":"Georgia State","c":"#0039A6","h":false,"us":24,"them":42,"att":10411},{"opp":"South Alabama","c":"#00205B","h":true,"us":38,"them":3,"att":11464},{"opp":"Marshall","c":"#00B140","h":true,"us":24,"them":14,"att":11809},{"opp":"Appalachian State","c":"#000000","h":true,"us":14,"them":3,"att":13747},{"opp":"Louisiana","c":"#CE181E","h":false,"us":28,"them":14,"att":19850},{"opp":"Troy","c":"#8A2432","h":true,"us":21,"them":18,"att":14482},{"opp":"South Alabama","c":"#00205B","h":false,"us":38,"them":7,"att":0}],"top":[{"n":"Texas","w":10,"l":3,"c":"#BF5700"},{"n":"Penn State","w":12,"l":3,"c":"#041E42"},{"n":"Ohio State","w":11,"l":5,"c":"#BB0000"},{"n":"East Carolina","w":12,"l":1,"c":"#592A8A"},{"n":"Michigan","w":14,"l":2,"c":"#00274C"},{"n":"Utah","w":10,"l":4,"c":"#CC0000"},{"n":"UCLA","w":9,"l":5,"c":"#2D68C4"},{"n":"Oregon","w":10,"l":5,"c":"#154733"},{"n":"Wisconsin","w":10,"l":4,"c":"#C5050C"},{"n":"Texas Tech","w":9,"l":4,"c":"#CC0000"},{"n":"Air Force","w":11,"l":2,"c":"#003087"},{"n":"West Virginia","w":9,"l":5,"c":"#002855"}],"champ":"Michigan","cc":["#00274C","#FFCB05"],"final":"FBS NATIONAL CHAMPIONSHIP (day 7): #5 Michigan 31, #3 Ohio State 17","signed":[{"n":"Jaxon Battle","p":"DL","s":4,"o":72,"st":"CO"},{"n":"Tyree Williams","p":"DL","s":4,"o":70,"st":"UT"},{"n":"Xavier Bryant","p":"DL","s":4,"o":66,"st":"KY"},{"n":"Drew Turner","p":"DB","s":4,"o":64,"st":"OH"},{"n":"Darius Carter","p":"LB","s":3,"o":67,"st":"DE"},{"n":"Isaiah Wiggins","p":"RB","s":3,"o":65,"st":"AZ"},{"n":"Kobe Tatum","p":"WR","s":3,"o":65,"st":"SD"},{"n":"Jaxon Reed","p":"WR","s":3,"o":65,"st":"TN"},{"n":"Tristan Coleman","p":"LB","s":3,"o":65,"st":"SC"},{"n":"Kendrick Ramsey","p":"LB","s":3,"o":65,"st":"FL"},{"n":"DeAndre Battle","p":"DB","s":3,"o":65,"st":"CA"},{"n":"Jabari Fields","p":"DB","s":3,"o":65,"st":"IA"},{"n":"Hunter Lyons","p":"DB","s":3,"o":65,"st":"TX"},{"n":"Mateo Banks","p":"LB","s":3,"o":64,"st":"FL"},{"n":"Mateo Parker","p":"OL","s":3,"o":63,"st":"AL"},{"n":"Kyler Wallace","p":"OL","s":3,"o":63,"st":"PA"},{"n":"Isaiah Harris","p":"P","s":3,"o":63,"st":"NJ"},{"n":"Darius Foster","p":"WR","s":3,"o":61,"st":"MO"},{"n":"Amari Price","p":"OL","s":3,"o":61,"st":"IL"},{"n":"Mateo Gaines","p":"DL","s":3,"o":59,"st":"VA"},{"n":"Kobe Hardy","p":"RB","s":2,"o":58,"st":"TX"},{"n":"Marcus Webb","p":"TE","s":2,"o":58,"st":"MO"},{"n":"Amari Brooks","p":"OL","s":2,"o":54,"st":"WV"}],"classRank":26,"books":{"tickets":1998350,"tv":4000000,"boost":2340000,"merch":552000,"school":10000000,"post":1500000,"income":20390350,"salaries":2340000,"ops":17500000,"nil":4000000,"spend":23840000,"net":-3449650},"top5class":["Florida State","Oregon","Texas","Tennessee","TCU"]};
+const S=D.school,esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const M=n=>(n<0?'-':'')+'$'+(Math.abs(n)/1e6).toFixed(1)+'M';
+document.documentElement.style.setProperty('--c1',S.colors[0]);document.documentElement.style.setProperty('--c2',S.colors[1]);
+hNick.textContent=S.nick+' · '+S.conf;hName.textContent=S.name;hStars.textContent='★'.repeat(S.stars)+'☆'.repeat(6-S.stars)+'  program';
+hRec.textContent=S.w+'-'+S.l;
+hFacts.innerHTML=[['Home',S.stadium+', '+S.city+', '+S.state],['Seats',S.seats.toLocaleString()],['Head coach',S.coach],['Recruiting',S.rc],['Offense',S.oc],['Defense',S.dc]].map(([k,v])=>`<div><b>${k}</b>${esc(v)}</div>`).join('');
+const hg=D.games.filter(g=>g.h),avg=Math.round(hg.reduce((a,g)=>a+g.att,0)/hg.length);
+sNote.textContent=`12 games, 3 a week, then a bowl. Home crowds averaged ${avg.toLocaleString()} of ${S.seats.toLocaleString()}; bars show how full Brooks Stadium was.`.replace('Brooks Stadium',S.stadium);
+board.innerHTML=D.games.map((g,i)=>{const w=g.us>g.them;const lbl=i<12?'Game '+(i+1)+' · week '+(Math.floor(i/3)+1):'Bowl game';
+return `<div class="g" style="--oc:${esc(g.c)}"><div class="wk">${lbl}</div><div class="op">${g.h?'vs':i<12?'at':'vs'} ${esc(g.opp)}</div>
+<div class="sc ${w?'W':'L'}">${w?'W':'L'} ${g.us}-${g.them}</div><div class="wk">${g.h?g.att.toLocaleString()+' fans':i<12?'road game':'neutral site'}</div>
+${g.h?`<div class="crowd"><i style="width:${Math.min(100,100*g.att/S.seats).toFixed(0)}%"></i></div>`:''}</div>`}).join('');
+const B=D.books,inc=[['Tickets',B.tickets],['Conference TV',B.tv],['Boosters',B.boost],['Merch',B.merch],['University',B.school],['Bowl',B.post]].filter(x=>x[1]>0),
+out=[['Coach salaries',B.salaries],['Operations',B.ops],['NIL collective',B.nil]].filter(x=>x[1]>0),mx=Math.max(...inc.map(x=>x[1]),...out.map(x=>x[1]));
+net.textContent=M(B.net);net.className='num big '+(B.net>=0?'pos':'neg');
+money.innerHTML='<p class="mute">Coming in: '+M(B.income)+'</p>'+inc.map(([k,v])=>`<div class="row"><span>${k}</span><div class="bar" style="width:${100*v/mx}%"></div><span class="r">${M(v)}</span></div>`).join('')
++'<p class="mute">Going out: '+M(B.spend)+'</p>'+out.map(([k,v])=>`<div class="row"><span>${k}</span><div class="bar out" style="width:${100*v/mx}%"></div><span class="r">${M(v)}</span></div>`).join('');
+cNote.textContent=`${D.signed.length} signed · #${D.classRank} class in the country (of 266)`;
+cls.innerHTML=D.signed.map(r=>`<tr><td class="st">${'★'.repeat(r.s)}</td><td>${esc(r.n)}</td><td>${r.p}</td><td class="r">${r.o}</td><td class="mute">${r.st}</td></tr>`).join('');
+champ.textContent='National champion: '+D.champ+'. '+D.final.replace(/^FBS NATIONAL CHAMPIONSHIP \(day 7\): /,'Final: ');
+top.innerHTML=D.top.map((t,i)=>`<tr><td class="r" style="width:2em">${i+1}</td><td><span class="dot" style="background:${esc(t.c)}"></span>${esc(t.n)}</td><td class="r">${t.w}-${t.l}</td></tr>`).join('');
+topc.textContent='Top recruiting classes: '+D.top5class.join(', ')+'.';
+}</script></body></html>
