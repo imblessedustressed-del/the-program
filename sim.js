@@ -1,0 +1,198 @@
+// The Program: college football game engine (play by play).
+// Every play: offense picks a call from its scheme + situation, defense picks a front/coverage,
+// the matchup of position-group ratings shifts the outcome, randomness does the rest.
+'use strict';
+
+// ---------- schemes ----------
+// run: share of called runs; deep/short: pass depth mix; tempo: seconds per snap; qbrun: QB carries;
+// pa: play-action share; screen: screen share; rpo: run/pass option share (keeps defense honest)
+const OFF = {
+  'Air Raid':      { run: .38, deep: .20, short: .55, tempo: 24, qbrun: .04, pa: .08, screen: .14, rpo: .05 },
+  'Spread RPO':    { run: .50, deep: .16, short: .50, tempo: 23, qbrun: .14, pa: .12, screen: .10, rpo: .22 },
+  'Pro Style':     { run: .54, deep: .16, short: .42, tempo: 31, qbrun: .03, pa: .22, screen: .06, rpo: .04 },
+  'West Coast':    { run: .48, deep: .11, short: .62, tempo: 28, qbrun: .04, pa: .16, screen: .10, rpo: .06 },
+  'Pistol Power':  { run: .58, deep: .14, short: .44, tempo: 29, qbrun: .10, pa: .20, screen: .06, rpo: .10 },
+  'Run and Shoot': { run: .36, deep: .22, short: .52, tempo: 25, qbrun: .03, pa: .06, screen: .12, rpo: .04 },
+  'Wing-T':        { run: .70, deep: .22, short: .34, tempo: 32, qbrun: .06, pa: .34, screen: .03, rpo: .00, runBonus: .35, paBonus: .05 },
+  'Triple Option': { run: .80, deep: .30, short: .30, tempo: 33, qbrun: .30, pa: .30, screen: .02, rpo: .00, runBonus: .55, paBonus: .08 },
+};
+const DEF = {
+  '4-3':     { blitz: .22, man: .35, runD: 1.04, passD: .98 },
+  '3-4':     { blitz: .30, man: .35, runD: 1.00, passD: 1.00 },
+  '4-2-5':   { blitz: .24, man: .40, runD: .97, passD: 1.04 },
+  '3-3-5':   { blitz: .34, man: .30, runD: .95, passD: 1.05 },
+  'Tampa 2': { blitz: .14, man: .15, runD: .98, passD: 1.03 },
+  '3-2-6':   { blitz: .20, man: .30, runD: .92, passD: 1.08 },
+  'Cover 3': { blitz: .20, man: .20, runD: 1.03, passD: 1.00 },
+  'Multiple':{ blitz: .27, man: .38, runD: 1.01, passD: 1.01 },
+};
+
+// ---------- helpers ----------
+let R = Math.random;
+const setSeed = (s) => { let t = s >>> 0; R = () => { t += 0x6D2B79F5; let x = t; x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }; };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const gauss = () => { let u = 0, v = 0; while (!u) u = R(); while (!v) v = R(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+const pick = (a) => a[Math.floor(R() * a.length)];
+// rating edge: ratings are 40-99; returns about -1..+1
+const edge = (o, d) => (o - d) / 25;
+
+// ---------- one play ----------
+function callPlay(g, off, def) {
+  const s = OFF[off.off], d = g.down, togo = g.togo, lead = g.score[g.pos] - g.score[1 - g.pos], q = g.q, sec = g.clock;
+  let run = s.run;
+  if (d === 3 && togo >= 7) run *= .35; else if (d === 3 && togo <= 2) run *= 1.4; else if (d === 2 && togo >= 9) run *= .8;
+  if (q >= 4 && lead < 0 && sec < 360) run *= .45;           // behind late: throw
+  if (q >= 4 && lead > 0 && sec < 420) run *= 1.6;           // ahead late: grind the clock
+  if (q === 2 && sec < 120) run *= .5;
+  run = clamp(run * 1.08, .05, .92);
+  if (R() < run) {
+    if (R() < s.rpo && !(q >= 4 && lead > 0)) return R() < .45 ? 'rpo-pass' : 'rpo-run';
+    return R() < s.qbrun ? 'qb-run' : (R() < .55 ? 'inside-run' : 'outside-run');
+  }
+  if (R() < s.screen) return 'screen';
+  let deep = s.deep * (togo >= 15 ? 1.6 : 1) * (q >= 4 && lead < -8 ? 1.5 : 1);
+  if (R() < deep) return R() < s.pa * 1.8 ? 'pa-deep' : 'deep';
+  return R() < s.short ? 'short' : (R() < s.pa ? 'pa-medium' : 'medium');
+}
+
+function defCall(g, def) { const s = DEF[def.def]; return { blitz: R() < s.blitz * (g.down === 3 ? 1.4 : 1), man: R() < s.man }; }
+
+function runPlay(g, off, def, call) {
+  const dc = defCall(g, def), D = DEF[def.def], O = off.r, X = def.r;
+  const out = { call, yds: 0, comp: false, pass: false, sack: false, int: false, fum: false, td: false, inc: false, who: '' };
+  const isRun = /run/.test(call) && call !== 'rpo-pass';
+  if (isRun) {
+    const ed = (call === 'inside-run' ? edge(O.ol * .6 + O.rb * .4, X.dl * .6 + X.lb * .4)
+      : call === 'outside-run' ? edge(O.rb * .55 + O.ol * .25 + O.wr * .2, X.lb * .5 + X.db * .3 + X.dl * .2)
+      : call === 'qb-run' ? edge(O.qbRun * .6 + O.ol * .4, X.lb * .6 + X.dl * .4)
+      : edge(O.ol * .5 + O.rb * .5, X.dl * .5 + X.lb * .5)) / D.runD + (dc.blitz ? -.08 : .05);
+    // run yards: lumpy, mostly 0-6, some losses, a long tail
+    let y = 3.0 + (OFF[off.off].runBonus || 0) + ed * 2.1 + gauss() * 3.1;
+    if (R() < .10 + ed * .03) y += 8 + R() * 26 * (1 + ed * .5);       // breakaway
+    if (R() < .11 - ed * .03) y = -1 - R() * 3;                          // stuffed
+    if (g.ball >= 85) y += 2;   // goal line push
+    out.yds = Math.round(y);
+    out.who = call === 'qb-run' ? 'QB' : 'RB';
+    if (R() < .013 - ed * .003) out.fum = true;
+  } else {
+    out.pass = true; out.who = 'QB';
+    const depth = /deep/.test(call) ? 'deep' : /medium/.test(call) ? 'med' : call === 'screen' ? 'screen' : 'short';
+    const pa = /^pa/.test(call) ? .04 + (OFF[off.off].paBonus || 0) : 0;
+    const prot = edge(O.ol, X.dl) + (dc.blitz ? -.35 : .05);
+    const cover = edge(O.wr * .6 + O.qb * .4, X.db * .75 + X.lb * .25) / D.passD + (dc.man ? (O.wr > X.db ? .07 : -.07) : 0);
+    const sackP = clamp((depth === 'deep' ? .085 : depth === 'screen' ? .01 : .052) - prot * .025 - pa * .2, .005, .16);
+    if (R() < sackP) { out.sack = true; out.yds = -Math.round(5 + R() * 5); if (R() < .1) out.fum = true; return out; }
+    if (call === 'rpo-pass' || depth === 'short') out.depth = 'short';
+    const base = { short: .72, med: .57, deep: .37, screen: .82 }[depth];
+    const compP = clamp(base + cover * .14 + edge(O.qb, 70) * .06 + pa + (dc.blitz ? .04 : 0) + (g.ball >= 80 ? .05 : 0), .15, .92);
+    const intP = clamp({ short: .018, med: .028, deep: .052, screen: .007 }[depth] - edge(O.qb, X.db) * .012, .003, .08);
+    if (R() < intP) { out.int = true; out.yds = 0; return out; }
+    if (R() < compP) {
+      out.comp = true;
+      const air = { short: 2 + R() * 6, med: 8 + R() * 8, deep: 18 + R() * 18, screen: -2 + R() * 3 }[depth];
+      let yac = Math.max(0, 1.2 + edge(O.wr, X.db) * 1.6 + gauss() * 2.4 + (R() < .05 + (dc.blitz ? .05 : 0) ? 10 + R() * 30 : 0));
+      if (depth === 'screen') yac += 3 + gauss() * 3;
+      let air2 = air;
+      if (g.down >= 3 && depth !== 'screen' && depth !== 'deep') air2 = Math.max(air2, g.togo * (.7 + R() * .4)); // throw to the sticks
+      out.yds = Math.round(air2 + yac);
+      out.who = depth === 'screen' || R() < .14 ? 'RB' : (R() < .25 ? 'TE' : 'WR');
+      if (R() < .006) out.fum = true;
+    } else out.inc = true;
+  }
+  return out;
+}
+
+// ---------- game ----------
+function newTeamStats() { return { pts: 0, plays: 0, yds: 0, passA: 0, passC: 0, passY: 0, passTD: 0, int: 0, rushA: 0, rushY: 0, rushTD: 0, sacks: 0, fumL: 0, third: 0, thirdC: 0, fourth: 0, fourthC: 0, fga: 0, fgm: 0, punts: 0, fd: 0, top: 0, drives: 0, rz: 0, rzTD: 0 }; }
+
+function playGame(home, away, opts = {}) {
+  const form = (t) => { const f = gauss() * 2.5, r = {}; for (const k in t.r) r[k] = t.r[k] + f + gauss() * 1.2; return { ...t, r }; };
+  const T = [form(home), form(away)];
+  const g = { q: 1, clock: 900, pos: R() < .5 ? 0 : 1, score: [0, 0], down: 1, togo: 10, ball: 25, st: [newTeamStats(), newTeamStats()], log: [], ot: 0 };
+  const firstRecv = g.pos;
+  const L = (t) => opts.log && g.log.push(`Q${g.q} ${Math.floor(g.clock / 60)}:${String(Math.round(g.clock % 60)).padStart(2, '0')} ${t}`);
+  const kickoff = (to) => { g.inRz = false; g.pos = to; g.down = 1; g.togo = 10; g.ball = R() < .62 ? 25 : Math.round(clamp(22 + gauss() * 7 + (R() < .015 ? 60 : 0), 5, 100)); if (g.ball >= 100) score(6, 'kick return TD'); else { g.st[g.pos].drives++; } };
+  const score = (pts, what) => {
+    const t = g.pos; g.score[t] += pts; g.st[t].pts += pts;
+    if (pts === 6) {
+      // XP or 2 (go for 2 when down by 2 / 5 / 9 late)
+      const diff = g.score[t] - g.score[1 - t];
+      const two = g.q >= 4 && [-2, -5, -9, 1, -10].includes(diff);
+      if (two) { if (R() < .45) { g.score[t] += 2; g.st[t].pts += 2; } }
+      else if (R() < .97) { g.score[t] += 1; g.st[t].pts += 1; }
+    }
+    L(`${T[t].name} ${what}. ${T[0].abbr} ${g.score[0]}, ${T[1].abbr} ${g.score[1]}`);
+    kickoff(1 - t);
+  };
+  const turnover = (spot) => { g.inRz = false; g.pos = 1 - g.pos; g.ball = clamp(100 - spot, 1, 99); g.down = 1; g.togo = Math.min(10, 100 - g.ball); g.st[g.pos].drives++; };
+  kickoff(firstRecv);
+  const endQuarter = () => {
+    if (g.q === 2) { L('Halftime'); g.q = 3; g.clock = 900; kickoff(1 - firstRecv); return; }
+    g.q++; g.clock = 900;
+  };
+  let guard = 0;
+  while (guard++ < 400) {
+    if (g.clock <= 0) {
+      if (g.q < 4) { endQuarter(); continue; }
+      if (g.score[0] !== g.score[1] || g.ot >= 6) break;
+      // college OT: each team gets the ball at the 25 (simplified, alternating, 2-pt tries from OT3)
+      g.ot++; const a = [0, 0];
+      for (const t of [0, 1]) {
+        let ball = 75, down = 1, togo = 10, done = false, p = 0;
+        while (!done && p++ < 30) {
+          const off = T[t], def = T[1 - t]; g.pos = t; g.down = down; g.togo = togo; g.ball = ball; g.clock = 600;
+          const call = callPlay(g, off, def), r = runPlay(g, off, def, call);
+          if (r.int || r.fum) { done = true; break; }
+          ball += r.yds; togo -= r.yds;
+          if (ball >= 100) { a[t] += g.ot >= 3 ? (R() < .45 ? 2 : 0) : 7; done = true; break; }
+          if (togo <= 0) { down = 1; togo = Math.min(10, 100 - ball); } else down++;
+          if (down === 4) { if (100 - ball <= 3 && togo <= 2 && R() < .5) continue; const dist = 117 - ball; if (R() < fgProb(dist, off.r.k)) a[t] += 3; done = true; }
+        }
+      }
+      g.score[0] += a[0]; g.score[1] += a[1]; g.st[0].pts += a[0]; g.st[1].pts += a[1]; L(`OT${g.ot}: ${a[0]}-${a[1]}`);
+      continue;
+    }
+    const off = T[g.pos], def = T[1 - g.pos], S = g.st[g.pos], lead = g.score[g.pos] - g.score[1 - g.pos];
+    // 4th down
+    if (g.down === 4) {
+      const dist = 117 - g.ball, late = g.q === 4 && g.clock < 300;
+      const goFor = (g.togo <= 1 && g.ball >= 40) || (g.togo <= 3 && g.ball >= 55 && g.ball <= 70) || (late && lead < 0 && (lead >= -8 || g.clock < 120)) || (g.togo <= 2 && g.ball >= 75) || (g.togo <= 4 && g.ball >= 92);
+      if (!goFor && dist <= 53 && g.ball >= 58) {
+        S.fga++; const ok = R() < fgProb(dist, off.r.k); g.clock -= 5;
+        if (ok) { S.fgm++; score(3, `${dist}-yard field goal`); } else { L(`${off.name} misses a ${dist}-yard field goal`); turnover(Math.max(g.ball - 7, 20)); }
+        continue;
+      }
+      if (!goFor) {
+        S.punts++; g.clock -= 8; const net = Math.round(clamp(39 + gauss() * 7, 20, 60));
+        let spot = g.ball + net; spot = spot >= 100 ? 80 : spot;
+        L(`${off.name} punts`); turnover(spot); if (R() < .008) score(6, 'punt return TD'); continue;
+      }
+      S.fourth++;
+    }
+    if (g.down === 3) S.third++;
+    const call = callPlay(g, off, def), r = runPlay(g, off, def, call), was = { down: g.down, togo: g.togo };
+    S.plays++;
+    // clock: runoff by tempo, hurry-up when behind late / two-minute drill
+    let run = OFF[off.off].tempo + 2 + gauss() * 4;
+    if ((g.q === 2 || g.q === 4) && g.clock < 120 && lead <= 0) run = 14;
+    if (g.q === 4 && lead > 0 && g.clock < 360) run = 40;
+    if (r.inc || r.int) run = 7;
+    g.clock -= clamp(run, 5, 42); S.top += clamp(run, 5, 42);
+    if (r.int) { S.int++; S.passA++; L(`${off.name} INTERCEPTED (${call})`); turnover(clamp(g.ball + 8 + Math.round(R() * 10), 1, 99)); if (R() < .09) { g.ball = 100; score(6, 'pick-six'); } continue; }
+    if (r.sack) { S.sacks++; S.yds += r.yds; S.rushA += 0; }
+    if (r.pass && !r.sack) { S.passA++; if (r.comp) { S.passC++; S.passY += r.yds; } }
+    if (!r.pass) { S.rushA++; S.rushY += r.yds; }
+    if (!r.sack) S.yds += r.yds;
+    if (r.fum && R() < .55) { S.fumL++; L(`${off.name} FUMBLE lost`); turnover(clamp(g.ball + r.yds, 1, 99)); if (R() < .07) score(6, 'fumble return TD'); continue; }
+    g.ball += r.yds; g.togo -= r.yds;
+    if (g.ball >= 80 && !g.inRz) { g.inRz = true; S.rz++; }
+    if (g.ball >= 100) { if (g.inRz) S.rzTD++; if (r.pass) S.passTD++; else S.rushTD++; score(6, `${r.who} ${r.pass ? 'TD catch' : 'TD run'}`); continue; }
+    if (g.ball <= 0) { g.score[1 - g.pos] += 2; g.st[1 - g.pos].pts += 2; L('Safety'); kickoff(1 - g.pos); continue; } // simplified free kick
+    if (g.togo <= 0) { S.fd++; if (was.down === 3) S.thirdC++; if (was.down === 4) S.fourthC++; g.down = 1; g.togo = Math.min(10, 100 - g.ball); }
+    else if (++g.down > 4) { L(`${off.name} turned over on downs`); turnover(g.ball); }
+  }
+  return { score: g.score, st: g.st, log: g.log, ot: g.ot };
+}
+function fgProb(dist, k) { return clamp(1.02 - Math.max(0, dist - 22) * .0115 - Math.max(0, dist - 45) * .012 + edge(k, 70) * .05, .05, .99); }
+
+module.exports = { playGame, OFF, DEF, setSeed };

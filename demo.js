@@ -1,0 +1,10 @@
+const S=require('./sim');S.setSeed(+process.argv[2]||2026);
+const T=(name,abbr,off,def,r)=>({name,abbr,off,def,r});
+const A=T('Texas Tech','TTU','Air Raid','4-2-5',{qb:82,qbRun:68,rb:76,wr:85,ol:78,dl:84,lb:80,db:79,k:78});
+const B=T('Indiana','IND','Spread RPO','Multiple',{qb:88,qbRun:72,rb:80,wr:83,ol:84,dl:82,lb:83,db:84,k:80});
+const g=S.playGame(A,B,{log:1});
+console.log(`FINAL${g.ot?' (OT)':''}: Texas Tech ${g.score[0]}, Indiana ${g.score[1]}`);
+const row=(n,s)=>`${n.padEnd(11)} ${String(s.passC+'/'+s.passA).padStart(6)} ${String(s.passY).padStart(4)}py ${String(s.rushA).padStart(3)}-${String(s.rushY).padEnd(4)}ry ${String(s.passY+s.rushY).padStart(4)} tot  3rd ${s.thirdC}/${s.third}  TO ${s.int+s.fumL}  sacked ${s.sacks}`;
+console.log(row('Texas Tech',g.st[0]));console.log(row('Indiana',g.st[1]));
+console.log('Scoring:');g.log.filter(l=>/TD|goal|Safety|OT/.test(l)&&!/misses/.test(l)).forEach(l=>console.log(' '+l));
+let w=0;for(let i=0;i<2000;i++){const x=S.playGame(A,B);if(x.score[0]>x.score[1])w++}console.log(`Over 2,000 replays: Texas Tech wins ${(w/20).toFixed(0)}%`);
