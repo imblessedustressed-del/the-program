@@ -43,7 +43,7 @@ const BASE = { // avg ticket $, booster $/yr, merch $/yr, starting hype 0-100
 };
 function newProgram(school) {
   const b = BASE[school.stars], tv = school.division === 'FCS' ? .8e6 : (school.school === 'Notre Dame' ? 25e6 : TV[school.conference] || 3e6);
-  return { ...school, stars: school.stars, hype: b.hype, prestige: school.stars * 15, boostBase: b.boost, ticket: b.ticket, merchBase: b.merch, tv,
+  return { ...school, stars: school.stars, hype: b.hype, prestige: school.stars * 15, brand: school.stars, boostBase: b.boost, ticket: b.ticket, merchBase: b.merch, tv,
     facilities: 30 + school.stars * 10, nil: 0, cash: 0, history: [], staff: {}, seats: school.capacity };
 }
 // Attendance for one home game: winning fills the stadium, during the season and year to year.
@@ -82,13 +82,15 @@ function endSeason(p, s, books) {
   p.history.push({ w: s.wins, l: s.losses, po: s.inPlayoff, pw: s.playoffWins, net: books.net });
   p.hype = clamp(p.hype * .55 + (pct * 100) * .45 + (s.inPlayoff ? 8 : 0) + s.playoffWins * 3, 5, 100);
   const streak = (() => { let n = 0; for (let i = p.history.length - 1; i >= 0; i--) { const h = p.history[i]; if (h.w / (h.w + h.l) >= .75 || h.po) n++; else break; } return n; })();
-  const grow = good ? .12 + .1 * Math.min(streak - 1, 3) : pct < .4 ? -.08 : 0;  // 12% after one good year, 22% after two, up to 42%
-  p.boostBase = clamp(p.boostBase * (1 + grow), 3e5, 80e6);
-  p.merchBase = clamp(p.merchBase * (1 + grow * .8), 1e5, 25e6);
+  const grow = good ? .18 + .12 * Math.min(streak - 1, 3) : pct < .4 ? -.08 : 0;  // 12% after one good year, 22% after two, up to 42%
+  p.boostBase = clamp(p.boostBase * (1 + grow), 3e5, 55e6);
+  p.merchBase = clamp(p.merchBase * (1 + grow * .8), 1e5, 18e6);
   p.ticket = clamp(p.ticket * (1 + grow * .4), 10, 140);
   p.cash += books.net;
   // prestige: rolling, earned on the field; stars follow prestige
-  p.prestige = clamp(p.prestige * .8 + (pct * 60 + (s.inPlayoff ? 15 : 0) + s.playoffWins * 6 + p.facilities * .1) * .2 * 1.25, 5, 100);
+  p.brand = (p.brand || p.stars) * .9 + p.stars * .1;   // the name on the jersey changes slowly
+  const X = pct * 45 + (s.inPlayoff ? 12 : 0) + s.playoffWins * 4 + p.facilities * .1 + p.brand * 4;
+  p.prestige = clamp(p.prestige * .8 + X * .25, 5, 100);
   const target = clamp(Math.round(p.prestige / 15), 1, 6);
   if (target > p.stars) p.stars++; else if (target < p.stars) p.stars--;
   return { streak, grow };

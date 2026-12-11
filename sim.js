@@ -127,8 +127,10 @@ function runPlay(g, off, def, call) {
 function newTeamStats() { return { pts: 0, plays: 0, yds: 0, passA: 0, passC: 0, passY: 0, passTD: 0, int: 0, rushA: 0, rushY: 0, rushTD: 0, sacks: 0, fumL: 0, third: 0, thirdC: 0, fourth: 0, fourthC: 0, fga: 0, fgm: 0, punts: 0, pen: 0, penY: 0, fd: 0, top: 0, drives: 0, rz: 0, rzTD: 0 }; }
 
 function playGame(home, away, opts = {}) {
-  const form = (t) => { const f = gauss() * 2.5, base = t.roster ? RS.ratings(t.roster) : t.r, r = {}; for (const k in base) r[k] = base[k] + f + gauss() * 1.2; return { ...t, r, f }; };
-  const T = [form(home), form(away)];
+  const DEFK = new Set(['dl', 'lb', 'db']);
+  // game-day form, coaching staff (team.bonus = {off, def} from program.staffBonus) and home field (+1 rating, about 2.5 points; none at a neutral site)
+  const form = (t, home) => { const b = t.bonus || { off: 0, def: 0 }, hf = home && !opts.neutral ? 1 : 0; const f = gauss() * 2.5, base = t.roster ? RS.ratings(t.roster) : t.r, r = {}; for (const k in base) r[k] = base[k] + f + gauss() * 1.2 + (DEFK.has(k) ? b.def : b.off) + hf; return { ...t, r, f: f + hf }; };
+  const T = [form(home, 1), form(away, 0)];
   const PS = new Map(); // player -> stat line
   const ps = (p) => { if (!PS.has(p)) PS.set(p, { cmp: 0, att: 0, py: 0, ptd: 0, int: 0, car: 0, ry: 0, rtd: 0, rec: 0, recy: 0, rectd: 0, sk: 0, defint: 0 }); return PS.get(p); };
   const D = [0, 1].map((i) => T[i].roster ? RS.depth(T[i].roster) : null);
