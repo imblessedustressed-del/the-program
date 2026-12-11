@@ -53,7 +53,8 @@ async function run(db, { init = false } = {}) {
   await db.from('league').upsert({ id: 1, season: L.season, phase: L.phase, round: L.round, day: L.day, last_run: new Date().toISOString(), champ: L.champ ?? null, fcs_champ: L.fcsChamp ?? null, classes: L.classes || null, post: L.post || null });
   await chunked(db, 'teams', L.teams.map(t => ({ ...teamRow(t, L), manager: byTeam.get(t.i) ? byTeam.get(t.i).user_id : null })), 100);
   if (games.length) { const { error: e } = await db.from('games').insert(games.map(g => ({ season: g.season, round: g.round, home: g.home, away: g.away, hs: g.hs, aws: g.as, att: g.att, conf: g.conf, ot: g.ot, box: g.box }))); if (e) throw e; }
-  if (init || L.season !== seasonBefore) await db.from('recruits').delete().lt('season', L.season - 1);
+  if (init) await db.from('recruits').delete().gte('season', 0);
+  else if (L.season !== seasonBefore) await db.from('recruits').delete().lt('season', L.season - 1);
   await chunked(db, 'recruits', L.cls.map(r => {
     const top = [...r.interest].sort((a, b) => b[1] - a[1]).slice(0, 5); const sum = top.reduce((a, x) => a + x[1], 0) || 1;
     return { season: L.season, id: r.id, name: r.name, pos: r.pos, stars: r.stars, ovr: r.ovr, state: r.state, committed: r.committed ? r.committed.i : null, top: top.map(([t, v]) => [t.i, Math.round(100 * v / sum)]) };
