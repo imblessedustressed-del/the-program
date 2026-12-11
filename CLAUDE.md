@@ -74,3 +74,6 @@ Owner = AD "Bobby W", North Dakota State (team 46, 3★, Mountain West). Dec 11 
 
 ## Money help (owner, Dec 11, 2026: "help players with money and understanding how to set the NIL and invest")
 My Program money card: live preview under the NIL/facilities boxes (pitch money, how many 4-star pitch days, warning when NIL is over 1.5x the usual for the program's size, cash left after a facilities buy), and a "How money works" explainer with the suggested NIL for the program (startNil table). Help tab: how to play (jobs, staff, plans, depth, recruiting, money, season, climbing).
+
+## Program finances panel (owner, Dec 11, 2026: "the financial total for the program... tips on how much to spend on NIL, invest to get better")
+Runner publishes detail.proj = seasonBooks at the current win pace (6-6 before any games). My Program "Program finances" card: cash, this season's projected in/out/net, bar breakdown (tickets, TV, boosters, merch, university, postseason / salaries, operations, revenue sharing, NIL), last season's net, and tips (on pace to lose -> cut NIL; NIL vs the normal amount for the program's size; how much can go into facilities while keeping a 25%-of-spending cushion; facilities under 50 hurt recruiting).
