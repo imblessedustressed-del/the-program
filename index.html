@@ -585,7 +585,8 @@ const pages = {
       order = [...new Set(order)];
       if (!real && div === 'FBS') { const G6 = ['American', 'Sun Belt', 'MAC', 'CUSA', 'Mountain West', 'Pac-12'], pc = t => t.cw + t.cl ? t.cw / (t.cw + t.cl) : 0, best = {};
         for (const id of order) { const t = T(id); if (G6.includes(t.conference)) { const b = best[t.conference]; if (!b || pc(t) > pc(b) || (pc(t) === pc(b) && t.cw > b.cw)) best[t.conference] = t; } }
-        const ch = Object.values(best).map(t => t.id), topc = order.find(id => ch.includes(id)); if (topc != null && order.indexOf(topc) >= 24) { order.splice(order.indexOf(topc), 1); order.splice(23, 0, topc); } }
+        const g6top = order.slice(0, 25).filter(id => G6.includes(T(id).conference)), mv = id => { if (order.indexOf(id) >= 24) { order.splice(order.indexOf(id), 1); order.splice(23, 0, id); } };
+        if (g6top.length >= 2) g6top.slice(0, 2).forEach(mv); else { const ch = Object.values(best).map(t => t.id), topc = order.find(id => ch.includes(id)); if (topc != null) mv(topc); } }
       const S = order.slice(0, 24), out = div === 'FBS' && P.cfp ? P.cfp.slice(24, 28).map(r => r.t) : order.slice(24, 28);
       const { data: G } = real ? await sb.from('games').select('home,away,hs,aws,post,div').eq('season', LEAGUE.season).not('post', 'is', null) : { data: [] };
       const gm = (a, b) => a != null && b != null && (G || []).find(g => (g.div || 'FBS') === div && ((g.home === a && g.away === b) || (g.home === b && g.away === a)));
@@ -605,7 +606,7 @@ const pages = {
         .bout{text-align:center;margin-top:12px}.bout .hd2{display:inline-block;background:#c8102e;color:#fff;font:700 26px Oswald;padding:4px 30px;border:2px solid #fff;letter-spacing:2px}.bout .row2{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:8px}.bout .bt{min-width:240px;border:1px solid #fff}
         .rlab{display:flex;gap:6px;padding:0 12px;color:#aaa;font:600 12px Oswald;letter-spacing:1px}.rlab span{min-width:170px;text-align:center}</style>
         <div class="row">${['FBS', 'FCS'].map(d => `<button class="${d === div ? '' : 'ghost'} pod" data-d="${d}">${d}</button>`).join('')}</div>
-        <p class="mute">${real ? 'The playoff field, seeded by ' + (div === 'FBS' ? 'the selection committee' : 'the computer ranking') + '.' : 'Projected field if the season ended today (' + (div === 'FBS' ? (P.cfp ? 'committee ranking' : 'AP poll, then computer') : 'computer ranking') + '). Seeds 1-8 get a first-round bye. The highest-ranked Group of Six conference champion always gets in.'}</p>
+        <p class="mute">${real ? 'The playoff field, seeded by ' + (div === 'FBS' ? 'the selection committee' : 'the computer ranking') + '.' : 'Projected field if the season ended today (' + (div === 'FBS' ? (P.cfp ? 'committee ranking' : 'AP poll, then computer') : 'computer ranking') + '). Seeds 1-8 get a first-round bye. Group of Six: if two G6 teams finish in the top 25, both are locked in; otherwise the highest-ranked G6 champion gets the last spot.'}</p>
         <div class="cfpb"><div class="hd">${div === 'FBS' ? 'College Football Playoff' : 'FCS Playoff'} ${real ? '' : 'Projection'}</div>
         
         <div class="bwrap">${col(L1.map(j => r1[7 - j]), 'r1')}${col(L1.map(j => r16[j]), 'r16')}${col([qf[0], qf[3]], 'qf')}${col([sf[0]], 'sf')}<div class="bcol fin"><div class="lab" style="color:#f5d57a">${div === 'FBS' ? 'National' : 'FCS'} title</div>${box(fin)}${champ ? `<div class="champ">🏆 ${esc(T(champ).name).toUpperCase()}</div>` : ''}</div>${col([sf[1]], 'sf')}${col([qf[1], qf[2]], 'qf')}${col(R1.map(j => r16[j]), 'r16')}${col(R1.map(j => r1[7 - j]), 'r1')}</div>
