@@ -38,16 +38,26 @@ const pick = (a) => a[Math.floor(R() * a.length)];
 const edge = (o, d) => (o - d) / 25;
 
 // ---------- one play ----------
-// Game plans (simple, one per team per game)
-const PLANS = {
-  'Balanced':        { run: 1,    deep: 1,    tempo: 0,  go: 0, blitz: 1,   risk: 1   },
-  'Ground and Pound':{ run: 1.25, deep: .9,   tempo: 2,  go: 0, blitz: 1,   risk: .75, ypc: .35 },
-  'Air It Out':      { run: .7,   deep: 1.45, tempo: -2, go: 0, blitz: 1,   risk: 1.3 },
-  'Ball Control':    { run: 1.15, deep: .65,  tempo: 6,  go: 0, blitz: .85, risk: .8  },
-  'Go For It':       { run: 1,    deep: 1.2,  tempo: -3, go: 1, blitz: 1.2, risk: 1.05 },
-  'Bring the Heat':  { run: 1,    deep: 1,    tempo: 0,  go: 0, blitz: 1.7, risk: 1   },
+// Game plans: one offensive (team.oplan) and one defensive (team.dplan) per game
+const OPLANS = {
+  'Balanced':        { run: 1,    deep: 1,    tempo: 0,  go: 0, risk: 1   },
+  'Ground and Pound':{ run: 1.25, deep: .9,   tempo: 2,  go: 0, risk: .75, ypc: .35 },
+  'Air It Out':      { run: .7,   deep: 1.45, tempo: -2, go: 0, risk: 1.3 },
+  'Ball Control':    { run: 1.15, deep: .65,  tempo: 6,  go: 0, risk: .8  },
+  'Go For It':       { run: 1,    deep: 1.2,  tempo: -3, go: 1, risk: 1.05 },
+  'Hurry-Up':        { run: .9,   deep: 1,    tempo: -8, go: 0, risk: 1.05 },
 };
-const planOf = t => PLANS[t.plan] || PLANS.Balanced;
+const DPLANS = {
+  'Balanced':          { blitz: 1,   man: 1,   runD: 0,   passD: 0,   take: 1,   big: 1   },
+  'Bring the Heat':    { blitz: 1.7, man: 1.2, runD: .02, passD: 0,   take: 1.15, big: 1.12 },
+  'Stop the Run':      { blitz: 1.1, man: 1,   runD: .1,  passD: -.1, take: 1,   big: 1.1 },
+  'Bend Don\'t Break': { blitz: .6,  man: .7,  runD: -.06, passD: .06, take: .9,  big: .82 },
+  'Lock Down':         { blitz: .9,  man: 1.6, runD: -.04, passD: .06, take: 1,  big: 1.1 },
+  'Take It Away':      { blitz: 1.1, man: 1,   runD: -.02, passD: -.02, take: 1.5, big: 1.12 },
+};
+const PLANS = OPLANS;
+const planOf = t => OPLANS[t.oplan || t.plan] || OPLANS.Balanced;
+const dplanOf = t => DPLANS[t.dplan] || DPLANS.Balanced;
 function callPlay(g, off, def) {
   const s = OFF[off.off], d = g.down, togo = g.togo, lead = g.score[g.pos] - g.score[1 - g.pos], q = g.q, sec = g.clock;
   let run = s.run;
@@ -66,7 +76,7 @@ function callPlay(g, off, def) {
   return R() < s.short ? 'short' : (R() < s.pa ? 'pa-medium' : 'medium');
 }
 
-function defCall(g, def) { const s = DEF[def.def]; return { blitz: R() < s.blitz * planOf(def).blitz * (g.down === 3 ? 1.4 : 1), man: R() < s.man }; }
+function defCall(g, def) { const s = DEF[def.def]; return { blitz: R() < s.blitz * dplanOf(def).blitz * (g.down === 3 ? 1.4 : 1), man: R() < s.man * dplanOf(def).man }; }
 
 function runPlay(g, off, def, call) {
   const dc = defCall(g, def), D = DEF[def.def], O = off.r, X = def.r;
@@ -76,10 +86,10 @@ function runPlay(g, off, def, call) {
     const ed = (call === 'inside-run' ? edge(O.ol * .6 + O.rb * .4, X.dl * .6 + X.lb * .4)
       : call === 'outside-run' ? edge(O.rb * .55 + O.ol * .25 + O.wr * .2, X.lb * .5 + X.db * .3 + X.dl * .2)
       : call === 'qb-run' ? edge(O.qbRun * .6 + O.ol * .4, X.lb * .6 + X.dl * .4)
-      : edge(O.ol * .5 + O.rb * .5, X.dl * .5 + X.lb * .5)) / D.runD + (dc.blitz ? -.08 : .05);
+      : edge(O.ol * .5 + O.rb * .5, X.dl * .5 + X.lb * .5)) / D.runD - dplanOf(def).runD * 2.5 + (dc.blitz ? -.08 : .05);
     // run yards: lumpy, mostly 0-6, some losses, a long tail
     let y = 3.0 + (OFF[off.off].runBonus || 0) + (planOf(off).ypc || 0) + ed * 2.1 + gauss() * 3.1;
-    if (R() < .10 + ed * .03) y += 8 + R() * 26 * (1 + ed * .5);       // breakaway
+    if (R() < (.10 + ed * .03) * dplanOf(def).big) y += 8 + R() * 26 * (1 + ed * .5);       // breakaway
     if (R() < .11 - ed * .03) y = -1 - R() * 3;                          // stuffed
     if (g.ball >= 85) y += 2;   // goal line push
     out.yds = Math.round(y);
@@ -90,18 +100,18 @@ function runPlay(g, off, def, call) {
     const depth = /deep/.test(call) ? 'deep' : /medium/.test(call) ? 'med' : call === 'screen' ? 'screen' : 'short';
     const pa = /^pa/.test(call) ? .04 + (OFF[off.off].paBonus || 0) : 0;
     const prot = edge(O.ol, X.dl) + (dc.blitz ? -.35 : .05);
-    const cover = edge(O.wr * .6 + O.qb * .4, X.db * .75 + X.lb * .25) / D.passD + (dc.man ? (O.wr > X.db ? .07 : -.07) : 0);
+    const cover = edge(O.wr * .6 + O.qb * .4, X.db * .75 + X.lb * .25) / D.passD - dplanOf(def).passD * 2.5 + (dc.man ? (O.wr > X.db ? .07 : -.07) : 0);
     const sackP = clamp((depth === 'deep' ? .085 : depth === 'screen' ? .01 : .052) - prot * .025 - pa * .2, .005, .16);
     if (R() < sackP) { out.sack = true; out.yds = -Math.round(5 + R() * 5); if (R() < .1) out.fum = true; return out; }
     if (call === 'rpo-pass' || depth === 'short') out.depth = 'short';
     const base = { short: .72, med: .57, deep: .37, screen: .82 }[depth];
     const compP = clamp(base + cover * .14 + edge(O.qb, 70) * .06 + pa + (dc.blitz ? .04 : 0) + (g.ball >= 80 ? .05 : 0), .15, .92);
-    const intP = clamp({ short: .018, med: .028, deep: .052, screen: .007 }[depth] - edge(O.qb, X.db) * .012, .003, .08) * planOf(off).risk;
+    const intP = clamp({ short: .018, med: .028, deep: .052, screen: .007 }[depth] - edge(O.qb, X.db) * .012, .003, .08) * planOf(off).risk * dplanOf(def).take;
     if (R() < intP) { out.int = true; out.yds = 0; return out; }
     if (R() < compP) {
       out.comp = true;
       const air = { short: 2 + R() * 6, med: 8 + R() * 8, deep: 18 + R() * 18, screen: -2 + R() * 3 }[depth];
-      let yac = Math.max(0, 1.2 + edge(O.wr, X.db) * 1.6 + gauss() * 2.4 + (R() < .05 + (dc.blitz ? .05 : 0) ? 10 + R() * 30 : 0));
+      let yac = Math.max(0, 1.2 + edge(O.wr, X.db) * 1.6 + gauss() * 2.4 + (R() < (.05 + (dc.blitz ? .05 : 0)) * dplanOf(def).big ? 10 + R() * 30 : 0));
       if (depth === 'screen') yac += 3 + gauss() * 3;
       let air2 = air;
       if (g.down >= 3 && depth !== 'screen' && depth !== 'deep') air2 = Math.max(air2, g.togo * (.7 + R() * .4)); // throw to the sticks
@@ -241,4 +251,4 @@ function playGame(home, away, opts = {}) {
 }
 function fgProb(dist, k) { return clamp(1.02 - Math.max(0, dist - 22) * .0115 - Math.max(0, dist - 45) * .012 + edge(k, 70) * .05, .05, .99); }
 
-module.exports = { PLANS, playGame, OFF, DEF, setSeed };
+module.exports = { PLANS, OPLANS, DPLANS, playGame, OFF, DEF, setSeed };

@@ -17,5 +17,8 @@ Play-by-play: offense call from scheme + situation, defense front/blitz/man-zone
 ## Schools (data/schools.json, Dec 11, 2026)
 266 schools (138 FBS, 128 FCS) with 2026 conferences, city/state, real stadium name and capacity (Wikipedia stadium lists), nickname, two school colors (hex), program stars 1-6 (12 six-star). No logos. Penalties added to the engine (~6.2 per team, 55 yds, real foul mix; defensive auto first downs count as 3rd-down conversions); name pool 154 first x 164 last.
 
-## Game plans (owner, Dec 11, 2026: "make the game plans simple... six different game plans")
-`PLANS` in sim.js, one per team per game (`team.plan`, default Balanced): Balanced; Ground and Pound (more runs, +.35 ypc, fewer picks, slower); Air It Out (fewer runs, 1.45x deep shots, more picks); Ball Control (runs/short, slow tempo, fewest picks, blitzes less); Go For It (goes on 4th-and-3 or less past his own 35, more deep shots, faster); Bring the Heat (1.7x blitz on defense). plans.js = every plan vs every plan, equal teams: all 48-52% wins; scoring 24-30 pts, plays 64-73.
+## Game plans (owner, Dec 11, 2026: "make the game plans simple... one for offense and defense")
+sim.js: each team picks an offensive plan `team.oplan` (`OPLANS`) and a defensive plan `team.dplan` (`DPLANS`), default Balanced.
+Offense: Balanced; Ground and Pound (more runs, +.35 ypc, fewer picks, slower); Air It Out (fewer runs, 1.45x deep, more picks); Ball Control (runs/short, slow tempo, fewest picks); Go For It (4th-and-3 or less past his own 35, more deep, faster); Hurry-Up (fast tempo, more plays).
+Defense: Balanced; Bring the Heat (1.7x blitz, more man); Stop the Run (better vs run, worse vs pass); Bend Don't Break (few blitzes, more zone, fewer big plays, softer vs run); Lock Down (1.6x man coverage); Take It Away (1.5x interceptions, gives up more big plays).
+plans.js: each plan vs every plan of its side, equal teams: offense 48.5-52.3% wins, defense 47.5-52.3%.
