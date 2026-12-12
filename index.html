@@ -90,8 +90,8 @@ function authView(mode = '') {
         const name = $('#nm').value.trim();
         const { data, error } = await sb.auth.signUp({ email, password, options: { data: { name }, emailRedirectTo: location.origin + location.pathname } });
         if (error) return $('#aerr').textContent = error.message;
-        if (!data.session) return $('#aerr').textContent = 'Check your email and click the confirm link, then come back and sign in.';
-      } else { const { error } = await sb.auth.signInWithPassword({ email, password }); if (error) return $('#aerr').textContent = error.message; }
+        if (!data.session) { const { error: e2 } = await sb.auth.signInWithPassword({ email, password }); if (e2) return $('#aerr').textContent = 'Account made. Tap SIGN IN and use the same email and password.'; }
+      } else { const { error } = await sb.auth.signInWithPassword({ email, password }); if (error) return $('#aerr').textContent = /invalid/i.test(error.message) ? 'Wrong email or password. New here? Tap SIGN UP (FREE!) instead.' : error.message; }
       location.hash = 'main'; boot();
     };
   };
@@ -735,7 +735,7 @@ async function jobs() {
   const need = s => s.division === 'FCS' ? 0 : NEED[s.stars];
   const open = TEAMS.filter(t => !t.manager && MGR.rep >= need(t)).sort((a, b) => b.stars - a.stars || a.name.localeCompare(b.name));
   const f = sessionStorage.jf || 'FBS';
-  app.innerHTML = `<div class="card"><h2>Find a job, ${esc(MGR.name)}</h2><p class="mute">You start with no reputation, so only FCS schools and 1-3 star FBS programs will hire you (reputation ${MGR.rep}). Win, make money and climb.</p>
+  app.innerHTML = `<div class="card"><h2>Find a job, ${esc(MGR.name)}</h2><p class="mute">You start with no reputation, so only FCS schools and 1-3 star FBS programs will hire you (reputation ${MGR.rep}). Win, make money and climb.</p><p style="background:#1d1606;border:1px solid #5a4614;border-radius:8px;padding:10px 12px"><b>👉 Step 1: pick your school.</b> Switch between FBS and FCS, tap a school's name to see it, then hit <b>Take this job</b>. One school per person; better jobs call after each season.</p>
   <div class="row">${['FBS', 'FCS'].map(d => `<button class="${d === f ? '' : 'ghost'}" data-f="${d}">${d}</button>`).join('')}</div>
   <div class="scroll"><table><tr><th>School</th><th>Conference</th><th>Stadium</th><th class="r">Seats</th><th></th></tr>${open.filter(t => t.division === f).map(t => `<tr><td><span class="dot" style="background:${esc(t.colors[0])}"></span><b><a class="tl" href="#team-${t.id}">${esc(t.name)}</a></b> <span class="st">${'★'.repeat(t.stars)}</span></td><td class="mute">${esc(t.conference)}</td><td class="mute">${esc(t.stadium)}, ${esc(t.state)}</td><td class="r">${t.seats.toLocaleString()}</td><td><button class="ghost" data-j="${t.id}">Take the job</button></td></tr>`).join('')}</table></div></div>`;
   app.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { sessionStorage.jf = b.dataset.f; jobs(); });
