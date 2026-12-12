@@ -58,11 +58,19 @@ const FAIR = p => ({ ticket: p.ticket, merch: 60 + p.stars * 12, conc: p.divisio
 const PR = p => { const f = FAIR(p), x = k => ((p.prices && p.prices[k]) || f[k]) / f[k];
   return { f, x, tDemand: clamp(1.6 - .6 * x('ticket'), .45, 1.3), conc: f.conc * x('conc') * clamp(1.8 - .8 * x('conc'), .15, 1.4),
     park: f.park * x('park') * clamp(1.5 - .5 * x('park'), .2, 1.3) / 2.8, merch: x('merch') * clamp(2.4 - 1.4 * x('merch'), .1, 1.6), ticket: f.ticket * x('ticket') }; };
+// Fan mood (owner, Dec 12, 2026: "set your prices too high, fans get mad, especially if you're not winning"):
+// how far tickets/parking/food/jerseys sit above fair, weighted by tickets, and much worse when losing.
+function fanMood(p, w, l) {
+  const pr = PR(p), over = Math.max(0, pr.x('ticket') * .6 + pr.x('park') * .1 + pr.x('conc') * .15 + pr.x('merch') * .15 - 1.1), g = w + l, pct = g ? w / g : .5;
+  const anger = over * (pct < .5 ? 2.2 : pct < .67 ? 1.2 : .5) * 100;   // winners get away with more
+  const score = Math.round(clamp(55 + (pct - .5) * 70 + (p.hype - 50) * .4 - anger, 0, 100));
+  return { score, anger: Math.round(anger), txt: score >= 75 ? 'Fired up' : score >= 55 ? 'Happy' : score >= 40 ? 'Grumbling' : score >= 25 ? 'Angry' : 'Furious' };
+}
 // best price for each (tickets weigh lost concessions and parking from empty seats)
 function recPrices(p, fill0) {
   const f = FAIR(p), r = {}, base = { ...(p.prices || {}) }, best = (k, xs, val) => { let b = 1, bv = -1; for (const x of xs) { const v = val(x); if (v > bv) { bv = v; b = x; } } return Math.round(f[k] * b); };
   const xs = Array.from({ length: 31 }, (_, i) => .5 + i * .05);
-  r.conc = best('conc', xs, x => x * clamp(1.8 - .8 * x, .15, 1.4)); r.park = best('park', xs, x => x * clamp(1.5 - .5 * x, .2, 1.3)); r.merch = best('merch', xs, x => x * clamp(2.4 - 1.4 * x, .1, 1.6));
+  r.conc = best('conc', xs, x => x * clamp(1.8 - .8 * x, .15, 1.4)); r.park = best('park', xs.filter(x => x <= 1.2), x => x * clamp(1.5 - .5 * x, .2, 1.3)); r.merch = best('merch', xs, x => x * clamp(2.4 - 1.4 * x, .1, 1.6));
   const per = PR({ ...p, prices: { ...base, conc: r.conc, park: r.park } });
   r.ticket = best('ticket', xs, x => Math.min(1, fill0 * clamp(1.6 - .6 * x, .45, 1.3)) * (f.ticket * x + per.conc + per.park));
   const now = PR(p);
@@ -74,7 +82,7 @@ function gameAttendance(p, rec, opp) {
     + (pct - .5) * .55 * Math.min(1, games / 3) // this season: win and more people come
     + (rec.l === 0 && games >= 3 ? .06 : 0)   // still unbeaten
     + (opp ? (opp.stars - 3) * .03 + (opp.hype - 50) / 1000 : 0); // big-name visitor
-  fill = clamp((fill + (R() - .5) * .06) * PR(p).tDemand, .15, 1);
+  fill = clamp((fill + (R() - .5) * .06) * PR(p).tDemand * (1 - Math.min(.25, fanMood(p, rec.w, rec.l).anger / 200)), .15, 1);
   return Math.round(p.seats * fill);
 }
 // a season's books. games: {home, wins, losses, playoffWins, inPlayoff, bowl}
@@ -109,6 +117,7 @@ function endSeason(p, s, books) {
   p.boostBase = clamp(p.boostBase * (1 + grow), 3e5, 55e6);
   p.merchBase = clamp(p.merchBase * (1 + grow * .8), 1e5, 18e6);
   p.ticket = clamp(p.ticket * (1 + grow * .4), 10, 140);
+  { const m = fanMood(p, s.wins, s.losses); p.lastMood = m; if (m.anger > 5) { const hit = Math.min(15, m.anger / 4); p.hype = clamp(p.hype - hit, 5, 100); p.boostBase *= 1 - Math.min(.12, m.anger / 400); p.merchBase *= 1 - Math.min(.15, m.anger / 300); } }
   p.cash += books.net;
   if (p.cash < 0) {   // in the red: the bank charges interest, boosters lose faith, fans notice
     const interest = -p.cash * .08; p.cash -= interest; p.debtYears = (p.debtYears || 0) + 1;
@@ -129,4 +138,4 @@ function endSeason(p, s, books) {
   return { streak, grow };
 }
 function hire(p, coach, years = 4) { coach.salary = coach.ask; coach.years = years; p.staff[coach.role] = coach; }
-module.exports = { recPrices, FAIR, startNil, startCash, gameAttendance, ROLES, makeCoach, coachPool, askingSalary, staffBonus, newProgram, seasonBooks, endSeason, hire, setSeed, TV };
+module.exports = { fanMood, recPrices, FAIR, startNil, startCash, gameAttendance, ROLES, makeCoach, coachPool, askingSalary, staffBonus, newProgram, seasonBooks, endSeason, hire, setSeed, TV };
