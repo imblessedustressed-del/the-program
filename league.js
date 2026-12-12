@@ -192,7 +192,10 @@ function rankAll(L) {
     for (const t of L.teams) t.power = (t.proj - top) * 2 + 120 - (t.division === 'FCS' ? 8 : 0);
     const ord = L.teams.slice().sort((a, b) => b.power - a.power); ord.forEach((t, i) => t.rank = i + 1); return ord;
   }
-  const all = SE.rank(L.teams); all.forEach((t, i) => t.rank = i + 1); return all;
+  SE.rank(L.teams);   // results-based power; early in the year blend in the on-paper view so teams without games don't sink
+  const pr = L.teams.map(t => projected(t)), avg = pr.reduce((a, b) => a + b, 0) / pr.length;
+  L.teams.forEach((t, i) => { const g = t.games.length, prior = (pr[i] - avg) * 1.2 - (t.division === 'FCS' ? 8 : 0); t.power = (g * t.power + 3 * prior) / (g + 3); });
+  const all = L.teams.slice().sort((a, b) => b.power - a.power); all.forEach((t, i) => t.rank = i + 1); return all;
 }
 function gameRow(L, r, h, a, conf) {
   const g = r.g, top = (i) => [...g.players].filter(([p]) => L.teams[[h, a][i].i].roster.includes(p)).map(([p, s]) => ({ n: p.name, pos: p.pos, ...s }))

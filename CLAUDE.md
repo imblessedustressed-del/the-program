@@ -128,3 +128,4 @@ Game-day worker (Dec 11 night): Supabase edge functions only get ~2 s CPU; a gam
 NDSU defense trimmed back to a B (owner, Dec 11 night): one-time -1 ovr for the 12 defensive starters (flag t.defTrim).
 Ticker slowed 90s -> 160s per loop (owner, Dec 11).
 Stats tabs (owner, Dec 11): 'Team stats' = one team's page (defaults to the AD's team, dropdown for any school): per-game team totals (points, allowed, yards, yards allowed, passing, rushing, sacks, TO +/-) and player tables (passing, rushing, receiving, defense) from roster ss; old all-teams table renamed 'Team leaders'. My Program schedule: the W/L score links to the box score (#game-id).
+Computer ranking early-season fix (owner, Dec 11: Florida 0-0 with a bye was #127): power = (games x results power + 3 x on-paper prior) / (games + 3); prior = (projected - league avg) x 1.2, FCS -8. Fades as games pile up (20% at 12 games).
