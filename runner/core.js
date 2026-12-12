@@ -131,6 +131,8 @@ async function run(db, { init = false, publish = false, auto = false } = {}) {
   if ((error = (await db.rpc('runner_state_put', { body: JSON.stringify(S) })).error)) throw error;
   { const { error: le } = await db.from('league').upsert({ id: 1, season: L.season, phase: L.phase, round: L.round, day: L.day, last_run: new Date().toISOString(), champ: L.champ ?? null, fcs_champ: L.fcsChamp ?? null, classes: L.classes || null, post: L.post || null, polls: L.polls || null, stats: ST, awards: L.awards || null, gday: gday(L) }); if (le) throw le; }
   await chunked(db, 'teams', L.teams.map(t => ({ ...teamRow(t, L), manager: byTeam.get(t.i) ? byTeam.get(t.i).user_id : null })), 100);
+  if (publish && L.pendingGames && L.pendingGames.length) { const { error: e } = await db.from('games').insert(L.pendingGames); if (e) throw e; note.push(L.pendingGames.length + ' games from the game-day worker'); }
+  delete L.pendingGames;
   if (games.length) { const { error: e } = await db.from('games').insert(games.map(g => ({ season: g.season, round: g.round, home: g.home, away: g.away, hs: g.hs, aws: g.as, att: g.att, conf: g.conf, ot: g.ot, box: g.box, post: g.post || null, div: g.div || null }))); if (e) throw e; }
   if (init) await db.from('recruits').delete().gte('season', 0);
   else if (L.season !== seasonBefore) await db.from('recruits').delete().lt('season', L.season - 1);
