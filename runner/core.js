@@ -116,6 +116,7 @@ async function run(db, { init = false, publish = false, auto = false } = {}) {
     if (auto) note.push(`game night ${L.night.done}/${L.night.target}`);
   }
   if (init || (publish && L.round === 0)) { LG.rankAll(L); L.polls = null; }
+  else if (publish && L.phase === 'regular') LG.rankAll(L);
   if (!L.polls) PO.update(L);
   // human ADs after the season: reputation and the hot seat
   if (phaseBefore === 'post') for (const m of mgrs || []) {
