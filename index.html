@@ -103,7 +103,7 @@ async function loadCore() {
     sb.from('league').select('*').eq('id', 1).maybeSingle(),
     sb.from('teams').select('id,name,nickname,division,conference,stars,colors,city,state,stadium,seats,w,l,cw,cl,rank,manager'),
     sb.from('managers').select('*').eq('user_id', ME.id).maybeSingle()]);
-  LEAGUE = L; TEAMS = teams || []; MGR = m; ticker();
+  LEAGUE = L; TEAMS = teams || []; MGR = m; ticker(); sb.rpc('ad_touch').then(() => {}, () => {});   // one program per person: network check (hashed)
   sb.from('dms').select('id', { count: 'exact', head: true }).eq('recipient', ME.id).eq('read', false).then(({ count }) => { const l = document.querySelector('nav a[href="#league"]'); if (l) l.innerHTML = 'League' + (count ? ` <span class="pill" style="background:#c8102e;margin-left:4px">${count}</span>` : ''); });
   TEAM = MGR && MGR.team != null ? (await sb.from('teams').select('*').eq('id', MGR.team).single()).data : null;
 }
