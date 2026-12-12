@@ -22,6 +22,7 @@ const teamRow = (t, L) => ({
     hist: t.history || [], hc: t.staff.HC ? { n: t.staff.HC.name, cw: t.staff.HC.cw || 0, cl: t.staff.HC.cl || 0, ti: t.staff.HC.titles || 0 } : null,
     rt: (() => { const r = RS.ratings(t.roster), b = P.staffBonus(t.staff), off = (r.qb * 1.5 + r.rb * .7 + r.wr + r.ol * 1.3) / 4.5 + b.off, def = (r.dl * 1.2 + r.lb * .8 + r.db * 1.2) / 3.2 + b.def; return { ovr: Math.round((off + def) / 2), off: Math.round(off), def: Math.round(def) }; })(),
     kr: (RS.returner(t.roster, t.kr) || {}).name || null, pr: (RS.returner(t.roster, t.pr) || {}).name || null, krSet: !!t.kr, prSet: !!t.pr,
+    prices: (() => { const g = t.w + t.l, fill0 = .42 + t.hype / 200 + (g ? (t.w / g - .5) * .55 * Math.min(1, g / 3) : 0); return P.recPrices(t, Math.min(1.2, fill0)); })(),
     proj: (() => { const g = t.w + t.l, w = g ? Math.round(12 * t.w / g) : 6, b = P.seasonBooks(t, { home: 6, wins: w, losses: 12 - w, playoffWins: 0 });   // this season's books at the current pace
       return Object.fromEntries(Object.entries(b).map(([k, v]) => [k, typeof v === 'number' ? Math.round(v) : v])); })(),
     // what the program is worth: about 3.5 years of revenue, plus its name, its buildings and its stadium (real valuations put Ohio State, Texas near $1B+)

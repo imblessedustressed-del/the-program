@@ -410,7 +410,7 @@ const pages = {
         const out = [['Coach salaries', p.salaries], ['Operations', p.ops], ['Revenue sharing', p.share], ['NIL collective', p.nil]].filter(x => x[1] > 0), mx = Math.max(...inc.map(x => x[1]), ...out.map(x => x[1]));
         const cushion = Math.round(p.spend * .25), spare = d.cash - cushion, sugg = SUGG;
         const bar = (k, v, c) => `<div class="row" style="gap:8px;margin:5px 0;flex-wrap:nowrap"><span style="width:9.5em;flex:none">${k}</span><div style="flex:1;background:#1a1a1a;border-radius:6px;height:12px"><div style="width:${100 * v / mx}%;height:12px;border-radius:6px;background:${c}"></div></div><span class="r" style="width:5.5em;flex:none">${M(v)}</span></div>`;
-        const tips = [];
+        const tips = []; if (d.prices) { const NM = { ticket: 'tickets', merch: 'jerseys', conc: 'concessions', park: 'parking' }; for (const k in NM) { const c = d.prices.cur[k], r = d.prices.rec[k]; if (Math.abs(c - r) / r > .2) tips.push(`Your ${NM[k]} price ($${c}) is ${c > r ? 'high' : 'low'}: about $${r} should make more money (see Prices).`); } }
         if (p.net < 0) tips.push(`You're on pace to <b class="L">lose ${M(-p.net)}</b> this season. Cut NIL toward ${M(sugg)} or win more games before spending more.`);
         else tips.push(`You're on pace to <b class="W">make ${M(p.net)}</b> this season.`);
         tips.push(d.nil < sugg * .6 ? `Your NIL (${M(d.nil)}) is low for a ${t.stars}-star program. About <b>${M(sugg)}</b> is normal and helps recruiting; ${M(sugg / 2)} of it would fund pitches.` : d.nil > sugg * 1.5 ? `Your NIL (${M(d.nil)}) is high for your size (normal is about ${M(sugg)}). Only keep it there if you're making money.` : `Your NIL (${M(d.nil)}) is about right for your size.`);
@@ -421,6 +421,11 @@ const pages = {
           <div class="mute">This season at your current pace: in ${M(p.income)}, out ${M(p.spend)}, <b class="${p.net >= 0 ? 'W' : 'L'}">net ${M(p.net)}</b></div>${b ? `<p class="mute">Last season net: ${M(b.net)}</p>` : ''}</div>
           <div><div class="mute">Money in</div>${inc.map(([k, v]) => bar(k, v, 'var(--win)')).join('')}<div class="mute" style="margin-top:8px">Money out</div>${out.map(([k, v]) => bar(k, v, 'var(--loss)')).join('')}</div>
           <div><div class="mute">Tips</div>${tips.map(x => `<p style="margin:6px 0">• ${x}</p>`).join('')}</div></div>`; })()}</div>
+      ${d.prices ? (() => { const P = d.prices, row = (k, lbl, unit, step, why) => `<tr><td><b>${lbl}</b><br><span class="mute" style="font-size:12px">${why}</span></td><td>$<input id="pr_${k}" type="number" min="1" step="${step}" value="${P.cur[k]}" style="width:80px"></td><td class="mute">fair $${P.fair[k]}</td><td><a href="#" data-rec="${k}" style="color:#f5d57a">our pick $${P.rec[k]}</a></td></tr>`;
+        return `<div class="card"><h2>Prices</h2><p class="mute">You set what fans pay. Higher prices bring in more per sale but fewer people buy; cheaper fills the stadium (and full stadiums buy more food and parking). "Our pick" is the price we think makes the most money right now; tap it to use it.</p>
+        <table style="width:100%">${row('ticket', 'Ticket (average seat)', '', 1, 'Empty seats also cost you food and parking money')}${row('merch', 'Jersey / merch', '', 1, 'Fans buy fewer jerseys when they cost too much')}${row('conc', 'Concessions (per fan)', '', .5, 'What the average fan spends on food and drinks')}${row('park', 'Parking', '', 1, 'About one car for every three fans')}</table>
+        <div class="row" style="margin-top:8px"><button id="spr">Save prices</button><button id="sprrec" style="background:#5a4614">Use all our picks</button></div>
+        <p class="mute" style="font-size:12px">Prices change at the next game day. Winning raises what fans will pay, so check back after a hot streak.</p></div>`; })() : ''}
       <div class="card"><h2>Money</h2><div class="num" style="font-size:34px">${M(d.cash)}</div><p class="mute">cash on hand</p>
         ${b ? `<p class="mute">Last season: in ${M(b.income)}, out ${M(b.spend)}, net ${M(b.net)}</p>` : ''}
         <label>NIL collective per year (now ${M(d.nil)}; half of it goes to recruiting pitches)</label><div class="row"><input id="nil" type="number" step="0.5" min="0" max="30" value="${(d.nil / 1e6).toFixed(1)}" style="width:110px"><span>million</span><button id="snil">Set NIL</button></div>
@@ -440,6 +445,10 @@ const pages = {
     $('#nil').oninput = prev; $('#fac').oninput = prev; prev();
     document.querySelectorAll('.schb').forEach(b => b.onclick = async () => { await act('sched', { level: b.dataset.k }); const m = $('#schm'); if (m) m.remove(); });
     { const x = $('#schx'); if (x) x.onclick = e => { e.preventDefault(); $('#schm').remove(); }; }
+    if (d.prices) { const ks = ['ticket', 'merch', 'conc', 'park'];
+      app.querySelectorAll('[data-rec]').forEach(a => a.onclick = e => { e.preventDefault(); $('#pr_' + a.dataset.rec).value = d.prices.rec[a.dataset.rec]; });
+      $('#sprrec').onclick = () => { ks.forEach(k => $('#pr_' + k).value = d.prices.rec[k]); $('#spr').click(); };
+      $('#spr').onclick = () => act('prices', Object.fromEntries(ks.map(k => [k, +$('#pr_' + k).value]))); }
     $('#snil').onclick = () => act('nil', { amount: Math.round(+$('#nil').value * 1e6) });
     $('#sfac').onclick = () => act('facilities', { amount: Math.round(+$('#fac').value * 1e6) });
     offerCard();

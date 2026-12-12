@@ -52,13 +52,29 @@ function newProgram(school) {
 }
 // Attendance for one home game: winning fills the stadium, during the season and year to year.
 // rec = home team's record going into the game {w, l}; opp = visiting program (stars, hype)
+// Prices the AD sets (owner, Dec 12, 2026): tickets, a jersey (merch), concessions (spend per fan), parking.
+// Each has a "fair" market price; going higher sells fewer, lower sells more.
+const FAIR = p => ({ ticket: p.ticket, merch: 60 + p.stars * 12, conc: p.division === 'FCS' ? 6 : 9, park: p.division === 'FCS' ? 10 : 10 + p.stars * 4 });
+const PR = p => { const f = FAIR(p), x = k => ((p.prices && p.prices[k]) || f[k]) / f[k];
+  return { f, x, tDemand: clamp(1.6 - .6 * x('ticket'), .45, 1.3), conc: f.conc * x('conc') * clamp(1.8 - .8 * x('conc'), .15, 1.4),
+    park: f.park * x('park') * clamp(1.5 - .5 * x('park'), .2, 1.3) / 2.8, merch: x('merch') * clamp(2.4 - 1.4 * x('merch'), .1, 1.6), ticket: f.ticket * x('ticket') }; };
+// best price for each (tickets weigh lost concessions and parking from empty seats)
+function recPrices(p, fill0) {
+  const f = FAIR(p), r = {}, base = { ...(p.prices || {}) }, best = (k, xs, val) => { let b = 1, bv = -1; for (const x of xs) { const v = val(x); if (v > bv) { bv = v; b = x; } } return Math.round(f[k] * b); };
+  const xs = Array.from({ length: 31 }, (_, i) => .5 + i * .05);
+  r.conc = best('conc', xs, x => x * clamp(1.8 - .8 * x, .15, 1.4)); r.park = best('park', xs, x => x * clamp(1.5 - .5 * x, .2, 1.3)); r.merch = best('merch', xs, x => x * clamp(2.4 - 1.4 * x, .1, 1.6));
+  const per = PR({ ...p, prices: { ...base, conc: r.conc, park: r.park } });
+  r.ticket = best('ticket', xs, x => Math.min(1, fill0 * clamp(1.6 - .6 * x, .45, 1.3)) * (f.ticket * x + per.conc + per.park));
+  const now = PR(p);
+  return { fair: f, rec: r, cur: { ticket: Math.round(now.ticket), merch: Math.round(f.merch * now.x('merch')), conc: +(f.conc * now.x('conc')).toFixed(2), park: Math.round(f.park * now.x('park')) } };
+}
 function gameAttendance(p, rec, opp) {
   const games = rec.w + rec.l, pct = games ? rec.w / games : .5;
   let fill = .42 + p.hype / 200               // last year's buzz and the program's name
     + (pct - .5) * .55 * Math.min(1, games / 3) // this season: win and more people come
     + (rec.l === 0 && games >= 3 ? .06 : 0)   // still unbeaten
     + (opp ? (opp.stars - 3) * .03 + (opp.hype - 50) / 1000 : 0); // big-name visitor
-  fill = clamp(fill + (R() - .5) * .06, .25, 1);
+  fill = clamp((fill + (R() - .5) * .06) * PR(p).tDemand, .15, 1);
   return Math.round(p.seats * fill);
 }
 // a season's books. games: {home, wins, losses, playoffWins, inPlayoff, bowl}
@@ -66,14 +82,14 @@ function seasonBooks(p, s) {
   // s.att = list of real home-game attendances if the season was played; otherwise estimate from the record
   const att = s.att || Array.from({ length: s.home }, (_, i) => gameAttendance(p, { w: Math.round(s.wins * i / s.home), l: Math.round(s.losses * i / s.home) }, null));
   const fill = att.reduce((a, b) => a + b, 0) / (p.seats * att.length);
-  const tickets = att.reduce((a, b) => a + b, 0) * p.ticket;
+  const pr = PR(p), tickets = att.reduce((a, b) => a + b, 0) * pr.ticket;
   const boost = (p.boostBase * (.6 + p.hype / 125) * (1 + (s.wins >= 10 ? .15 : 0))) * (.8 + (s.wins || 0) * .033);   // boosters give more during a winning year
-  const merch = p.merchBase * (.5 + p.hype / 100);
+  const merch = p.merchBase * (.5 + p.hype / 100) * pr.merch;
   const post = (s.inPlayoff ? 4e6 + s.playoffWins * 4e6 : 0) + (s.bowl ? 1.5e6 : 0);
   // university support (student fees / school money): real G5 and FCS football runs on it; P4 mostly doesn't
   const school = P4.has(p.conference) ? 0 : p.division === 'FCS' ? 6.5e6 : 7e6;
   // game day: concessions and parking per fan in the seats; sponsors pay more for winners and big names
-  const fans = att.reduce((a, b) => a + b, 0), conc = fans * (p.division === 'FCS' ? 9 : 14);
+  const fans = att.reduce((a, b) => a + b, 0), conc = fans * (pr.conc + pr.park);
   const spons = (6e5 + p.stars * 1.2e6) * (.55 + p.hype / 110) * (1 + ((s.wins || 0) - 6) * .07);
   const income = tickets + p.tv + boost + merch + post + school + conc + spons;
   const salaries = Object.values(p.staff).reduce((a, c) => a + (c ? c.salary : 0), 0);
@@ -113,4 +129,4 @@ function endSeason(p, s, books) {
   return { streak, grow };
 }
 function hire(p, coach, years = 4) { coach.salary = coach.ask; coach.years = years; p.staff[coach.role] = coach; }
-module.exports = { startNil, startCash, gameAttendance, ROLES, makeCoach, coachPool, askingSalary, staffBonus, newProgram, seasonBooks, endSeason, hire, setSeed, TV };
+module.exports = { recPrices, FAIR, startNil, startCash, gameAttendance, ROLES, makeCoach, coachPool, askingSalary, staffBonus, newProgram, seasonBooks, endSeason, hire, setSeed, TV };
