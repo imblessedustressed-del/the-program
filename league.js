@@ -1,7 +1,7 @@
 // The league as a saveable state machine: one step = one game day (or the postseason / offseason).
 // State is plain JSON so the runner can load it, step it and save it.
 'use strict';
-const AW = require('./awards'), PO = require('./polls'), SE = require('./season'), RC = require('./recruit'), P = require('./program'), AD = require('./ad'), RS = require('./roster');
+const AW = require('./awards'), PO = require('./polls'), SE = require('./season'), RC = require('./recruit'), P = require('./program'), AD = require('./ad'), RS = require('./roster'), CA = require('./carousel');
 
 // ---------- save / load ----------
 function save(L) {
@@ -137,7 +137,7 @@ function step(L) {
     // postseason over 5 days: 1 first round, 2 round of 16 + bowls, 3 quarterfinals, 4 semifinals, 5 title games + signing day + the books
     const log = L.post = L.post && L.pday ? L.post : [], d = (L.pday || 0) + 1;
     const B = L.bracket = d === 1 ? {} : L.bracket, tm = i => T[i];
-    const game = (div, a, b, round, neutral) => { const r = SE.play(a, b, { neutral }); const w = r.score[0] > r.score[1] ? a : b, lo = w === a ? b : a; w.playoffWins++;
+    const game = (div, a, b, round, neutral) => { const r = SE.play(a, b, { neutral }); const w = r.score[0] > r.score[1] ? a : b, lo = w === a ? b : a; w.playoffWins++; lo.out = 1;
       log.push(`${div} ${round}: #${a.seed} ${a.name} ${r.score[0]}, #${b.seed} ${b.name} ${r.score[1]}${neutral ? '' : ` (${r.att.toLocaleString()} at ${a.stadium})`}`);
       results.push({ ...gameRow(L, r, a, b, false), round: 12 + d, post: round, div }); return w; };
     if (d === 1) {
@@ -151,7 +151,8 @@ function step(L) {
         if (g6top.length >= 2) { for (const t of g6top.slice(0, 2)) if (fbs.indexOf(t) >= 24) { fbs.splice(fbs.indexOf(t), 1); fbs.splice(23, 0, t); L.news.push({ s: L.season, txt: `${t.name} is locked into the playoff as one of two ranked Group of Six teams` }); } }   // two ranked G6 teams: both locked in
         else { const champs = Object.values(best), top = fbs.find(t => champs.includes(t)); if (top && fbs.indexOf(top) >= 24) { fbs.splice(fbs.indexOf(top), 1); fbs.splice(23, 0, top); L.news.push({ s: L.season, txt: `${top.name} gets the Group of Six bid as the highest-ranked conference champion` }); } } }
       for (const [div, list] of [['FBS', fbs], ['FCS', fcs]]) { const seeds = list.slice(0, 24); seeds.forEach((t, i) => { t.seed = i + 1; t.inPlayoff = 1; t.playoffWins = 0; }); B[div] = { seeds: seeds.map(t => t.i) }; }
-      B.bowlTeams = fbs.filter(t => !t.inPlayoff && t.w >= 6).map(t => t.i);
+      for (const t of T) { t.out = 0; if (t.bowl === 'pending') t.bowl = 0; }
+      B.bowlTeams = fbs.filter(t => !t.inPlayoff && t.w >= 6).map(t => t.i); B.bowlTeams.slice(0, SE.BOWLS.length * 2).forEach(i => T[i].bowl = 'pending');
       for (const div of ['FBS', 'FCS']) { const S = B[div].seeds.map(tm), r1 = []; for (let s2 = 9; s2 <= 16; s2++) r1.push(game(div, S[s2 - 1], S[32 - s2], 'First round', false)); B[div].r1 = r1.map(t => t.i); }
     } else if (d === 2) {
       for (const div of ['FBS', 'FCS']) { const S = B[div].seeds.map(tm), r1 = B[div].r1.map(tm), r16 = []; for (let s2 = 1; s2 <= 8; s2++) r16.push(game(div, S[s2 - 1], r1[8 - s2], 'Round of 16', false)); B[div].r16 = r16.map(t => t.i); }
@@ -162,6 +163,7 @@ function step(L) {
       for (const div of ['FBS', 'FCS']) { const q = B[div].qf.map(tm); B[div].sf = [game(div, q[0], q[3], 'Semifinal', true), game(div, q[1], q[2], 'Semifinal', true)].map(t => t.i); }
     } else {
       const champ = game('FBS', tm(B.FBS.sf[0]), tm(B.FBS.sf[1]), 'NATIONAL CHAMPIONSHIP', true), fcsChamp = game('FCS', tm(B.FCS.sf[0]), tm(B.FCS.sf[1]), 'FCS CHAMPIONSHIP', true);
+      L.news.push(...CA.night(L, 5)); { const pl = []; RC.portal(T, pl); L.portalSeason = L.season; L.news.push({ s: L.season, txt: '🚪 The transfer portal is open: players are on the move' }, ...pl.slice(0, 25).map(txt => ({ s: L.season, txt }))); }
       RC.signingDay(T, L.cls, log);
       const ccs = new Set(); { const by = {}; for (const t of T) if (t.conference && t.conference !== 'Independent') (by[t.conference] = by[t.conference] || []).push(t);
         const pc = (w, l) => w + l ? w / (w + l) : 0; for (const ts of Object.values(by)) { const c = ts.slice().sort((a, b) => pc(b.cw, b.cl) - pc(a.cw, a.cl) || b.cw - a.cw || pc(b.w, b.l) - pc(a.w, a.l) || (a.rank || 999) - (b.rank || 999))[0]; if (c) ccs.add(c); } }
@@ -171,13 +173,15 @@ function step(L) {
       L.champ = champ.i; L.fcsChamp = fcsChamp.i; L.classes = RC.classRank(T).slice(0, 25).map(c => c.t.i);
       L.phase = 'off'; L.pday = 0; L.day++; L.last = new Date().toISOString(); return results;
     }
+    L.news.push(...CA.night(L, d));
     L.pday = d; L.day++;
   } else { // offseason: AD moves, portal, aging, new season
     const log = [];
-    for (const t of T) if (!t.human) AD.aiOffseason(t, L.pool, log);
+    for (const t of T) if (!t.human) AD.aiOffseason(t, L.pool, log, t.carousel === L.season);
+    CA.settle(L, log);
     AD.agePool(L.pool); let id = Math.max(...L.pool.map(c => c.id || 0)) + 1; for (const c of L.pool) if (!c.id) c.id = id++;
     for (const t of T) if (t.human) for (const k in t.staff) t.staff[k].years--;
-    SE.offseason(T); L.news.push(...log.slice(0, 60).map(txt => ({ s: L.season, txt })));
+    SE.offseason(T, L.portalSeason === L.season); L.news.push(...log.slice(0, 60).map(txt => ({ s: L.season, txt })));
     L.season++; L.day++; newSeason(L);
   }
   L.last = new Date().toISOString();

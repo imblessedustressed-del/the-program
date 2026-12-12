@@ -21,19 +21,19 @@ function learnPlans(t) {
 }
 
 // ---------- computer AD offseason ----------
-function aiOffseason(t, pool, log) {
+function aiOffseason(t, pool, log, carouselDone) {
   const h = t.history, last = h[h.length - 1], prev = h[h.length - 2], exp = EXPECT[t.stars];
   t.hcSeasons = (t.hcSeasons || 0) + 1;
   const missed = (s) => s && pct(s) < exp - .15;
   // head coach: fired after two bad years (or one disaster after year 2), never in his first season
-  if (t.hcSeasons >= 2 && ((missed(last) && missed(prev)) || pct(last) < exp - .35)) {
+  if (!carouselDone && t.hcSeasons >= 2 && ((missed(last) && missed(prev)) || pct(last) < exp - .35)) {
     const old = t.staff.HC; replace(t, 'HC', pool, log, `${t.name} fires head coach ${old.name} (${last.w}-${last.l})`);
     t.hcSeasons = 0;
   }
   // coordinators: replace the weaker side if it is clearly below his level
   const pf = t.games.reduce((a, g) => a + g.us, 0) / t.games.length, pa = t.games.reduce((a, g) => a + g.them, 0) / t.games.length;
-  if (pf < 22 && pct(last) < exp) replace(t, 'OC', pool, log, `${t.name} replaces OC ${t.staff.OC.name}`);
-  if (pa > 31 && pct(last) < exp) replace(t, 'DC', pool, log, `${t.name} replaces DC ${t.staff.DC.name}`);
+  if (!carouselDone && pf < 22 && pct(last) < exp) replace(t, 'OC', pool, log, `${t.name} replaces OC ${t.staff.OC.name}`);
+  if (!carouselDone && pa > 31 && pct(last) < exp) replace(t, 'DC', pool, log, `${t.name} replaces DC ${t.staff.DC.name}`);
   if (t.staff.SC && t.staff.SC.ovr < 50 + t.stars * 6 && R() < .5) replace(t, 'SC', pool, log, `${t.name} hires a new strength coach`);
   if (t.staff.RC.ovr < 50 + t.stars * 6 && R() < .5) replace(t, 'RC', pool, log, `${t.name} hires a new recruiting coordinator`);
   // money: keep a reserve of a quarter-season's spending, then split the rest between facilities and the NIL collective
@@ -81,4 +81,14 @@ function adSeason(ad) {
   if (fired) { t.human = 0; ad.school = null; ad.rep = Math.max(0, ad.rep - 15); }
   return fired;
 }
-module.exports = { setSeed: v => { x = v % 2147483646 + 1; }, aiOffseason, agePool, newAD, jobOpenings, takeJob, adSeason, EXPECT, JOB_REP };
+// job offers after the season (like the console college football game's coaching carousel): better reputation, better schools
+function offers(ad, T, cur) {
+  const ok = T.filter(t => !t.human && t !== cur && (t.division === 'FCS' || ad.rep >= JOB_REP[t.stars]));
+  if (!ok.length) return [];
+  const top = Math.max(...ok.map(t => t.division === 'FBS' ? t.stars : 0)), out = [], take = (list, why) => { list = list.filter(t => !out.some(o => o.t === t)); if (list.length) out.push({ t: list[Math.floor(R() * list.length)], why }); };
+  take(ok.filter(t => t.division === 'FBS' && t.stars === top), 'Dream job: the best program that will talk to you');
+  take(ok.filter(t => t.division === 'FBS' && cur && t.stars >= cur.stars), 'A lateral move or a step up');
+  take(ok.filter(t => (t.division === 'FBS' ? t.stars : 1) >= top - 2), 'They like what you have built');
+  return out.map(o => ({ team: o.t.i, name: o.t.name, stars: o.t.stars, div: o.t.division, conf: o.t.conference, why: o.why }));
+}
+module.exports = { offers, setSeed: v => { x = v % 2147483646 + 1; }, aiOffseason, agePool, newAD, jobOpenings, takeJob, adSeason, EXPECT, JOB_REP };

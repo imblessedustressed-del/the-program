@@ -102,7 +102,15 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
   const n0 = L.news.length;
   // decisions
   const { data: acts } = await db.from('actions').select('*').eq('status', 'pending').order('id');
-  const res = LG.apply(L, (acts || []).map(a => ({ id: a.id, team: a.team, kind: a.kind, ...a.payload, user: a.user_id })).filter(a => byTeam.get(a.team) && byTeam.get(a.team).user_id === a.user));
+  for (const a of (acts || []).filter(a => a.kind === 'job')) {
+    const m = (mgrs || []).find(x => x.user_id === a.user_id), to = a.payload && a.payload.to, off = m && (m.offers || []).find(o => o.team === to);
+    let r = 'not an offer you have';
+    if (off && !L.teams[to].human && L.phase !== 'regular') { const from = m.team; if (from != null) { byTeam.delete(from); L.teams[from].human = 0; await db.from('teams').update({ manager: null }).eq('id', from); }
+      m.team = to; m.offers = null; byTeam.set(to, m); L.teams[to].human = 1; await db.from('managers').update({ team: to, offers: null }).eq('user_id', m.user_id);
+      L.news.push({ s: L.season, txt: `🤝 ${m.name} takes the athletic director job at ${L.teams[to].name}` }); r = 'hired'; }
+    await db.from('actions').update({ status: 'done', result: r }).eq('id', a.id);
+  }
+  const res = LG.apply(L, (acts || []).filter(a => a.kind !== 'job').map(a => ({ id: a.id, team: a.team, kind: a.kind, ...a.payload, user: a.user_id })).filter(a => byTeam.get(a.team) && byTeam.get(a.team).user_id === a.user));
   for (const [id, r] of res) await db.from('actions').update({ status: 'done', result: r }).eq('id', id);
   const phaseBefore = L.phase, seasonBefore = L.season;
   // four regular-season game days every week (Mon-Sun, Central): Saturday's run plays as many as it takes to make four
@@ -123,13 +131,15 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
   if (publish && repoll && L.polls) { for (const k of ['ap', 'coaches']) L.polls[k] = (L.polls[k] || []).filter(r => r.prev).sort((x, y) => x.prev - y.prev); PO.update(L); note.push('polls re-voted'); }
   if (!L.polls) PO.update(L);
   // human ADs after the season: reputation and the hot seat
-  if (phaseBefore === 'post') for (const m of mgrs || []) {
+  if (phaseBefore === 'post' && L.phase === 'off') for (const m of mgrs || []) {
     const t = m.team != null && L.teams[m.team]; if (!t || !t.history || !t.history.length) continue;
     const ad = { rep: m.rep, heat: m.heat, seasons: (m.history || []).length, history: m.history || [], school: t };
     const fired = AD.adSeason(ad);
     await db.from('managers').update({ rep: Math.round(ad.rep), heat: Math.round(ad.heat), history: ad.history, team: fired ? null : m.team }).eq('user_id', m.user_id);
     if (fired) { await db.from('teams').update({ manager: null }).eq('id', t.i); t.human = 0; L.news.push({ s: L.season, txt: `${m.name} is fired as athletic director at ${t.name}` }); }
+    const of = AD.offers(ad, L.teams, fired ? null : t); await db.from('managers').update({ offers: of.length ? of : null }).eq('user_id', m.user_id);
   }
+  if (phaseBefore === 'off' && L.phase === 'regular') await db.from('managers').update({ offers: null }).not('offers', 'is', null);
   // publish
   const ST = stats(L); if (ST.pre && !L.teams.some(t => t.games.length)) L.preAwards = { season: L.season, data: ST.pre };
   const S = LG.save(L);

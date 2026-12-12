@@ -107,6 +107,14 @@ async function loadCore() {
   sb.from('dms').select('id', { count: 'exact', head: true }).eq('recipient', ME.id).eq('read', false).then(({ count }) => { const l = document.querySelector('nav a[href="#league"]'); if (l) l.innerHTML = 'League' + (count ? ` <span class="pill" style="background:#c8102e;margin-left:4px">${count}</span>` : ''); });
   TEAM = MGR && MGR.team != null ? (await sb.from('teams').select('*').eq('id', MGR.team).single()).data : null;
 }
+function offerCard() {   // job offers after the season (owner, Dec 12, 2026)
+  const of = MGR && MGR.offers; if (!of || !of.length || !app.firstElementChild) return;
+  const box = document.createElement('div'); box.className = 'card'; box.style.cssText = 'border:2px solid #f5d57a;margin-bottom:16px';
+  box.innerHTML = `<h2>📞 Your phone is ringing: job offers</h2><p class="mute">Schools want you as their athletic director. Take one before the new season starts, or stay put and these go away. Win more and bigger programs call.</p>
+    <table style="width:100%">${of.map(o => `<tr><td><b>${esc(o.name)}</b><br><span class="mute">${'★'.repeat(o.stars)} · ${esc(o.conf || '')} · ${o.div}</span></td><td class="mute">${esc(o.why)}</td><td class="r"><button data-job="${o.team}">Take the job</button></td></tr>`).join('')}</table>`;
+  app.prepend(box);
+  box.querySelectorAll('[data-job]').forEach(b => b.onclick = () => { const o = of.find(x => x.team === +b.dataset.job); if (confirm(`Leave ${TEAM ? TEAM.name : 'your school'} and take the ${o.name} job? It happens at the next nightly run.`)) act('job', { to: o.team }); });
+}
 async function act(kind, payload) {
   const { error } = await sb.from('actions').insert({ team: MGR.team, kind, payload });
   if (error) return say(error.message, 1);
@@ -434,6 +442,7 @@ const pages = {
     { const x = $('#schx'); if (x) x.onclick = e => { e.preventDefault(); $('#schm').remove(); }; }
     $('#snil').onclick = () => act('nil', { amount: Math.round(+$('#nil').value * 1e6) });
     $('#sfac').onclick = () => act('facilities', { amount: Math.round(+$('#fac').value * 1e6) });
+    offerCard();
   },
   async roster() {
     if (!TEAM) return jobs();

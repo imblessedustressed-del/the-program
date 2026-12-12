@@ -123,7 +123,7 @@ function runSeason(T, { log = [], human = null } = {}) {
 // ---------- offseason: seniors leave, everyone else gets better, a new class signs (until real recruiting is built) ----------
 const MIXR = { 1: [.35, .45, .2, 0, 0], 2: [.15, .45, .35, .05, 0], 3: [.03, .3, .5, .16, .01], 4: [0, .12, .5, .33, .05], 5: [0, .04, .36, .48, .12], 6: [0, .01, .2, .54, .25] };
 const YRS = ['FR', 'SO', 'JR', 'SR'];
-function offseason(T) {
+function offseason(T, skipPortal) {
   for (const t of T) {
     const devB = (t.staff.HC.develop - 65) / 20 + (t.staff.SC ? (t.staff.SC.ovr - 65) / 15 : 0); // developer HC and strength coach: up to about +3 a year together
     t.roster = t.roster.filter(p => p.yr !== 'SR');
@@ -131,7 +131,7 @@ function offseason(T) {
     for (const r of t.signed || []) t.roster.push(RC.toPlayer(r));
     t.signed = [];
   }
-  offseason.portal = RC.portal(T, offseason.log = []);
+  offseason.portal = skipPortal ? 0 : RC.portal(T, offseason.log = []);
   for (const t of T) {
     for (const pos in RS.POS) while (t.roster.filter(p => p.pos === pos).length < RS.POS[pos][0]) { const f = RS.makeRoster(R, 1).find(p => p.pos === pos); f.yr = 'FR'; f.walkon = 1; t.roster.push(f); } // walk-ons fill any hole
   }
