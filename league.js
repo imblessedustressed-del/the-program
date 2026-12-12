@@ -38,6 +38,7 @@ function load(S) {
     if (nd && !nd.defBoost) { const RS = require('./roster'), d = RS.depth(nd.roster); for (const [ps, n] of [['DE', 2], ['DT', 2], ['LB', 3], ['CB', 3], ['S', 2]]) (d[ps] || []).slice(0, n).forEach(p => p.ovr = Math.min(99, p.ovr + 3)); nd.defBoost = 1; } }
   { const nd = T.find(t => t.name === 'North Dakota State');   // owner, Dec 11 night: B+ too quick, back to a B (one time, starters -1)
     if (nd && !nd.defTrim) { const RS = require('./roster'), d = RS.depth(nd.roster); for (const [ps, n] of [['DE', 2], ['DT', 2], ['LB', 3], ['CB', 3], ['S', 2]]) (d[ps] || []).slice(0, n).forEach(p => p.ovr -= 1); nd.defTrim = 1; } }
+  { const SC = new Map(require("./data/schools.json").map(x => [x.school, x])); for (const t of T) { const x = SC.get(t.name); if (x) { t.nickname = x.nickname; t.stadium = x.stadium; } } }
   if (pool.filter(c => c.role === 'SC' && !c.taken).length < 30) for (let k = 0; k < 60; k++) { const c = P.makeCoach('SC'); c.id = Math.max(...pool.map(x => x.id || 0)) + 1; pool.push(c); }
   let schedule = S.schedule.map(r => r.map(([h, a]) => [T[h], T[a]]));
   if (S.day === 0 && S.round === 0) { const seen = new Set(); let rep = 0; for (const r of S.schedule) for (const [h, a] of r) { const k = Math.min(h, a) + '|' + Math.max(h, a); if (seen.has(k)) rep++; seen.add(k); }
