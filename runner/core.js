@@ -83,7 +83,7 @@ async function chunked(db, table, rows, n = 500, opts) {
 }
 
 const GAME_DAYS = [1, 3, 5, 6];   // regular season: Mon, Wed, Fri, Sat (4 a week = 12 games in 3 weeks); postseason and offseason run every day
-async function run(db, { init = false, publish = false, auto = false } = {}) {
+async function run(db, { init = false, publish = false, auto = false, repoll = false } = {}) {
   let wd = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' })).getDay();
   if (auto && !init && !publish) {
     wd = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' })).getDay();
@@ -120,6 +120,7 @@ async function run(db, { init = false, publish = false, auto = false } = {}) {
   }
   if (init || (publish && L.round === 0)) { LG.rankAll(L); L.polls = null; }
   else if (publish && L.phase === 'regular') LG.rankAll(L);
+  if (publish && repoll && L.polls) { for (const k of ['ap', 'coaches']) L.polls[k] = (L.polls[k] || []).filter(r => r.prev).sort((x, y) => x.prev - y.prev); PO.update(L); note.push('polls re-voted'); }
   if (!L.polls) PO.update(L);
   // human ADs after the season: reputation and the hot seat
   if (phaseBefore === 'post') for (const m of mgrs || []) {
