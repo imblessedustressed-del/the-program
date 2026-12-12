@@ -104,7 +104,11 @@ async function loadCore() {
     sb.from('teams').select('id,name,nickname,division,conference,stars,colors,city,state,stadium,seats,w,l,cw,cl,rank,manager'),
     sb.from('managers').select('*').eq('user_id', ME.id).maybeSingle()]);
   LEAGUE = L; TEAMS = teams || []; MGR = m; ticker(); sb.rpc('ad_touch').then(() => {}, () => {});   // one program per person: network check (hashed)
-  sb.from('dms').select('id', { count: 'exact', head: true }).eq('recipient', ME.id).eq('read', false).then(({ count }) => { const l = document.querySelector('nav a[href="#league"]'); if (l) l.innerHTML = 'AD Chat' + (count ? ` <span class="pill" style="background:#c8102e;margin-left:4px">${count}</span>` : ''); });
+  window.unreadBadge = () => sb.from('dms').select('id', { count: 'exact', head: true }).eq('recipient', ME.id).eq('read', false).then(({ count }) => { const l = document.querySelector('nav a[href="#league"]'); if (!l) return;
+    l.innerHTML = 'AD Chat' + (count ? ` <span class="pill" style="background:#fff;color:#c8102e;margin-left:4px;font-weight:800">${count}</span>` : '');
+    l.classList.toggle('mail', !!count); });
+  unreadBadge(); clearInterval(window._ub); window._ub = setInterval(unreadBadge, 30000);
+  if (!document.getElementById('mailcss')) { const s = document.createElement('style'); s.id = 'mailcss'; s.textContent = 'nav a.mail{background:#c8102e!important;color:#fff!important;border-radius:6px;animation:mailp 1.6s ease-in-out infinite}@keyframes mailp{0%,100%{box-shadow:0 0 0 0 rgba(200,16,46,.7)}50%{box-shadow:0 0 12px 4px rgba(200,16,46,.9)}}'; document.head.appendChild(s); }
   TEAM = MGR && MGR.team != null ? (await sb.from('teams').select('*').eq('id', MGR.team).single()).data : null;
 }
 function offerCard() {   // job offers after the season (owner, Dec 12, 2026)
@@ -713,7 +717,7 @@ const pages = {
   async dm(other) {
     const [{ data: m }, { data: msgs }, { data: bl }] = await Promise.all([sb.from('managers').select('name,team').eq('user_id', other).maybeSingle(), sb.from('dms').select('*').or(`and(sender.eq.${ME.id},recipient.eq.${other}),and(sender.eq.${other},recipient.eq.${ME.id})`).order('id').limit(300), sb.from('blocks').select('blocked').eq('blocked', other)]);
     const isBlocked = (bl || []).length > 0, name = m ? m.name : 'AD';
-    await sb.from('dms').update({ read: true }).eq('recipient', ME.id).eq('sender', other).eq('read', false);
+    await sb.from('dms').update({ read: true }).eq('recipient', ME.id).eq('sender', other).eq('read', false); window.unreadBadge && unreadBadge();
     app.innerHTML = `<div class="card" style="max-width:760px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(name)}${m && m.team != null ? ` <span class="mute" style="font-size:16px">${tname(m.team)}</span>` : ''}</h2><button class="ghost" id="bk">${isBlocked ? 'Unblock' : 'Block'}</button></div>
       ${isBlocked ? '<p class="mute">You blocked this AD: they can\'t message you and their chat lines are hidden from you.</p>' : ''}
       <div id="th" style="max-height:55vh;overflow:auto;margin:12px 0">${(msgs || []).map(d => `<div style="display:flex;justify-content:${d.sender === ME.id ? 'flex-end' : 'flex-start'};margin:6px 0"><div style="max-width:75%;background:${d.sender === ME.id ? '#1d3b5a' : '#1b1d22'};border-radius:12px;padding:8px 12px">${esc(d.body)}<div class="mute" style="font-size:11px">${new Date(d.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</div></div></div>`).join('') || '<p class="mute">No messages yet.</p>'}</div>
