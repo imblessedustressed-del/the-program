@@ -182,7 +182,9 @@ function step(L) {
     const log = [];
     for (const t of T) if (!t.human) AD.aiOffseason(t, L.pool, log, t.carousel === L.season);
     CA.settle(L, log);
-    AD.agePool(L.pool, T); let id = Math.max(...L.pool.map(c => c.id || 0)) + 1; for (const c of L.pool) if (!c.id) c.id = id++;
+    { const gone = AD.agePool(L.pool, T); for (const { c, t } of gone) { const role = Object.keys(t.staff).find(k => t.staff[k] === c); if (!role) continue;
+      CA.interim(t, role, c); L.news.push({ s: L.season, txt: `👋 ${t.name} ${({ HC: 'head coach', OC: 'offensive coordinator', DC: 'defensive coordinator', SC: 'strength coach', RC: 'recruiting coordinator' })[role]} ${c.name} retires at ${c.age}${c.titles ? ` with ${c.titles} national title${c.titles > 1 ? 's' : ''}` : ''}` }); }
+      CA.settle(L, log); } let id = Math.max(...L.pool.map(c => c.id || 0)) + 1; for (const c of L.pool) if (!c.id) c.id = id++;
     for (const t of T) if (t.human) for (const k in t.staff) t.staff[k].years--;
     SE.offseason(T, L.portalSeason === L.season); L.news.push(...log.slice(0, 60).map(txt => ({ s: L.season, txt })));
     L.season++; L.day++; newSeason(L);

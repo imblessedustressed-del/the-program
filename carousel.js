@@ -78,4 +78,4 @@ function settle(L, log) {
     for (const c of L.pool) if (c.role === role && !c.taken && c.ask <= cap && (!best || c.ovr > best.ovr)) best = c;
     if (best && best.ovr > cur.ovr) { move(best, t, role); log.push(`${t.name} hires ${NAME[role]} ${best.name}`); } else { delete cur.interim; cur.years = 3; } }
 }
-module.exports = { night, settle, setSeed: v => { x = v % 2147483646 + 1; } };
+module.exports = { interim, night, settle, setSeed: v => { x = v % 2147483646 + 1; } };
