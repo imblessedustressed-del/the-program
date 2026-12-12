@@ -25,7 +25,7 @@ function setup(schools) {
 }
 
 // ---------- schedule: 3 non-conference games, then 9 conference games (fewer in small leagues) ----------
-function schedule(T) {
+function schedule(T, byes) {
   const rounds = [], met = new Set(), key = (a, b) => a < b ? a + '|' + b : b + '|' + a;
   const greedy = (list, ok) => { const g = [], left = shuffle(list.slice()); let bad = 0;
     while (left.length > 1) { const a = left.shift(); let j = left.findIndex(b => ok(a, b) && !met.has(key(a.i, b.i))); if (j < 0) j = left.findIndex(b => !met.has(key(a.i, b.i))); if (j < 0) { j = 0; bad++; } g.push([a, left.splice(j, 1)[0]]); }
@@ -54,7 +54,16 @@ function schedule(T) {
     games.push(...pairUp(spare, (a, b) => a.division === b.division).g);
     rounds.push(games);
   }
-  return rounds;
+  if (!byes) return rounds;
+  // bye weeks (owner, Dec 12, 2026: "bye week for injury reasons... check it up and make it correct"): like real FBS,
+  // 12 games in 14 weeks, so every team gets two byes, spread through the middle of the season by conference.
+  const PAIRS = [[3, 7], [4, 8], [5, 9], [6, 10]], grp = new Map();
+  { const cs = shuffle(Object.keys(conf).sort()); cs.forEach((c, k) => { for (const x of conf[c]) grp.set(x, PAIRS[k % 4]); }); }
+  const out = Array.from({ length: 14 }, () => []), busy = new Map(T.map(x => [x, new Set()])), at = (x, r) => { const [b1, b2] = grp.get(x); return r + (r >= b1) + (r >= b2); };
+  rounds.forEach((g, r) => g.forEach(([a, b]) => { let w = Math.max(at(a, r), at(b, r));
+    if (busy.get(a).has(w) || busy.get(b).has(w)) { let best = -1; for (let k = 0; k < 14; k++) if (!busy.get(a).has(k) && !busy.get(b).has(k) && (best < 0 || Math.abs(k - w) < Math.abs(best - w))) best = k; if (best >= 0) w = best; }
+    busy.get(a).add(w); busy.get(b).add(w); out[w].push([a, b]); }));
+  return out;
 }
 
 // ---------- rankings: record + strength of schedule + margin, iterated ----------

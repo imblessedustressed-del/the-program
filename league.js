@@ -80,7 +80,7 @@ function newSeason(L) {
   for (const t of T) { t.ts = null; for (const p of t.roster) { if (p.ss) (p.car = p.car || []).push({ s: L.season - 1, t: t.i, ...p.ss }); delete p.ss; } for (const k in t.staff) if (t.staff[k]) { t.staff[k].sw = 0; t.staff[k].sl = 0; }
     t.w = 0; t.l = 0; t.cw = 0; t.cl = 0; t.games = []; t.att = []; t.inPlayoff = 0; t.playoffWins = 0; t.bowl = 0; t.seed = 0; t.recruitActs = t.human ? [] : undefined; }
   T.forEach((t, i) => t.i = i);
-  L.schedule = SE.schedule(T); L.cls = RC.makeClass(T); L.cls.forEach((r, i) => r.id = i);
+  L.schedule = SE.schedule(T, true); L.cls = RC.makeClass(T); L.cls.forEach((r, i) => r.id = i);
   for (const t of T) if (t.human || t.schedNext) { const ok = SCHED_LEVELS.filter(schedRule(t).ok), lv = t.schedNext || ok[Math.floor(Math.random() * ok.length)]; if (lv) setNonConf(L, t, lv); (t.schedHist = t.schedHist || []).push(lv || 'normal'); delete t.schedNext; }
   L.round = 0; L.phase = 'regular';
   for (const t of T) t.power = 0; L.polls = null; rankAll(L); PO.update(L);
@@ -126,12 +126,14 @@ function step(L) {
       if (conf) { (r.score[0] > r.score[1] ? (h.cw++, a.cl++) : (a.cw++, h.cl++)); }
       results.push(gameRow(L, r, h, a, conf));
     }
+    { const playing = new Set(); for (const [h, a] of L.schedule[L.round]) { playing.add(h); playing.add(a); }   // bye week: rest heals faster
+      for (const t of T) if (!playing.has(t)) for (const p of t.roster) if (p.inj > 0) p.inj = Math.max(0, p.inj - 2); }
     // players get better during the season: young players most, a good strength coach adds a lot
     for (const t of T) { const sc = t.staff.SC ? t.staff.SC.ovr : 55, base = .02 + (sc - 50) / 900;
       for (const p of t.roster) if (p.ovr < 99 && Math.random() < base * ({ FR: 1.6, SO: 1.3, JR: 1, SR: .7 }[p.yr] || 1)) p.ovr++; }
     RC.recruitDay(T, L.cls, L.round, null, []);
     L.round++; L.day++;
-    if (L.round >= 12) L.phase = 'post';
+    if (L.round >= L.schedule.length) L.phase = 'post';
     rankAll(L); PO.update(L);
   } else if (L.phase === 'post') {
     // postseason over 5 days: 1 first round, 2 round of 16 + bowls, 3 quarterfinals, 4 semifinals, 5 title games + signing day + the books
@@ -139,7 +141,7 @@ function step(L) {
     const B = L.bracket = d === 1 ? {} : L.bracket, tm = i => T[i];
     const game = (div, a, b, round, neutral) => { const r = SE.play(a, b, { neutral }); const w = r.score[0] > r.score[1] ? a : b, lo = w === a ? b : a; w.playoffWins++; lo.out = 1;
       log.push(`${div} ${round}: #${a.seed} ${a.name} ${r.score[0]}, #${b.seed} ${b.name} ${r.score[1]}${neutral ? '' : ` (${r.att.toLocaleString()} at ${a.stadium})`}`);
-      results.push({ ...gameRow(L, r, a, b, false), round: 12 + d, post: round, div }); return w; };
+      results.push({ ...gameRow(L, r, a, b, false), round: L.schedule.length + d, post: round, div }); return w; };
     if (d === 1) {
       const all = rankAll(L), fcs = all.filter(t => t.division === 'FCS');
       const aw = AW.award(L); L.awards = (L.awards || []).filter(a => a.season !== L.season).concat([aw]).slice(-30);   // awards on the regular season, before the playoff
@@ -156,7 +158,7 @@ function step(L) {
       for (const div of ['FBS', 'FCS']) { const S = B[div].seeds.map(tm), r1 = []; for (let s2 = 9; s2 <= 16; s2++) r1.push(game(div, S[s2 - 1], S[32 - s2], 'First round', false)); B[div].r1 = r1.map(t => t.i); }
     } else if (d === 2) {
       for (const div of ['FBS', 'FCS']) { const S = B[div].seeds.map(tm), r1 = B[div].r1.map(tm), r16 = []; for (let s2 = 1; s2 <= 8; s2++) r16.push(game(div, S[s2 - 1], r1[8 - s2], 'Round of 16', false)); B[div].r16 = r16.map(t => t.i); }
-      const bt = B.bowlTeams.map(tm); for (let i = 0; i + 1 < bt.length && i / 2 < SE.BOWLS.length; i += 2) { const a = bt[i], b2 = bt[i + 1]; a.bowl = b2.bowl = 1; const r = SE.play(a, b2, { neutral: 1 }); log.push(`${SE.BOWLS[i / 2]} Bowl: ${a.name} ${r.score[0]}, ${b2.name} ${r.score[1]}`); results.push({ ...gameRow(L, r, a, b2, false), round: 12 + d, post: SE.BOWLS[i / 2] + ' Bowl', div: 'FBS' }); }
+      const bt = B.bowlTeams.map(tm); for (let i = 0; i + 1 < bt.length && i / 2 < SE.BOWLS.length; i += 2) { const a = bt[i], b2 = bt[i + 1]; a.bowl = b2.bowl = 1; const r = SE.play(a, b2, { neutral: 1 }); log.push(`${SE.BOWLS[i / 2]} Bowl: ${a.name} ${r.score[0]}, ${b2.name} ${r.score[1]}`); results.push({ ...gameRow(L, r, a, b2, false), round: L.schedule.length + d, post: SE.BOWLS[i / 2] + ' Bowl', div: 'FBS' }); }
     } else if (d === 3) {
       for (const div of ['FBS', 'FCS']) { const r = B[div].r16.map(tm), qf = []; for (let i = 0; i < 4; i++) qf.push(game(div, r[i], r[7 - i], 'Quarterfinal', true)); B[div].qf = qf.map(t => t.i); }
     } else if (d === 4) {
