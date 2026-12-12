@@ -181,7 +181,8 @@ const pages = {
     const noise = (t0, d, v, f = 900, q = .6) => { const b = AC.createBuffer(1, AC.sampleRate * d, AC.sampleRate), x = b.getChannelData(0); for (let i = 0; i < x.length; i++) x[i] = Math.random() * 2 - 1; const s = AC.createBufferSource(), bp = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = b; bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(v, t0 + d * .3); g.gain.linearRampToValueAtTime(0, t0 + d); s.connect(bp).connect(g).connect(master); s.start(t0); };
     const drum = (t0, low) => { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.setValueAtTime(low ? 120 : 220, t0); o.frequency.exponentialRampToValueAtTime(low ? 45 : 90, t0 + .15); g.gain.setValueAtTime(.5, t0); g.gain.exponentialRampToValueAtTime(.001, t0 + .2); o.connect(g).connect(master); o.start(t0); o.stop(t0 + .25); if (!low) noise(t0, .08, .25, 2500, 1); };
     const fanfare = t0 => { [[262, 330, 392], [294, 370, 440], [330, 415, 494], [392, 494, 587, 784]].forEach((ch, i) => ch.forEach(f => { tone(f, t0 + i * .42, i === 3 ? 2.2 : .38, 'sawtooth', .07); tone(f / 2, t0 + i * .42, i === 3 ? 2.2 : .38, 'square', .03); })); };
-    const say = (txt, rate = 1.05, pitch = .8) => { if (!on || !window.speechSynthesis) return; const u = new SpeechSynthesisUtterance(txt); u.rate = rate; u.pitch = pitch; u.volume = 1; speechSynthesis.speak(u); };
+    const VOICE = (() => { const vs = window.speechSynthesis ? speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)) : [], pref = [/Google US English/i, /Guy|Davis|Tony|Jason|Eric|Christopher|Andrew|Brian/i, /Daniel|Alex|Fred|Aaron/i, /male/i, /en-US/i]; for (const r of pref) { const v = vs.find(x => r.test(x.name) || r.test(x.lang)); if (v) return v; } return vs[0] || null; })();
+    const say = (txt, rate = 1.18, pitch = .72) => { if (!on || !window.speechSynthesis) return; const u = new SpeechSynthesisUtterance(txt); if (VOICE) u.voice = VOICE; u.rate = rate; u.pitch = pitch; u.volume = 1; speechSynthesis.speak(u); };
     const confetti = n => { const fx = $('#gfx'); if (!fx) return; for (let i = 0; i < n; i++) { const d = document.createElement('i'); d.style.left = Math.random() * 100 + '%'; d.style.top = -10 - Math.random() * 30 + '%'; d.style.background = [hc[0], hc[1], ac[0], ac[1], '#f5d57a'][i % 5]; d.style.animationDuration = 2.5 + Math.random() * 2.5 + 's'; d.style.animationDelay = Math.random() * 1.5 + 's'; fx.appendChild(d); } };
     const low = (html, ms) => setTimeout(() => { const l = $('#glow'); if (l) l.innerHTML = html; }, ms);
     $('#gg').onclick = () => {
@@ -192,18 +193,18 @@ const pages = {
         for (let b = 0; b < 32; b++) drum(t + b * .25, b % 4 === 0 || b % 4 === 3);          // drumline
         fanfare(t + 2); noise(t, 9, .35, 700, .5); noise(t + 6.5, 5, .6, 500, .4);        // brass, crowd, roar
         for (let b = 0; b < 24; b++) drum(t + 9.5 + b * .22, b % 2 === 0); fanfare(t + 11.5); noise(t + 11.5, 6, .7, 600, .4); }
-      say("It's game day! Welcome to College Game Day!", 1.05, .75);
+      say("OHHHH, it is GAME DAY, baby! Welcome... to College... GAME DAY!", 1.12, .7);
       low(`<div style="color:#f5d57a">COLLEGE GAME DAY</div>`, 200);
-      setTimeout(() => say(`This week, we are live from ${G.city}, ${G.state}!`), 3200);
+      setTimeout(() => say(`This week... we are LIVE... from... ${G.city.toUpperCase()}... ${G.state}! Let's GOOOO!`, 1.08, .7), 3200);
       low(`<div>LIVE FROM</div><div style="color:${esc(hc[0])};-webkit-text-stroke:2px #fff">${esc(G.city.toUpperCase())}</div>`, 3600);
       setTimeout(() => { confetti(80); document.querySelectorAll('.gd .sign').forEach((s, i) => setTimeout(() => s.classList.remove('hid'), i * 300)); }, 5200);
-      setTimeout(() => say(`${G.stadium}. ${G.seats.toLocaleString()} strong. And here is your game of the week!`), 6600);
+      setTimeout(() => say(`${G.stadium}! ${G.seats.toLocaleString()} strong and they are ROCKIN! Ladies and gentlemen... your game... of the week!`, 1.15, .72), 6600);
       low(`<div style="font-size:clamp(22px,4vw,40px)">GAME OF THE WEEK</div>`, 9200);
-      setTimeout(() => say(`${G.ar ? 'Number ' + G.ar + ', ' : ''}${A.name}, on the road at ${G.hr ? 'number ' + G.hr + ', ' : ''}${H.name}!`, 1, .8), 10200);
+      setTimeout(() => say(`${G.ar ? 'Number ' + G.ar + '... ' : ''}${A.name}... rolls into town... to take on... ${G.hr ? 'number ' + G.hr + '... ' : ''}${H.name}! BANG! What a matchup!`, 1.08, .7), 10200);
       low(`<div style="color:${esc(ac[0])};-webkit-text-stroke:1px #fff">${rk(G.ar)}${esc(A.name.toUpperCase())}</div><div style="font-size:28px;margin:6px">AT</div><div style="color:${esc(hc[0])};-webkit-text-stroke:1px #fff">${rk(G.hr)}${esc(H.name.toUpperCase())}</div>`, 10400);
       setTimeout(() => { confetti(160); $('#gdesk').classList.remove('hid'); }, 11600);
       low('', 16500);
-      setTimeout(() => say(`Who you got? Kickoff is game day ${G.round}. Don't miss it!`), 16000);
+      setTimeout(() => say(`So who you got?! Kickoff is game day ${G.round}. Do NOT miss it. We'll see you out there!`, 1.2, .74), 16000);
     };
     $('#gm').onclick = () => { on = !on; if (master) master.gain.value = on ? .9 : 0; if (!on && window.speechSynthesis) speechSynthesis.cancel(); $('#gm').textContent = on ? '🔊 Sound on' : '🔇 Sound off'; };
     const stop = () => { try { AC && AC.close(); } catch (e) {} window.speechSynthesis && speechSynthesis.cancel(); window.removeEventListener('hashchange', stop); }; window.addEventListener('hashchange', stop);

@@ -122,3 +122,4 @@ Two-ranked-G6 rule (owner, Dec 11): if 2+ G6 teams are in the committee's final 
 Schedule pick is now a pop-up (owner, Dec 11): only during the postseason/offseason while no pick is saved; picking (or 'Decide later') closes it; it comes back on My Program until a pick is made. Hidden during the regular season. No pick by the new season = a random allowed level (rules still apply).
 Game Day pick (owner, Dec 11: 'always rank on rank'): any AP-ranked vs AP-ranked game wins, best lower-ranked team first (then best rank sum); only if none, score = best team + 3 x the weaker team.
 Ticker font 15 -> 18px (owner, Dec 11).
+Game Day announcer (owner, Dec 11; asked for a real host's voice, declined, made our own): best built-in deep English voice (Google US English / Guy / Davis / Daniel...), faster (rate ~1.15) and deeper (pitch ~.7), hype script with dramatic pauses. Original persona, not a real person.
