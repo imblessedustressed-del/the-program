@@ -172,7 +172,7 @@ const pages = {
       .gd.live .crowd i{animation-duration:.35s}
       @media (prefers-reduced-motion:reduce){.gd *{animation:none!important}}</style>
     <div class="gd"><div class="cam"><div class="sky"></div><div class="bowl"></div><div class="crowd">${crowd}</div><div class="field"></div></div>
-      ${[['GO ' + H.nickname.toUpperCase() + '!', hc, 8, 18], [esc(H.name).toUpperCase() + ' HOUSE', hc, 72, 22], ['GAME DAY!', ac, 18, 48], [A.nickname.toUpperCase() + ' NATION', ac, 78, 52]].map(([t2, c2, x, y]) => `<div class="sign hid" style="left:${x}%;top:${y}%;background:${esc(c2[0])};color:${esc(c2[1])}">${esc(t2)}</div>`).join('')}
+      ${[['GO ' + H.nickname.toUpperCase() + '!', hc, 8, 18], [esc(H.name).toUpperCase() + ' HOUSE', hc, 72, 22], ['GAME OF THE WEEK!', ac, 18, 48], [A.nickname.toUpperCase() + ' NATION', ac, 78, 52]].map(([t2, c2, x, y]) => `<div class="sign hid" style="left:${x}%;top:${y}%;background:${esc(c2[0])};color:${esc(c2[1])}">${esc(t2)}</div>`).join('')}
       <div class="desk hid" id="gdesk"><div class="logo">COLLEGE <span>GAME OF THE WEEK</span></div><div class="mu">${rk(G.ar)}${esc(A.name)} <span class="mute">at</span> ${rk(G.hr)}${esc(H.name)}</div><div class="where">Live from ${esc(G.stadium)} · ${esc(G.city)}, ${esc(G.state)} · ${G.seats.toLocaleString()} seats · game day ${G.round}</div></div>
       <div class="fx" id="gfx"></div><div class="lower" id="glow"></div><button id="gm" class="hid" style="position:absolute;top:10px;right:10px;z-index:4;background:#000a;border:1px solid #fff4">🔊 Sound on</button><div class="intro" id="gi"><div class="mute">This week the show goes to</div><h1>? ? ?</h1><div class="mute" style="margin-top:6px">Game of the week: hidden until the show</div><button id="gg" style="margin-top:16px;font:700 20px Oswald;padding:12px 26px;background:${esc(hc[0])}">START THE SHOW</button></div></div>
     <p class="mute">College Game of the Week goes to the biggest game of the next game day.</p>`;
@@ -193,7 +193,7 @@ const pages = {
         for (let b = 0; b < 32; b++) drum(t + b * .25, b % 4 === 0 || b % 4 === 3);          // drumline
         fanfare(t + 2); noise(t, 9, .35, 700, .5); noise(t + 6.5, 5, .6, 500, .4);        // brass, crowd, roar
         for (let b = 0; b < 24; b++) drum(t + 9.5 + b * .22, b % 2 === 0); fanfare(t + 11.5); noise(t + 11.5, 6, .7, 600, .4); }
-      say("OHHHH, it is GAME DAY, baby! Welcome... to College... GAME DAY!", 1.12, .7);
+      say(["OHHHH, buckle up, baby! Welcome... to College Football's... GAME... OF... THE WEEK!","Are you READY?! The biggest show in college football is BACK! This... is College... GAME OF THE WEEK!","Good evening, America! Grab the foam fingers! It's College... GAME OF THE WEEK!"][Math.floor(Math.random()*3)], 1.12, .7);
       low(`<div style="color:#f5d57a">COLLEGE GAME DAY</div>`, 200);
       setTimeout(() => say(`This week... we are LIVE... from... ${G.city.toUpperCase()}... ${G.state}! Let's GOOOO!`, 1.08, .7), 3200);
       low(`<div>LIVE FROM</div><div style="color:${esc(hc[0])};-webkit-text-stroke:2px #fff">${esc(G.city.toUpperCase())}</div>`, 3600);
@@ -204,7 +204,7 @@ const pages = {
       low(`<div style="color:${esc(ac[0])};-webkit-text-stroke:1px #fff">${rk(G.ar)}${esc(A.name.toUpperCase())}</div><div style="font-size:28px;margin:6px">AT</div><div style="color:${esc(hc[0])};-webkit-text-stroke:1px #fff">${rk(G.hr)}${esc(H.name.toUpperCase())}</div>`, 10400);
       setTimeout(() => { confetti(160); $('#gdesk').classList.remove('hid'); }, 11600);
       low('', 16500);
-      setTimeout(() => say(`So who you got?! Kickoff is game day ${G.round}. Do NOT miss it. We'll see you out there!`, 1.2, .74), 16000);
+      setTimeout(() => say(`So who you got?! ${['Pick your side, folks.','The whole country is watching.','Somebody is leaving with a statement win.'][Math.floor(Math.random()*3)]} Kickoff is game day ${G.round}. Do NOT miss it. This has been College Game of the Week... we'll see you out there!`, 1.2, .74), 16000);
     };
     $('#gm').onclick = () => { on = !on; if (master) master.gain.value = on ? .9 : 0; if (!on && window.speechSynthesis) speechSynthesis.cancel(); $('#gm').textContent = on ? '🔊 Sound on' : '🔇 Sound off'; };
     const stop = () => { try { AC && AC.close(); } catch (e) {} window.speechSynthesis && speechSynthesis.cancel(); window.removeEventListener('hashchange', stop); }; window.addEventListener('hashchange', stop);
