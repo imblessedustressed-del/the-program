@@ -593,6 +593,11 @@ const pages = {
       const list = P.cfp || [];
       body = list.length ? `<p class="mute">The selection committee's ranking after game day ${P.cfpRound}. The top 24 at the end of the regular season make the playoff; seeds 1-8 get a bye. * = the next three teams out.</p>
         <table><tr><th></th><th>Team</th><th class="r">Record</th><th class="r">Move</th></tr>${list.map((r, i) => tr(r, i, '')).join('')}</table>` : '<p class="mute">The playoff committee meets for the first time after game day 8.</p>';
+    } else if (tab === 'rec') {
+      const RC = (LEAGUE.stats || {}).recClass, div = sessionStorage.rcdiv || 'FBS', list = RC ? (RC[div] || []).slice(0, 25) : [], my = RC && TEAM ? RC.all[TEAM.id] : null;
+      body = `<div class="row">${['FBS', 'FCS'].map(d => `<button class="${d === div ? '' : 'ghost'} rcd" data-d="${d}">${d}</button>`).join('')}</div>
+        <p class="mute">Recruiting class rankings, updated every game day from commitments (stars and ratings, best recruits count most).${my ? ` Your class: <b>#${my}</b> in the ${TEAM.division}.` : ''}</p>
+        ${list.length ? `<div class="scroll"><table><tr><th></th><th>School</th><th class="r">Commits</th><th class="r">5★</th><th class="r">4★</th><th class="r">3★</th><th class="r">Avg ★</th><th class="r">Points</th></tr>${list.map((x, i) => `<tr ${TEAM && x.t === TEAM.id ? 'style="background:#2a2a10"' : ''}><td class="r"><b>${i + 1}</b></td><td><span class="dot" style="background:${esc(T(x.t).colors[0])}"></span>${tname(x.t)}</td><td class="r">${x.n}</td><td class="r">${x.s5}</td><td class="r">${x.s4}</td><td class="r">${x.s3}</td><td class="r">${x.avg}</td><td class="r"><b>${x.pts}</b></td></tr>`).join('')}</table></div>` : '<p class="mute">No commitments yet.</p>'}`;
     } else if (tab === 'po') {
       const div = sessionStorage.podiv || 'FBS', B = (LEAGUE.stats || {}).bracket, real = !!(B && B[div]);
       const comp = TEAMS.filter(t => t.division === div && t.rank).sort((a, b) => a.rank - b.rank).map(t => t.id);
@@ -630,8 +635,9 @@ const pages = {
       const div = tab === 'fcs' ? 'FCS' : 'FBS', list = TEAMS.filter(t => t.division === div && t.rank).sort((a, b) => a.rank - b.rank).slice(0, 40);
       body = `<p class="mute">Computer ranking: record, margin and strength of schedule${div === 'FCS' ? ' (seeds the FCS playoff)' : ''}.</p><table>${list.map((t, i) => `<tr><td class="r" style="width:2.5em">${i + 1}</td><td><span class="dot" style="background:${esc(t.colors[0])}"></span>${esc(t.name)}${t.manager ? '<span class="pill">human AD</span>' : ''}</td><td class="mute">${esc(t.conference)}</td><td class="r">${t.w}-${t.l} (${t.cw}-${t.cl})</td></tr>`).join('')}</table>`;
     }
-    app.innerHTML = `<div class="card"><h2>Rankings</h2><div class="row">${[['ap', 'AP Top 25'], ['coaches', 'Coaches Poll'], ['cfp', 'Playoff Committee'], ['fbs', 'Computer FBS'], ['po', 'Playoff'], ['fcs', 'FCS']].map(([k, v]) => `<button class="${k === tab ? '' : 'ghost'}" data-k="${k}">${v}</button>`).join('')}</div>${body}</div>`;
+    app.innerHTML = `<div class="card"><h2>Rankings</h2><div class="row">${[['ap', 'AP Top 25'], ['coaches', 'Coaches Poll'], ['cfp', 'Playoff Committee'], ['fbs', 'Computer FBS'], ['po', 'Playoff'], ['rec', 'Recruiting'], ['fcs', 'FCS']].map(([k, v]) => `<button class="${k === tab ? '' : 'ghost'}" data-k="${k}">${v}</button>`).join('')}</div>${body}</div>`;
     app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { sessionStorage.rtabk = b.dataset.k; pages.rank(); });
+    app.querySelectorAll('.rcd').forEach(b => b.onclick = () => { sessionStorage.rcdiv = b.dataset.d; pages.rank(); });
     app.querySelectorAll('.pod').forEach(b => b.onclick = () => { sessionStorage.podiv = b.dataset.d; pages.rank(); });
   },
   async league() {

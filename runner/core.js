@@ -65,7 +65,10 @@ function stats(L) {
   }
   const next = L.phase === 'regular' && L.schedule[L.round] ? L.schedule[L.round].map(([h, a]) => [h.i, a.i]) : [];
   const bracket = L.bracket && L.bracket.FBS ? { FBS: L.bracket.FBS.seeds, FCS: L.bracket.FCS && L.bracket.FCS.seeds } : null;
-  return { season: L.season, next, bracket, lead, teams, coaches, watch: require('../awards').watch(L), pre: pre || (L.preAwards && L.preAwards.season === L.season ? L.preAwards.data : null) };
+  const RP = { 5: 100, 4: 60, 3: 30, 2: 12, 1: 4 }, rc = L.teams.filter(t => t.signed && t.signed.length).map(t => { const s = t.signed.slice().sort((a, b) => b.ovr - a.ovr);
+    return { t: t.i, d: t.division, n: s.length, s5: s.filter(r => r.stars === 5).length, s4: s.filter(r => r.stars === 4).length, s3: s.filter(r => r.stars === 3).length, avg: +(s.reduce((a, r) => a + r.stars, 0) / s.length).toFixed(2), pts: Math.round(s.reduce((a, r, i) => a + (RP[r.stars] + r.ovr / 10) * Math.pow(.97, i), 0)) }; }).sort((a, b) => b.pts - a.pts);
+  const recClass = { FBS: rc.filter(x => x.d === 'FBS').slice(0, 50), FCS: rc.filter(x => x.d === 'FCS').slice(0, 25), all: Object.fromEntries(['FBS', 'FCS'].flatMap(d => rc.filter(x => x.d === d).map((x, i) => [x.t, i + 1]))) };
+  return { season: L.season, next, bracket, recClass, lead, teams, coaches, watch: require('../awards').watch(L), pre: pre || (L.preAwards && L.preAwards.season === L.season ? L.preAwards.data : null) };
 }
 // College G-Day: the next game day's biggest matchup by AP rank (then the computer)
 function gday(L) {
