@@ -1,11 +1,13 @@
 // The league as a saveable state machine: one step = one game day (or the postseason / offseason).
 // State is plain JSON so the runner can load it, step it and save it.
 'use strict';
-const AW = require('./awards'), PO = require('./polls'), SE = require('./season'), RC = require('./recruit'), P = require('./program'), AD = require('./ad'), RS = require('./roster'), CA = require('./carousel');
+const AW = require('./awards'), PO = require('./polls'), SE = require('./season'), RC = require('./recruit'), P = require('./program'), AD = require('./ad'), RS = require('./roster'), CA = require('./carousel'), EV = require('./events');
 
 // ---------- save / load ----------
 function save(L) {
   const T = L.teams, ti = t => t ? t.i : null;
+  { let id = Math.max(0, ...L.pool.map(c => c.id || 0)) + 1; const inPool = new Set(L.pool);   // interims and promoted coaches must be in the pool to be saved
+    for (const t of T) for (const k in t.staff) { const c = t.staff[k]; if (!c) continue; if (!c.id) c.id = id++; if (!inPool.has(c)) { L.pool.push(c); inPool.add(c); } } }
   const coachId = c => c ? c.id : null;
   return {
     season: L.season, phase: L.phase, round: L.round, seed: L.seed, day: L.day, wkKey: L.wkKey || null, wkN: L.wkN || 0, night: L.night || null,
@@ -82,6 +84,7 @@ function newSeason(L) {
   T.forEach((t, i) => t.i = i);
   L.schedule = SE.schedule(T, true); L.cls = RC.makeClass(T); L.cls.forEach((r, i) => r.id = i);
   for (const t of T) if (t.human || t.schedNext) { const ok = SCHED_LEVELS.filter(schedRule(t).ok), lv = t.schedNext || ok[Math.floor(Math.random() * ok.length)]; if (lv) setNonConf(L, t, lv); (t.schedHist = t.schedHist || []).push(lv || 'normal'); delete t.schedNext; }
+  for (const t of T) t.banNow = t.ban === L.season; L.neutralGames = [];
   L.round = 0; L.phase = 'regular';
   for (const t of T) t.power = 0; L.polls = null; rankAll(L); PO.update(L);
 }
@@ -91,7 +94,8 @@ function apply(L, acts) {
   const out = [];
   for (const a of acts) {
     const t = L.teams[a.team]; if (!t || !t.human) { out.push([a.id, 'not your team']); continue; }
-    if (a.kind === 'plans') { if (a.oplan) t.oplan = a.oplan; if (a.dplan) t.dplan = a.dplan; }
+    { const r = EV.apply(L, t, a); if (r !== null) { out.push([a.id, r]); continue; } }
+    if (a.kind === 'plans') { if (a.oplan && !(t.lockO && t.lockO.s === L.season)) t.oplan = a.oplan; if (a.dplan) t.dplan = a.dplan; }
     else if (a.kind === 'recruit') t.recruitActs = (a.list || []).slice(0, 25).filter(x => ['offer', 'visit', 'nil'].includes(x.how));
     else if (a.kind === 'sched') { if (!SCHED_LEVELS.includes(a.level) || !schedRule(t).ok(a.level)) { out.push([a.id, 'not allowed']); continue; } t.schedNext = a.level; }
     else if (a.kind === 'prices') { const f = P.FAIR(t), pr = {}; for (const k of ['ticket', 'merch', 'conc', 'park']) { const v = +a[k]; if (v > 0) pr[k] = Math.max(f[k] * .3, Math.min(f[k] * 3, v)); } t.prices = { ...(t.prices || {}), ...pr }; }
@@ -122,8 +126,12 @@ function step(L) {
   SE.seed((L.seed || 1) + (L.day + 1) * 7919 + L.season * 104729); // fresh random numbers every game day
   const T = L.teams, results = [];
   if (L.phase === 'regular') {
+    { const nw = []; EV.beforeGames(L, nw); L.news.push(...nw.map(txt => ({ s: L.season, txt }))); }
+    const evNews = [];
     for (const [h, a] of L.schedule[L.round]) {
-      const r = SE.play(h, a), conf = h.division === a.division && h.conference === a.conference && h.conference !== 'Independent';
+      const neutral = (L.neutralGames || []).includes(L.round + '|' + h.i);
+      const r = SE.play(h, a, neutral ? { neutral: 1 } : {}), conf = h.division === a.division && h.conference === a.conference && h.conference !== 'Independent';
+      EV.gameMoney(L, h, a, conf, neutral); EV.afterGame(L, h, a, r, evNews);
       if (conf) { (r.score[0] > r.score[1] ? (h.cw++, a.cl++) : (a.cw++, h.cl++)); }
       results.push(gameRow(L, r, h, a, conf));
     }
@@ -132,6 +140,7 @@ function step(L) {
     // players get better during the season: young players most, a good strength coach adds a lot
     for (const t of T) { const sc = t.staff.SC ? t.staff.SC.ovr : 55, base = .02 + (sc - 50) / 900;
       for (const p of t.roster) if (p.ovr < 99 && Math.random() < base * ({ FR: 1.6, SO: 1.3, JR: 1, SR: .7 }[p.yr] || 1)) p.ovr++; }
+    EV.afterDay(L, evNews); L.news.push(...evNews.map(txt => ({ s: L.season, txt })));
     RC.recruitDay(T, L.cls, L.round, null, []);
     L.round++; L.day++;
     if (L.round >= L.schedule.length) L.phase = 'post';
@@ -144,10 +153,10 @@ function step(L) {
       log.push(`${div} ${round}: #${a.seed} ${a.name} ${r.score[0]}, #${b.seed} ${b.name} ${r.score[1]}${neutral ? '' : ` (${r.att.toLocaleString()} at ${a.stadium})`}`);
       results.push({ ...gameRow(L, r, a, b, false), round: L.schedule.length + d, post: round, div }); return w; };
     if (d === 1) {
-      const all = rankAll(L), fcs = all.filter(t => t.division === 'FCS');
+      const all = rankAll(L), fcs = all.filter(t => t.division === 'FCS' && !t.banNow);
       const aw = AW.award(L); L.awards = (L.awards || []).filter(a => a.season !== L.season).concat([aw]).slice(-30);   // awards on the regular season, before the playoff
       if (aw.heisman[0]) L.news.push({ s: L.season, txt: `${aw.heisman[0].n} (${T[aw.heisman[0].t].name} ${aw.heisman[0].pos}) wins the Theismann Trophy` });
-      const fbs = PO.committee(L).order;                                // the committee seeds the FBS playoff
+      const fbs = PO.committee(L).order.filter(t => !t.banNow);                                // the committee seeds the FBS playoff
       { const G6 = new Set(['American', 'Sun Belt', 'MAC', 'CUSA', 'Mountain West', 'Pac-12']), pc = (w, l) => w + l ? w / (w + l) : 0, best = {};   // the highest-ranked Group of Six conference champion always gets in (seed 24 if needed)
         for (const t of fbs) if (G6.has(t.conference)) { const b = best[t.conference]; if (!b || pc(t.cw, t.cl) > pc(b.cw, b.cl) || (pc(t.cw, t.cl) === pc(b.cw, b.cl) && t.cw > b.cw)) best[t.conference] = t; }
         const g6top = fbs.slice(0, 25).filter(t => G6.has(t.conference));
@@ -167,6 +176,7 @@ function step(L) {
     } else {
       const champ = game('FBS', tm(B.FBS.sf[0]), tm(B.FBS.sf[1]), 'NATIONAL CHAMPIONSHIP', true), fcsChamp = game('FCS', tm(B.FCS.sf[0]), tm(B.FCS.sf[1]), 'FCS CHAMPIONSHIP', true);
       L.news.push(...CA.night(L, 5)); { const pl = []; RC.portal(T, pl); L.portalSeason = L.season; L.news.push({ s: L.season, txt: '🚪 The transfer portal is open: players are on the move' }, ...pl.slice(0, 25).map(txt => ({ s: L.season, txt }))); }
+      { const nw = []; EV.seasonEnd(L, nw); L.news.push(...nw.map(txt => ({ s: L.season, txt }))); }
       RC.signingDay(T, L.cls, log);
       const ccs = new Set(); { const by = {}; for (const t of T) if (t.conference && t.conference !== 'Independent') (by[t.conference] = by[t.conference] || []).push(t);
         const pc = (w, l) => w + l ? w / (w + l) : 0; for (const ts of Object.values(by)) { const c = ts.slice().sort((a, b) => pc(b.cw, b.cl) - pc(a.cw, a.cl) || b.cw - a.cw || pc(b.w, b.l) - pc(a.w, a.l) || (a.rank || 999) - (b.rank || 999))[0]; if (c) ccs.add(c); } }
@@ -186,6 +196,7 @@ function step(L) {
       CA.interim(t, role, c); L.news.push({ s: L.season, txt: `👋 ${t.name} ${({ HC: 'head coach', OC: 'offensive coordinator', DC: 'defensive coordinator', SC: 'strength coach', RC: 'recruiting coordinator' })[role]} ${c.name} retires at ${c.age}${c.titles ? ` with ${c.titles} national title${c.titles > 1 ? 's' : ''}` : ''}` }); }
       CA.settle(L, log); } let id = Math.max(...L.pool.map(c => c.id || 0)) + 1; for (const c of L.pool) if (!c.id) c.id = id++;
     for (const t of T) if (t.human) for (const k in t.staff) t.staff[k].years--;
+    { const nw = []; EV.offseason(L, nw); L.news.push(...nw.map(txt => ({ s: L.season, txt }))); }
     SE.offseason(T, L.portalSeason === L.season); L.news.push(...log.slice(0, 60).map(txt => ({ s: L.season, txt })));
     L.season++; L.day++; newSeason(L);
   }

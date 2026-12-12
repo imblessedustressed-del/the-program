@@ -31,7 +31,8 @@ function likes(r, t) {
   const nil = Math.min(.5, t.nil / 30e6) * (r.stars / 3);                                         // stars care about NIL
   const fac = (t.facilities - 50) / 200 - (t.facilities < 40 ? .15 : 0) - (t.cash < 0 ? .2 : 0);   // run-down buildings and money trouble cost you recruits
   const room = t.roster.filter(p => p.pos === r.pos && p.yr !== 'SR').length < RS.POS[r.pos][0] ? .2 : -.15; // playing time
-  return clamp(fit + home + nil + fac + room + t.stars * .12, .3, 3);
+  const ev = Math.min(.4, (t.shady || 0) / 3e6) + ((t.acad ?? 70) > 80 ? .08 : 0) - (t.banNow ? .15 : 0);   // shady money, academics, NCAA ban (events.js)
+  return clamp(fit + home + nil + fac + room + t.stars * .12 + ev, .3, 3);
 }
 const points = t => 60 + t.stars * 15 + (t.staff.RC.recruit - 60) * 1.2;   // per game day
 const slots = t => { const n = {}; for (const pos in RS.POS) n[pos] = Math.max(0, RS.POS[pos][0] - t.roster.filter(p => p.pos === pos && p.yr !== 'SR').length); return n; };

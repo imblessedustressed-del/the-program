@@ -145,7 +145,7 @@ function offseason(T, skipPortal) {
   for (const t of T) {
     const devB = (t.staff.HC.develop - 65) / 20 + (t.staff.SC ? (t.staff.SC.ovr - 65) / 15 : 0); // developer HC and strength coach: up to about +3 a year together
     t.roster = t.roster.filter(p => p.yr !== 'SR');
-    for (const p of t.roster) { p.yr = YRS[YRS.indexOf(p.yr) + 1]; p.ovr = Math.min(99, Math.round(p.ovr + 3 + R() * 2 + devB)); if (p.run) p.run = Math.min(99, p.run + 2); p.inj = 0; }
+    for (const p of t.roster) { if (p.rs) { p.rs = 0; p.redshirted = 1; p.ovr += 2; } else p.yr = YRS[YRS.indexOf(p.yr) + 1]; p.ovr = Math.min(99, Math.round(p.ovr + 3 + R() * 2 + devB)); if (p.run) p.run = Math.min(99, p.run + 2); p.inj = 0; }
     for (const r of t.signed || []) t.roster.push(RC.toPlayer(r));
     t.signed = [];
   }

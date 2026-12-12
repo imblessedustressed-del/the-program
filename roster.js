@@ -28,7 +28,7 @@ function makeRoster(R, programStars) {
 
 // depth chart = healthy players, in the AD's own order where he set one (p.ds), otherwise by overall
 function depth(roster) {
-  const d = {}; for (const pos in POS) d[pos] = roster.filter((p) => p.pos === pos && !p.inj).sort((a, b) => ((a.ds ?? 1000) - (b.ds ?? 1000)) || b.ovr - a.ovr);
+  const d = {}; for (const pos in POS) d[pos] = roster.filter((p) => p.pos === pos && !p.inj && !p.rs).sort((a, b) => ((a.ds ?? 1000) - (b.ds ?? 1000)) || b.ovr - a.ovr);
   return d;
 }
 

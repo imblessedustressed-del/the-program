@@ -1,6 +1,6 @@
 // League runner: load state, apply the ADs' decisions, play one step, publish results. db = supabase-js client (service role).
 'use strict';
-const RS = require('../roster'), PO = require('../polls'), LG = require('../league'), AD = require('../ad'), P = require('../program');
+const RS = require('../roster'), PO = require('../polls'), LG = require('../league'), AD = require('../ad'), P = require('../program'), EV = require('../events');
 const SCHOOLS = require('../data/schools.json'), REAL = require('../data/real_history.json');
 
 // player bio: height, weight, hometown (fixed per player: a hash of his name)
@@ -22,6 +22,11 @@ const teamRow = (t, L) => ({
     hist: t.history || [], hc: t.staff.HC ? { n: t.staff.HC.name, cw: t.staff.HC.cw || 0, cl: t.staff.HC.cl || 0, ti: t.staff.HC.titles || 0 } : null,
     rt: (() => { const r = RS.ratings(t.roster), b = P.staffBonus(t.staff), off = (r.qb * 1.5 + r.rb * .7 + r.wr + r.ol * 1.3) / 4.5 + b.off, def = (r.dl * 1.2 + r.lb * .8 + r.db * 1.2) / 3.2 + b.def; return { ovr: Math.round((off + def) / 2), off: Math.round(off), def: Math.round(def) }; })(),
     kr: (RS.returner(t.roster, t.kr) || {}).name || null, pr: (RS.returner(t.roster, t.pr) || {}).name || null, krSet: !!t.kr, prSet: !!t.pr,
+    ev: (() => { const sch = []; (L.schedule || []).forEach((r, i) => { if (i < 3 && i >= L.round) { const g = r.find(([h]) => h === t); if (g) sch.push({ round: i, opp: g[1].name, neutral: (L.neutralGames || []).includes(i + '|' + t.i) }); } });
+      return { incident: t.incident || null, draft: t.draft || null, donor: t.donor || null, invite: t.invite || null, joining: t.joining || null, build: t.build || null, acad: Math.round(t.acad ?? 70), shady: t.shady || 0,
+        ban: !!t.banNow, lockO: t.lockO || null, rivals: EV.RIVALS.filter(p => p.includes(t.name)).map(p => p[0] === t.name ? p[1] : p[0]), neutral: sch,
+        fr: t.roster.filter(p => p.yr === 'FR').map(p => [p.name, p.pos, p.ovr, p.rs ? 1 : 0]), ext: Object.fromEntries(Object.entries(t.staff).map(([k, c]) => [k, c && c.ext === L.season ? 1 : 0])),
+        seatCost: ['SEC', 'Big Ten', 'ACC', 'Big 12'].includes(t.conference) ? 9000 : t.division === 'FCS' ? 5000 : 6500 }; })(),
     prices: (() => { const g = t.w + t.l, fill0 = .42 + t.hype / 200 + (g ? (t.w / g - .5) * .55 * Math.min(1, g / 3) : 0); return { ...P.recPrices(t, Math.min(1.2, fill0)), mood: P.fanMood(t, t.w, t.l), last: t.lastMood || null }; })(),
     proj: (() => { const g = t.w + t.l, w = g ? Math.round(12 * t.w / g) : 6, b = P.seasonBooks(t, { home: 6, wins: w, losses: 12 - w, playoffWins: 0 });   // this season's books at the current pace
       return Object.fromEntries(Object.entries(b).map(([k, v]) => [k, typeof v === 'number' ? Math.round(v) : v])); })(),
@@ -29,7 +34,7 @@ const teamRow = (t, L) => ({
     value: Math.round((P.seasonBooks(t, { home: 6, wins: 6, losses: 6, playoffWins: 0 }).income * 3.5 + t.prestige * 1.2e6 + t.facilities * 6e5 + t.seats * 250) / 1e5) * 1e5,
     off: t.off, def: t.def, oplan: t.oplan || 'Balanced', dplan: t.dplan || 'Balanced', hype: Math.round(t.hype), prestige: Math.round(t.prestige),
     facilities: Math.round(t.facilities), nil: Math.round(t.nil), cash: Math.round(t.cash), ticket: Math.round(t.ticket), brand: t.brand,
-    staff: Object.fromEntries(Object.entries(t.staff).map(([k, c]) => [k, c && { id: c.id, name: c.name, ovr: c.ovr, age: c.age, recruit: c.recruit, develop: c.develop, calls: c.calls, off: c.off, def: c.def, salary: c.salary, years: c.years }])),
+    staff: Object.fromEntries(Object.entries(t.staff).map(([k, c]) => [k, c && { id: c.id, name: c.name, ovr: c.ovr, age: c.age, recruit: c.recruit, develop: c.develop, calls: c.calls, off: c.off, def: c.def, salary: c.salary, years: c.years, interim: c.interim ? 1 : 0 }])),
     roster: t.roster.map(p => [p.name, p.pos, p.yr, p.stars, p.ovr, p.inj || 0, (a => RS.ATTR.map(k => a[k]))(RS.attrs(p)), p.ds ?? null, ...bio(p.name, p.pos, t.state), p.ss || null, p.car || [], p.heisman || 0]),
     schedule: (L.schedule || []).map((r, i) => { const g = r.find(([h, a]) => h === t || a === t); return g ? [i + 1, (g[0] === t ? g[1] : g[0]).i, g[0] === t ? 1 : 0] : [i + 1, null, 0]; }),
     books: t.books ? Object.fromEntries(Object.entries(t.books).map(([k, v]) => [k, typeof v === 'number' ? Math.round(v) : v])) : null,
