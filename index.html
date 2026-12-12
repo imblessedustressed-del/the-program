@@ -510,6 +510,9 @@ const pages = {
     const stage = r => r.committed != null ? (r.committed === t.id ? 'Committed' : 'Gone') : ours(r) ? (ours(r).rank === 1 ? 'Leader' : 'Top ' + ours(r).rank) : (r.top || []).length ? 'Open' : 'Open';
     const scholar = Object.keys(MAX).reduce((a, p) => a + need(p), 0);
     let pick = +(sessionStorage.rpick || -1);
+    if (!window._prkObs) { window._prkObs = new MutationObserver(async () => { const e = document.getElementById('prk'); if (!e || e.dataset.done) return; e.dataset.done = 1;
+      const { count } = await sb.from('recruits').select('id', { count: 'exact', head: true }).eq('season', LEAGUE.season).eq('pos', e.dataset.pos).lte('id', +e.dataset.id);
+      if (count) e.textContent = e.dataset.pos + ' #' + count; }); window._prkObs.observe(app, { childList: true, subtree: true }); }
     const row = r => { const o = ours(r), on = board.find(b => b.id === r.id); return `<tr data-p="${r.id}" class="${r.id === pick ? 'sel' : ''}">
       <td>${on ? '<span class="tg on">●</span>' : '<span class="tg">○</span>'}</td><td class="r">${r.id + 1}</td><td><b>${r.pos}</b></td>
       <td>${need(r.pos) ? '<span class="nd">N</span>' : '<span class="mute">—</span>'}</td><td class="nm">${esc(r.name)}</td><td class="st">${'★'.repeat(r.stars)}<span class="off">${'★'.repeat(5 - r.stars)}</span></td>
@@ -518,7 +521,7 @@ const pages = {
       const on = board.find(b => b.id === r.id);
       return `<div class="pc"><div class="pcn">${esc(r.name.split(' ')[0])}<br><b>${esc(r.name.split(' ').slice(1).join(' '))}</b></div>
       <div class="st big">${'★'.repeat(r.stars)}<span class="off">${'★'.repeat(5 - r.stars)}</span></div>
-      <div class="pcg"><div><span>Position</span>${r.pos}</div><div><span>National rank</span>#${r.id + 1}</div><div><span>Height / weight</span>${r.ht ? `${Math.floor(r.ht / 12)}'${r.ht % 12}" · ${r.wt} lbs` : '–'}</div><div><span>Hometown</span>${esc(r.town || r.state)}</div><div><span>Overall</span>${r.ovr}</div><div><span>Home state</span>${esc(r.state)}${r.state === t.state ? ' · in state' : ''}</div><div><span>NIL pitch</span>◆ $${(nilCost(r.stars) / 1000).toFixed(0)}K</div><div><span>Stage</span>${stage(r)}</div></div>
+      <div class="pcg"><div><span>Position</span>${r.pos}</div><div><span>Position rank</span><span id="prk" data-pos="${r.pos}" data-id="${r.id}" style="all:unset">${r.pos} …</span></div><div><span>National rank</span>#${r.id + 1}</div><div><span>Height / weight</span>${r.ht ? `${Math.floor(r.ht / 12)}'${r.ht % 12}" · ${r.wt} lbs` : '–'}</div><div><span>Hometown</span>${esc(r.town || r.state)}</div><div><span>Overall</span>${r.ovr}</div><div><span>Home state</span>${esc(r.state)}${r.state === t.state ? ' · in state' : ''}</div><div><span>NIL pitch</span>◆ $${(nilCost(r.stars) / 1000).toFixed(0)}K</div><div><span>Stage</span>${stage(r)}</div></div>
       <div class="lead"><span>Top 5 schools (share of his interest)</span>${(r.top || []).map(([tid, p]) => `<div class="lb"><i style="width:${p}%;background:${esc(T(tid).colors[0])}"></i><em>${tname(tid)}</em><b>${p}%</b></div>`).join('') || '<p class="mute">No school is in on him yet.</p>'}</div>
       ${r.committed != null ? `<p>Committed to <b>${tname(r.committed)}</b>.</p>` : on ? `<div class="row"><select id="cHow">${Object.entries(HOW).map(([k, v]) => `<option value="${k}" ${on.how === k ? 'selected' : ''}>${v}</option>`).join('')}</select><button class="ghost" id="cRem">Remove</button></div>` : `<button id="cAdd">Add to board</button>`}</div>`; };
     const draw = () => {
@@ -693,6 +696,7 @@ function confirmBox(txt) { return new Promise(res => { const d = document.create
 
 async function route() {
   const h = location.hash.slice(1) || 'main';
+  if (h === 'recruit' && route._last !== 'recruit') sessionStorage.rtab = 'board'; route._last = h;
   document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + h));
   app.innerHTML = '<p class="mute">Loading…</p>';
   try { clearInterval(pages._chat); if (h.startsWith('dm-')) await pages.dm(h.slice(3)); else if (h.startsWith('team-')) await pages.team(+h.slice(5)); else if (h.startsWith('player-')) { const m = h.match(/^player-(\d+)-(.*)$/); await pages.player(+m[1], decodeURIComponent(m[2])); } else if (h.startsWith('game-')) await pages.game(+h.slice(5)); else await (pages[h] || pages.home)(); window.scrollTo(0, 0); }
