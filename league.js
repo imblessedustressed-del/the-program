@@ -143,7 +143,7 @@ function step(L) {
     if (d === 1) {
       const all = rankAll(L), fcs = all.filter(t => t.division === 'FCS');
       const aw = AW.award(L); L.awards = (L.awards || []).filter(a => a.season !== L.season).concat([aw]).slice(-30);   // awards on the regular season, before the playoff
-      if (aw.heisman[0]) L.news.push({ s: L.season, txt: `${aw.heisman[0].n} (${T[aw.heisman[0].t].name} ${aw.heisman[0].pos}) wins the Heisman Trophy` });
+      if (aw.heisman[0]) L.news.push({ s: L.season, txt: `${aw.heisman[0].n} (${T[aw.heisman[0].t].name} ${aw.heisman[0].pos}) wins the Theismann Trophy` });
       const fbs = PO.committee(L).order;                                // the committee seeds the FBS playoff
       { const G6 = new Set(['American', 'Sun Belt', 'MAC', 'CUSA', 'Mountain West', 'Pac-12']), pc = (w, l) => w + l ? w / (w + l) : 0, best = {};   // the highest-ranked Group of Six conference champion always gets in (seed 24 if needed)
         for (const t of fbs) if (G6.has(t.conference)) { const b = best[t.conference]; if (!b || pc(t.cw, t.cl) > pc(b.cw, b.cl) || (pc(t.cw, t.cl) === pc(b.cw, b.cl) && t.cw > b.cw)) best[t.conference] = t; }
