@@ -82,7 +82,7 @@ async function chunked(db, table, rows, n = 500, opts) {
   for (let i = 0; i < rows.length; i += n) { const { error } = await db.from(table).upsert(rows.slice(i, i + n), opts); if (error) throw new Error(table + ': ' + error.message); }
 }
 
-const GAME_DAYS = [1, 3, 5, 6];   // regular season: Mon, Wed, Fri, Sat (4 a week = 12 games in 3 weeks); postseason and offseason run every day
+const GAME_DAYS = [0, 1, 2, 3, 4, 5, 6];   // regular season: Mon, Wed, Fri, Sat (4 a week = 12 games in 3 weeks); postseason and offseason run every day
 async function run(db, { init = false, publish = false, auto = false, repoll = false } = {}) {
   let wd = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' })).getDay();
   if (auto && !init && !publish) {
@@ -112,7 +112,7 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     // one game day per call (more runs out of memory); on auto nights several cron calls run until tonight's target is met
     const day = now.toISOString().slice(0, 10); let play = true;
     if (L.phase === 'regular' && L.wkKey !== wk) { L.wkKey = wk; L.wkN = 0; }
-    if (auto) { if (!L.night || L.night.d !== day) { const left = GAME_DAYS.filter(d => d >= wd).length; L.night = { d: day, target: L.phase === 'regular' ? Math.max(1, Math.ceil((4 - (L.wkN || 0)) / left)) : 1, done: 0 }; }
+    if (auto) { if (!L.night || L.night.d !== day) { const left = GAME_DAYS.filter(d => d >= wd).length; L.night = { d: day, target: false ? Math.max(1, Math.ceil((4 - (L.wkN || 0)) / left)) : 1, done: 0 }; }
       if (L.night.done >= L.night.target) play = false; }
     if (play) { const reg = L.phase === 'regular'; games.push(...LG.step(L)); if (reg) L.wkN = (L.wkN || 0) + 1; if (auto) L.night.done++; }
     else return { ok: true, skipped: 'done for tonight', night: L.night };

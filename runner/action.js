@@ -2,7 +2,7 @@
 // 1) edge publish (applies ADs' actions)  2) fetch state, play one game day here  3) store state + game rows  4) edge publish (writes everything)
 const fs = require('fs');
 const URL0 = 'https://zvvratnamsheikbroixu.supabase.co', ANON = 'sb_publishable_4Z8diXh-IRmori8goTVEcw_RBj4L5ZL', K = process.env.RUNNER_KEY;
-const GAME_DAYS = [1, 3, 5, 6];
+const GAME_DAYS = [0, 1, 2, 3, 4, 5, 6];
 const rpc = async (fn, body) => { const r = await fetch(`${URL0}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: ANON, 'content-type': 'application/json' }, body: JSON.stringify(body) }); const t = await r.text(); if (!r.ok) throw new Error(fn + ' ' + r.status + ' ' + t.slice(0, 300)); return t ? JSON.parse(t) : null; };
 const edge = async q => { const r = await fetch(`${URL0}/functions/v1/runner${q}`, { method: 'POST', headers: { 'x-runner-key': K } }); const t = await r.text(); console.log('edge', q, r.status, t.slice(0, 300)); if (!r.ok) throw new Error('edge ' + r.status); return JSON.parse(t); };
 (async () => {
