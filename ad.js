@@ -58,7 +58,14 @@ function replace(t, role, pool, log, why) {
   log.push(`${why}; hires ${best.name} (${best.ovr})`);
 }
 // the coaching pool refreshes: old coaches retire, new ones come up, everyone a year older
-function agePool(pool) {
+function agePool(pool, T) {
+  // coaches change a little every year (owner, Dec 12, 2026): young ones learn, old ones slip, winning sharpens, losing dulls
+  const team = new Map(); for (const t of T || []) for (const k in t.staff) if (t.staff[k]) team.set(t.staff[k], t);
+  for (const c of pool) { const t = team.get(c); let d = c.age < 40 ? 1.5 : c.age < 52 ? .5 : c.age < 60 ? -.3 : -1.5;
+    if (t && t.history && t.history.length) { const h = t.history[t.history.length - 1]; d += (pct(h) - (EXPECT[t.stars] || .5)) * 6; }
+    d += (R() - .5) * 3; const o = c.ovr; c.ovr = Math.round(Math.max(35, Math.min(99, c.ovr + d)));
+    for (const k of ['recruit', 'develop', 'calls']) if (c[k]) c[k] = Math.round(Math.max(30, Math.min(99, c[k] + (c.ovr - o) + (R() - .5) * 2)));
+    if (!c.taken) c.ask = P.askingSalary(c); }
   for (let i = pool.length - 1; i >= 0; i--) { const c = pool[i]; c.age++; if (!c.taken && (c.age > 68 || R() < .05)) pool.splice(i, 1); }
   for (const r of ['HC', 'OC', 'DC', 'RC', 'SC']) for (let k = 0; k < 25; k++) pool.push(P.makeCoach(r));
 }

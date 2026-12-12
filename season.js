@@ -95,6 +95,15 @@ function play(home, away, opts = {}) {
     const hc = t.staff && t.staff.HC; if (hc) { const won = i === 0 ? a > b : b > a; hc.sw = (hc.sw || 0) + (won ? 1 : 0); hc.sl = (hc.sl || 0) + (won ? 0 : 1); hc.cw = (hc.cw || 0) + (won ? 1 : 0); hc.cl = (hc.cl || 0) + (won ? 0 : 1); }
   });
   if (g.players) for (const [p, x] of g.players) { if (!p || !x) continue; const s = p.ss = p.ss || {}; for (const k in x) if (typeof x[k] === 'number') s[k] = (s[k] || 0) + x[k]; s.gp = (s.gp || 0) + 1; }
+  // play well, get a little better; play badly, get a little worse (owner, Dec 12, 2026)
+  if (g.players) for (const [p, x] of g.players) { if (!p || !x) continue;
+    let good = false, bad = false;
+    if (p.pos === 'QB' && (x.att || 0) >= 10) { const v = (x.py || 0) / 25 + (x.ptd || 0) * 4 - (x.int || 0) * 4 + (x.ry || 0) / 10 + (x.rtd || 0) * 6; good = v >= 22; bad = v < 5 || (x.int || 0) >= 3; }
+    else if (p.pos === 'RB' && (x.car || 0) >= 8) { const y = (x.ry || 0) + (x.recy || 0), td = (x.rtd || 0) + (x.rectd || 0); good = y >= 130 || td >= 2; bad = (x.ry || 0) / x.car < 2.8 && td === 0; }
+    else if ((p.pos === 'WR' || p.pos === 'TE') && (x.rec || 0) >= 1) { good = (x.recy || 0) >= (p.pos === 'TE' ? 80 : 110) || (x.rectd || 0) >= 2; }
+    else if (['DE', 'DT', 'LB', 'CB', 'S'].includes(p.pos)) good = (x.sk || 0) >= 2 || (x.defint || 0) >= 1;
+    if (good && p.ovr < 99 && R() < .2) { p.ovr++; p.hot = (p.hot || 0) + 1; }
+    else if (bad && p.ovr > 40 && R() < .2) { p.ovr--; p.hot = (p.hot || 0) - 1; } }
   for (const t of [home, away]) for (const p of t.roster) if (p.inj > 0 && !g.injuries.some(s => s.startsWith(p.name))) p.inj--; // a week passes
   return { home, away, score: g.score, att, g };
 }
