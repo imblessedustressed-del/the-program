@@ -377,7 +377,7 @@ const pages = {
       <div class="rec">${t.w}-${t.l} <span class="crec">(${t.cw}-${t.cl})</span></div>
       <div><span class="st">${stars(t.stars)}</span> program${t.rank ? ` · #${t.rank} in the computer ranking` : ''}${d.value ? ` · School value <b>${d.value >= 1e9 ? '$' + (d.value / 1e9).toFixed(2) + 'B' : M(d.value)}</b>` : ''}</div>
       <div style="opacity:.9;margin-top:6px">${esc(t.stadium)}, ${esc(t.city)}, ${esc(t.state)} · ${t.seats.toLocaleString()} seats · AD ${esc(MGR.name)} (${REP(MGR)}, ${HEAT(MGR)})</div></div>
-      <p class="mute">${phaseTxt(LEAGUE)}. Game days: Monday, Wednesday, Friday and Saturday at about 8 PM Central; the postseason runs 5 nights in a row.</p>
+      <p class="mute">${phaseTxt(LEAGUE)}. A game day every night at about 8 PM Central; the postseason runs 5 nights in a row.</p>
       <div class="grid">
       <div class="card"><h2>Schedule · season ${LEAGUE.season}</h2>${(d.schedule || []).length ? `<table>${d.schedule.map(([rd, o, home]) => { const g = (games || []).find(x => x.round === rd); if (o == null) return `<tr><td>${rd}</td><td class="mute">Open date</td><td></td><td></td></tr>`;
         const conf = T(o).conference === t.conference && T(o).division === t.division;
