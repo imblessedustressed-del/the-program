@@ -8,7 +8,7 @@ function save(L) {
   const T = L.teams, ti = t => t ? t.i : null;
   const coachId = c => c ? c.id : null;
   return {
-    season: L.season, phase: L.phase, round: L.round, seed: L.seed, day: L.day, wkKey: L.wkKey || null, wkN: L.wkN || 0,
+    season: L.season, phase: L.phase, round: L.round, seed: L.seed, day: L.day, wkKey: L.wkKey || null, wkN: L.wkN || 0, night: L.night || null,
     schedule: L.schedule.map(r => r.map(([h, a]) => [ti(h), ti(a)])),
     pool: L.pool.map(c => ({ ...c })),
     teams: T.map(t => ({

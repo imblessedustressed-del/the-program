@@ -106,9 +106,14 @@ async function run(db, { init = false, publish = false, auto = false } = {}) {
   const games = [];
   if (!init && !publish) {
     const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' })), mon = new Date(now); mon.setDate(now.getDate() - ((now.getDay() + 6) % 7)); const wk = mon.toISOString().slice(0, 10);
-    let n = 1; if (L.phase === 'regular') { if (L.wkKey !== wk) { L.wkKey = wk; L.wkN = 0; } if (auto && GAME_DAYS.includes(wd)) { const left = GAME_DAYS.filter(d => d >= wd).length; n = Math.max(1, Math.ceil((4 - L.wkN) / left)); } }
-    for (let k = 0; k < n; k++) { const reg = L.phase === 'regular'; games.push(...LG.step(L)); if (reg) L.wkN = (L.wkN || 0) + 1; if (L.phase !== 'regular') break; }
-    if (n > 1) note.push(`played ${n} game days to make four this week`);
+    // one game day per call (more runs out of memory); on auto nights several cron calls run until tonight's target is met
+    const day = now.toISOString().slice(0, 10); let play = true;
+    if (L.phase === 'regular' && L.wkKey !== wk) { L.wkKey = wk; L.wkN = 0; }
+    if (auto) { if (!L.night || L.night.d !== day) { const left = GAME_DAYS.filter(d => d >= wd).length; L.night = { d: day, target: L.phase === 'regular' ? Math.max(1, Math.ceil((4 - (L.wkN || 0)) / left)) : 1, done: 0 }; }
+      if (L.night.done >= L.night.target) play = false; }
+    if (play) { const reg = L.phase === 'regular'; games.push(...LG.step(L)); if (reg) L.wkN = (L.wkN || 0) + 1; if (auto) L.night.done++; }
+    else return { ok: true, skipped: 'done for tonight', night: L.night };
+    if (auto) note.push(`game night ${L.night.done}/${L.night.target}`);
   }
   if (init || (publish && L.round === 0)) { LG.rankAll(L); L.polls = null; }
   if (!L.polls) PO.update(L);
