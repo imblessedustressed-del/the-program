@@ -2,6 +2,8 @@ name: game day
 on:
   schedule:
     - cron: '7 2 * * *'
+    - cron: '41 2 * * *'   # backups: GitHub sometimes delays or skips a scheduled run; a second run the same night does nothing ('done for tonight')
+    - cron: '19 3 * * *'
   workflow_dispatch:
     inputs:
       force: { description: 'play a game day now', type: boolean, default: false }
