@@ -14,12 +14,15 @@ const edge = async q => { const r = await fetch(`${URL0}/functions/v1/runner${q}
   if (!force && peek.phase === 'regular' && !GAME_DAYS.includes(wd)) return console.log('not a game day');
   (0, eval)(fs.readFileSync(__dirname + '/../runner-bundle.js', 'utf8') + ';globalThis.RUNNER=RUNNER;');
   let saved = null, games = [];
-  const q = t => { const c = { select() { return c }, eq() { return c }, neq() { return c }, in() { return c }, order() { return c }, limit() { return c }, is() { return c }, or() { return c }, not() { return c }, gte() { return c }, lt() { return c }, maybeSingle() { return c },
-    insert(r) { if (t === 'games') games.push(...[].concat(r)); return c }, upsert() { return c }, update() { return c }, delete() { return c }, then(res) { res({ data: t === 'actions' ? [] : null, error: null }) } }; return c; };
+  // the real managers, so ADs' schools stay human (their recruiting boards, job offers, hot seat); managers writes are replayed after the state is stored
+  const MGRS = await rpc('runner_managers', { k: K }) || [], mgrOps = [];
+  const q = t => { let up = null; const c = { select() { return c }, eq(col, v) { if (up && col === 'user_id') up.uid = v; return c }, neq() { return c }, in() { return c }, order() { return c }, limit() { return c }, is() { return c }, or() { return c }, not(col) { if (up && col === 'offers') up.clearOffers = true; return c }, gte() { return c }, lt() { return c }, maybeSingle() { return c },
+    insert(r) { if (t === 'games') games.push(...[].concat(r)); return c }, upsert() { return c }, update(p) { if (t === 'managers') { up = { p }; mgrOps.push(up); } return c }, delete() { return c }, then(res) { res({ data: t === 'actions' ? [] : t === 'managers' ? MGRS : null, error: null }) } }; return c; };
   const db = { from: q, rpc: async (n, a) => n === 'runner_state_get' ? { data: state, error: null } : n === 'runner_state_put' ? (saved = a.body, { data: null, error: null }) : { data: null, error: null } };
   const r = await RUNNER.run(db, { auto: !force });
   console.log('step', JSON.stringify(r).slice(0, 300));
   if (!saved) return console.log('nothing to play');
   const S = JSON.parse(saved); S.pendingGames = games; await rpc('runner_store', { k: K, body: JSON.stringify(S) });
+  if (mgrOps.length) console.log('managers updates', await rpc('runner_mgr_apply', { k: K, ops: mgrOps.map(o => ({ p: o.p, uid: o.uid, clearOffers: !!o.clearOffers })) }));
   await edge('?publish=1');
 })().catch(e => { console.error(e); process.exit(1); });
