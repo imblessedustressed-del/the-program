@@ -72,39 +72,47 @@ function recPrices(p, fill0) {
   const xs = Array.from({ length: 31 }, (_, i) => .5 + i * .05);
   r.conc = best('conc', xs, x => x * clamp(1.8 - .8 * x, .15, 1.4)); r.park = best('park', xs.filter(x => x <= 1.2), x => x * clamp(1.5 - .5 * x, .2, 1.3)); r.merch = best('merch', xs, x => x * clamp(2.4 - 1.4 * x, .1, 1.6));
   const per = PR({ ...p, prices: { ...base, conc: r.conc, park: r.park } });
-  r.ticket = best('ticket', xs, x => Math.min(1, fill0 * clamp(1.6 - .6 * x, .45, 1.3)) * (f.ticket * x + per.conc + per.park));
+  // our pick must not make fans mad: price the anger (empty seats now) into the ticket scan,
+  // using a .500 record so the pick stays safe for a team that starts losing
+  const angerAt = x => Math.max(0, x * .6 + (r.park / f.park) * .1 + (r.conc / f.conc) * .15 + (r.merch / f.merch) * .15 - 1.1) * 220;
+  r.ticket = best('ticket', xs, x => Math.min(1, fill0 * clamp(1.6 - .6 * x, .45, 1.3) * (1 - Math.min(.25, angerAt(x) / 200))) * (f.ticket * x + per.conc + per.park));
   const now = PR(p);
   return { fair: f, rec: r, cur: { ticket: Math.round(now.ticket), merch: Math.round(f.merch * now.x('merch')), conc: +(f.conc * now.x('conc')).toFixed(2), park: Math.round(f.park * now.x('park')) } };
 }
-function gameAttendance(p, rec, opp) {
+function gameAttendance(p, rec, opp, noise = true) {
   const games = rec.w + rec.l, pct = games ? rec.w / games : .5;
   let fill = .42 + p.hype / 200               // last year's buzz and the program's name
     + (pct - .5) * .55 * Math.min(1, games / 3) // this season: win and more people come
     + (rec.l === 0 && games >= 3 ? .06 : 0)   // still unbeaten
     + (opp ? (opp.stars - 3) * .03 + (opp.hype - 50) / 1000 : 0); // big-name visitor
-  fill = clamp((fill + (R() - .5) * .06) * PR(p).tDemand * (1 - Math.min(.25, fanMood(p, rec.w, rec.l).anger / 200)), .15, 1);
+  fill = clamp((fill + (noise ? (R() - .5) * .06 : 0)) * PR(p).tDemand * (1 - Math.min(.25, fanMood(p, rec.w, rec.l).anger / 200)), .15, 1);
   return Math.round(p.seats * fill);
 }
 // a season's books. games: {home, wins, losses, playoffWins, inPlayoff, bowl}
 function seasonBooks(p, s) {
   // s.att = list of real home-game attendances if the season was played; otherwise estimate from the record
-  const att = s.att || Array.from({ length: s.home }, (_, i) => gameAttendance(p, { w: Math.round(s.wins * i / s.home), l: Math.round(s.losses * i / s.home) }, null));
-  const fill = att.reduce((a, b) => a + b, 0) / (p.seats * att.length);
-  const pr = PR(p), tickets = att.reduce((a, b) => a + b, 0) * pr.ticket;
+  const att = s.att || Array.from({ length: s.home }, (_, i) => gameAttendance(p, { w: Math.round(s.wins * i / s.home), l: Math.round(s.losses * i / s.home) }, null, false));
+  const fill = att.length ? att.reduce((a, b) => a + b, 0) / (p.seats * att.length) : 0;
+  // Money that was actually banked game by game (gate, concessions, merch, NIL, salaries, ops)
+  // wins over re-pricing the whole season at today's settings: otherwise an AD could sell cheap
+  // all year to fill the stadium, then jack prices up before the books close and get paid 3x
+  // for crowds that already came, or run a huge NIL all year and cut it to $0 before the books.
+  const pr = PR(p), tickets = s.ticketRev != null ? s.ticketRev : att.reduce((a, b) => a + b, 0) * pr.ticket;
   const boost = (p.boostBase * (.6 + p.hype / 125) * (1 + (s.wins >= 10 ? .15 : 0))) * (.8 + (s.wins || 0) * .033);   // boosters give more during a winning year
-  const merch = p.merchBase * (.5 + p.hype / 100) * pr.merch;
+  const merch = s.merchRev != null ? s.merchRev : p.merchBase * (.5 + p.hype / 100) * pr.merch;
   const post = (s.inPlayoff ? 4e6 + s.playoffWins * 4e6 : 0) + (s.bowl ? 1.5e6 : 0);
   // university support (student fees / school money): real G5 and FCS football runs on it; P4 mostly doesn't
   const school = P4.has(p.conference) ? 0 : p.division === 'FCS' ? 6.5e6 : 7e6;
   // game day: concessions and parking per fan in the seats; sponsors pay more for winners and big names
-  const fans = att.reduce((a, b) => a + b, 0), conc = fans * (pr.conc + pr.park);
+  const fans = att.reduce((a, b) => a + b, 0), conc = s.concRev != null ? s.concRev : fans * (pr.conc + pr.park);
   const spons = (6e5 + p.stars * 1.2e6) * (.55 + p.hype / 110) * (1 + ((s.wins || 0) - 6) * .07);
   const income = tickets + p.tv + boost + merch + post + school + conc + spons;
-  const salaries = Object.values(p.staff).reduce((a, c) => a + (c ? c.salary : 0), 0);
-  const ops = 3e6 + p.stars * 2.5e6 + p.facilities * 0.8e5;           // travel, support staff, scholarships, upkeep
+  const salaries = s.salarySpend != null ? s.salarySpend : Object.values(p.staff).reduce((a, c) => a + (c ? c.salary : 0), 0);
+  const ops = s.opsSpend != null ? s.opsSpend : 3e6 + p.stars * 2.5e6 + p.facilities * 0.8e5;           // travel, support staff, scholarships, upkeep
   const share = P4.has(p.conference) ? 20.5e6 : 0;                   // revenue sharing paid straight to players (House settlement)
-  const spend = salaries + ops + share + p.nil;
-  return { fill, tickets, conc, spons, school, tv: p.tv, boost, merch, post, income, salaries, ops, share, nil: p.nil, spend, net: income - spend };
+  const nil = s.nilSpend != null ? s.nilSpend : p.nil;
+  const spend = salaries + ops + share + nil;
+  return { fill, tickets, conc, spons, school, tv: p.tv, boost, merch, post, income, salaries, ops, share, nil, spend, net: income - spend };
 }
 // after the season: hype, boosters and program stars move with results.
 // Momentum: two straight good years grow booster money and ticket prices for real, so a 2-3 star school can climb.
@@ -138,4 +146,4 @@ function endSeason(p, s, books) {
   return { streak, grow };
 }
 function hire(p, coach, years = 4) { coach.salary = coach.ask; coach.years = years; p.staff[coach.role] = coach; }
-module.exports = { fanMood, recPrices, FAIR, startNil, startCash, gameAttendance, ROLES, makeCoach, coachPool, askingSalary, staffBonus, newProgram, seasonBooks, endSeason, hire, setSeed, TV };
+module.exports = { fanMood, recPrices, FAIR, PR, startNil, startCash, gameAttendance, ROLES, makeCoach, coachPool, askingSalary, staffBonus, newProgram, seasonBooks, endSeason, hire, setSeed, TV };
