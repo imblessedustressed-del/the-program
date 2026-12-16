@@ -599,9 +599,11 @@ const pages = {
     const t = TEAM, c = t.colors, board = (t.detail.board || []).slice(), tab = sessionStorage.rtab || 'list';
     const pos = sessionStorage.rpos || '', st = sessionStorage.rst || '';
     const MAX = { QB: 4, RB: 5, WR: 9, TE: 4, OL: 15, DE: 6, DT: 6, LB: 9, CB: 7, S: 6, K: 2, P: 2 };
-    let q = sb.from('recruits').select('*').eq('season', LEAGUE.season).is('committed', null).order('id').limit(200);
-    if (pos) q = q.eq('pos', pos); if (st) q = q.eq('stars', +st);
-    const [{ data: list }, { data: mine }, { data: signed }] = await Promise.all([q,
+    // every uncommitted recruit, five stars down to one: fetched in batches, shown as you scroll
+    const fetchAll = async () => { const out = []; for (let from = 0; ; from += 1000) { let q = sb.from('recruits').select('id,pos,name,stars,state,ovr,top,committed,ht,wt,town').eq('season', LEAGUE.season).is('committed', null).order('id').range(from, from + 999);
+      if (pos) q = q.eq('pos', pos); if (st) q = q.eq('stars', +st);
+      const { data } = await q; out.push(...(data || [])); if (!data || data.length < 1000) break; } return out; };
+    const [list, { data: mine }, { data: signed }] = await Promise.all([fetchAll(),
       board.length ? sb.from('recruits').select('*').eq('season', LEAGUE.season).in('id', board.map(b => b.id)) : { data: [] },
       sb.from('recruits').select('*').eq('season', LEAGUE.season).eq('committed', t.id)]);
     const keep = {}; for (const p of t.detail.roster) if (p[2] !== 'SR') keep[p[1]] = (keep[p[1]] || 0) + 1;
@@ -628,8 +630,10 @@ const pages = {
       <div class="lead"><span>Top 5 schools (share of his interest)</span>${(r.top || []).map(([tid, p]) => `<div class="lb"><i style="width:${p}%;background:${esc(T(tid).colors[0])}"></i><em>${tname(tid)}</em><b>${p}%</b></div>`).join('') || '<p class="mute">No school is in on him yet.</p>'}</div>
       ${measHtml(r)}
       ${r.committed != null ? `<p>Committed to <b>${tname(r.committed)}</b>.</p>` : on ? `<div class="row"><select id="cHow">${Object.entries(HOW).map(([k, v]) => `<option value="${k}" ${on.how === k ? 'selected' : ''}>${v}</option>`).join('')}</select><button class="ghost" id="cRem">Remove</button></div>` : `<button id="cAdd">Add to board</button>`}</div>`; };
+    let shown = 300;
     const draw = () => {
-      const rows = tab === 'board' ? board.map(b => find(b.id)).filter(Boolean) : tab === 'signed' ? signed || [] : list || [];
+      const allRows = tab === 'board' ? board.map(b => find(b.id)).filter(Boolean) : tab === 'signed' ? signed || [] : list || [];
+      const rows = tab === 'list' ? allRows.slice(0, shown) : allRows;
       app.innerHTML = `<style>${rcCss(c)}</style>
       <div class="rc"><div class="rch"><h1>RECRUITING<small>${esc(t.name)} ${esc(t.nickname)}</small></h1>
         <div class="kp"><div>Targets<b>${board.length}/25</b></div><div>Scholarships<b>${scholar}</b></div><div>Signed<b>${(signed || []).length}</b></div><div>NIL for pitches<b>${M((t.detail.nil || 0) / 2)}</b></div></div></div>
@@ -637,11 +641,12 @@ const pages = {
         ${tab === 'list' ? `<select id="fp"><option value="">All positions</option>${Object.keys(MAX).map(p => `<option ${p === pos ? 'selected' : ''}>${p}</option>`).join('')}</select><select id="fs"><option value="">All stars</option>${[5, 4, 3, 2, 1].map(x => `<option value="${x}" ${String(x) === st ? 'selected' : ''}>${x} star</option>`).join('')}</select>` : ''}</div>
       <div class="needs"><div style="grid-column:1/-1;text-align:left;font:600 12px Barlow;opacity:.8">TEAM NEEDS · targets / open spots</div>${Object.keys(MAX).map(p => `<div class="${need(p) ? 'hot' : ''}">${tgt(p)}/${need(p)}<span>${p}</span></div>`).join('')}</div>
       <div class="rw"><div class="tbl"><table><tr><th></th><th class="r">Rank</th><th>Pos</th><th>Need</th><th>Name</th><th>Rating</th><th class="r">NIL</th><th class="r">Int</th><th>Top 5</th><th>Stage</th><th>St</th><th class="r">Ovr</th></tr>
-        ${rows.map(row).join('') || `<tr><td colspan="12" class="mute" style="padding:16px">${tab === 'board' ? 'Your board is empty. Add recruits from the Prospect List.' : 'Nobody here yet.'}</td></tr>`}</table></div>
+        ${rows.map(row).join('') || `<tr><td colspan="12" class="mute" style="padding:16px">${tab === 'board' ? 'Your board is empty. Add recruits from the Prospect List.' : 'Nobody here yet.'}</td></tr>`}${tab === 'list' && allRows.length > rows.length ? `<tr><td colspan="12" class="mute" style="padding:12px;text-align:center">Showing ${rows.length} of ${allRows.length} recruits — keep scrolling for more, all the way down to the one-stars.</td></tr>` : ''}</table></div>
         <div>${card()}</div></div>
       <div class="rfoot"><span class="mute">Adds, removes, and pitch changes save automatically. Each game day your points are split across your board. Visit = one big boost. NIL pitch = strong boost that spends NIL money. Changes count from the next game day.</span></div></div>`;
       app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { sessionStorage.rtab = b.dataset.tab; pages.recruit(); });
       app.querySelectorAll('[data-p]').forEach(tr => tr.onclick = () => { pick = +tr.dataset.p; sessionStorage.rpick = pick; const y = scrollY, sc = [...app.querySelectorAll('*')].filter(e => e.scrollTop).map(e => [e.className, e.scrollTop]); draw(); sc.forEach(([c, s]) => { const e = c && app.querySelector('.' + String(c).trim().split(/\s+/).join('.')); if (e) e.scrollTop = s; }); scrollTo(0, y); });
+      const tbl = app.querySelector('.tbl'); if (tbl && tab === 'list') tbl.onscroll = () => { if (shown < (list || []).length && tbl.scrollTop + tbl.clientHeight > tbl.scrollHeight - 600) { shown += 400; const y = tbl.scrollTop; draw(); const t2 = app.querySelector('.tbl'); if (t2) t2.scrollTop = y; } };
       const saveBoard = async () => { TEAM.detail.board = board.slice(); await act('recruit', { list: board }); };
       const ad = $('#cAdd'); if (ad) ad.onclick = async () => { if (board.length >= 25) return say('Your board is full (25).', 1); board.push({ id: pick, how: 'offer' }); if (!(mine || []).some(x => x.id === pick)) mine.push(find(pick)); draw(); await saveBoard(); };
       const rm = $('#cRem'); if (rm) rm.onclick = async () => { board.splice(board.findIndex(b => b.id === pick), 1); draw(); await saveBoard(); };
