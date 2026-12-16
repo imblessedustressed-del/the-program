@@ -41,7 +41,7 @@ function night(L, n) {
   }
   // 2. The NFL comes calling (a few a night, best and winning coaches; nights 1-5 ~ 4-7 head coaches, ~10 coordinators a year)
   for (const t of T) { if (!free(t) || t.division !== 'FBS') continue;
-    for (const role of ['HC', 'OC', 'DC']) { const c = t.staff[role]; if (!c || c.interim || c.hired === L.season) continue;
+    for (const role of ['HC', 'OC', 'DC']) { const c = t.staff[role]; if (!c || c.interim || c.hired === L.season || c.ext === L.season) continue;
       const odds = (role === 'HC' ? .012 : .02) * Math.max(0, c.ovr - 78) / 4 * (pct(t) >= .67 ? 1.6 : .6) * (t.inPlayoff ? 1.5 : 1);
       if (R() < odds) { interim(t, role, c); c.gone = 1; t.carousel = L.season;
         say(role === 'HC' ? `🏈 NFL: ${t.name} head coach ${c.name} leaves to become head coach in ${pick(NFL)}` : `🏈 NFL: ${t.name} ${NAME[role]} ${c.name} takes the same job in ${pick(NFL)}`); } } }
@@ -56,7 +56,7 @@ function night(L, n) {
       // (a) poach from other schools: HC from smaller FBS or FCS head coaches who won, or coordinators of good programs
       for (const o of T) { if (o === t || !free(o) || o.human && R() < .5) continue;
         const cand = role === 'HC' ? [['HC', o.staff.HC, o.stars < t.stars - 0 && (o.division === 'FCS' || o.stars <= t.stars - 1)], ['OC', o.staff.OC, o.stars >= t.stars], ['DC', o.staff.DC, o.stars >= t.stars]] : [[role, o.staff[role], o.stars < t.stars]];
-        for (const [r, c, ok] of cand) { if (!ok || !c || c.interim || c.hired === L.season) continue; const sc = c.ovr + (r === 'HC' ? pct(o) * 12 + (o.division === 'FCS' ? 3 : 0) : pct(o) * 6) + (r !== role ? 1 : 0);
+        for (const [r, c, ok] of cand) { if (!ok || !c || c.interim || c.hired === L.season || c.ext === L.season) continue; const sc = c.ovr + (r === 'HC' ? pct(o) * 12 + (o.division === 'FCS' ? 3 : 0) : pct(o) * 6) + (r !== role ? 1 : 0);
           if (sc > score && c.ovr > cur.ovr && c.ask * 1.1 <= Math.max(cap, cur.ask * 2) && c.ovr >= 55 + t.stars * 3) { score = sc; best = c; from = [o, r]; } } }
       // (b) or the open market
       for (const c of L.pool) if (c.role === role && !c.taken && c.ask <= Math.max(cap, cur.ask * 2) && c.ovr + 4 > score) { score = c.ovr + 4; best = c; from = null; }
