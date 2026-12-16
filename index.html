@@ -372,19 +372,15 @@ const pages = {
         ${sc.foot ? `<div style="font-size:64px;filter:drop-shadow(0 0 18px #f5d57a)">${sc.foot}</div>` : ''}${sc.body}
         </div>
         <div class="row" style="justify-content:center;margin-top:28px;gap:10px;position:relative">
-          <button class="ghost" id="shprev" ${i === 0 ? 'disabled' : ''}>← Back</button>
-          <button id="shplay" style="font-size:17px;padding:10px 22px">${timer ? '⏸ Pause' : '▶ Play the show'}</button>
-          <button class="ghost" id="shnext" ${last ? 'disabled' : ''}>Next →</button>
+          <button id="shplay" style="font-size:19px;padding:12px 30px">${timer ? '⏸ Pause' : i === 0 ? '▶ Play the show' : last ? '↻ Watch again' : '▶ Play the show'}</button>
           <button class="ghost" id="shvoice">${voice ? '🔊 Announcer on' : '🔇 Announcer off'}</button>
         </div>
         <p class="mute" style="margin-top:12px;position:relative">Scene ${i + 1} of ${scenes.length} · <a href="#awards">Awards page</a></p></div>`;
       if (winnerScene || last) confetti($('#shstage'));
       if (announce) { fanfare(winnerScene); speak(sc.sub + '. ' + sc.title.replace(/…/g, '') + '.'); }
-      const go = d => { i = Math.max(0, Math.min(scenes.length - 1, i + d)); draw(true); };
-      $('#shprev').onclick = () => go(-1); $('#shnext').onclick = () => go(1);
       $('#shvoice').onclick = () => { voice = !voice; if (!voice && window.speechSynthesis) speechSynthesis.cancel(); draw(false); };
       $('#shplay').onclick = () => { if (timer) { clearInterval(timer); timer = null; draw(false); }
-        else { draw(true); timer = setInterval(() => { if (location.hash !== '#awardshow') { clearInterval(timer); timer = null; return; }
+        else { if (i >= scenes.length - 1) i = 0; draw(true); timer = setInterval(() => { if (location.hash !== '#awardshow') { clearInterval(timer); timer = null; return; }
           if (i >= scenes.length - 1) { clearInterval(timer); timer = null; draw(false); return; } i++; draw(true); }, 7000); } };
     };
     draw();
