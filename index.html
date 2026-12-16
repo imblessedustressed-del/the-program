@@ -22,7 +22,7 @@ button{background:var(--a);color:#fff;border:0;font-weight:600;cursor:pointer}bu
 label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;vertical-align:middle}.st{color:#d4a017;white-space:nowrap}
 .pill{display:inline-block;padding:2px 9px;border-radius:99px;background:var(--line);font-size:12px;margin-left:6px}
-.msg{padding:10px 14px;border-radius:10px;background:#3a3000;color:#ffe08a;margin-bottom:12px}.err{background:#3a0d0b;color:#ffb4ab}
+.msg{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;z-index:99;padding:14px 22px;border-radius:12px;background:#14532d;color:#fff;font-weight:700;font-size:16px;box-shadow:0 8px 30px #000c;max-width:92vw;text-align:center}.err{background:#7a1f1f;color:#fff}
 .auth{max-width:420px;margin:6vh auto}.bar{height:9px;border-radius:5px;background:var(--a)}
 @media(max-width:600px){nav a{padding:7px 8px;font-size:14px}td,th{padding:6px 4px}}
 </style><style>a.tl{color:inherit;text-decoration:none}a.tl:hover{text-decoration:underline}details>summary{cursor:pointer;color:#f5d57a;text-decoration:underline;text-underline-offset:3px;padding:6px 0;list-style:none}details>summary::-webkit-details-marker{display:none}details>summary::before{content:'▸ '}details[open]>summary::before{content:'▾ '}details>summary:hover{color:#ffd24a}input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}input[type=number]{-moz-appearance:textfield;appearance:textfield}</style></head><body>
@@ -48,7 +48,7 @@ const GR = v => [[84,'A+'],[82,'A'],[80,'A-'],[78,'B+'],[76,'B'],[74,'B-'],[72,'
 const T = id => TEAMS.find(t => t.id === id) || { name: '?', colors: ['#888', '#888'] };
 const PL = (t, n) => `<a class="tl" href="#player-${t}-${encodeURIComponent(n)}">${esc(n)}</a>`;
 const tname = id => `<a class="tl" href="#team-${id}">${esc(T(id).name)}</a>`;
-const say = (txt, bad) => { const d = document.createElement('div'); d.className = 'msg' + (bad ? ' err' : ''); d.textContent = txt; app.prepend(d); setTimeout(() => d.remove(), 7000); };
+const say = (txt, bad) => { document.querySelectorAll('.msg').forEach(x => x.remove()); const d = document.createElement('div'); d.className = 'msg' + (bad ? ' err' : ''); d.textContent = (bad ? '⚠️ ' : '✅ ') + txt; document.body.append(d); setTimeout(() => d.remove(), 6000); };
 const phaseTxt = L => !L ? '' : L.phase === 'regular' ? `Season ${L.season}, game day ${L.round + 1} of ${(L.stats && L.stats.nr) || 12} is next` : L.phase === 'post' ? `Season ${L.season}: postseason night ${(L.pday || 0) + 1} of 5 is next` : `Season ${L.season}: offseason (portal and signing) is next`;
 
 // ---------- auth ----------
@@ -124,7 +124,7 @@ function offerCard() {   // job offers after the season (owner, Dec 12, 2026)
 async function act(kind, payload) {
   const { error } = await sb.from('actions').insert({ team: MGR.team, kind, payload });
   if (error) return say(error.message, 1);
-  say('Saved. It takes effect at the next game day.');
+  say('Saved! It takes effect after the next game day run (8 AM / 8 PM Central).');
 }
 
 
