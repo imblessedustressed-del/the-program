@@ -84,7 +84,15 @@ function play(home, away, opts = {}) {
   }
   const att = opts.neutral ? 0 : P.gameAttendance(home, { w: home.w, l: home.l }, away);
   const g = SIM.playGame(home, away, opts), [a, b] = g.score;
-  const rec = (t, us, them, opp, h) => { t.games.push({ opp, us, them, h, att, oplan: t.oplan || 'Balanced', dplan: t.dplan || 'Balanced' }); if (us > them) t.w++; else t.l++; };
+  // broadcast tier (owner, Dec 16, 2026): national / regional / local / streaming,
+  // by the matchup. Exposure is recruiting currency: kids see you on TV.
+  const tvScore = home.stars + away.stars + (home.w + away.w) * .35 + (home.division === 'FBS' && away.division === 'FBS' ? 1.5 : 0) + (opts.neutral ? 1 : 0);
+  const tv = tvScore >= 12.5 ? 'National' : tvScore >= 9.5 ? 'Regional' : tvScore >= 6.5 ? 'Local' : 'Streaming';
+  const tvPts = { National: 10, Regional: 5, Local: 2, Streaming: .5 }[tv];
+  home.tvExp = (home.tvExp || 0) * .82 + tvPts * (a > b ? 1.25 : 1);
+  away.tvExp = (away.tvExp || 0) * .82 + tvPts * (b > a ? 1.25 : 1);
+  home.tvLast = away.tvLast = tv;
+  const rec = (t, us, them, opp, h) => { t.games.push({ opp, us, them, h, att, tv, oplan: t.oplan || 'Balanced', dplan: t.dplan || 'Balanced' }); if (us > them) t.w++; else t.l++; };
   rec(home, a, b, away, !opts.neutral); rec(away, b, a, home, false);
   if (!opts.neutral) { home.att.push(att); const pr = P.PR(home); home.ticketRev = (home.ticketRev || 0) + att * pr.ticket; home.concRev = (home.concRev || 0) + att * (pr.conc + pr.park); }
   // season stats: team totals, player lines, head coach records
