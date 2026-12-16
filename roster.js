@@ -66,4 +66,21 @@ function returner(roster, pick) {
   const ok = roster.filter(p => !p.inj && ['RB', 'WR', 'CB', 'S'].includes(p.pos));
   return (pick && ok.find(p => p.name === pick)) || ok.sort((a, b) => attrs(b).SPD - attrs(a).SPD)[0] || null;
 }
-module.exports = { returner, makeRoster, depth, ratings, POS, ATTR, W, attrs };
+module.exports = { returner, makeRoster, depth, ratings, POS, ATTR, W, attrs, traits };
+
+// ---------- intangibles: pros & cons (owner, Dec 16, 2026) ----------
+// Deep but not too deep: every player has 2 pros and 1 con (elite 3 pros, raw kids 2 cons),
+// drawn from his position and his best/worst attributes, plus one personality intangible.
+// A few actually bite: Gym rat develops faster, Raw has more ceiling, Injury prone /
+// Workhorse change injury odds, Hot head risks discipline trouble, Leader lifts teammates' growth.
+const PRO = { QB: ['Cannon arm', 'Ice in his veins', 'Sees the whole field', 'Quick release'], RB: ['Home-run speed', 'Breaks tackles', 'Never fumbles', 'Great hands'], WR: ['Burner', 'Wins jump balls', 'Crisp routes', 'Yards after catch'], TE: ['Matchup nightmare', 'Road grader', 'Soft hands'], OL: ['Stone wall', 'Road grader', 'Never misses a call'], DE: ['Explosive first step', 'Bends the edge', 'Relentless motor'], DT: ['Immovable', 'Collapses the pocket', 'Eats double teams'], LB: ['Sideline to sideline', 'Thumper', 'Quarterback of the defense'], CB: ['Lockdown', 'Ball hawk', 'Sticky in man'], S: ['Center fielder', 'Enforcer', 'Always around the ball'], K: ['Big leg', 'Automatic inside 40'], P: ['Booming leg', 'Pins them deep'] };
+const CON = { QB: ['Holds the ball too long', 'Forces throws', 'Shaky under pressure'], RB: ['Fumbles in traffic', 'Dances too much', 'Liability in protection'], WR: ['Drops the easy ones', 'Rounds his routes', 'Shies from contact'], TE: ['Blocking is a rumor', 'Slow out of breaks'], OL: ['False-start prone', 'Struggles with speed', 'Gets bull-rushed'], DE: ['Disappears for stretches', 'Undisciplined vs the run'], DT: ['Plays too high', 'Wears down late'], LB: ['Bites on play-action', 'Lost in coverage'], CB: ['Gambler — gets burned', 'Flag magnet', 'Won\'t tackle'], S: ['Takes bad angles', 'Late over the top'], K: ['Shaky from deep'], P: ['Outkicks his coverage'] };
+const MIND = [['Leader', 1], ['Clutch', 1], ['Gym rat', 1], ['Workhorse', 1], ['Fan favorite', 1], ['Polished', 1], ['Raw', 0], ['Quiet', 0], ['Injury prone', -1], ['Hot head', -1], ['Inconsistent', -1]];
+function traits(p) {
+  const r = hash(p.name + p.pos + 'traits'), pick = (arr, n) => { const c = [...arr], o = []; while (o.length < n && c.length) o.push(c.splice(Math.floor(r() * c.length), 1)[0]); return o; };
+  const pros = pick(PRO[p.pos] || PRO.WR, p.ovr >= 88 ? 3 : 2);
+  const cons = pick(CON[p.pos] || CON.WR, p.ovr < 62 ? 2 : 1);
+  const mind = MIND[Math.floor(r() * MIND.length)];
+  if (mind[1] > 0) pros.push(mind[0]); else if (mind[1] < 0) cons.push(mind[0]); else (r() < .5 ? pros : cons).push(mind[0]);
+  return { pros, cons, mind: mind[0] };
+}

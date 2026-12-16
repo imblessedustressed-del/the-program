@@ -145,7 +145,7 @@ function playGame(home, away, opts = {}) {
   // a receiving back is rare: it takes an elite overall AND elite hands (CTH) at once
   for (const i of [0, 1]) { const rb = D[i] && D[i].RB[0]; T[i].rbElite = rb ? clamp((RS.attrs(rb).CTH - 80) / 10, 0, 1) * clamp((rb.ovr - 82) / 8, 0, 1) : 0; }
   const injuries = [];
-  const hurt = (i, p) => { if (!p || R() > .006) return; p.inj = 1 + Math.floor(R() * R() * 6); injuries.push(`${p.name} (${T[i].abbr} ${p.pos}) hurt, out ${p.inj} wk`); D[i] = RS.depth(T[i].roster); const nr = RS.ratings(T[i].roster); for (const k in nr) T[i].r[k] = nr[k] + T[i].f; };
+  const hurt = (i, p) => { if (!p) return; const mind = RS.traits(p).mind; if (R() > .006 * (mind === 'Injury prone' ? 1.9 : mind === 'Workhorse' ? .55 : 1)) return; p.inj = 1 + Math.floor(R() * R() * 6); injuries.push(`${p.name} (${T[i].abbr} ${p.pos}) hurt, out ${p.inj} wk`); D[i] = RS.depth(T[i].roster); const nr = RS.ratings(T[i].roster); for (const k in nr) T[i].r[k] = nr[k] + T[i].f; };
   const pickFrom = (od, mix) => { let x = R(); for (const [pos, w] of mix) { if ((x -= w) <= 0) { const a = od[pos]; return a && a[Math.floor(R() * Math.min(a.length, pos === 'OL' ? 5 : 3))]; } } return od.LB && od.LB[0]; };
   const tackle = (od, kind, yds) => { if (!od) return;
     const mix = kind === 'run' ? [['LB', .42], ['DT', .16], ['DE', .16], ['S', .16], ['CB', .10]] : [['CB', .34], ['S', .30], ['LB', .24], ['DE', .06], ['DT', .06]];

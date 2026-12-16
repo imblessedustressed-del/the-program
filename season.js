@@ -155,6 +155,7 @@ function offseason(T, skipPortal) {
       const ceil = { 5: 99, 4: 96, 3: 92, 2: 88, 1: 84 }[p.stars] || 88;
       const ageF = { SO: 1.15, JR: 1, SR: .7 }[p.yr] || 1, roll = R();
       let gain = (roll < .08 ? 6 + R() * 3 : roll < .3 ? 4 + R() * 2 : roll < .75 ? 2 + R() * 2 : roll < .93 ? R() * 1.5 : -R()) * ageF + devB * .7;
+      const mind = RS.traits(p).mind; if (mind === 'Gym rat') gain += .8; else if (mind === 'Raw') gain += .6; else if (mind === 'Polished') gain -= .4; else if (mind === 'Inconsistent') gain += (R() - .5) * 2;
       p.ovr = Math.max(40, Math.min(ceil, Math.round(p.ovr + gain))); if (p.run) p.run = Math.min(99, p.run + 2); p.inj = 0; }
     for (const r of t.signed || []) t.roster.push(RC.toPlayer(r));
     t.signed = [];

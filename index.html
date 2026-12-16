@@ -168,6 +168,20 @@ function measurables(r) {
     ['Standing vertical', vert + ' in', pct(vert, 20, 42)],
   ];
 }
+
+// intangibles: pros & cons, same deterministic draw as roster.js
+const PRO_T = { QB: ['Cannon arm', 'Ice in his veins', 'Sees the whole field', 'Quick release'], RB: ['Home-run speed', 'Breaks tackles', 'Never fumbles', 'Great hands'], WR: ['Burner', 'Wins jump balls', 'Crisp routes', 'Yards after catch'], TE: ['Matchup nightmare', 'Road grader', 'Soft hands'], OL: ['Stone wall', 'Road grader', 'Never misses a call'], DE: ['Explosive first step', 'Bends the edge', 'Relentless motor'], DT: ['Immovable', 'Collapses the pocket', 'Eats double teams'], LB: ['Sideline to sideline', 'Thumper', 'Quarterback of the defense'], CB: ['Lockdown', 'Ball hawk', 'Sticky in man'], S: ['Center fielder', 'Enforcer', 'Always around the ball'], K: ['Big leg', 'Automatic inside 40'], P: ['Booming leg', 'Pins them deep'] };
+const CON_T = { QB: ['Holds the ball too long', 'Forces throws', 'Shaky under pressure'], RB: ['Fumbles in traffic', 'Dances too much', 'Liability in protection'], WR: ['Drops the easy ones', 'Rounds his routes', 'Shies from contact'], TE: ['Blocking is a rumor', 'Slow out of breaks'], OL: ['False-start prone', 'Struggles with speed', 'Gets bull-rushed'], DE: ['Disappears for stretches', 'Undisciplined vs the run'], DT: ['Plays too high', 'Wears down late'], LB: ['Bites on play-action', 'Lost in coverage'], CB: ['Gambler — gets burned', 'Flag magnet', "Won't tackle"], S: ['Takes bad angles', 'Late over the top'], K: ['Shaky from deep'], P: ['Outkicks his coverage'] };
+const MIND_T = [['Leader', 1], ['Clutch', 1], ['Gym rat', 1], ['Workhorse', 1], ['Fan favorite', 1], ['Polished', 1], ['Raw', 0], ['Quiet', 0], ['Injury prone', -1], ['Hot head', -1], ['Inconsistent', -1]];
+const hashT = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909)) >>> 0) / 4294967296; };
+function traitsOf(name, pos, ovr) {
+  const r = hashT(name + pos + 'traits'), pick = (arr, n) => { const c = [...arr], o = []; while (o.length < n && c.length) o.push(c.splice(Math.floor(r() * c.length), 1)[0]); return o; };
+  const pros = pick(PRO_T[pos] || PRO_T.WR, ovr >= 88 ? 3 : 2), cons = pick(CON_T[pos] || CON_T.WR, ovr < 62 ? 2 : 1);
+  const mind = MIND_T[Math.floor(r() * MIND_T.length)];
+  if (mind[1] > 0) pros.push(mind[0]); else if (mind[1] < 0) cons.push(mind[0]); else (r() < .5 ? pros : cons).push(mind[0]);
+  return { pros, cons };
+}
+const traitsHtml = (name, pos, ovr) => { const t = traitsOf(name, pos, ovr); return `<div class="card"><h2>Intangibles</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div><b style="color:var(--win)">Pros</b>${t.pros.map(x => `<p style="margin:4px 0">✅ ${x}</p>`).join('')}</div><div><b style="color:var(--loss)">Cons</b>${t.cons.map(x => `<p style="margin:4px 0">⚠️ ${x}</p>`).join('')}</div></div></div>`; };
 const measHtml = r => `<div class="lead"><span>Measurables</span>${measurables(r).map(([k, v]) => `<p style="margin:4px 0;display:flex;justify-content:space-between"><span class="mute">${k}</span><b>${v}</b></p>`).join('')}</div>`;
 
 // ---------- pages ----------
@@ -420,7 +434,7 @@ const pages = {
       <div style="opacity:.9;margin-top:6px">${ht ? Math.floor(ht / 12) + "'" + (ht % 12) + '"' : ''}${wt ? ' · ' + wt + ' lbs' : ''}${town ? ' · ' + esc(town) : ''}${heis ? ` · <b style="color:#f5d57a">🏆 Theismann Trophy winner${heis > 1 ? ' x' + heis : ''}</b>` : ''}</div></div>
     <div class="grid">
       <div class="card"><h2>Ratings</h2>${A.map((k, i) => [k, at[i]]).sort((a, b) => key.includes(b[0]) - key.includes(a[0])).map(([k, v]) => `<div style="display:flex;align-items:center;gap:8px;margin:3px 0;${key.includes(k) ? '' : 'opacity:.6'}"><b style="width:40px;font:700 13px Oswald">${k}</b><div style="flex:1;background:#222;border-radius:4px;height:12px"><div style="width:${v}%;height:12px;border-radius:4px;background:${v >= 85 ? '#4caf50' : v >= 70 ? esc(c[0]) : '#777'}"></div></div><b style="width:28px;text-align:right">${v}</b></div>`).join('')}<p class="mute" style="font-size:12px">Brighter rows are the keys for his position.</p></div>
-      <div class="card"><h2>Measurables</h2>${measurables({ id: nm, name: nm, pos, ovr, wt, attrs: Object.fromEntries(A.map((k, i) => [k, at[i]])) }).map(([k, v]) => `<p style="margin:4px 0;display:flex;justify-content:space-between"><span class="mute">${k}</span><b>${v}</b></p>`).join('')}</div>
+      ${traitsHtml(nm, pos, ovr)}<div class="card"><h2>Measurables</h2>${measurables({ id: nm, name: nm, pos, ovr, wt, attrs: Object.fromEntries(A.map((k, i) => [k, at[i]])) }).map(([k, v]) => `<p style="margin:4px 0;display:flex;justify-content:space-between"><span class="mute">${k}</span><b>${v}</b></p>`).join('')}</div>
       <div class="card"><h2>Season ${LEAGUE.season}</h2>${ss ? `<p style="font-size:18px">${statLine(pos, ss)}</p><div class="scroll"><table><tr>${cols.map(([, l]) => `<th class="r">${l}</th>`).join('')}</tr><tr>${line(ss)}</tr></table></div>` : '<p class="mute">No stats yet this season.</p>'}</div>
       <div class="card"><h2>Career</h2>${rows.length ? `<div class="scroll"><table><tr><th>Season</th><th>Team</th>${cols.map(([, l]) => `<th class="r">${l}</th>`).join('')}</tr>${rows.map(r => `<tr><td>${r.s}${r.cur ? ' <span class="mute">(now)</span>' : ''}</td><td>${tname(r.t)}</td>${line(r)}</tr>`).join('')}<tr style="font-weight:700"><td>Career</td><td></td>${line(tot)}</tr></table></div>` : '<p class="mute">His career starts with game day 1.</p>'}</div>
     </div>`;
@@ -711,7 +725,7 @@ const pages = {
       <h1>${esc(r.name)}</h1>
       <p><b>${r.pos}</b> · ${'★'.repeat(r.stars)}${'☆'.repeat(5 - r.stars)} · Overall ${r.ovr} · National rank #${r.id + 1}</p>
       <p class="mute">${r.ht ? Math.floor(r.ht / 12) + "'" + (r.ht % 12) + '"' : ''}${r.wt ? ' · ' + r.wt + ' lbs' : ''} · ${esc(r.town || r.state)}${r.state ? ', ' + esc(r.state) : ''}</p>
-      <div class="grid"><div class="card"><h2>Measurables</h2>${measurables(r).map(([k, v]) => `<p style="margin:4px 0;display:flex;justify-content:space-between"><span class="mute">${k}</span><b>${v}</b></p>`).join('')}</div>
+      <div class="grid">${traitsHtml(r.name, r.pos, r.ovr)}<div class="card"><h2>Measurables</h2>${measurables(r).map(([k, v]) => `<p style="margin:4px 0;display:flex;justify-content:space-between"><span class="mute">${k}</span><b>${v}</b></p>`).join('')}</div>
       <div class="card"><h2>Top 5 schools</h2>${(r.top || []).map(([tid, p]) => `<p style="margin:6px 0"><span class="dot" style="background:${esc(T(tid).colors[0])}"></span>${tname(tid)} <b>${p}%</b></p>`).join('') || '<p class="mute">No school is in on him yet.</p>'}
       ${r.committed != null ? `<p>Committed to <b>${tname(r.committed)}</b>.</p>` : on ? '<p><b>On your board.</b></p>' : TEAM ? '<button id="pAdd">Add to board</button>' : ''}</div></div></div>`;
     const ad = $('#pAdd'); if (ad) ad.onclick = async () => { if (board.length >= 25) return say('Your board is full (25).', 1); board.push({ id: r.id, how: 'offer' }); TEAM.detail.board = board.slice(); await act('recruit', { list: board }); pages.prospect(id); };
