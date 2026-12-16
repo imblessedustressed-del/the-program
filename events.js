@@ -24,24 +24,24 @@ function apply(L, t, a) {
   const S = L.season, find = n => t.roster.find(p => p.name === n);
   switch (a.kind) {
     case 'stadium': { const seats = Math.round(clamp(+a.seats || 0, 0, 15000) / 500) * 500; if (!seats) return 'no seats';
-      const per = P4.includes(t.conference) ? 9000 : t.division === 'FCS' ? 5000 : 6500, cost = seats * per; if (t.build) return 'already building';
+      const per = P4.includes(t.conference) ? 9000 : t.division === 'FCS' ? 5000 : 6500, cost = seats * per; if (t.build) return 'already building'; if (t.cash < cost) return 'not enough cash to build that';
       t.cash -= cost; t.build = { seats, done: S + 1, cost }; return `building ${seats} seats for ${(cost / 1e6).toFixed(1)}M`; }
     case 'conf': { const inv = t.invite; if (!inv || inv.s !== S) return 'no invite'; if (a.accept) { t.joining = inv; } t.invite = null; return a.accept ? 'accepted' : 'declined'; }
     case 'donor': { const d = t.donor; if (!d || d.s !== S) return 'no offer'; t.donor = null; if (!a.accept) return 'declined';
       t.cash += d.amount; t.lockO = { plan: d.plan, s: S + 1 }; return 'accepted'; }
-    case 'keep': { const d = (t.draft || []).find(p => p.name === a.name && !p.kept); if (!d) return 'not on the list'; t.cash -= d.cost; d.kept = 1; return 'he stays'; }
+    case 'keep': { const d = (t.draft || []).find(p => p.name === a.name && !p.kept); if (!d) return 'not on the list'; if (t.cash < d.cost) return 'not enough cash to keep him'; t.cash -= d.cost; d.kept = 1; return 'he stays'; }
     case 'discipline': { if (!t.incident) return 'no incident'; t.incident.play = !!a.play; return a.play ? 'he plays' : 'suspended'; }
-    case 'redshirt': { const p = find(a.name); if (!p || p.yr !== 'FR') return 'freshmen only';
+    case 'redshirt': { const p = find(a.name); if (!p || p.yr !== 'FR') return 'freshmen only'; if (a.on && p.ss && (p.ss.gp || 0) > 4) return 'he has played too many games to redshirt';
       if (a.on) { const healthy = t.roster.filter(q => q.pos === p.pos && !q.inj && !q.rs).length, need = (require('./roster').POS[p.pos] || [0, 1])[1]; if (healthy - 1 < need + 1) return 'not enough depth'; }
       p.rs = a.on ? 1 : 0; return a.on ? 'redshirted' : 'back on the field'; }
     case 'extend': { const c = t.staff[a.role]; if (!c || c.interim) return 'no coach'; if (c.ext === S) return 'already extended';
       c.years = (c.years || 1) + 3; c.salary = Math.round(c.salary * 1.15); c.ext = S; return `extended through ${c.years} more years`; }
     case 'promote': { const hc = t.staff.HC, c = t.staff[a.role]; if (!hc || !hc.interim) return 'head coach job is not open'; if (!c || c.interim || !['OC', 'DC'].includes(a.role)) return 'no coordinator';
       CA.interim(t, a.role, c); c.role = 'HC'; c.off = c.off || t.off; c.def = c.def || t.def; c.salary = Math.round(c.salary * 1.8); c.years = 4; c.taken = 1; t.staff.HC = c; return `${c.name} promoted to head coach`; }
-    case 'bagman': { const amt = clamp(+a.amount || 0, 0, 5e6); t.cash -= amt; t.shady = (t.shady || 0) + amt; return 'the money went out the back door'; }
-    case 'academics': { const amt = clamp(+a.amount || 0, 0, 5e6); t.cash -= amt; t.acad = clamp((t.acad ?? 70) + amt / 1e5, 0, 100); return `academics ${Math.round(t.acad)}`; }
+    case 'bagman': { const amt = clamp(Math.min(+a.amount || 0, 5e6 - (t.shady || 0)), 0, 5e6); if (!amt) return 'that is all the under-the-table money for one year'; if (t.cash < amt) return 'not enough cash'; t.cash -= amt; t.shady = (t.shady || 0) + amt; return 'the money went out the back door'; }
+    case 'academics': { const need = Math.max(0, 100 - (t.acad ?? 70)) * 1e5, amt = clamp(Math.min(+a.amount || 0, need), 0, 5e6); if (!amt) return 'academics are already maxed out'; if (t.cash < amt) return 'not enough cash'; t.cash -= amt; t.acad = clamp((t.acad ?? 70) + amt / 1e5, 0, 100); return `academics ${Math.round(t.acad)}`; }
     case 'neutral': { const r = +a.round; if (!(r >= L.round && r < 3)) return 'only a home non-conference game that is still to come';
-      const g = (L.schedule[r] || []).find(([h]) => h === t); if (!g) return 'no home game that week'; (L.neutralGames = L.neutralGames || []).push(r + '|' + t.i); return 'moved to a neutral site'; }
+      const g = (L.schedule[r] || []).find(([h]) => h === t); if (!g) return 'no home game that week'; L.neutralGames = L.neutralGames || []; if (L.neutralGames.includes(r + '|' + t.i)) return 'already a neutral-site game'; L.neutralGames.push(r + '|' + t.i); return 'moved to a neutral site'; }
   }
   return null;
 }
