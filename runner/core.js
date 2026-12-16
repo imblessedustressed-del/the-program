@@ -74,7 +74,7 @@ function stats(L) {
   const RP = { 5: 100, 4: 60, 3: 30, 2: 12, 1: 4 }, rc = L.teams.filter(t => t.signed && t.signed.length).map(t => { const s = t.signed.slice().sort((a, b) => b.ovr - a.ovr);
     return { t: t.i, d: t.division, n: s.length, s5: s.filter(r => r.stars === 5).length, s4: s.filter(r => r.stars === 4).length, s3: s.filter(r => r.stars === 3).length, avg: +(s.reduce((a, r) => a + r.stars, 0) / s.length).toFixed(2), pts: Math.round(s.reduce((a, r, i) => a + (RP[r.stars] + r.ovr / 10) * Math.pow(.97, i), 0)) }; }).sort((a, b) => b.pts - a.pts);
   const recClass = { FBS: rc.filter(x => x.d === 'FBS').slice(0, 50), FCS: rc.filter(x => x.d === 'FCS').slice(0, 25), all: Object.fromEntries(['FBS', 'FCS'].flatMap(d => rc.filter(x => x.d === d).map((x, i) => [x.t, i + 1]))) };
-  return { season: L.season, nr: L.schedule.length, challenges: (L.challenges || []).slice(-30), series: (L.series || []).filter(x => x.season >= L.season), next, bracket, recClass, lead, teams, coaches, watch: require('../awards').watch(L), pre: pre || (L.preAwards && L.preAwards.season === L.season ? L.preAwards.data : null) };
+  return { season: L.season, nr: L.schedule.length, challenges: (L.challenges || []).slice(-30), lastSeen: L.lastSeen || {}, series: (L.series || []).filter(x => x.season >= L.season), next, bracket, recClass, lead, teams, coaches, watch: require('../awards').watch(L), pre: pre || (L.preAwards && L.preAwards.season === L.season ? L.preAwards.data : null) };
 }
 // College G-Day: the next game day's biggest matchup by AP rank (then the computer)
 function gday(L) {
@@ -130,7 +130,13 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     }
     await db.from('actions').update({ status: 'done', result: r }).eq('id', a.id);
   }
-  const res = LG.apply(L, (acts || []).filter(a => a.kind !== 'job' && a.kind !== 'commishMove' && !(a.payload && a.payload.commishMove)).map(a => ({ id: a.id, team: a.team, kind: a.kind, ...a.payload, user: a.user_id })).filter(a => byTeam.get(a.team) && byTeam.get(a.team).user_id === a.user));
+  // last-active heartbeat (owner, Dec 16, 2026): the site sends one a day per AD
+  L.lastSeen = L.lastSeen || {};
+  for (const a of (acts || []).filter(a => a.payload && a.payload.seen)) {
+    L.lastSeen[a.user_id] = new Date().toISOString();
+    await db.from('actions').update({ status: 'done', result: 'seen' }).eq('id', a.id);
+  }
+  const res = LG.apply(L, (acts || []).filter(a => a.kind !== 'job' && a.kind !== 'commishMove' && !(a.payload && a.payload.commishMove) && !(a.payload && a.payload.seen)).map(a => ({ id: a.id, team: a.team, kind: a.kind, ...a.payload, user: a.user_id })).filter(a => byTeam.get(a.team) && byTeam.get(a.team).user_id === a.user));
   for (const [id, r] of res) await db.from('actions').update({ status: 'done', result: r }).eq('id', id);
   const phaseBefore = L.phase, seasonBefore = L.season;
   // four regular-season game days every week (Mon-Sun, Central): Saturday's run plays as many as it takes to make four
