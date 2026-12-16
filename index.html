@@ -377,10 +377,11 @@ const pages = {
         ol: ['Offensive line', [['Pancakes', s => s.pan || 0], ['Sacks allowed', s => s.ska || 0]]],
       };
       const icat = ICATS[sessionStorage.icat] ? sessionStorage.icat : 'pass', cols = ICATS[icat][1];
-      const sortK = +(sessionStorage.isort || 3), rows = R.slice().sort((a, b) => (parseFloat(cols[Math.min(sortK, cols.length - 1)][1](b.s)) || 0) - (parseFloat(cols[Math.min(sortK, cols.length - 1)][1](a.s)) || 0));
+      const HAS = { pass: s => s.att, rush: s => s.car, rec: s => s.rec, def: s => (s.tk || 0) + (s.sk || 0) + (s.defint || 0) + (s.pbu || 0), kick: s => (s.fga || 0) + (s.xpa || 0), punt: s => s.punts, ol: s => (s.pan || 0) + (s.ska || 0) };
+      const sortK = +(sessionStorage.isort || 3), rows = R.filter(p => HAS[icat](p.s)).sort((a, b) => (parseFloat(cols[Math.min(sortK, cols.length - 1)][1](b.s)) || 0) - (parseFloat(cols[Math.min(sortK, cols.length - 1)][1](a.s)) || 0));
       body = `<div class="row" style="margin:10px 0"><select id="stteam">${TEAMS.slice().sort((a, b) => a.name.localeCompare(b.name)).map(t => `<option value="${t.id}" ${t.id === tid ? 'selected' : ''}>${esc(t.name)}${TEAM && t.id === TEAM.id ? ' (mine)' : ''}</option>`).join('')}</select>
       <select id="icat">${Object.entries(ICATS).map(([k, v]) => `<option value="${k}" ${k === icat ? 'selected' : ''}>${v[0]}</option>`).join('')}</select></div>
-      ${tm ? `<h2 style="margin:6px 0"><span class="dot" style="background:${esc(tm.colors[0])}"></span>${tname(tid)} <span class="mute">${tm.w}-${tm.l} · ${ICATS[icat][0]} · entire roster, season stats. Tap a column to sort.</span></h2>
+      ${tm ? `<h2 style="margin:6px 0"><span class="dot" style="background:${esc(tm.colors[0])}"></span>${tname(tid)} <span class="mute">${tm.w}-${tm.l} · ${ICATS[icat][0]} · season stats, only players who have recorded a stat here. Tap a column to sort.</span></h2>
       <div class="scroll"><table><tr><th>Player</th><th>Pos</th>${cols.map((c, i) => `<th class="r" data-isort="${i}" style="cursor:pointer" title="Sort">${c[0]}${i === Math.min(sortK, cols.length - 1) ? ' ▾' : ''}</th>`).join('')}</tr>
       ${rows.map(p => `<tr><td>${PL(tid, p.n)} <span class="mute">${p.yr}</span></td><td><b>${p.pos}</b></td>${cols.map(c => `<td class="r">${c[1](p.s)}</td>`).join('')}</tr>`).join('')}</table></div>` : ''}`;
     } else if (tab === 'teams') {
