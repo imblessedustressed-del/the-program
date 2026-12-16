@@ -86,7 +86,8 @@ function play(home, away, opts = {}) {
   const g = SIM.playGame(home, away, opts), [a, b] = g.score;
   // broadcast tier (owner, Dec 16, 2026): national / regional / local / streaming,
   // by the matchup. Exposure is recruiting currency: kids see you on TV.
-  const tvScore = home.stars + away.stars + (home.w + away.w) * .35 + (home.division === 'FBS' && away.division === 'FBS' ? 1.5 : 0) + (opts.neutral ? 1 : 0);
+  const confTv = t => Math.min(2, (t.tv || 0) / 40e6);   // strong conferences live on bigger windows
+  const tvScore = home.stars + away.stars + (home.w + away.w) * .35 + (home.division === 'FBS' && away.division === 'FBS' ? 1.5 : 0) + (opts.neutral ? 1 : 0) + confTv(home) + confTv(away);
   const tv = tvScore >= 12.5 ? 'National' : tvScore >= 9.5 ? 'Regional' : tvScore >= 6.5 ? 'Local' : 'Streaming';
   const tvPts = { National: 10, Regional: 5, Local: 2, Streaming: .5 }[tv];
   home.tvExp = (home.tvExp || 0) * .82 + tvPts * (a > b ? 1.25 : 1);

@@ -248,6 +248,14 @@ function step(L) {
         const pc = (w, l) => w + l ? w / (w + l) : 0; for (const ts of Object.values(by)) { const c = ts.slice().sort((a, b) => pc(b.cw, b.cl) - pc(a.cw, a.cl) || b.cw - a.cw || pc(b.w, b.l) - pc(a.w, a.l) || (a.rank || 999) - (b.rank || 999))[0]; if (c) ccs.add(c); } }
       for (const t of T) { const s = { home: t.att.length, att: t.att, wins: t.w, losses: t.l, inPlayoff: t.inPlayoff, playoffWins: t.playoffWins, bowl: t.bowl, season: L.season, cw: t.cw, cl: t.cl, cc: ccs.has(t) ? 1 : 0, nc: t === champ || t === fcsChamp ? 1 : 0, rank: t.rank || null, conf: t.conference,
           ticketRev: t.ticketRev, concRev: t.concRev, merchRev: t.merchRev, nilSpend: t.nilSpend, salarySpend: t.salarySpend, opsSpend: t.opsSpend }; t.books = P.seasonBooks(t, s); t.growth = P.endSeason(t, s, t.books); }
+      { // conference TV deals (owner, Dec 16, 2026): ranked teams at year's end lift next year's deal for everybody
+        const byConf = {}; for (const t of T) if (t.conference) (byConf[t.conference] = byConf[t.conference] || []).push(t);
+        for (const [conf, ts] of Object.entries(byConf)) {
+          const ranked = ts.filter(t => t.rank && t.rank <= 25).length, playoff = ts.filter(t => t.inPlayoff).length;
+          const mul = Math.max(.88, Math.min(1.28, .94 + ranked * .035 + playoff * .012));
+          for (const t of ts) t.tvMul = mul;
+          if (ranked >= 3) L.news.push({ s: L.season, txt: `📺 ${conf} puts ${ranked} teams in the final Top 25 — its TV deal jumps ${Math.round((mul - 1) * 100)}% next season` });
+        } }
       { const nw = []; EV.seasonEnd(L, nw); L.news.push(...nw.map(txt => ({ s: L.season, txt }))); }   // after the books: invites/draft/donor judge this season too
       L.news.push({ s: L.season, txt: `${champ.name} win the national championship` }, { s: L.season, txt: `${fcsChamp.name} win the FCS championship` });
       if (champ.staff.HC) champ.staff.HC.titles = (champ.staff.HC.titles || 0) + 1;

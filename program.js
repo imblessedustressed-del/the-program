@@ -106,13 +106,13 @@ function seasonBooks(p, s) {
   // game day: concessions and parking per fan in the seats; sponsors pay more for winners and big names
   const fans = att.reduce((a, b) => a + b, 0), conc = s.concRev != null ? s.concRev : fans * (pr.conc + pr.park);
   const spons = (6e5 + p.stars * 1.2e6) * (.55 + p.hype / 110) * (1 + ((s.wins || 0) - 6) * .07);
-  const income = tickets + p.tv + boost + merch + post + school + conc + spons;
+  const income = tickets + p.tv * (p.tvMul || 1) + boost + merch + post + school + conc + spons;
   const salaries = s.salarySpend != null ? s.salarySpend : Object.values(p.staff).reduce((a, c) => a + (c ? c.salary : 0), 0);
   const ops = s.opsSpend != null ? s.opsSpend : 3e6 + p.stars * 2.5e6 + p.facilities * 0.8e5;           // travel, support staff, scholarships, upkeep
   const share = P4.has(p.conference) ? 20.5e6 : 0;                   // revenue sharing paid straight to players (House settlement)
   const nil = s.nilSpend != null ? s.nilSpend : p.nil;
   const spend = salaries + ops + share + nil;
-  return { fill, tickets, conc, spons, school, tv: p.tv, boost, merch, post, income, salaries, ops, share, nil, spend, net: income - spend };
+  return { fill, tickets, conc, spons, school, tv: p.tv * (p.tvMul || 1), boost, merch, post, income, salaries, ops, share, nil, spend, net: income - spend };
 }
 // after the season: hype, boosters and program stars move with results.
 // Momentum: two straight good years grow booster money and ticket prices for real, so a 2-3 star school can climb.
@@ -162,6 +162,6 @@ function otherIncome(p, wins) {
   const boost = (p.boostBase * (.6 + p.hype / 125) * (1 + (wins >= 10 ? .15 : 0))) * (.8 + (wins || 0) * .033);
   const spons = (6e5 + p.stars * 1.2e6) * (.55 + p.hype / 110) * (1 + ((wins || 0) - 6) * .07);
   const school = P4.has(p.conference) ? 0 : p.division === 'FCS' ? 6.5e6 : 7e6;
-  return p.tv + boost + spons + school;
+  return p.tv * (p.tvMul || 1) + boost + spons + school;
 }
 module.exports = { settleCash, otherIncome, fanMood, recPrices, FAIR, PR, startNil, startCash, gameAttendance, ROLES, makeCoach, coachPool, askingSalary, staffBonus, newProgram, seasonBooks, endSeason, hire, setSeed, TV };
