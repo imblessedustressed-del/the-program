@@ -848,7 +848,7 @@ const pages = {
     const send = async () => { const v = $('#ci').value.trim(); if (!v) return; const { error } = await sb.from('chat').insert({ body: v }); if (error) return say(error.message, 1); $('#ci').value = ''; draw(); };
     $('#cs').onclick = send; $('#ci').onkeydown = e => { if (e.key === 'Enter') send(); };
     clearInterval(pages._chat); pages._chat = setInterval(draw, 8000); await draw(); $('#ms').scrollTop = 1e9;
-    { const cm = $('#cmmove'); if (cm) cm.onclick = () => { if (confirm(`Move ${$('#cmwho').value} to ${T(+$('#cmto').value).name}?`)) act('commishMove', { name: $('#cmwho').value, to: +$('#cmto').value }); }; }
+    { const cm = $('#cmmove'); if (cm) cm.onclick = () => act('commishMove', { name: $('#cmwho').value, to: +$('#cmto').value }); }
     $('#mk').onclick = async () => { const { error } = await sb.rpc('make_invite'); if (error) return say(error.message, 1); pages.league(); };
   },
   async dm(other) {
