@@ -57,7 +57,9 @@ function schedule(T, byes) {
   // Notre Dame (owner, Dec 16, 2026): independent, no conference, a schedule of rivals
   // like real life. Force the classic slate every season by swapping opponents.
   { const nd = T.find(t => t.name === 'Notre Dame');
-    if (nd) { const RIVALS = ['USC', 'Navy', 'Stanford', 'Michigan', 'Michigan State', 'Purdue', 'Boston College', 'Pittsburgh', 'Army', 'Georgia Tech', 'Miami', 'Florida State'];
+    if (nd) { const CORE = ['USC', 'Navy', 'Stanford'];   // every year, like real life
+      const ROTATE = shuffle(['Michigan', 'Michigan State', 'Purdue', 'Boston College', 'Pittsburgh', 'Army', 'Georgia Tech', 'Miami', 'Florida State']);
+      const RIVALS = [...CORE, ...ROTATE.slice(0, 4)];   // 7 rivals a year, the rest of the slate rotates
       const has = (a, b) => rounds.some(g => g.some(([x, y]) => (x === a && y === b) || (x === b && y === a)));
       const ndRounds = new Set(); rounds.forEach((g, r) => g.forEach(([a, b]) => { const o = a === nd ? b : b === nd ? a : null; if (o && RIVALS.includes(o.name)) ndRounds.add(r); })); for (const rn of RIVALS) { const rv = T.find(t => t.name === rn); if (!rv || has(nd, rv)) continue;
         let done = false;
