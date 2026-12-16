@@ -105,7 +105,7 @@ function offseason(L, news) {
     L.kiperFinal = [...pool].sort((a, b) => (b.ovr + (POSVAL[b.pos] || 0)) - (a.ovr + (POSVAL[a.pos] || 0))).slice(0, 20)
       .map((p, i) => ({ rank: i + 1, name: p.name, pos: p.pos, school: p.school, t: p.t }));
     pool.sort((a, b) => b.g - a.g);   // the MFL teams don't always agree with Kiper
-    L.draftBoard = { season: S, picks: pool.slice(0, 224).map((p, i) => ({ pick: i + 1, round: Math.floor(i / 32) + 1, name: p.name, pos: p.pos, ovr: p.ovr, yr: p.yr, t: p.t, school: p.school })) };
+    L.draftBoard = { season: S, at: new Date().toISOString(), picks: pool.slice(0, 224).map((p, i) => ({ pick: i + 1, round: Math.floor(i / 32) + 1, name: p.name, pos: p.pos, ovr: p.ovr, yr: p.yr, t: p.t, school: p.school })) };
     const top = L.draftBoard.picks[0];
     if (top) news.push(`🏈 MFL Draft: the #1 pick is ${top.school} ${top.pos} ${top.name} (${top.ovr})`);
   }
