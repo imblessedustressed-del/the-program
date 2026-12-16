@@ -351,22 +351,41 @@ const pages = {
       }
       scenes.push(card('The Program', 'GOOD NIGHT', '<p style="color:#cdb67a">Full results on the Awards page. See you at signing day.</p>'));
     }
-    let i = 0, timer = null;
-    const draw = () => { const sc = scenes[i];
-      app.innerHTML = `<div style="position:relative;background:radial-gradient(ellipse at 50% 0,#4a3a10 0,#120d02 45%,#000 75%);border:1px solid #3a2c08;border-radius:18px;padding:34px 22px 26px;text-align:center;overflow:hidden;min-height:420px">
-        <div style="color:#cdb67a;font:600 14px Barlow;letter-spacing:3px;text-transform:uppercase">${esc(sc.sub)}</div>
-        <h1 style="font:700 clamp(32px,6vw,58px) Oswald;letter-spacing:3px;color:#f5d57a;margin:8px 0">${esc(sc.title)}</h1>
-        ${sc.foot ? `<div style="font-size:54px">${sc.foot}</div>` : ''}${sc.body}
-        <div class="row" style="justify-content:center;margin-top:26px;gap:10px">
-          <button class="ghost" id="shprev" ${i === 0 ? 'disabled' : ''}>← Back</button>
-          <button id="shplay">${timer ? '⏸ Pause' : '▶ Play the show'}</button>
-          <button class="ghost" id="shnext" ${i >= scenes.length - 1 ? 'disabled' : ''}>Next →</button>
+    let i = 0, timer = null, voice = true, AC2 = null;
+    const fanfare = big => { try { AC2 = AC2 || new (window.AudioContext || window.webkitAudioContext)(); const t0 = AC2.currentTime;
+      (big ? [392, 523, 659, 784, 1047] : [523, 659, 784]).forEach((f, k) => { const o = AC2.createOscillator(), g = AC2.createGain(); o.type = 'triangle'; o.frequency.value = f;
+        g.gain.setValueAtTime(0, t0 + k * .14); g.gain.linearRampToValueAtTime(.16, t0 + k * .14 + .03); g.gain.exponentialRampToValueAtTime(.001, t0 + k * .14 + .9);
+        o.connect(g).connect(AC2.destination); o.start(t0 + k * .14); o.stop(t0 + k * .14 + 1); }); } catch (e) {} };
+    const speak = txt => { if (!voice || !window.speechSynthesis) return; speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(txt); u.rate = .92; u.pitch = .85; speechSynthesis.speak(u); };
+    const confetti = host => { for (let k = 0; k < 90; k++) { const d = document.createElement('i');
+      d.style.cssText = `position:absolute;top:-12px;left:${Math.random() * 100}%;width:${5 + Math.random() * 6}px;height:${8 + Math.random() * 8}px;background:${['#f5d57a', '#c8102e', '#fff', '#2ecc71', '#4a90d9'][k % 5]};opacity:.95;transform:rotate(${Math.random() * 360}deg);animation:shfall ${2.2 + Math.random() * 2.4}s linear forwards;pointer-events:none`;
+      host.appendChild(d); setTimeout(() => d.remove(), 5200); } };
+    const draw = (announce) => { const sc = scenes[i]; const last = i === scenes.length - 1, winnerScene = /WINNER/.test(sc.title);
+      app.innerHTML = `<style>@keyframes shfall{to{transform:translateY(640px) rotate(720deg);opacity:0}}@keyframes shpop{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.06)}100%{transform:scale(1);opacity:1}}@keyframes shbeam{0%,100%{transform:rotate(-14deg)}50%{transform:rotate(14deg)}}@keyframes shshine{0%{background-position:-200% 0}100%{background-position:200% 0}}</style>
+      <div id="shstage" style="position:relative;background:radial-gradient(ellipse at 50% -10%,#6b5518 0,#1a1204 42%,#000 78%);border:1px solid #5a4614;border-radius:18px;padding:40px 22px 28px;text-align:center;overflow:hidden;min-height:460px;box-shadow:0 0 60px #f5d57a33 inset">
+        <div style="position:absolute;top:-60px;left:8%;width:90px;height:520px;background:linear-gradient(#fff8d855,transparent 70%);clip-path:polygon(42% 0,58% 0,100% 100%,0 100%);transform-origin:top center;animation:shbeam 7s ease-in-out infinite;pointer-events:none"></div>
+        <div style="position:absolute;top:-60px;right:8%;width:90px;height:520px;background:linear-gradient(#fff8d855,transparent 70%);clip-path:polygon(42% 0,58% 0,100% 100%,0 100%);transform-origin:top center;animation:shbeam 7s ease-in-out -3.5s infinite;pointer-events:none"></div>
+        <div style="position:relative;animation:shpop .7s ease-out">
+        <div style="color:#cdb67a;font:600 14px Barlow;letter-spacing:4px;text-transform:uppercase">✦ ${esc(sc.sub)} ✦</div>
+        <h1 style="font:700 clamp(34px,6.5vw,62px) Oswald;letter-spacing:3px;margin:10px 0;background:linear-gradient(100deg,#b8912f,#f5d57a 40%,#fff6d8 50%,#f5d57a 60%,#b8912f);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shshine 3.2s linear infinite">${esc(sc.title)}</h1>
+        ${sc.foot ? `<div style="font-size:64px;filter:drop-shadow(0 0 18px #f5d57a)">${sc.foot}</div>` : ''}${sc.body}
         </div>
-        <p class="mute" style="margin-top:12px">Scene ${i + 1} of ${scenes.length} · <a href="#awards">Awards page</a></p></div>`;
-      const go = d => { i = Math.max(0, Math.min(scenes.length - 1, i + d)); draw(); };
+        <div class="row" style="justify-content:center;margin-top:28px;gap:10px;position:relative">
+          <button class="ghost" id="shprev" ${i === 0 ? 'disabled' : ''}>← Back</button>
+          <button id="shplay" style="font-size:17px;padding:10px 22px">${timer ? '⏸ Pause' : '▶ Play the show'}</button>
+          <button class="ghost" id="shnext" ${last ? 'disabled' : ''}>Next →</button>
+          <button class="ghost" id="shvoice">${voice ? '🔊 Announcer on' : '🔇 Announcer off'}</button>
+        </div>
+        <p class="mute" style="margin-top:12px;position:relative">Scene ${i + 1} of ${scenes.length} · <a href="#awards">Awards page</a></p></div>`;
+      if (winnerScene || last) confetti($('#shstage'));
+      if (announce) { fanfare(winnerScene); speak(sc.sub + '. ' + sc.title.replace(/…/g, '') + '.'); }
+      const go = d => { i = Math.max(0, Math.min(scenes.length - 1, i + d)); draw(true); };
       $('#shprev').onclick = () => go(-1); $('#shnext').onclick = () => go(1);
-      $('#shplay').onclick = () => { if (timer) { clearInterval(timer); timer = null; draw(); }
-        else { timer = setInterval(() => { if (location.hash !== '#awardshow' || i >= scenes.length - 1) { clearInterval(timer); timer = null; if (location.hash === '#awardshow') draw(); return; } i++; draw(); }, 6000); draw(); } };
+      $('#shvoice').onclick = () => { voice = !voice; if (!voice && window.speechSynthesis) speechSynthesis.cancel(); draw(false); };
+      $('#shplay').onclick = () => { if (timer) { clearInterval(timer); timer = null; draw(false); }
+        else { draw(true); timer = setInterval(() => { if (location.hash !== '#awardshow') { clearInterval(timer); timer = null; return; }
+          if (i >= scenes.length - 1) { clearInterval(timer); timer = null; draw(false); return; } i++; draw(true); }, 7000); } };
     };
     draw();
   },
