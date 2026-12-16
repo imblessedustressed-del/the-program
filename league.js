@@ -234,7 +234,7 @@ function rankAll(L) {
 }
 function gameRow(L, r, h, a, conf) {
   const g = r.g, top = (i) => [...g.players].filter(([p]) => L.teams[[h, a][i].i].roster.includes(p)).map(([p, s]) => ({ n: p.name, pos: p.pos, ...s }))
-    .filter(x => x.att || x.car >= 3 || x.rec >= 2 || x.sk || x.defint).sort((x, y) => (y.py || 0) + (y.ry || 0) + (y.recy || 0) - (x.py || 0) - (x.ry || 0) - (x.recy || 0)).slice(0, 8);
+    .filter(x => x.att || x.car >= 3 || x.rec >= 2 || x.sk || x.defint || x.tk >= 5 || x.fga || x.punts >= 2 || x.pan >= 4).sort((x, y) => (y.py || 0) + (y.ry || 0) + (y.recy || 0) - (x.py || 0) - (x.ry || 0) - (x.recy || 0)).slice(0, 8);
   return { season: L.season, round: L.round + 1, home: h.i, away: a.i, hs: r.score[0], as: r.score[1], att: r.att, conf, ot: g.ot,
     box: { st: g.st, players: [top(0), top(1)], injuries: g.injuries } };
 }

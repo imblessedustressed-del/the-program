@@ -140,25 +140,36 @@ function playGame(home, away, opts = {}) {
   const form = (t, home) => { const b = t.bonus || { off: 0, def: 0 }, hf = home && !opts.neutral ? 1 : 0; const f = gauss() * 2.5, base = t.roster ? RS.ratings(t.roster) : t.r, r = {}; for (const k in base) r[k] = base[k] + f + gauss() * 1.2 + (DEFK.has(k) ? b.def : b.off) + hf; return { ...t, r, f: f + hf }; };
   const T = [form(home, 1), form(away, 0)];
   const PS = new Map(); // player -> stat line
-  const ps = (p) => { if (!PS.has(p)) PS.set(p, { cmp: 0, att: 0, py: 0, ptd: 0, int: 0, car: 0, ry: 0, rtd: 0, rec: 0, recy: 0, rectd: 0, sk: 0, defint: 0 }); return PS.get(p); };
+  const ps = (p) => { if (!PS.has(p)) PS.set(p, { cmp: 0, att: 0, py: 0, ptd: 0, int: 0, car: 0, ry: 0, rtd: 0, rec: 0, recy: 0, rectd: 0, sk: 0, defint: 0, tk: 0, solo: 0, tfl: 0, pbu: 0, fga: 0, fgm: 0, fgLong: 0, xpa: 0, xpm: 0, punts: 0, puntY: 0, in20: 0, pan: 0, ska: 0 }); return PS.get(p); };
   const D = [0, 1].map((i) => T[i].roster ? RS.depth(T[i].roster) : null);
   // a receiving back is rare: it takes an elite overall AND elite hands (CTH) at once
   for (const i of [0, 1]) { const rb = D[i] && D[i].RB[0]; T[i].rbElite = rb ? clamp((RS.attrs(rb).CTH - 80) / 10, 0, 1) * clamp((rb.ovr - 82) / 8, 0, 1) : 0; }
   const injuries = [];
   const hurt = (i, p) => { if (!p || R() > .006) return; p.inj = 1 + Math.floor(R() * R() * 6); injuries.push(`${p.name} (${T[i].abbr} ${p.pos}) hurt, out ${p.inj} wk`); D[i] = RS.depth(T[i].roster); const nr = RS.ratings(T[i].roster); for (const k in nr) T[i].r[k] = nr[k] + T[i].f; };
+  const pickFrom = (od, mix) => { let x = R(); for (const [pos, w] of mix) { if ((x -= w) <= 0) { const a = od[pos]; return a && a[Math.floor(R() * Math.min(a.length, pos === 'OL' ? 5 : 3))]; } } return od.LB && od.LB[0]; };
+  const tackle = (od, kind, yds) => { if (!od) return;
+    const mix = kind === 'run' ? [['LB', .42], ['DT', .16], ['DE', .16], ['S', .16], ['CB', .10]] : [['CB', .34], ['S', .30], ['LB', .24], ['DE', .06], ['DT', .06]];
+    const a = pickFrom(od, mix); if (!a) return; const A = ps(a); A.tk++;
+    if (yds <= -2 || (yds < 0 && R() < .5)) A.tfl++;
+    if (R() < .78) A.solo++; else { const b = pickFrom(od, mix); if (b && b !== a) ps(b).tk++; else A.solo++; } };
+  const pancakes = (d, yds) => { if (!d || !d.OL) return; const n = yds >= 15 ? (R() < .6 ? 2 : 1) : yds >= 5 ? (R() < .7 ? 1 : 0) : R() < .12 ? 1 : 0;
+    for (let k = 0; k < n; k++) { const o = d.OL[Math.floor(R() * Math.min(5, d.OL.length))]; if (o) ps(o).pan++; } };
   const credit = (i, r) => {
     const d = D[i], od = D[1 - i]; if (!d) return;
     const qb = d.QB[0];
-    if (r.sack) { const s = R() < .7 ? d && od && [...od.DE.slice(0, 2), ...od.DT.slice(0, 2)][Math.floor(R() * 4)] : od && od.LB[Math.floor(R() * 3)]; if (s) ps(s).sk++; return; }
+    if (r.sack) { const s = R() < .7 ? d && od && [...od.DE.slice(0, 2), ...od.DT.slice(0, 2)][Math.floor(R() * 4)] : od && od.LB[Math.floor(R() * 3)];
+      if (s) { const S = ps(s); S.sk++; S.tk++; S.solo++; S.tfl++; }
+      const o = d.OL && d.OL[Math.floor(R() * Math.min(5, d.OL.length))]; if (o) ps(o).ska++; return; }
     if (r.pass) {
       const q = ps(qb); q.att++; if (r.int) { q.int++; const t = R() < .8 ? [...od.CB.slice(0, 3), ...od.S.slice(0, 2)][Math.floor(R() * 5)] : od.LB[Math.floor(R() * 3)]; if (t) ps(t).defint++; return; }
-      if (!r.comp) return;
+      if (!r.comp) { if (od && R() < .45) { const b = R() < .22 ? pickFrom(od, [['DE', .6], ['DT', .4]]) : pickFrom(od, [['CB', .5], ['S', .3], ['LB', .2]]);
+        if (b) ps(b).pbu++; } return; }
       const x = R(), tgt = r.who === 'RB' ? d.RB[R() < .75 ? 0 : 1] || d.RB[0] : r.who === 'TE' ? d.TE[0] : d.WR[x < .42 ? 0 : x < .74 ? 1 : 2];
-      q.cmp++; q.py += r.yds; if (tgt) { const t = ps(tgt); t.rec++; t.recy += r.yds; if (r.td) { t.rectd++; } } if (r.td) q.ptd++;
+      q.cmp++; q.py += r.yds; if (tgt) { const t = ps(tgt); t.rec++; t.recy += r.yds; if (r.td) { t.rectd++; } } if (r.td) q.ptd++; if (!r.td) tackle(od, 'pass', r.yds);
       hurt(i, tgt); return;
     }
     const c = r.who === 'QB' ? qb : d.RB[R() < .68 ? 0 : 1]; if (!c) return;
-    const t = ps(c); t.car++; t.ry += r.yds; if (r.td) t.rtd++; hurt(i, c);
+    const t = ps(c); t.car++; t.ry += r.yds; if (r.td) t.rtd++; if (!r.td) tackle(od, 'run', r.yds); pancakes(d, r.yds); hurt(i, c);
   };
   const g = { q: 1, clock: 900, pos: R() < .5 ? 0 : 1, score: [0, 0], down: 1, togo: 10, ball: 25, st: [newTeamStats(), newTeamStats()], log: [], ot: 0 };
   const firstRecv = g.pos;
@@ -172,7 +183,7 @@ function playGame(home, away, opts = {}) {
       const diff = g.score[t] - g.score[1 - t];
       const two = g.q >= 4 && [-2, -5, -9, 1, -10].includes(diff);
       if (two) { if (R() < .45) { g.score[t] += 2; g.st[t].pts += 2; } }
-      else if (R() < .97) { g.score[t] += 1; g.st[t].pts += 1; }
+      else { const k = D[t] && D[t].K && D[t].K[0]; if (k) { ps(k).xpa++; } if (R() < .97) { g.score[t] += 1; g.st[t].pts += 1; if (k) ps(k).xpm++; } }
     }
     L(`${T[t].name} ${what}. ${T[0].abbr} ${g.score[0]}, ${T[1].abbr} ${g.score[1]}`);
     kickoff(1 - t);
@@ -211,12 +222,12 @@ function playGame(home, away, opts = {}) {
       const dist = 117 - g.ball, late = g.q === 4 && g.clock < 300;
       const goFor = (g.togo <= 1 && g.ball >= 40) || (g.togo <= 3 && g.ball >= 55 && g.ball <= 70) || (late && lead < 0 && (lead >= -8 || g.clock < 120)) || (g.togo <= 2 && g.ball >= 75) || (g.togo <= 4 && g.ball >= 92) || (planOf(off).go && g.togo <= 3 && g.ball >= 35);
       if (!goFor && dist <= 53 && g.ball >= 58) {
-        S.fga++; const ok = R() < fgProb(dist, off.r.k); g.clock -= 5;
+        S.fga++; const ok = R() < fgProb(dist, off.r.k); g.clock -= 5; { const k = D[g.pos] && D[g.pos].K && D[g.pos].K[0]; if (k) { const K = ps(k); K.fga++; if (ok) { K.fgm++; K.fgLong = Math.max(K.fgLong, dist); } } }
         if (ok) { S.fgm++; score(3, `${dist}-yard field goal`); } else { L(`${off.name} misses a ${dist}-yard field goal`); turnover(Math.max(g.ball - 7, 20)); }
         continue;
       }
       if (!goFor) {
-        S.punts++; g.clock -= 8; const net = Math.round(clamp(39 + gauss() * 7, 20, 60));
+        S.punts++; g.clock -= 8; const net = Math.round(clamp(39 + gauss() * 7, 20, 60)); { const pu = D[g.pos] && D[g.pos].P && D[g.pos].P[0]; if (pu) { const PU = ps(pu); PU.punts++; PU.puntY += net + 5; if (g.ball + net >= 80 && g.ball + net < 100) PU.in20++; } }
         let spot = g.ball + net; spot = spot >= 100 ? 80 : spot;
         L(`${off.name} punts`); turnover(spot); if (R() < .008 * retMul(g.pos, 'pr')) score(6, 'punt return TD'); continue;
       }

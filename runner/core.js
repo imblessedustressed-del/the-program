@@ -51,7 +51,7 @@ function stats(L) {
   const lead = {
     pass: top(s => s.py, 50), passTD: top(s => s.ptd, 30), rate: top(s => s.att ? (s.py + 20 * s.ptd - 45 * s.int) / s.att : 0, 30, s => s.att >= 15 * (s.gp || 1)),
     rush: top(s => s.ry, 50), rushTD: top(s => s.rtd, 30), rec: top(s => s.recy, 50), recN: top(s => s.rec, 30), recTD: top(s => s.rectd, 30),
-    sack: top(s => s.sk, 40), int: top(s => s.defint, 40),
+    sack: top(s => s.sk, 40), int: top(s => s.defint, 40), tack: top(s => s.tk, 40), tfl: top(s => s.tfl, 40), pbu: top(s => s.pbu, 40), fg: top(s => s.fgm, 40), punt: top(s => s.punts ? s.puntY / s.punts : 0, 40, s => s.punts >= 10), pan: top(s => s.pan, 40),
   };
   const teams = L.teams.filter(t => t.ts).map(t => ({ t: t.i, d: t.division, ...t.ts }));
   const coaches = L.teams.map(t => { const c = t.staff.HC; return c && { t: t.i, d: t.division, n: c.name, ovr: c.ovr, off: c.off, def: c.def, sw: c.sw || 0, sl: c.sl || 0, cw: c.cw || 0, cl: c.cl || 0, ti: c.titles || 0 }; }).filter(Boolean);
