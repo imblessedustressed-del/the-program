@@ -117,7 +117,7 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     await db.from('actions').update({ status: 'done', result: r }).eq('id', a.id);
   }
   // commissioner move (owner, Dec 16, 2026): Bobby can reassign an AD to another school
-  for (const a of (acts || []).filter(a => a.kind === 'commishMove')) {
+  for (const a of (acts || []).filter(a => a.kind === 'commishMove' || (a.payload && a.payload.commishMove))) { a.payload = a.payload.commishMove || a.payload;
     const me = (mgrs || []).find(x => x.user_id === a.user_id), target = (mgrs || []).find(x => x.name === (a.payload && a.payload.name));
     const to = a.payload && a.payload.to; let r = 'not allowed';
     if (me && me.name === 'Bobby W' && target && L.teams[to] && !L.teams[to].human) {
@@ -130,7 +130,7 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     }
     await db.from('actions').update({ status: 'done', result: r }).eq('id', a.id);
   }
-  const res = LG.apply(L, (acts || []).filter(a => a.kind !== 'job' && a.kind !== 'commishMove').map(a => ({ id: a.id, team: a.team, kind: a.kind, ...a.payload, user: a.user_id })).filter(a => byTeam.get(a.team) && byTeam.get(a.team).user_id === a.user));
+  const res = LG.apply(L, (acts || []).filter(a => a.kind !== 'job' && a.kind !== 'commishMove' && !(a.payload && a.payload.commishMove)).map(a => ({ id: a.id, team: a.team, kind: a.kind, ...a.payload, user: a.user_id })).filter(a => byTeam.get(a.team) && byTeam.get(a.team).user_id === a.user));
   for (const [id, r] of res) await db.from('actions').update({ status: 'done', result: r }).eq('id', id);
   const phaseBefore = L.phase, seasonBefore = L.season;
   // four regular-season game days every week (Mon-Sun, Central): Saturday's run plays as many as it takes to make four

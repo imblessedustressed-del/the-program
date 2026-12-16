@@ -537,8 +537,8 @@ const pages = {
           const mine = sr.filter(x => x.a === t.id || x.b === t.id);
           return `<p class="mute">Think your program is better than another human AD's? Settle it on the field. Challenge them to a <b>home-and-home</b> (at your place next season, at theirs the year after) or a one-off <b>neutral-site</b> game next season. It replaces an early non-conference game. Declining is public — the whole league sees it.</p>
           ${incoming.map(c => `<p><b>⚔️ ${tname(c.from)} challenges you</b> to a ${c.site === 'neutral' ? 'neutral-site game next season' : 'home-and-home series'}.
-            <button data-ev="challengeReply" data-v='{"cid":${c.id},"accept":true}'>Accept</button>
-            <button data-ev="challengeReply" data-v='{"cid":${c.id},"accept":false}' style="background:#7a1f1f">Decline</button></p>`).join('')}
+            <button data-ev="sched" data-v='{"challengeReply":{"cid":${c.id},"accept":true}}'>Accept</button>
+            <button data-ev="sched" data-v='{"challengeReply":{"cid":${c.id},"accept":false}}' style="background:#7a1f1f">Decline</button></p>`).join('')}
           ${outgoing.map(c => `<p class="mute">Challenge sent to ${tname(c.to)} (${c.site === 'neutral' ? 'neutral site' : 'home-and-home'}) — waiting on their answer.</p>`).join('')}
           ${mine.map(x => `<p>📅 Season ${x.season}: ${tname(x.a)} vs ${tname(x.b)}${x.site === 'neutral' ? ' at a neutral site' : x.leg === 2 ? ' (return leg)' : ' (first leg)'}.</p>`).join('')}
           ${humans.length ? `<div class="row"><select id="chto">${humans.map(x => `<option value="${x.id}">${esc(x.name)} (${x.w}-${x.l})</option>`).join('')}</select>
@@ -575,7 +575,7 @@ const pages = {
       const on = (id, f) => { const e = $(id); if (e) e.onclick = f; };
       on('#evbuild', () => act('stadium', { seats: +$('#evseats').value }));
       on('#evacadb', () => act('academics', { amount: Math.round(+$('#evacad').value * 1e6) }));
-      on('#chsend', () => act('challenge', { to: +$('#chto').value, site: $('#chsite').value }));
+      on('#chsend', () => act('sched', { challenge: { to: +$('#chto').value, site: $('#chsite').value } }));
       on('#evbagb', () => { if (confirm('Pay players under the table? The NCAA might catch you.')) act('bagman', { amount: Math.round(+$('#evbag').value * 1e6) }); }); }
     if (d.prices) { const ks = ['ticket', 'merch', 'conc', 'park'];
       app.querySelectorAll('[data-rec]').forEach(a => a.onclick = e => { e.preventDefault(); $('#pr_' + a.dataset.rec).value = d.prices.rec[a.dataset.rec]; });
@@ -848,7 +848,7 @@ const pages = {
     const send = async () => { const v = $('#ci').value.trim(); if (!v) return; const { error } = await sb.from('chat').insert({ body: v }); if (error) return say(error.message, 1); $('#ci').value = ''; draw(); };
     $('#cs').onclick = send; $('#ci').onkeydown = e => { if (e.key === 'Enter') send(); };
     clearInterval(pages._chat); pages._chat = setInterval(draw, 8000); await draw(); $('#ms').scrollTop = 1e9;
-    { const cm = $('#cmmove'); if (cm) cm.onclick = () => act('commishMove', { name: $('#cmwho').value, to: +$('#cmto').value }); }
+    { const cm = $('#cmmove'); if (cm) cm.onclick = () => act('sched', { commishMove: { name: $('#cmwho').value, to: +$('#cmto').value } }); }
     $('#mk').onclick = async () => { const { error } = await sb.rpc('make_invite'); if (error) return say(error.message, 1); pages.league(); };
   },
   async dm(other) {

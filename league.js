@@ -117,12 +117,12 @@ function newSeason(L) {
 // ---------- human decisions (from the website), applied before each step ----------
 function apply(L, acts) {
   const out = [];
-  for (const a of acts) {
+  for (let a of acts) {
     const t = L.teams[a.team]; if (!t || !t.human) { out.push([a.id, 'not your team']); continue; }
     { const r = EV.apply(L, t, a); if (r !== null) { out.push([a.id, r]); continue; } }
     if (a.kind === 'plans') { if (a.oplan && !(t.lockO && t.lockO.s === L.season)) t.oplan = a.oplan; if (a.dplan) t.dplan = a.dplan; }
     else if (a.kind === 'recruit') t.recruitActs = (a.list || []).slice(0, 25).filter(x => ['offer', 'visit', 'nil'].includes(x.how));
-    else if (a.kind === 'sched') { if (!SCHED_LEVELS.includes(a.level) || !schedRule(t).ok(a.level)) { out.push([a.id, 'not allowed']); continue; } t.schedNext = a.level; }
+    else if (a.kind === 'sched' && !a.challenge && !a.challengeReply) { if (!SCHED_LEVELS.includes(a.level) || !schedRule(t).ok(a.level)) { out.push([a.id, 'not allowed']); continue; } t.schedNext = a.level; }
     else if (a.kind === 'prices') { const f = P.FAIR(t), pr = {}; for (const k of ['ticket', 'merch', 'conc', 'park']) { const v = +a[k]; if (v > 0) pr[k] = Math.max(f[k] * .3, Math.min(f[k] * 3, v)); } t.prices = { ...(t.prices || {}), ...pr }; }
     else if (a.kind === 'nil') { const old = t.nil || 0; t.nil = Math.max(0, Math.min(30e6, +a.amount || 0)); if (t.nilLeft != null) t.nilLeft = Math.max(0, t.nilLeft + (t.nil - old) * .5); }
     else if (a.kind === 'facilities') { const amt = Math.max(0, Math.min(t.cash, +a.amount || 0, Math.max(0, 100 - t.facilities) * 1.2e6)); t.cash -= amt; t.facilities = Math.min(100, t.facilities + amt / 1.2e6); }
@@ -132,7 +132,7 @@ function apply(L, acts) {
       if (!a.auto) (a.order || []).forEach((n, k) => { const p = pl.find(p => p.name === n && !p._u); if (p) { p.ds = k; p._u = 1; } });
       for (const p of pl) delete p._u;
     }
-    else if (a.kind === 'challenge') {   // settle it on the field: challenge another human AD
+    else if (a.kind === 'challenge' || a.challenge) { a = { ...a, ...(a.challenge || {}) };   // settle it on the field: challenge another human AD
       const to = L.teams[a.to];
       if (!to || to === t || !to.human) { out.push([a.id, 'that school has no human AD']); continue; }
       if (to.conference === t.conference && t.conference !== 'Independent') { out.push([a.id, 'you already play them in conference']); continue; }
@@ -143,7 +143,7 @@ function apply(L, acts) {
       L.challenges.push({ id: Math.max(0, ...L.challenges.map(c => c.id || 0)) + 1, from: t.i, to: to.i, site, season: L.season, status: 'open' });
       L.news.push({ s: L.season, txt: `⚔️ ${t.name} challenges ${to.name} to a ${site === 'neutral' ? 'neutral-site game' : 'home-and-home series'}: settle it on the field` });
     }
-    else if (a.kind === 'challengeReply') {
+    else if (a.kind === 'challengeReply' || a.challengeReply) { a = { ...a, ...(a.challengeReply || {}) };
       const c = (L.challenges || []).find(x => x.id === a.cid && x.status === 'open' && x.to === t.i);
       if (!c) { out.push([a.id, 'no such challenge']); continue; }
       const from = L.teams[c.from];
