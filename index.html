@@ -168,7 +168,7 @@ function measurables(r) {
     ['Standing vertical', vert + ' in', pct(vert, 20, 42)],
   ];
 }
-const measHtml = r => `<div class="lead"><span>Measurables</span>${measurables(r).map(([k, v, pc]) => `<div class="lb"><i style="width:${pc}%;background:#f5d57a"></i><em>${k}</em><b>${v}</b></div>`).join('')}</div>`;
+const measHtml = r => `<div class="lead"><span>Measurables</span>${measurables(r).map(([k, v]) => `<p style="margin:4px 0;display:flex;justify-content:space-between"><span class="mute">${k}</span><b>${v}</b></p>`).join('')}</div>`;
 
 // ---------- pages ----------
 const rcCss = c => `      .rc{background:linear-gradient(135deg,${esc(c[0])},#111 75%);border-radius:16px;padding:16px;color:#f4f4f4;font-family:Barlow,sans-serif}
@@ -420,7 +420,7 @@ const pages = {
       <div style="opacity:.9;margin-top:6px">${ht ? Math.floor(ht / 12) + "'" + (ht % 12) + '"' : ''}${wt ? ' · ' + wt + ' lbs' : ''}${town ? ' · ' + esc(town) : ''}${heis ? ` · <b style="color:#f5d57a">🏆 Theismann Trophy winner${heis > 1 ? ' x' + heis : ''}</b>` : ''}</div></div>
     <div class="grid">
       <div class="card"><h2>Ratings</h2>${A.map((k, i) => [k, at[i]]).sort((a, b) => key.includes(b[0]) - key.includes(a[0])).map(([k, v]) => `<div style="display:flex;align-items:center;gap:8px;margin:3px 0;${key.includes(k) ? '' : 'opacity:.6'}"><b style="width:40px;font:700 13px Oswald">${k}</b><div style="flex:1;background:#222;border-radius:4px;height:12px"><div style="width:${v}%;height:12px;border-radius:4px;background:${v >= 85 ? '#4caf50' : v >= 70 ? esc(c[0]) : '#777'}"></div></div><b style="width:28px;text-align:right">${v}</b></div>`).join('')}<p class="mute" style="font-size:12px">Brighter rows are the keys for his position.</p></div>
-      <div class="card"><h2>Measurables</h2>${measurables({ id: nm, name: nm, pos, ovr, wt, attrs: Object.fromEntries(A.map((k, i) => [k, at[i]])) }).map(([k, v, pc]) => `<div style="display:flex;align-items:center;gap:8px;margin:6px 0"><span class="mute" style="width:130px">${k}</span><div style="flex:1;background:#222;border-radius:4px;height:12px"><div style="width:${pc}%;height:12px;border-radius:4px;background:#f5d57a"></div></div><b style="width:70px;text-align:right">${v}</b></div>`).join('')}</div>
+      <div class="card"><h2>Measurables</h2>${measurables({ id: nm, name: nm, pos, ovr, wt, attrs: Object.fromEntries(A.map((k, i) => [k, at[i]])) }).map(([k, v]) => `<p style="margin:4px 0;display:flex;justify-content:space-between"><span class="mute">${k}</span><b>${v}</b></p>`).join('')}</div>
       <div class="card"><h2>Season ${LEAGUE.season}</h2>${ss ? `<p style="font-size:18px">${statLine(pos, ss)}</p><div class="scroll"><table><tr>${cols.map(([, l]) => `<th class="r">${l}</th>`).join('')}</tr><tr>${line(ss)}</tr></table></div>` : '<p class="mute">No stats yet this season.</p>'}</div>
       <div class="card"><h2>Career</h2>${rows.length ? `<div class="scroll"><table><tr><th>Season</th><th>Team</th>${cols.map(([, l]) => `<th class="r">${l}</th>`).join('')}</tr>${rows.map(r => `<tr><td>${r.s}${r.cur ? ' <span class="mute">(now)</span>' : ''}</td><td>${tname(r.t)}</td>${line(r)}</tr>`).join('')}<tr style="font-weight:700"><td>Career</td><td></td>${line(tot)}</tr></table></div>` : '<p class="mute">His career starts with game day 1.</p>'}</div>
     </div>`;
@@ -711,7 +711,7 @@ const pages = {
       <h1>${esc(r.name)}</h1>
       <p><b>${r.pos}</b> · ${'★'.repeat(r.stars)}${'☆'.repeat(5 - r.stars)} · Overall ${r.ovr} · National rank #${r.id + 1}</p>
       <p class="mute">${r.ht ? Math.floor(r.ht / 12) + "'" + (r.ht % 12) + '"' : ''}${r.wt ? ' · ' + r.wt + ' lbs' : ''} · ${esc(r.town || r.state)}${r.state ? ', ' + esc(r.state) : ''}</p>
-      <div class="grid"><div class="card"><h2>Measurables</h2>${measurables(r).map(([k, v, pc]) => `<p style="margin:6px 0"><span class="mute">${k}</span> <b>${v}</b></p><div style="background:#333;border-radius:6px;height:8px"><div style="background:#f5d57a;border-radius:6px;height:8px;width:${pc}%"></div></div>`).join('')}</div>
+      <div class="grid"><div class="card"><h2>Measurables</h2>${measurables(r).map(([k, v]) => `<p style="margin:4px 0;display:flex;justify-content:space-between"><span class="mute">${k}</span><b>${v}</b></p>`).join('')}</div>
       <div class="card"><h2>Top 5 schools</h2>${(r.top || []).map(([tid, p]) => `<p style="margin:6px 0"><span class="dot" style="background:${esc(T(tid).colors[0])}"></span>${tname(tid)} <b>${p}%</b></p>`).join('') || '<p class="mute">No school is in on him yet.</p>'}
       ${r.committed != null ? `<p>Committed to <b>${tname(r.committed)}</b>.</p>` : on ? '<p><b>On your board.</b></p>' : TEAM ? '<button id="pAdd">Add to board</button>' : ''}</div></div></div>`;
     const ad = $('#pAdd'); if (ad) ad.onclick = async () => { if (board.length >= 25) return say('Your board is full (25).', 1); board.push({ id: r.id, how: 'offer' }); TEAM.detail.board = board.slice(); await act('recruit', { list: board }); pages.prospect(id); };
