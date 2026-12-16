@@ -110,13 +110,21 @@ function runPlay(g, off, def, call) {
     if (R() < intP) { out.int = true; out.yds = 0; return out; }
     if (R() < compP) {
       out.comp = true;
+      // Who catches it, calibrated to 2025 FBS: the national RB leader had 51 catches, only a
+      // handful of backs topped 40, and most starters caught 15-30 for 100-250 yards (~7 a catch).
+      // So backs live on screens and checkdowns, almost never on medium/deep balls -- unless the
+      // back is a rare receiving talent (the McCaffrey easter egg: elite overall + hands), who
+      // gets schemed targets like a receiver.
+      const elite = off.rbElite || 0;
+      const rbP = { screen: .7 + .25 * elite, short: .06 + .12 * elite, med: .015 + .04 * elite, deep: .002 + .012 * elite }[depth];
+      out.who = R() < rbP ? 'RB' : (R() < .25 ? 'TE' : 'WR');
       const air = { short: 2 + R() * 6, med: 8 + R() * 8, deep: 18 + R() * 18, screen: -2 + R() * 3 }[depth];
       let yac = Math.max(0, 1.2 + edge(O.wr, X.db) * 1.6 + gauss() * 2.4 + (R() < (.05 + (dc.blitz ? .05 : 0)) * dplanOf(def).big ? 10 + R() * 30 : 0));
       if (depth === 'screen') yac += 3 + gauss() * 3;
+      if (out.who === 'RB') yac *= .9 + .35 * elite;   // checkdowns end quicker; a receiving back makes men miss
       let air2 = air;
-      if (g.down >= 3 && depth !== 'screen' && depth !== 'deep') air2 = Math.max(air2, g.togo * (.7 + R() * .4)); // throw to the sticks
+      if (g.down >= 3 && depth !== 'screen' && depth !== 'deep' && out.who !== 'RB') air2 = Math.max(air2, g.togo * (.7 + R() * .4)); // throw to the sticks
       out.yds = Math.round(air2 + yac);
-      out.who = depth === 'screen' || R() < .14 ? 'RB' : (R() < .25 ? 'TE' : 'WR');
       if (R() < .006) out.fum = true;
     } else out.inc = true;
   }
@@ -134,6 +142,8 @@ function playGame(home, away, opts = {}) {
   const PS = new Map(); // player -> stat line
   const ps = (p) => { if (!PS.has(p)) PS.set(p, { cmp: 0, att: 0, py: 0, ptd: 0, int: 0, car: 0, ry: 0, rtd: 0, rec: 0, recy: 0, rectd: 0, sk: 0, defint: 0 }); return PS.get(p); };
   const D = [0, 1].map((i) => T[i].roster ? RS.depth(T[i].roster) : null);
+  // a receiving back is rare: it takes an elite overall AND elite hands (CTH) at once
+  for (const i of [0, 1]) { const rb = D[i] && D[i].RB[0]; T[i].rbElite = rb ? clamp((RS.attrs(rb).CTH - 80) / 10, 0, 1) * clamp((rb.ovr - 82) / 8, 0, 1) : 0; }
   const injuries = [];
   const hurt = (i, p) => { if (!p || R() > .006) return; p.inj = 1 + Math.floor(R() * R() * 6); injuries.push(`${p.name} (${T[i].abbr} ${p.pos}) hurt, out ${p.inj} wk`); D[i] = RS.depth(T[i].roster); const nr = RS.ratings(T[i].roster); for (const k in nr) T[i].r[k] = nr[k] + T[i].f; };
   const credit = (i, r) => {
@@ -143,7 +153,7 @@ function playGame(home, away, opts = {}) {
     if (r.pass) {
       const q = ps(qb); q.att++; if (r.int) { q.int++; const t = R() < .8 ? [...od.CB.slice(0, 3), ...od.S.slice(0, 2)][Math.floor(R() * 5)] : od.LB[Math.floor(R() * 3)]; if (t) ps(t).defint++; return; }
       if (!r.comp) return;
-      const x = R(), tgt = r.who === 'RB' ? d.RB[0] : r.who === 'TE' ? d.TE[0] : d.WR[x < .42 ? 0 : x < .74 ? 1 : 2];
+      const x = R(), tgt = r.who === 'RB' ? d.RB[R() < .75 ? 0 : 1] || d.RB[0] : r.who === 'TE' ? d.TE[0] : d.WR[x < .42 ? 0 : x < .74 ? 1 : 2];
       q.cmp++; q.py += r.yds; if (tgt) { const t = ps(tgt); t.rec++; t.recy += r.yds; if (r.td) { t.rectd++; } } if (r.td) q.ptd++;
       hurt(i, tgt); return;
     }
