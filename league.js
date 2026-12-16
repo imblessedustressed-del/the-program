@@ -19,7 +19,7 @@ function save(L) {
     })),
     cls: L.cls.map(r => ({ ...r, interest: [...r.interest].map(([t, v]) => [t.i, Math.round(v)]), visited: [...r.visited].map(ti), committed: ti(r.committed) })),
     news: L.news.slice(-200), last: L.last, pday: L.pday, bracket: L.bracket, post: L.post, polls: L.polls, cfpOrder: L.cfpOrder, awards: L.awards, preAwards: L.preAwards,
-    neutralGames: L.neutralGames || [], portalSeason: L.portalSeason || null, champ: L.champ ?? null, fcsChamp: L.fcsChamp ?? null, classes: L.classes || null,
+    neutralGames: L.neutralGames || [], challenges: L.challenges || [], series: L.series || [], portalSeason: L.portalSeason || null, champ: L.champ ?? null, fcsChamp: L.fcsChamp ?? null, classes: L.classes || null,
   };
 }
 const SKIP = new Set(['board', 'bonus', 'staff', 'games', 'signed']);
@@ -92,7 +92,24 @@ function newSeason(L) {
   T.forEach((t, i) => t.i = i);
   L.schedule = SE.schedule(T, true); L.cls = RC.makeClass(T); L.cls.forEach((r, i) => r.id = i);
   for (const t of T) if (t.human || t.schedNext) { const ok = SCHED_LEVELS.filter(schedRule(t).ok), lv = t.schedNext || ok[Math.floor(Math.random() * ok.length)]; if (lv) setNonConf(L, t, lv); (t.schedHist = t.schedHist || []).push(lv || 'normal'); delete t.schedNext; }
-  for (const t of T) t.banNow = t.ban === L.season; L.neutralGames = [];
+  // accepted AD challenges (owner, Dec 16, 2026): home-and-home or neutral-site series between
+  // human programs, forced into the early non-conference rounds by swapping opponents
+  L.neutralGames = [];
+  for (const sr of (L.series || []).filter(x => x.season === L.season)) {
+    const A = T[sr.a], B = T[sr.b]; if (!A || !B) continue;
+    const home = sr.site === 'neutral' ? A : (sr.leg === 2 ? B : A), away = home === A ? B : A;
+    let placed = false;
+    for (let r = 0; r < 3 && !placed; r++) {
+      const R = L.schedule[r], gi = R.findIndex(([h, a]) => h === home || a === home), gj = R.findIndex(([h, a]) => h === away || a === away);
+      if (gi < 0 || gj < 0) continue;
+      if (gi === gj) { R[gi] = [home, away]; placed = true; }
+      else { const o1 = R[gi][0] === home ? R[gi][1] : R[gi][0], o2 = R[gj][0] === away ? R[gj][1] : R[gj][0];
+        if (o1 === o2) continue; R[gi] = [home, away]; R[gj] = [o1, o2]; placed = true; }
+      if (placed && sr.site === 'neutral') L.neutralGames.push(r + '|' + home.i);
+    }
+    sr.placed = placed ? 1 : 0;
+  }
+  for (const t of T) t.banNow = t.ban === L.season;
   L.round = 0; L.phase = 'regular';
   for (const t of T) t.power = 0; L.polls = null; rankAll(L); PO.update(L);
 }
@@ -114,6 +131,28 @@ function apply(L, acts) {
       const pl = t.roster.filter(p => p.pos === a.pos); for (const p of pl) delete p.ds;
       if (!a.auto) (a.order || []).forEach((n, k) => { const p = pl.find(p => p.name === n && !p._u); if (p) { p.ds = k; p._u = 1; } });
       for (const p of pl) delete p._u;
+    }
+    else if (a.kind === 'challenge') {   // settle it on the field: challenge another human AD
+      const to = L.teams[a.to];
+      if (!to || to === t || !to.human) { out.push([a.id, 'that school has no human AD']); continue; }
+      if (to.conference === t.conference && t.conference !== 'Independent') { out.push([a.id, 'you already play them in conference']); continue; }
+      L.challenges = L.challenges || []; L.series = L.series || [];
+      if (L.challenges.some(c => c.status === 'open' && ((c.from === t.i && c.to === to.i) || (c.from === to.i && c.to === t.i)))) { out.push([a.id, 'a challenge between you two is already open']); continue; }
+      if (L.series.some(x => x.season > L.season && ((x.a === t.i && x.b === to.i) || (x.a === to.i && x.b === t.i)))) { out.push([a.id, 'you already have a series scheduled']); continue; }
+      const site = ['home', 'neutral'].includes(a.site) ? a.site : 'home';
+      L.challenges.push({ id: Math.max(0, ...L.challenges.map(c => c.id || 0)) + 1, from: t.i, to: to.i, site, season: L.season, status: 'open' });
+      L.news.push({ s: L.season, txt: `⚔️ ${t.name} challenges ${to.name} to a ${site === 'neutral' ? 'neutral-site game' : 'home-and-home series'}: settle it on the field` });
+    }
+    else if (a.kind === 'challengeReply') {
+      const c = (L.challenges || []).find(x => x.id === a.cid && x.status === 'open' && x.to === t.i);
+      if (!c) { out.push([a.id, 'no such challenge']); continue; }
+      const from = L.teams[c.from];
+      if (!a.accept) { c.status = 'declined'; L.news.push({ s: L.season, txt: `🐔 ${t.name} declines ${from.name}'s challenge` }); }
+      else { c.status = 'accepted'; L.series = L.series || [];
+        if (c.site === 'neutral') L.series.push({ a: c.from, b: c.to, site: 'neutral', season: L.season + 1, leg: 1 });
+        else { L.series.push({ a: c.from, b: c.to, site: 'home', season: L.season + 1, leg: 1 });
+               L.series.push({ a: c.from, b: c.to, site: 'home', season: L.season + 2, leg: 2 }); }
+        L.news.push({ s: L.season, txt: `🤝 ${t.name} accepts: ${from.name} vs ${t.name}, ${c.site === 'neutral' ? 'neutral site next season' : 'home-and-home over the next two seasons'}` }); }
     }
     else if (a.kind === 'hire') {
       const c = L.pool.find(c => c.id === a.coach && !c.taken); if (!c) { out.push([a.id, 'coach not available']); continue; }
