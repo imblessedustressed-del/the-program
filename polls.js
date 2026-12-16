@@ -26,14 +26,64 @@ function vote(L, kind, voters) {
   return { top: all.slice(0, 25).map(([t, p]) => ({ t: t.i, w: t.w, l: t.l, pts: p, fpv: first.get(t) || 0, prev: prev.get(t.i) || null })),
     others: all.slice(25, 40).map(([t, p]) => ({ t: t.i, pts: p })) };
 }
-// committee: resume first (record, quality wins, bad losses), then the eye test (power)
+// The Playoff Committee, like real life: 13 members, each with his own style, seven rounds of
+// secret ballots ranking small pools (top 4, then 4, 4, 4, then 3, 3, 3 = 25, plus next three).
+// Protocol criteria: strength of schedule, head-to-head, common opponents, championships, and
+// key-player availability -- no single metric, and margin of victory is not rewarded.
+const MEMBERS = [
+  // [style, resume, eye test, SOS, quality wins, bad losses, recent form, brand]
+  ['the chair, balanced', 1.0, 1.0, 1.0, 1.0, 1.0, .6, .3],
+  ['former coach, eye test', .8, 1.6, .7, .9, .8, .8, .4],
+  ['former coach, trenches', .9, 1.4, .8, 1.0, .9, .5, .3],
+  ['AD, resume first', 1.4, .7, 1.2, 1.3, 1.2, .4, .2],
+  ['AD, schedule hawk', 1.1, .8, 1.7, 1.2, 1.0, .4, .1],
+  ['former player, who did you beat', 1.2, 1.0, 1.0, 1.6, 1.1, .7, .2],
+  ['former player, hot hand', .9, 1.2, .8, 1.0, .8, 1.5, .2],
+  ['journalist, no bad losses', 1.2, .9, 1.0, 1.1, 1.7, .5, .1],
+  ['journalist, brand skeptic', 1.3, .8, 1.3, 1.2, 1.3, .6, -.4],
+  ['administrator, by the book', 1.3, .6, 1.2, 1.1, 1.2, .3, .3],
+  ['AD, conference loyalist', 1.0, .9, .9, 1.0, 1.0, .5, .8],
+  ['former coach, losses to giants forgive', 1.1, 1.1, 1.4, 1.3, .6, .6, .3],
+  ['former player, undefeated matters', 1.5, .8, .8, .9, 1.4, .5, .4],
+];
 function committee(L) {
   const T = FBS(L), rk = new Map(T.slice().sort((a, b) => b.power - a.power).map((t, i) => [t, i + 1]));
-  const score = t => { let s = t.power * 1.0 + t.w * 2 - t.l * 3.2;
-    for (const g of t.games) { const r = rk.get(g.opp); if (!r) { if (g.us < g.them) s -= 4; continue; } if (g.us > g.them && r <= 25) s += 1.8; if (g.us > g.them && r <= 10) s += 1; if (g.us < g.them && r > 50) s -= 3; }
-    return s; };
+  const feat = new Map();
+  for (const t of T) {
+    let sos = 0, qw = 0, bl = 0, h2h = 0, common = 0, n = 0;
+    const mine = new Map(t.games.filter(g => g.opp).map(g => [g.opp, g.us > g.them ? 1 : -1]));
+    for (const g of t.games) {
+      const r = rk.get(g.opp); n++;
+      sos += g.opp ? (g.opp.w - g.opp.l) : -4;                       // record strength of who you played
+      if (g.us > g.them && r && r <= 25) qw += r <= 10 ? 2 : 1;      // quality wins
+      if (g.us < g.them && (!r || r > 50)) bl += !r ? 1.5 : 1;      // bad losses (FCS loss worst)
+      if (g.us > g.them && r && r <= 40) h2h += 1;                  // head-to-head over a contender
+    }
+    for (const o of T) { if (o === t) continue; let d = 0, c = 0;   // common opponents, no margin
+      for (const g of o.games) if (g.opp && mine.has(g.opp)) { c++; d += mine.get(g.opp) - (g.us > g.them ? 1 : -1); }
+      if (c >= 2) common += d / c; }
+    const recent = t.games.slice(-3).reduce((a, g) => a + (g.us > g.them ? 1 : -1), 0);
+    const hurt = (t.roster || []).filter(p => p.inj > 0 && p.ovr >= 78).length;
+    feat.set(t, { resume: t.w * 2.2 - t.l * 3.4, eye: t.power, sos: n ? sos / n : 0, qw, bl, recent, brand: t.stars, h2h, common, hurt });
+  }
+  // each member's ballot: his style weights the same facts differently, plus a little human noise
+  const ballots = MEMBERS.map(m => T.map(t => { const f = feat.get(t);
+    return [t, f.resume * m[1] + f.eye * m[2] + f.sos * 1.1 * m[3] + f.qw * 1.5 * m[4] - f.bl * 2.2 * m[5] + f.recent * .8 * m[6] + f.brand * .5 * m[7] + f.h2h * 1.2 + f.common * .5 - f.hurt * .7 + gauss() * .55];
+  }).sort((a, b) => b[1] - a[1]).map(x => x[0]));
+  // seven rounds: list a pool of six, rank it, place the top group, carry the rest over
+  const placed = [], left = new Set(T);
+  for (const take of [4, 4, 4, 4, 3, 3, 3, 3]) {   // 25 ranked + next three out
+    const votes = new Map();
+    for (const b of ballots) { let c = 0; for (const t of b) { if (!left.has(t)) continue; votes.set(t, (votes.get(t) || 0) + 1); if (++c >= 6) break; } }
+    const pool = [...votes].sort((a, b) => b[1] - a[1]).slice(0, 6).map(x => x[0]);
+    const pts = new Map(pool.map(t => [t, 0]));
+    for (const b of ballots) b.filter(t => pts.has(t)).forEach((t, i) => pts.set(t, pts.get(t) + i));  // low composite wins
+    const ranked = pool.sort((a, b) => pts.get(a) - pts.get(b));
+    for (const t of ranked.slice(0, take)) { placed.push(t); left.delete(t); }
+  }
+  const rest = ballots[0].filter(t => left.has(t));
+  const order = placed.concat(rest);
   const prev = new Map(((L.polls && L.polls.cfp) || []).map((r, i) => [r.t, i + 1]));
-  const order = T.map(t => [t, score(t)]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
   return { order, top: order.slice(0, 28).map(t => ({ t: t.i, w: t.w, l: t.l, prev: prev.get(t.i) || null })) };
 }
 // after each game day (and before the season)
