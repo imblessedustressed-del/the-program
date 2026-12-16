@@ -116,7 +116,21 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
       L.news.push({ s: L.season, txt: `🤝 ${m.name} takes the athletic director job at ${L.teams[to].name}` }); r = 'hired'; }
     await db.from('actions').update({ status: 'done', result: r }).eq('id', a.id);
   }
-  const res = LG.apply(L, (acts || []).filter(a => a.kind !== 'job').map(a => ({ id: a.id, team: a.team, kind: a.kind, ...a.payload, user: a.user_id })).filter(a => byTeam.get(a.team) && byTeam.get(a.team).user_id === a.user));
+  // commissioner move (owner, Dec 16, 2026): Bobby can reassign an AD to another school
+  for (const a of (acts || []).filter(a => a.kind === 'commishMove')) {
+    const me = (mgrs || []).find(x => x.user_id === a.user_id), target = (mgrs || []).find(x => x.name === (a.payload && a.payload.name));
+    const to = a.payload && a.payload.to; let r = 'not allowed';
+    if (me && me.name === 'Bobby W' && target && L.teams[to] && !L.teams[to].human) {
+      const from = target.team;
+      if (from != null) { byTeam.delete(from); L.teams[from].human = 0; await db.from('teams').update({ manager: null }).eq('id', from); }
+      target.team = to; target.offers = null; byTeam.set(to, target); L.teams[to].human = 1;
+      await db.from('managers').update({ team: to, offers: null }).eq('user_id', target.user_id);
+      await db.from('teams').update({ manager: target.user_id }).eq('id', to);
+      L.news.push({ s: L.season, txt: `📋 Commissioner move: ${target.name} is now athletic director at ${L.teams[to].name}` }); r = 'moved';
+    }
+    await db.from('actions').update({ status: 'done', result: r }).eq('id', a.id);
+  }
+  const res = LG.apply(L, (acts || []).filter(a => a.kind !== 'job' && a.kind !== 'commishMove').map(a => ({ id: a.id, team: a.team, kind: a.kind, ...a.payload, user: a.user_id })).filter(a => byTeam.get(a.team) && byTeam.get(a.team).user_id === a.user));
   for (const [id, r] of res) await db.from('actions').update({ status: 'done', result: r }).eq('id', id);
   const phaseBefore = L.phase, seasonBefore = L.season;
   // four regular-season game days every week (Mon-Sun, Central): Saturday's run plays as many as it takes to make four
