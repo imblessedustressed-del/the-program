@@ -324,6 +324,7 @@ const pages = {
       <p class="mute">Deep but not too deep. Your decisions save right away and count from the next game day. Welcome to The Program.</p></div>`;
   },
   async awardshow() {
+    const DIV = sessionStorage.awdiv === 'FCS' ? 'FCS' : 'FBS';
     const A = (LEAGUE.awards || []).slice().reverse(), a = A[0];
     const W = LEAGUE.stats && LEAGUE.stats.watch, WF = LEAGUE.stats && LEAGUE.stats.watchFcs;
     const scenes = [];
@@ -351,6 +352,8 @@ const pages = {
       }
       scenes.push(card('The Program', 'GOOD NIGHT', '<p style="color:#cdb67a">Full results on the Awards page. See you at signing day.</p>'));
     }
+    { const keep = sc => DIV === 'FCS' ? /FCS|Payton|Buchanan|Rice|Robinson|LITTLE|AWARDS NIGHT|GOOD NIGHT|SEE YOU/.test(sc.sub + sc.title) : !/FCS|Payton|Buchanan|Rice|Robinson|LITTLE/.test(sc.sub + sc.title);
+      const filtered = scenes.filter(keep); if (filtered.length > 1) { scenes.length = 0; scenes.push(...filtered); } }
     let i = 0, timer = null, voice = true, AC2 = null;
     const fanfare = big => { try { AC2 = AC2 || new (window.AudioContext || window.webkitAudioContext)(); const t0 = AC2.currentTime;
       (big ? [392, 523, 659, 784, 1047] : [523, 659, 784]).forEach((f, k) => { const o = AC2.createOscillator(), g = AC2.createGain(); o.type = 'triangle'; o.frequency.value = f;
@@ -374,11 +377,15 @@ const pages = {
         <div class="row" style="justify-content:center;margin-top:28px;gap:10px;position:relative">
           <button id="shplay" style="font-size:19px;padding:12px 30px">${timer ? '⏸ Pause' : i === 0 ? '▶ Play the show' : last ? '↻ Watch again' : '▶ Play the show'}</button>
           <button class="ghost" id="shvoice">${voice ? '🔊 Announcer on' : '🔇 Announcer off'}</button>
+          <button class="${DIV === 'FBS' ? '' : 'ghost'}" id="shfbs">FBS</button>
+          <button class="${DIV === 'FCS' ? '' : 'ghost'}" id="shfcs">FCS</button>
         </div>
         <p class="mute" style="margin-top:12px;position:relative">Scene ${i + 1} of ${scenes.length} · <a href="#awards">Awards page</a></p></div>`;
       if (winnerScene || last) confetti($('#shstage'));
       if (announce) { fanfare(winnerScene); speak(sc.sub + '. ' + sc.title.replace(/…/g, '') + '.'); }
       $('#shvoice').onclick = () => { voice = !voice; if (!voice && window.speechSynthesis) speechSynthesis.cancel(); draw(false); };
+      $('#shfbs').onclick = () => { sessionStorage.awdiv = 'FBS'; if (timer) clearInterval(timer); pages.awardshow(); };
+      $('#shfcs').onclick = () => { sessionStorage.awdiv = 'FCS'; if (timer) clearInterval(timer); pages.awardshow(); };
       $('#shplay').onclick = () => { if (timer) { clearInterval(timer); timer = null; draw(false); }
         else { if (i >= scenes.length - 1) i = 0; draw(true); timer = setInterval(() => { if (location.hash !== '#awardshow') { clearInterval(timer); timer = null; return; }
           if (i >= scenes.length - 1) { clearInterval(timer); timer = null; draw(false); return; } i++; draw(true); }, 7000); } };
@@ -403,9 +410,10 @@ const pages = {
       <div class="card"><h3>Preseason All-America team</h3><div class="scroll"><table>${Object.entries(PRE.aa).map(([p, L2]) => L2.map(x => `<tr><td><b>${p}</b></td><td>${PL(x.t, x.n)} <span class="mute">${x.yr}</span></td><td><span class="dot" style="background:${esc(T(x.t).colors[0])}"></span>${tname(x.t)}</td><td class="r">${x.ovr}</td></tr>`).join('')).join('')}</table></div></div>${pT('Preseason All-America second team', PRE.aa2)}${pT('Preseason Freshman All-America', PRE.aafr)}${PRE.conf ? (() => { const C = Object.keys(PRE.conf).sort(), cs = sessionStorage.pawc || (TEAM && TEAM.conference) || C[0], c = PRE.conf[cs] || PRE.conf[C[0]], pl = (k, w) => w ? `<p style="margin:4px 0"><span class="mute">${k}:</span> <b>${PL(w.t, w.n)}</b> <span class="mute">${w.pos} · ${w.yr} · ${tname(w.t)} · ${w.ovr} ovr</span></p>` : ''; return `<div class="card"><h3>Preseason conference awards <select id="pawc">${C.map(n => `<option ${n === cs ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></h3>${pl('Offensive Player of the Year', c.opoy)}${pl('Defensive Player of the Year', c.dpoy)}${pl('Freshman of the Year', c.foy)}</div>${pT('Preseason All-' + esc(cs) + ' team', c.team)}`; })() : ''}</div>` : '';
     if (!a) {
       const preseason = !(W && W.length);
-      app.innerHTML = css + (preseason ? `<div class="stage"><div class="sub">Season ${LEAGUE.season} · preseason</div><p><a href="#awardshow"><button>🎬 Watch Awards Night presentation</button></a></p><h1>PRESEASON THEISMANN</h1><div style="margin:8px auto">${TROPHY}</div><div style="color:#f5d57a;font-weight:700;margin:4px 0">Awarded to college football's best player, in honor of Joe Theismann</div><p class="mute">The favorites before a snap is played. The race starts with game day 1.</p></div>${preHTML}` : `<div class="stage"><div class="sub">Season ${LEAGUE.season}</div><p><a href="#awardshow"><button>🎬 Watch Awards Night presentation</button></a></p><h1>THEISMANN WATCH</h1><div style="margin:8px auto">${TROPHY}</div><div style="color:#f5d57a;font-weight:700;margin:4px 0">Awarded to college football's best player, in honor of Joe Theismann</div><p class="mute">Finalists, the vote and the year's awards come out after game day 12.</p>
+      app.innerHTML = css + (preseason ? `<div class="stage"><div class="sub">Season ${LEAGUE.season} · preseason</div><p><a href="#awardshow"><button>🎬 Watch Awards Night presentation</button></a></p><h1>PRESEASON THEISMANN</h1><div style="margin:8px auto">${TROPHY}</div><div style="color:#f5d57a;font-weight:700;margin:4px 0">Awarded to college football's best player, in honor of Joe Theismann</div><p class="mute">The favorites before a snap is played. The race starts with game day 1.</p></div>${preHTML}` : `<div class="stage"><div class="sub">Season ${LEAGUE.season} <button class="${sessionStorage.awdiv === 'FCS' ? 'ghost' : ''}" data-awdiv="FBS" style="margin-left:10px">FBS</button> <button class="${sessionStorage.awdiv === 'FCS' ? '' : 'ghost'}" data-awdiv="FCS">FCS</button></div><p><a href="#awardshow"><button>🎬 Watch Awards Night presentation</button></a></p><h1>THEISMANN WATCH</h1><div style="margin:8px auto">${TROPHY}</div><div style="color:#f5d57a;font-weight:700;margin:4px 0">Awarded to college football's best player, in honor of Joe Theismann</div><p class="mute">Finalists, the vote and the year's awards come out after game day 12.</p>
         <div class="fins" style="text-align:left">${(W || []).slice(0, 5).map((h, i) => `<div class="fin"><span class="mute">#${i + 1}</span><b>${PL(h.t, h.n)}</b><span class="mute">${h.pos} · ${tname(h.t)} (${h.rec})</span><br><span style="font-size:13px">${statLine(h.pos, h.s)}</span></div>`).join('') || '<p class="mute">The watch list starts with game day 1.</p>'}</div></div>${(() => { const WF = LEAGUE.stats && LEAGUE.stats.watchFcs; return WF && WF.length ? `<div class="card" style="margin-top:16px"><h2>🏆 Payton Award watch — FCS player of the year</h2><div class="fins" style="text-align:left">${WF.slice(0, 5).map((h, i) => `<div class="fin"><span class="mute">#${i + 1}</span><b>${PL(h.t, h.n)}</b><span class="mute">${h.pos} · ${tname(h.t)} (${h.rec})</span><br><span style="font-size:13px">${statLine(h.pos, h.s)}</span></div>`).join('')}</div><p class="mute">The FCS version of the Theismann race. Buchanan (defense), Rice (freshman) and Robinson (coach) awards come out with the rest.</p></div>` : ''; })()}${preHTML.replace('<div class="awd" style="grid-template-columns:1fr">', '<details style="margin-top:14px"><summary class="mute">Preseason picks</summary><div class="awd" style="grid-template-columns:1fr">').replace(/<\/div>$/, '</div></details>')}`);
       { const pw = $('#pawc'); if (pw) pw.onchange = () => { sessionStorage.pawc = pw.value; pages.awards(); }; }
+      app.querySelectorAll('[data-awdiv]').forEach(b => b.onclick = () => { sessionStorage.awdiv = b.dataset.awdiv; location.hash = 'awardshow'; });
       return;
     }
     const H = a.heisman, seen = sessionStorage['awr' + a.season];
