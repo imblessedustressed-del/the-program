@@ -91,11 +91,25 @@ function seasonEnd(L, news) {
   }
 }
 // ---------- offseason (before aging and the new season) ----------
+const POSVAL = { QB: 6, DE: 4, CB: 4, WR: 3, OL: 3, DT: 2, LB: 2, S: 1, RB: 1, TE: 1, K: -8, P: -8 };
+const grade = p => p.ovr + (POSVAL[p.pos] || 0) + Math.min(4, ((p.ss && (p.ss.ptd || 0)) / 10));
 function offseason(L, news) {
   const S = L.season;
+  { // MFL draft (owner, Dec 16, 2026): seniors + declared juniors, 7 rounds, pick by pick
+    const pool = [];
+    for (const t of L.teams) {
+      const declared = new Set((t.draft || []).filter(d => !d.kept).map(d => d.name));
+      for (const p of t.roster) if (p.yr === 'SR' || declared.has(p.name))
+        pool.push({ name: p.name, pos: p.pos, ovr: p.ovr, yr: p.yr, t: t.i, school: t.name, g: grade(p) + (R() - .5) * 3 });
+    }
+    pool.sort((a, b) => b.g - a.g);
+    L.draftBoard = { season: S, picks: pool.slice(0, 224).map((p, i) => ({ pick: i + 1, round: Math.floor(i / 32) + 1, name: p.name, pos: p.pos, ovr: p.ovr, yr: p.yr, t: p.t, school: p.school })) };
+    const top = L.draftBoard.picks[0];
+    if (top) news.push(`🏈 MFL Draft: the #1 pick is ${top.school} ${top.pos} ${top.name} (${top.ovr})`);
+  }
   for (const t of L.teams) {
     // early entries leave
-    for (const d of t.draft || []) if (!d.kept) { const i = t.roster.findIndex(p => p.name === d.name); if (i >= 0) { t.roster.splice(i, 1); if (d.ovr >= 86 || t.human) news.push(`🏈 ${t.name} ${d.pos} ${d.name} (${d.ovr}) declares for the NFL draft`); } }
+    for (const d of t.draft || []) if (!d.kept) { const i = t.roster.findIndex(p => p.name === d.name); if (i >= 0) { t.roster.splice(i, 1); if (d.ovr >= 86 || t.human) news.push(`🏈 ${t.name} ${d.pos} ${d.name} (${d.ovr}) declares for the MFL draft`); } }
     t.draft = null; t.incident = null;
     // stadium opens
     if (t.build && t.build.done <= S + 1) { t.seats += t.build.seats; t.hype = clamp(t.hype + 3, 5, 100); news.push(`🏟️ ${t.name} opens ${t.build.seats.toLocaleString()} new seats (${t.seats.toLocaleString()} total)`); t.build = null; }
