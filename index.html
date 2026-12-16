@@ -686,6 +686,16 @@ const pages = {
     app.querySelectorAll('[data-h]').forEach(b => b.onclick = () => act('hire', { coach: +b.dataset.h }));
     const cs = $('#csch'); if (cs) cs.onchange = () => { sessionStorage.csch = cs.value; pages.coaches(); };
   },
+  async class(id) {
+    const t = T(id); if (!t) { app.innerHTML = '<div class="card">School not found.</div>'; return; }
+    const { data } = await sb.from('recruits').select('*').eq('season', LEAGUE.season).eq('committed', id).order('id');
+    const list = data || [], s5 = list.filter(r => r.stars === 5).length, s4 = list.filter(r => r.stars === 4).length;
+    app.innerHTML = `<div class="card"><p style="margin:0"><a href="#rank">← Rankings</a></p>
+      <h2 style="margin:8px 0"><span class="dot" style="background:${esc(t.colors[0])}"></span>${tname(id)} recruiting class</h2>
+      <p class="mute">${list.length} signed/committed · ${s5} five-star · ${s4} four-star · Season ${LEAGUE.season}. Tap a prospect for his profile.</p>
+      ${list.length ? `<div class="scroll"><table><tr><th class="r">Rank</th><th>Pos</th><th>Name</th><th>Rating</th><th class="r">Ovr</th><th>Hometown</th></tr>
+      ${list.map(r => `<tr><td class="r">${r.id + 1}</td><td><b>${r.pos}</b></td><td><a href="#prospect-${r.id}" style="color:#ffd56a;text-decoration:underline">${esc(r.name)}</a></td><td class="st">${'★'.repeat(r.stars)}<span class="off">${'★'.repeat(5 - r.stars)}</span></td><td class="r">${r.ovr}</td><td class="mute">${esc(r.town || r.state)}</td></tr>`).join('')}</table></div>` : '<p class="mute">No prospects signed yet.</p>'}</div>`;
+  },
   async scores() {
     const { data: last } = await sb.from('games').select('round').eq('season', LEAGUE.season).order('round', { ascending: false }).limit(1);
     const rd = +(sessionStorage.srd || (last && last[0] ? last[0].round : 1));
@@ -721,8 +731,8 @@ const pages = {
     } else if (tab === 'rec') {
       const RC = (LEAGUE.stats || {}).recClass, div = sessionStorage.rcdiv || 'FBS', list = RC ? (RC[div] || []).slice(0, 25) : [], my = RC && TEAM ? RC.all[TEAM.id] : null;
       body = `<div class="row">${['FBS', 'FCS'].map(d => `<button class="${d === div ? '' : 'ghost'} rcd" data-d="${d}">${d}</button>`).join('')}</div>
-        <p class="mute">Recruiting class rankings, updated every game day from commitments (stars and ratings, best recruits count most).${my ? ` Your class: <b>#${my}</b> in the ${TEAM.division}.` : ''}</p>
-        ${list.length ? `<div class="scroll"><table><tr><th></th><th>School</th><th class="r">Commits</th><th class="r">5★</th><th class="r">4★</th><th class="r">3★</th><th class="r">Avg ★</th><th class="r">Points</th></tr>${list.map((x, i) => `<tr ${TEAM && x.t === TEAM.id ? 'style="background:#2a2a10"' : ''}><td class="r"><b>${i + 1}</b></td><td><span class="dot" style="background:${esc(T(x.t).colors[0])}"></span>${tname(x.t)}</td><td class="r">${x.n}</td><td class="r">${x.s5}</td><td class="r">${x.s4}</td><td class="r">${x.s3}</td><td class="r">${x.avg}</td><td class="r"><b>${x.pts}</b></td></tr>`).join('')}</table></div>` : '<p class="mute">No commitments yet.</p>'}`;
+        <p class="mute">Recruiting class rankings, updated every game day from commitments (stars and ratings, best recruits count most). Tap a school to see the prospects it has signed.${my ? ` Your class: <b>#${my}</b> in the ${TEAM.division}.` : ''}</p>
+        ${list.length ? `<div class="scroll"><table><tr><th></th><th>School</th><th class="r">Commits</th><th class="r">5★</th><th class="r">4★</th><th class="r">3★</th><th class="r">Avg ★</th><th class="r">Points</th></tr>${list.map((x, i) => `<tr ${TEAM && x.t === TEAM.id ? 'style="background:#2a2a10"' : ''}><td class="r"><b>${i + 1}</b></td><td><span class="dot" style="background:${esc(T(x.t).colors[0])}"></span><a class="tl" href="#class-${x.t}" title="See their signed prospects">${esc(T(x.t).name)}</a></td><td class="r">${x.n}</td><td class="r">${x.s5}</td><td class="r">${x.s4}</td><td class="r">${x.s3}</td><td class="r">${x.avg}</td><td class="r"><b>${x.pts}</b></td></tr>`).join('')}</table></div>` : '<p class="mute">No commitments yet.</p>'}`;
     } else if (tab === 'po') {
       const div = sessionStorage.podiv || 'FBS', B = (LEAGUE.stats || {}).bracket, real = !!(B && B[div]);
       const comp = TEAMS.filter(t => t.division === div && t.rank).sort((a, b) => a.rank - b.rank).map(t => t.id);
@@ -821,7 +831,7 @@ async function route() {
   if (h === 'recruit' && route._last !== 'recruit') sessionStorage.rtab = 'board'; route._last = h;
   document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + h));
   app.innerHTML = '<p class="mute">Loading…</p>';
-  try { clearInterval(pages._chat); if (h.startsWith('dm-')) await pages.dm(h.slice(3)); else if (h.startsWith('team-')) await pages.team(+h.slice(5)); else if (h.startsWith('player-')) { const m = h.match(/^player-(\d+)-(.*)$/); await pages.player(+m[1], decodeURIComponent(m[2])); } else if (h.startsWith('game-')) await pages.game(+h.slice(5)); else if (h.startsWith('prospect-')) await pages.prospect(+h.slice(9)); else await (pages[h] || pages.home)(); window.scrollTo(0, 0); }
+  try { clearInterval(pages._chat); if (h.startsWith('dm-')) await pages.dm(h.slice(3)); else if (h.startsWith('team-')) await pages.team(+h.slice(5)); else if (h.startsWith('player-')) { const m = h.match(/^player-(\d+)-(.*)$/); await pages.player(+m[1], decodeURIComponent(m[2])); } else if (h.startsWith('game-')) await pages.game(+h.slice(5)); else if (h.startsWith('prospect-')) await pages.prospect(+h.slice(9)); else if (h.startsWith('class-')) await pages.class(+h.slice(6)); else await (pages[h] || pages.home)(); window.scrollTo(0, 0); }
   catch (e) { app.innerHTML = `<div class="msg err">Something went wrong: ${esc(e.message)}</div>`; }
 }
 
