@@ -11,17 +11,21 @@ const STAR_OVR = { 1: [45, 55], 2: [52, 61], 3: [58, 67], 4: [64, 73], 5: [70, 7
 const FIRST = ['Jaylen','Marcus','Tyler','Devin','Caleb','Jalen','Isaiah','Trey','Cole','Mason','Elijah','Darius','Logan','Xavier','Bryce','Malik','Zion','Hunter','Jordan','Kendrick','Drew','Jace','Dante','Andre','Micah','Josiah','Kobe','Landon','Amari','Ashton','Braxton','Cade','Chase','DeAndre','Easton','Jabari','Jaxon','Kyler','Lamar','Mateo','Quincy','Tavion','Tristan','Tyree','Zeke'];
 const LAST = ['Williams','Johnson','Carter','Mitchell','Brooks','Hayes','Reed','Coleman','Bryant','Harris','Sanders','Foster','Walker','Price','Jenkins','Barnes','Simmons','Bell','Wallace','Parker','Turner','Ellis','Graham','McCoy','Dawson','Shaw','Tatum','Odom','Banks','Battle','Bolden','Branch','Cobb','Daniels','Fields','Gaines','Glover','Hardy','Lyons','Newton','Ramsey','Stokes','Vaughn','Webb','Wiggins'];
 const pick = a => a[Math.floor(R() * a.length)];
-const STAR_SHARE = [.25, .35, .28, .10, .02];   // 1-5 star share of a recruiting class nationwide (about 30 five-stars a year)
+// Real classes (247 Composite): 32 five-stars in 2025, the best team signed 5 of them, and the
+// best blue-chip haul was 25. Quotas, not percentages -- 2% of a 6,300-man pool was 130 five-stars.
+const STAR_QUOTA = { 5: 32, 4: 380, 3: 1600 };
 
 // ---------- the class ----------
 function makeClass(T) {
   const need = {}; for (const t of T) for (const pos in RS.POS) need[pos] = (need[pos] || 0) + Math.max(0, RS.POS[pos][0] - t.roster.filter(p => p.pos === pos && p.yr !== 'SR').length);
   const states = T.map(t => t.state), list = [];
-  for (const pos in need) for (let i = 0; i < Math.round(need[pos] * 1.25); i++) {
-    let r = R(), s = 1; for (let k = 0; k < 5; k++) { if (r < STAR_SHARE[k]) { s = k + 1; break; } r -= STAR_SHARE[k]; }
-    const [lo, hi] = STAR_OVR[s];
-    list.push({ id: list.length, name: pick(FIRST) + ' ' + pick(LAST), pos, stars: s, ovr: Math.round(lo + R() * (hi - lo)), state: pick(states), interest: new Map(), visited: new Set(), committed: null });
-  }
+  for (const pos in need) for (let i = 0; i < Math.round(need[pos] * 1.25); i++)
+    list.push({ id: list.length, name: pick(FIRST) + ' ' + pick(LAST), pos, stars: 1, ovr: 0, raw: R() + R() + R(), state: pick(states), interest: new Map(), visited: new Set(), committed: null });
+  list.sort((a, b) => b.raw - a.raw);
+  list.forEach((r, i) => {
+    r.stars = i < STAR_QUOTA[5] ? 5 : i < STAR_QUOTA[5] + STAR_QUOTA[4] ? 4 : i < STAR_QUOTA[5] + STAR_QUOTA[4] + STAR_QUOTA[3] ? 3 : (i % 20 < 11 ? 2 : 1);
+    const [lo, hi] = STAR_OVR[r.stars]; r.ovr = Math.round(hi - (i % 97) / 97 * (hi - lo)); delete r.raw;
+  });
   return list.sort((a, b) => b.stars - a.stars || b.ovr - a.ovr);
 }
 // how much a recruit likes a school (about 0.5 - 2.5)
@@ -45,7 +49,7 @@ function aiBoard(t, cls, day) {
     const need = open[pos] - (mine.get(pos) || 0); if (need <= 0) continue;
     const score = r => { const me = r.interest.get(t) || 0; let rivals = 0; for (const [s, v] of r.interest) if (s !== t && v > me) rivals++; return likes(r, t) * r.ovr / (1 + rivals * .5); };
     const lo = lvl - reach, byPos = cls._byPos && cls._byPos.get(pos) || cls.filter(r => r.pos === pos);
-    const c = []; for (const r of byPos) if (!r.committed && r.stars >= lo && r.stars <= lvl + (R() < .2 ? 1 : 0)) c.push([r, score(r)]);
+    const c = []; for (const r of byPos) if (!r.committed && r.stars >= lo && r.stars <= lvl + (r.stars >= 4 && t.stars >= 4 ? 1 : R() < .2 ? 1 : 0)) c.push([r, score(r)]);  // blue-chips get recruited by every big program, not just the top tier
     c.sort((a, b) => b[1] - a[1]); for (let k = 0; k < c.length; k++) c[k] = c[k][0];
     board.push(...c.slice(0, need * 3));
   }
@@ -59,6 +63,16 @@ function spend(t, r, pts, how) {
 }
 // one game day of recruiting. human = { team, actions: [{id, how}] } (how: offer | visit | nil)
 function recruitDay(T, cls, day, human, log) {
+  if (!cls._seeded) {  // before anyone spends a point, a recruit already holds offers: seed a
+    cls._seeded = 1;   // realistic list of suitors at his level so his top five is never empty
+    const byLvl = [[], [], [], [], [], []]; for (const t of T) byLvl[Math.min(5, t.stars)].push(t);
+    for (const r of cls) { if (r.interest.size >= 5) continue;
+      const pool = [...(byLvl[Math.min(5, r.stars)] || []), ...(byLvl[Math.max(1, Math.min(5, r.stars) - 1)] || []), ...(byLvl[Math.min(5, r.stars + 1)] || [])];
+      const cand = []; for (let k = 0; k < 24 && pool.length; k++) { const t = pool[Math.floor(R() * pool.length)]; if (!cand.includes(t)) cand.push(t); }
+      cand.map(t => [t, likes(r, t) + R()]).sort((a, b) => b[1] - a[1]).slice(0, 8)
+        .forEach(([t, v]) => r.interest.set(t, 6 + v * 9 * R()));
+    }
+  }
   cls._byPos = new Map(); for (const r of cls) if (!r.committed) { if (!cls._byPos.has(r.pos)) cls._byPos.set(r.pos, []); cls._byPos.get(r.pos).push(r); }
   for (const t of T) {
     if (day === 0) { t.board = null; t.nilLeft = t.nil * .5; t.signed = []; }   // half the collective is for recruits
@@ -80,15 +94,23 @@ function recruitDay(T, cls, day, human, log) {
     const live = t.board.filter(r => !r.committed && !(day >= 3 && (r.interest.get(t) || 0) < lead(r) * .6)); if (!live.length) continue;
     const top = live.slice(0, 20);
     for (const r of top) spend(t, r, points(t) / top.length, !r.visited.has(t) && R() < .15 ? 'visit' : r.stars >= 4 && R() < .3 ? 'nil' : 'offer');
+    // the rest of the board still hears from him: real recruits have a full top five (or more)
+    // of schools on them, not two or three
+    for (const r of live.slice(20, 45)) spend(t, r, points(t) / 20 * .35, 'offer');
   }
-  // commitments: a clear leader, enough interest, and a school with a spot left
+  // Commitments follow the real calendar: a summer wave before/at the season's start (most top
+  // recruits are pledged by August), a quieter fall, then an uptick again into signing day.
+  const wave = day <= 2 ? .45 : day <= 5 ? .7 : day <= 9 ? 1 : day <= 11 ? .8 : .55;
   for (const r of cls) {
     if (r.committed) continue;
     const top = [...r.interest].sort((a, b) => b[1] - a[1]); if (!top.length) continue;
     const [t, v] = top[0], second = top[1] ? top[1][1] : 0;
-    if (v > 120 + r.stars * 40 && v > second * 1.25 && t.signed.filter(p => p.pos === r.pos).length < slots(t)[r.pos]) commit(r, t, log);
+    if (v > (120 + r.stars * 40) * wave && v > second * (day <= 2 ? 1.15 : 1.25) && t.signed.filter(p => p.pos === r.pos).length < slots(t)[r.pos] && classRoom(t, r)) commit(r, t, log);
   }
 }
+// No program stockpiles five-stars past real life: 5 was the best 2025 haul, 7 is the modern
+// record, and 25 blue-chips was the best class. Caps also stop the current inflated class.
+const classRoom = (t, r) => (r.stars < 5 || t.signed.filter(p => p.stars >= 5).length < 6) && (r.stars < 4 || t.signed.filter(p => p.stars >= 4).length < 26);
 function commit(r, t, log) { r.committed = t; t.signed.push(r); if (log && r.stars >= 5) log.push(`5★ ${r.pos} ${r.name} commits to ${t.name}`); }
 // signing day: the rest pick the best school that still has room; leftover spots are walk-ons
 function signingDay(T, cls, log) {
@@ -99,10 +121,10 @@ function signingDay(T, cls, log) {
   for (const r of cls) {
     if (r.committed) continue;
     const ord = [...r.interest].sort((a, b) => b[1] - a[1]);
-    for (const [t] of ord) if (room(t, r.pos)) { sign(r, t, log); break; }
+    for (const [t] of ord) if (room(t, r.pos) && classRoom(t, r)) { sign(r, t, log); break; }
   }
   for (const r of cls) if (!r.committed) { // nobody recruited him: lands with a school that needs his spot
-    let t = null; for (const s2 of T) if (room(s2, r.pos) && (!t || Math.abs(s2.stars - r.stars) < Math.abs(t.stars - r.stars))) t = s2;
+    let t = null; for (const s2 of T) if (room(s2, r.pos) && classRoom(s2, r) && (!t || Math.abs(s2.stars - r.stars) < Math.abs(t.stars - r.stars))) t = s2;
     if (t) sign(r, t, null);
   }
 }
