@@ -876,7 +876,7 @@ async function ticker() {
   const { data: g } = await sb.from('games').select('round,home,away,hs,aws,ot').eq('season', LEAGUE.season).order('round', { ascending: false }).limit(300);
   const lr = g && g[0] ? g[0].round : null, fin = (g || []).filter(x => x.round === lr && want(x.home, x.away));
   const nx = ((LEAGUE.stats || {}).next || []).filter(([h, a]) => want(h, a));
-  let s = (fin.length ? `<span class="g" style="color:#c8102e">FINAL</span>` + fin.map(x => `<span class="g">${nm(x.away)} ${x.aws} &nbsp;@&nbsp; ${nm(x.home)} ${x.hs}${x.ot ? ' (OT)' : ''}</span>`).join('') : '')
+  let s = (fin.length ? `<span class="g" style="color:#c8102e">FINAL</span>` + fin.map(x => { const sc = (v, o) => `<b style="color:${v > o ? '#2ecc71' : '#e74c3c'}">${v}</b>`; return `<span class="g">${nm(x.away)} ${sc(x.aws, x.hs)} &nbsp;@&nbsp; ${nm(x.home)} ${sc(x.hs, x.aws)}${x.ot ? ' (OT)' : ''}</span>`; }).join('') : '')
     + (nx.length ? `<span class="g" style="color:#ffd24a">NEXT UP</span>` + nx.map(([h, a]) => `<span class="g">${nm(a)} &nbsp;AT&nbsp; ${nm(h)}</span>`).join('') : '');
   if (!s) return; el.hidden = false; $('#tk').innerHTML = s + s;
 }
