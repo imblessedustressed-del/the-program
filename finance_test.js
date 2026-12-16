@@ -1,0 +1,49 @@
+// Finance / prices / program-decisions regression checks (node finance_test.js)
+'use strict';
+const assert = require('assert');
+const P = require('./program'), EV = require('./events'), LG = require('./league'), schools = require('./data/schools.json');
+const mk = name => { const s = schools.find(x => x.school === name), p = P.newProgram(s); p.name = s.school;
+  p.staff = { HC: { salary: 1e6 }, OC: { salary: 5e5 }, DC: { salary: 5e5 }, RC: { salary: 2e5 }, SC: { salary: 2e5 } };
+  p.cash = P.startCash(p); p.roster = []; return p; };
+
+// books use banked money, not today's prices/NIL re-applied to the whole season
+{ const p = mk('Iowa'), att = Array(6).fill(50000);
+  const banked = P.seasonBooks(p, { home: 6, att, wins: 6, losses: 6, ticketRev: 6e6, concRev: 3e6, merchRev: 2e6, nilSpend: 8e6, salarySpend: 2.4e6, opsSpend: 20e6 });
+  const f = P.FAIR(p); p.prices = { ticket: f.ticket * 3, merch: f.merch * 3, conc: f.conc * 3, park: f.park * 3 }; p.nil = 0;
+  const after = P.seasonBooks(p, { home: 6, att, wins: 6, losses: 6, ticketRev: 6e6, concRev: 3e6, merchRev: 2e6, nilSpend: 8e6, salarySpend: 2.4e6, opsSpend: 20e6 });
+  assert.strictEqual(after.tickets, banked.tickets); assert.strictEqual(after.conc, banked.conc);
+  assert.strictEqual(after.merch, banked.merch); assert.strictEqual(after.nil, 8e6);
+  assert.strictEqual(P.seasonBooks(p, { home: 0, wins: 6, losses: 6 }).fill, 0); }
+
+// our price picks do not anger a .500 team's fans
+for (const n of ['Alabama', 'Iowa', 'North Dakota State', 'Kent State', 'Fordham']) {
+  const p = mk(n), r = P.recPrices(p, .65); p.prices = { ...r.rec };
+  assert.strictEqual(P.fanMood(p, 6, 6).anger, 0, n + ' picks anger fans: ' + JSON.stringify(r.rec));
+}
+
+// decisions: no spending cash you do not have, no repeat exploits
+{ const p = mk('North Dakota State'); p.cash = 1e6; const L = { season: 1, round: 0, schedule: [[ [p, mk('Iowa')] ]], teams: [p] }; p.i = 0;
+  assert.match(EV.apply(L, p, { kind: 'stadium', seats: 15000 }), /not enough cash/); assert.strictEqual(p.cash, 1e6);
+  p.cash = 20e6;
+  EV.apply(L, p, { kind: 'bagman', amount: 5e6 }); assert.match(EV.apply(L, p, { kind: 'bagman', amount: 5e6 }), /all the under-the-table/);
+  assert.strictEqual(p.shady, 5e6);
+  EV.apply(L, p, { kind: 'academics', amount: 5e6 }); const cash = p.cash;
+  assert.match(EV.apply(L, p, { kind: 'academics', amount: 5e6 }), /maxed out/); assert.strictEqual(p.cash, cash);
+  assert.strictEqual(EV.apply(L, p, { kind: 'neutral', round: 0 }), 'moved to a neutral site');
+  assert.match(EV.apply(L, p, { kind: 'neutral', round: 0 }), /already/);
+  p.roster = [{ name: 'Kid', pos: 'QB', yr: 'FR', ss: { gp: 9 } }];
+  assert.match(EV.apply(L, p, { kind: 'redshirt', name: 'Kid', on: true }), /too many games/);
+}
+
+// save/load keeps neutral-site games, portal season, champions and classes
+{ const L = LG.create(schools, 12345); L.neutralGames = ['1|46']; L.portalSeason = L.season; L.champ = 3; L.fcsChamp = 200; L.classes = [1, 2, 3];
+  const back = LG.load(JSON.parse(JSON.stringify(LG.save(L))));
+  assert.deepStrictEqual(back.neutralGames, ['1|46']); assert.strictEqual(back.portalSeason, L.season);
+  assert.strictEqual(back.champ, 3); assert.strictEqual(back.fcsChamp, 200); assert.deepStrictEqual(back.classes, [1, 2, 3]);
+  // one regular-season step banks money instead of leaving it to the books
+  LG.step(back); const t = back.teams.find(x => x.att.length);
+  assert.ok(t.ticketRev > 0 && t.concRev > 0, 'gate money banked');
+  assert.ok(back.teams.every(x => x.nilSpend > 0 && x.salarySpend > 0 && x.opsSpend > 0), 'season costs accrued');
+}
+
+console.log('finance_test: all checks passed');
