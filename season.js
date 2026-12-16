@@ -94,7 +94,7 @@ function play(home, away, opts = {}) {
     s.g++; s.pf += m.pts; s.pa += o.pts; s.yds += m.yds; s.ya += o.yds; s.py += m.passY; s.ry += m.rushY; s.pya += o.passY; s.rya += o.rushY; s.to += m.int + m.fumL; s.tk += o.int + o.fumL; s.sk += o.sacks;
     const hc = t.staff && t.staff.HC; if (hc) { const won = i === 0 ? a > b : b > a; hc.sw = (hc.sw || 0) + (won ? 1 : 0); hc.sl = (hc.sl || 0) + (won ? 0 : 1); hc.cw = (hc.cw || 0) + (won ? 1 : 0); hc.cl = (hc.cl || 0) + (won ? 0 : 1); }
   });
-  if (g.players) for (const [p, x] of g.players) { if (!p || !x) continue; const s = p.ss = p.ss || {}; for (const k in x) if (typeof x[k] === 'number') s[k] = k === 'fgLong' ? Math.max(s[k] || 0, x[k]) : (s[k] || 0) + x[k]; s.gp = (s.gp || 0) + 1; }
+  if (g.players) for (const [p, x] of g.players) { if (!p || !x) continue; const s = p.ss = p.ss || {}; for (const k in x) if (typeof x[k] === 'number') s[k] = ['fgLong','passLong','rushLong','recLong'].includes(k) ? Math.max(s[k] || 0, x[k]) : (s[k] || 0) + x[k]; s.gp = (s.gp || 0) + 1; }
   // play well, get a little better; play badly, get a little worse (owner, Dec 12, 2026)
   if (g.players) for (const [p, x] of g.players) { if (!p || !x) continue;
     let good = false, bad = false;

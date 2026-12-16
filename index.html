@@ -366,18 +366,23 @@ const pages = {
       ${tbl('Offensive line', by(s => s.pan || s.ska, s => s.pan || 0), [['Pancakes', s => s.pan || 0], ['Sacks allowed', s => s.ska || 0]])}` : ''}`;
     } else if (tab === 'indiv') {
       const tid = +(sessionStorage.stteam || (TEAM ? TEAM.id : 0)), { data: tm } = await sb.from('teams').select('id,name,w,l,colors,detail').eq('id', tid).maybeSingle();
-      const R = ((tm && tm.detail.roster) || []).filter(p => p[11]).map(p => ({ n: p[0], pos: p[1], yr: p[2], s: p[11] }));
-      const tbl = (title, rows, cols) => rows.length ? `<h3 style="margin-top:16px">${title}</h3><div class="scroll"><table><tr><th>Player</th>${cols.map(c => `<th class="r">${c[0]}</th>`).join('')}</tr>${rows.map(p => `<tr><td>${PL(tid, p.n)} <span class="mute">${p.pos} · ${p.yr}</span></td>${cols.map(c => `<td class="r">${c[1](p.s)}</td>`).join('')}</tr>`).join('')}</table></div>` : '';
-      const by = (f, k) => R.filter(p => f(p.s)).sort((a, b) => k(b.s) - k(a.s));
-      body = `<div class="row" style="margin:10px 0"><select id="stteam">${TEAMS.slice().sort((a, b) => a.name.localeCompare(b.name)).map(t => `<option value="${t.id}" ${t.id === tid ? 'selected' : ''}>${esc(t.name)}${TEAM && t.id === TEAM.id ? ' (mine)' : ''}</option>`).join('')}</select></div>
-      ${tm ? `<h2 style="margin:6px 0"><span class="dot" style="background:${esc(tm.colors[0])}"></span>${tname(tid)} <span class="mute">${tm.w}-${tm.l} · individual stats</span></h2>
-      ${tbl('Passing', by(s => s.att, s => s.py), [['Cmp', s => s.cmp], ['Att', s => s.att], ['Yds', s => s.py], ['TD', s => s.ptd], ['INT', s => s.int]])}
-      ${tbl('Rushing', by(s => s.car, s => s.ry), [['Car', s => s.car], ['Yds', s => s.ry], ['Avg', s => (s.ry / Math.max(1, s.car)).toFixed(1)], ['TD', s => s.rtd]])}
-      ${tbl('Receiving', by(s => s.rec, s => s.recy), [['Rec', s => s.rec], ['Yds', s => s.recy], ['TD', s => s.rectd]])}
-      ${tbl('Defense', by(s => s.tk || s.sk || s.defint || s.pbu, s => s.tk || 0), [['Tackles', s => s.tk || 0], ['Solo', s => s.solo || 0], ['TFL', s => s.tfl || 0], ['Sacks', s => s.sk || 0], ['INT', s => s.defint || 0], ['Batted/PBU', s => s.pbu || 0]])}
-      ${tbl('Kicking', by(s => s.fga || s.xpa, s => s.fgm || 0), [['FG', s => (s.fgm || 0) + '/' + (s.fga || 0)], ['Long', s => s.fgLong || 0], ['XP', s => (s.xpm || 0) + '/' + (s.xpa || 0)]])}
-      ${tbl('Punting', by(s => s.punts, s => s.punts || 0), [['Punts', s => s.punts || 0], ['Avg', s => s.punts ? (s.puntY / s.punts).toFixed(1) : 0], ['Inside 20', s => s.in20 || 0]])}
-      ${tbl('Offensive line', by(s => s.pan || s.ska, s => s.pan || 0), [['Pancakes', s => s.pan || 0], ['Sacks allowed', s => s.ska || 0]])}` : ''}`;
+      const R = ((tm && tm.detail.roster) || []).map(p => ({ n: p[0], pos: p[1], yr: p[2], s: p[11] || {} }));
+      const ICATS = {
+        pass: ['Passing', [['Cmp', s => s.cmp || 0], ['Att', s => s.att || 0], ['Pct', s => s.att ? (100 * s.cmp / s.att).toFixed(1) : '0.0'], ['Yds', s => s.py || 0], ['Avg', s => s.att ? (s.py / s.att).toFixed(1) : '0.0'], ['TD', s => s.ptd || 0], ['INT', s => s.int || 0], ['Long', s => s.passLong || 0]]],
+        rush: ['Rushing', [['Car', s => s.car || 0], ['Yds', s => s.ry || 0], ['Avg', s => s.car ? (s.ry / s.car).toFixed(1) : '0.0'], ['TD', s => s.rtd || 0], ['Long', s => s.rushLong || 0]]],
+        rec: ['Receiving', [['Rec', s => s.rec || 0], ['Yds', s => s.recy || 0], ['Avg', s => s.rec ? (s.recy / s.rec).toFixed(1) : '0.0'], ['TD', s => s.rectd || 0], ['Long', s => s.recLong || 0]]],
+        def: ['Defense', [['Tackles', s => s.tk || 0], ['Solo', s => s.solo || 0], ['TFL', s => s.tfl || 0], ['Sacks', s => s.sk || 0], ['INT', s => s.defint || 0], ['Batted/PBU', s => s.pbu || 0]]],
+        kick: ['Kicking', [['FG made', s => s.fgm || 0], ['FG att', s => s.fga || 0], ['FG %', s => s.fga ? Math.round(100 * s.fgm / s.fga) : 0], ['Long', s => s.fgLong || 0], ['XP made', s => s.xpm || 0], ['XP att', s => s.xpa || 0]]],
+        punt: ['Punting', [['Punts', s => s.punts || 0], ['Yds', s => s.puntY || 0], ['Avg', s => s.punts ? (s.puntY / s.punts).toFixed(1) : '0.0'], ['Inside 20', s => s.in20 || 0]]],
+        ol: ['Offensive line', [['Pancakes', s => s.pan || 0], ['Sacks allowed', s => s.ska || 0]]],
+      };
+      const icat = ICATS[sessionStorage.icat] ? sessionStorage.icat : 'pass', cols = ICATS[icat][1];
+      const sortK = +(sessionStorage.isort || 3), rows = R.slice().sort((a, b) => (parseFloat(cols[Math.min(sortK, cols.length - 1)][1](b.s)) || 0) - (parseFloat(cols[Math.min(sortK, cols.length - 1)][1](a.s)) || 0));
+      body = `<div class="row" style="margin:10px 0"><select id="stteam">${TEAMS.slice().sort((a, b) => a.name.localeCompare(b.name)).map(t => `<option value="${t.id}" ${t.id === tid ? 'selected' : ''}>${esc(t.name)}${TEAM && t.id === TEAM.id ? ' (mine)' : ''}</option>`).join('')}</select>
+      <select id="icat">${Object.entries(ICATS).map(([k, v]) => `<option value="${k}" ${k === icat ? 'selected' : ''}>${v[0]}</option>`).join('')}</select></div>
+      ${tm ? `<h2 style="margin:6px 0"><span class="dot" style="background:${esc(tm.colors[0])}"></span>${tname(tid)} <span class="mute">${tm.w}-${tm.l} · ${ICATS[icat][0]} · entire roster, season stats. Tap a column to sort.</span></h2>
+      <div class="scroll"><table><tr><th>Player</th><th>Pos</th>${cols.map((c, i) => `<th class="r" data-isort="${i}" style="cursor:pointer" title="Sort">${c[0]}${i === Math.min(sortK, cols.length - 1) ? ' ▾' : ''}</th>`).join('')}</tr>
+      ${rows.map(p => `<tr><td>${PL(tid, p.n)} <span class="mute">${p.yr}</span></td><td><b>${p.pos}</b></td>${cols.map(c => `<td class="r">${c[1](p.s)}</td>`).join('')}</tr>`).join('')}</table></div>` : ''}`;
     } else if (tab === 'teams') {
       const sk = sessionStorage.stts || 'pf', K = { pf: ['Points per game', x => x.pf / x.g, 1], pa: ['Points allowed', x => x.pa / x.g, -1], yds: ['Total yards', x => x.yds / x.g, 1], ya: ['Yards allowed', x => x.ya / x.g, -1], py: ['Passing yards', x => x.py / x.g, 1], ry: ['Rushing yards', x => x.ry / x.g, 1], tm: ['Turnover margin', x => x.tk - x.to, 1], sk: ['Sacks', x => x.sk, 1] };
       const [nm, f, dir] = K[sk], list = S.teams.filter(x => div === 'All' || x.d === div).sort((a, b) => dir * (f(b) - f(a))).slice(0, 40);
@@ -393,6 +398,8 @@ const pages = {
     $('#sd').onchange = () => { sessionStorage.stdiv = $('#sd').value; pages.stats(); };
     const sc = $('#sc'); if (sc) sc.onchange = () => { sessionStorage.stcat = sc.value; pages.stats(); };
     const stt = $('#stteam'); if (stt) stt.onchange = () => { sessionStorage.stteam = stt.value; pages.stats(); };
+    const ic = $('#icat'); if (ic) ic.onchange = () => { sessionStorage.icat = ic.value; sessionStorage.isort = 3; pages.stats(); };
+    app.querySelectorAll('[data-isort]').forEach(h => h.onclick = () => { sessionStorage.isort = h.dataset.isort; pages.stats(); });
     const st = $('#sts'); if (st) st.onchange = () => { sessionStorage.stts = st.value; pages.stats(); };
   },
   async player(tid, name) {

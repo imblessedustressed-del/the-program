@@ -140,7 +140,7 @@ function playGame(home, away, opts = {}) {
   const form = (t, home) => { const b = t.bonus || { off: 0, def: 0 }, hf = home && !opts.neutral ? 1 : 0; const f = gauss() * 2.5, base = t.roster ? RS.ratings(t.roster) : t.r, r = {}; for (const k in base) r[k] = base[k] + f + gauss() * 1.2 + (DEFK.has(k) ? b.def : b.off) + hf; return { ...t, r, f: f + hf }; };
   const T = [form(home, 1), form(away, 0)];
   const PS = new Map(); // player -> stat line
-  const ps = (p) => { if (!PS.has(p)) PS.set(p, { cmp: 0, att: 0, py: 0, ptd: 0, int: 0, car: 0, ry: 0, rtd: 0, rec: 0, recy: 0, rectd: 0, sk: 0, defint: 0, tk: 0, solo: 0, tfl: 0, pbu: 0, fga: 0, fgm: 0, fgLong: 0, xpa: 0, xpm: 0, punts: 0, puntY: 0, in20: 0, pan: 0, ska: 0 }); return PS.get(p); };
+  const ps = (p) => { if (!PS.has(p)) PS.set(p, { cmp: 0, att: 0, py: 0, ptd: 0, int: 0, car: 0, ry: 0, rtd: 0, rec: 0, recy: 0, rectd: 0, sk: 0, defint: 0, tk: 0, solo: 0, tfl: 0, pbu: 0, fga: 0, fgm: 0, fgLong: 0, xpa: 0, xpm: 0, punts: 0, puntY: 0, in20: 0, pan: 0, ska: 0, passLong: 0, rushLong: 0, recLong: 0 }); return PS.get(p); };
   const D = [0, 1].map((i) => T[i].roster ? RS.depth(T[i].roster) : null);
   // a receiving back is rare: it takes an elite overall AND elite hands (CTH) at once
   for (const i of [0, 1]) { const rb = D[i] && D[i].RB[0]; T[i].rbElite = rb ? clamp((RS.attrs(rb).CTH - 80) / 10, 0, 1) * clamp((rb.ovr - 82) / 8, 0, 1) : 0; }
@@ -165,11 +165,11 @@ function playGame(home, away, opts = {}) {
       if (!r.comp) { if (od && R() < .45) { const b = R() < .22 ? pickFrom(od, [['DE', .6], ['DT', .4]]) : pickFrom(od, [['CB', .5], ['S', .3], ['LB', .2]]);
         if (b) ps(b).pbu++; } return; }
       const x = R(), tgt = r.who === 'RB' ? d.RB[R() < .75 ? 0 : 1] || d.RB[0] : r.who === 'TE' ? d.TE[0] : d.WR[x < .42 ? 0 : x < .74 ? 1 : 2];
-      q.cmp++; q.py += r.yds; if (tgt) { const t = ps(tgt); t.rec++; t.recy += r.yds; if (r.td) { t.rectd++; } } if (r.td) q.ptd++; if (!r.td) tackle(od, 'pass', r.yds);
+      q.cmp++; q.py += r.yds; q.passLong = Math.max(q.passLong, r.yds); if (tgt) { const t = ps(tgt); t.rec++; t.recy += r.yds; t.recLong = Math.max(t.recLong, r.yds); if (r.td) { t.rectd++; } } if (r.td) q.ptd++; if (!r.td) tackle(od, 'pass', r.yds);
       hurt(i, tgt); return;
     }
     const c = r.who === 'QB' ? qb : d.RB[R() < .68 ? 0 : 1]; if (!c) return;
-    const t = ps(c); t.car++; t.ry += r.yds; if (r.td) t.rtd++; if (!r.td) tackle(od, 'run', r.yds); pancakes(d, r.yds); hurt(i, c);
+    const t = ps(c); t.car++; t.ry += r.yds; t.rushLong = Math.max(t.rushLong, r.yds); if (r.td) t.rtd++; if (!r.td) tackle(od, 'run', r.yds); pancakes(d, r.yds); hurt(i, c);
   };
   const g = { q: 1, clock: 900, pos: R() < .5 ? 0 : 1, score: [0, 0], down: 1, togo: 10, ball: 25, st: [newTeamStats(), newTeamStats()], log: [], ot: 0 };
   const firstRecv = g.pos;
