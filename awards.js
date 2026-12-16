@@ -17,7 +17,9 @@ const DEFP = new Set(['DE', 'DT', 'LB', 'CB', 'S']);
 function score(p, t) {
   const s = p.ss || {}, f = DEFP.has(p.pos) ? val.DEF : val[p.pos]; if (!f) return 0;
   const team = 1 + Math.max(0, t.w - 6) * .07 + (t.l === 0 ? .25 : 0);           // winning teams get the votes
-  return f(s) * team + p.ovr * .4;
+  let v = f(s) * team + p.ovr * .4;
+  if (p.heisman) v *= .5;   // repeat winner: only Archie Griffin ever did it; voters demand a monster encore
+  return v;
 }
 function award(L) {
   x = (L.seed || 1) * 7 + L.season * 131;
