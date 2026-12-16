@@ -6,18 +6,28 @@ const gauss = () => { let u = 0; for (let i = 0; i < 6; i++) u += R(); return (u
 const setSeed = v => { x = v % 2147483646 + 1; };
 const FBS = L => L.teams.filter(t => t.division === 'FBS');
 
-// a voter's view of a team: what it has shown (power) mixed with what he thought before (brand early in the year)
+// A voter's view, like real AP/Coaches ballots: anchored to the preseason opinion and slow to
+// move, wins only count for who they came against, and a one-loss blue blood does not fall
+// behind an undefeated team that has beaten nobody. Conference strength matters to voters.
+const CONF_TIER = { 'SEC': 2.2, 'Big Ten': 2.0, 'ACC': .9, 'Big 12': .9, 'Pac-12': -.6, 'American': -.8, 'Mountain West': -.9, 'Sun Belt': -1.0, 'MAC': -1.3, 'CUSA': -1.5 };
 function opinion(t, g, kind) {
-  const played = t.w + t.l, pre = t.stars * 3 + t.prestige * .1 + ((t.proj || 70) - 70) * .35;   // on-paper view
-  const trust = Math.min(1, played / (kind === 'coaches' ? 9 : 7));                                // coaches hold on to preseason opinions longer
-  let res = t.w * 2 - t.l * (kind === 'coaches' ? 4 : 5);                                         // every loss costs right away, like real voters
-  for (const x of t.games) if (x.us < x.them && x.opp && (x.opp.proj || 70) < (t.proj || 70) - 4) res -= 5;   // losing to a weaker team hurts more
+  const played = t.w + t.l, pre = t.stars * 3.4 + t.prestige * .12 + ((t.proj || 70) - 70) * .4 + (CONF_TIER[t.conference] || -1.6);   // on-paper view
+  const trust = Math.min(1, played / (kind === 'coaches' ? 12 : 10));   // voters let go of preseason slowly, coaches slowest
+  let sos = 0, qw = 0, res = 0;
+  for (const x of t.games) {
+    const op = x.opp ? (x.opp.proj || 70) : 58; sos += op - 70;
+    if (x.us > x.them) { res += 1.1 + Math.max(-.7, (op - 72) * .09); if (op >= 80) qw++; }        // beating a nobody barely moves you
+    else res -= (kind === 'coaches' ? 3.4 : 4.2) - Math.max(0, (op - 78) * .22);                    // losing to a giant is forgiven more
+    if (x.us < x.them && x.opp && op < (t.proj || 70) - 4) res -= 4;                               // losing to a weaker team hurts
+    if (x.us < x.them && !x.opp) res -= 5;                                                          // losing to an FCS team is a stain
+  }
+  res += qw * 1.2 + (played ? sos / played * .16 : 0);
   return pre * (1 - trust) + ((t.power || 0) + 12) * trust + res;
 }
 function vote(L, kind, voters) {
   const T = FBS(L), pts = new Map(), first = new Map();
   for (let v = 0; v < voters; v++) {
-    const ballot = T.map(t => [t, opinion(t, L.round, kind) + gauss() * 1.6]).sort((a, b) => b[1] - a[1]).slice(0, 25);
+    const ballot = T.map(t => [t, opinion(t, L.round, kind) + gauss() * 1.1]).sort((a, b) => b[1] - a[1]).slice(0, 25);
     ballot.forEach(([t], i) => pts.set(t, (pts.get(t) || 0) + 25 - i));
     first.set(ballot[0][0], (first.get(ballot[0][0]) || 0) + 1);
   }
