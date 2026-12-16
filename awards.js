@@ -53,7 +53,14 @@ function award(L) {
   for (const [cn, ts] of Object.entries(conf)) { const P = []; for (const t of ts) for (const p of t.roster) if (p.ss) P.push({ p, t, sc: score(p, t) });
     const top = f => { const c = P.filter(f).sort((a, b) => b.sc - a.sc)[0]; return c ? line(c) : null; };
     confOut[cn] = { div: ts[0].division, opoy: top(c => OFF.has(c.p.pos)), dpoy: top(c => DEFP.has(c.p.pos)), foy: top(c => c.p.yr === 'FR'), team: team(ts) }; }
-  const out = { season: L.season, heisman: heis, awards: pos, coy: coy ? { n: coy.t.staff.HC.name, t: coy.t.i, rec: `${coy.t.w}-${coy.t.l}`, stars: coy.t.stars } : null, aa: AA, aa2: AA2, aafr: AAFR, conf: confOut };
+  // FCS gets its own honors, like real life: Payton (offense), Buchanan (defense), Rice (freshman), Robinson (coach)
+  const FC = []; for (const t of L.teams) if (t.division === 'FCS') for (const q of t.roster) if (q.ss) FC.push({ p: q, t, sc: score(q, t) });
+  const fone = f => { const c = FC.filter(f).sort((a, b) => b.sc - a.sc)[0]; return c ? line(c) : null; };
+  const fcoy = L.teams.filter(t => t.division === 'FCS' && t.staff.HC).map(t => ({ t, v: t.w - AD.EXPECT[t.stars] * (t.w + t.l) })).sort((a, b) => b.v - a.v)[0];
+  const FCS = L.teams.filter(t => t.division === 'FCS');
+  const fcs = { payton: fone(c => ['QB','RB','WR','TE'].includes(c.p.pos)), buchanan: fone(c => DEFP.has(c.p.pos)), rice: fone(c => c.p.yr === 'FR'),
+    robinson: fcoy ? { n: fcoy.t.staff.HC.name, t: fcoy.t.i, rec: `${fcoy.t.w}-${fcoy.t.l}`, stars: fcoy.t.stars } : null, aa: team(FCS) };
+  const out = { season: L.season, heisman: heis, awards: pos, fcs, coy: coy ? { n: coy.t.staff.HC.name, t: coy.t.i, rec: `${coy.t.w}-${coy.t.l}`, stars: coy.t.stars } : null, aa: AA, aa2: AA2, aafr: AAFR, conf: confOut };
   const w = heis[0]; if (w) { const pl = L.teams[w.t].roster.find(p => p.name === w.n); if (pl) pl.heisman = (pl.heisman || 0) + 1; }
   return out;
 }
@@ -61,4 +68,8 @@ function watch(L) {   // Heisman watch during the season
   const C = []; for (const t of L.teams) if (t.division === 'FBS') for (const p of t.roster) if (p.ss) C.push({ p, t, sc: score(p, t) });
   return C.sort((a, b) => b.sc - a.sc).slice(0, 5).map(c => ({ n: c.p.name, pos: c.p.pos, yr: c.p.yr, t: c.t.i, rec: `${c.t.w}-${c.t.l}`, s: { ...c.p.ss } }));
 }
-module.exports = { award, watch };
+function watchFcs(L) {   // Payton Award watch: the FCS version of the Theismann race
+  const C = []; for (const t of L.teams) if (t.division === 'FCS') for (const p of t.roster) if (p.ss) C.push({ p, t, sc: score(p, t) });
+  return C.sort((a, b) => b.sc - a.sc).slice(0, 5).map(c => ({ n: c.p.name, pos: c.p.pos, yr: c.p.yr, t: c.t.i, rec: `${c.t.w}-${c.t.l}`, s: { ...c.p.ss } }));
+}
+module.exports = { award, watch, watchFcs };
