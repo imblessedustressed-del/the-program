@@ -59,14 +59,14 @@ function schedule(T, byes) {
   { const nd = T.find(t => t.name === 'Notre Dame');
     if (nd) { const RIVALS = ['USC', 'Navy', 'Stanford', 'Michigan', 'Michigan State', 'Purdue', 'Boston College', 'Pittsburgh', 'Army', 'Georgia Tech', 'Miami', 'Florida State'];
       const has = (a, b) => rounds.some(g => g.some(([x, y]) => (x === a && y === b) || (x === b && y === a)));
-      for (const rn of RIVALS) { const rv = T.find(t => t.name === rn); if (!rv || has(nd, rv)) continue;
+      const ndRounds = new Set(); rounds.forEach((g, r) => g.forEach(([a, b]) => { const o = a === nd ? b : b === nd ? a : null; if (o && RIVALS.includes(o.name)) ndRounds.add(r); })); for (const rn of RIVALS) { const rv = T.find(t => t.name === rn); if (!rv || has(nd, rv)) continue;
         let done = false;
-        for (let r = 0; r < rounds.length && !done; r++) { const g = rounds[r];
+        for (let r = 0; r < rounds.length && !done; r++) { if (ndRounds.has(r)) continue; const g = rounds[r];
           const ni = g.findIndex(([x, y]) => x === nd || y === nd), ri = g.findIndex(([x, y]) => x === rv || y === rv);
           if (ni < 0 || ri < 0 || ni === ri) continue;
           const nOpp = g[ni][0] === nd ? g[ni][1] : g[ni][0], rOpp = g[ri][0] === rv ? g[ri][1] : g[ri][0];
           if (has(nd, rv)) continue;
-          g[ni] = R() < .5 ? [nd, rv] : [rv, nd]; g[ri] = R() < .5 ? [nOpp, rOpp] : [rOpp, nOpp]; done = true; }
+          g[ni] = R() < .5 ? [nd, rv] : [rv, nd]; g[ri] = R() < .5 ? [nOpp, rOpp] : [rOpp, nOpp]; ndRounds.add(r); done = true; }
       } } }
   if (!byes) return rounds;
   // bye weeks (owner, Dec 12, 2026: "bye week for injury reasons... check it up and make it correct"): like real FBS,
