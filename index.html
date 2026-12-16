@@ -437,6 +437,10 @@ const pages = {
       ${d.rt ? `<div style="float:right;display:flex;gap:10px;margin-left:12px">${box('OVR', GR(d.rt.ovr))}${box('OFF', GR(d.rt.off))}${box('DEF', GR(d.rt.def))}</div>` : ''}
       <div style="color:#fff;opacity:.85">${esc(t.nickname)} · ${esc(t.conference)} · ${esc(t.division)}</div><h1>${ap.get(t.id) ? '#' + ap.get(t.id) + ' ' : ''}${esc(t.name)}</h1>
       <div class="rec">${t.w}-${t.l} <span class="crec">(${t.cw}-${t.cl})</span></div>
+      ${(() => { const P = LEAGUE.polls || {}, rk = a => { const i = (a || []).findIndex(r => r.t === t.id); return i >= 0 ? '#' + (i + 1) : 'NR'; };
+        const items = t.division === 'FCS' ? [['Computer (FCS)', t.rank ? '#' + t.rank : 'NR']]
+          : [['AP Poll', rk(P.ap)], ['Coaches Poll', rk(P.coaches)], P.cfp && P.cfp.length ? ['Playoff Committee', rk(P.cfp)] : ['Computer', t.rank ? '#' + t.rank : 'NR']];
+        return `<div style="display:flex;gap:10px;flex-wrap:wrap;margin:10px 0">${items.map(([k, v]) => `<a href="#rank" style="background:#000a;border:2px solid #f5d57a66;border-radius:12px;padding:8px 14px;text-align:center;color:#fff;text-decoration:none;min-width:96px"><div style="font:700 12px Oswald;opacity:.85;letter-spacing:1px">${k}</div><div style="font:700 clamp(24px,3.5vw,36px)/1 Oswald;color:${v === 'NR' ? '#ffb4a0' : '#f5d57a'}">${v}</div></a>`).join('')}</div>`; })()}
       <div><span class="st">${stars(t.stars)}</span> program${t.rank ? ` · #${t.rank} in the computer ranking` : ''}${d.value ? ` · School value <b>${d.value >= 1e9 ? '$' + (d.value / 1e9).toFixed(2) + 'B' : M(d.value)}</b>` : ''}</div>
       <div style="opacity:.9;margin-top:6px">${esc(t.stadium)}, ${esc(t.city)}, ${esc(t.state)} · ${t.seats.toLocaleString()} seats · AD ${m && m[0] ? esc(m[0].name) + ' (human)' : 'computer'}</div></div>
     <div class="grid">
@@ -507,7 +511,7 @@ const pages = {
         if (d.facilities < 50) tips.push('Your facilities are below 50. That hurts recruiting; put spare cash there first.');
         if (d.cash < 0) tips.unshift('<b class="L">You are in the red.</b> The bank charges 8% interest, boosters give less, fans lose interest and recruits shy away until you are back above zero. Cut NIL and stop spending.');
         return `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))"><div><div class="mute">Cash on hand</div><div class="num" style="font-size:34px">${M(d.cash)}</div>
-          <div class="mute">This season at your current pace: in ${M(p.income)}, out ${M(p.spend)}, <b class="${p.net >= 0 ? 'W' : 'L'}">net ${M(p.net)}</b></div>${b ? `<p class="mute">Last season net: ${M(b.net)}</p>` : ''}</div>
+          <div class="mute">This season at your current pace: in ${M(p.income)}, out ${M(p.spend)}, <b class="${p.net >= 0 ? 'W' : 'L'}">net ${M(p.net)}</b></div>${d.banked ? `<div class="mute" style="margin-top:6px">Banked so far this season, already in your cash: tickets ${M(d.banked.gate)}, concessions & parking ${M(d.banked.conc)}, merch ${M(d.banked.merch)}; paid out ${M(d.banked.out)} (NIL, salaries, operations). TV, boosters and sponsors settle after the season.</div>` : ''}${b ? `<p class="mute">Last season net: ${M(b.net)}</p>` : ''}</div>
           <div><div class="mute">Money in</div>${inc.map(([k, v]) => bar(k, v, 'var(--win)')).join('')}<div class="mute" style="margin-top:8px">Money out</div>${out.map(([k, v]) => bar(k, v, 'var(--loss)')).join('')}</div>
           <div><div class="mute">Tips</div>${tips.map(x => `<p style="margin:6px 0">• ${x}</p>`).join('')}</div></div>`; })()}</div>
       ${d.ev ? (() => { const E = d.ev, st = d.staff || {}, RN = { HC: 'Head coach', OC: 'Off. coordinator', DC: 'Def. coordinator', SC: 'Strength coach', RC: 'Recruiting coord.' };

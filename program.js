@@ -126,7 +126,7 @@ function endSeason(p, s, books) {
   p.merchBase = clamp(p.merchBase * (1 + grow * .8), 1e5, 18e6);
   p.ticket = clamp(p.ticket * (1 + grow * .4), 10, 140);
   { const m = fanMood(p, s.wins, s.losses); p.lastMood = m; if (m.anger > 5) { const hit = Math.min(15, m.anger / 4); p.hype = clamp(p.hype - hit, 5, 100); p.boostBase *= 1 - Math.min(.12, m.anger / 400); p.merchBase *= 1 - Math.min(.15, m.anger / 300); } }
-  p.cash += books.net;
+  p.cash += books.net - ((p.paidRev || 0) - (p.paidSpend || 0));   // gate/merch already paid in during the season is not paid twice
   if (p.cash < 0) {   // in the red: the bank charges interest, boosters lose faith, fans notice
     const interest = -p.cash * .08; p.cash -= interest; p.debtYears = (p.debtYears || 0) + 1;
     p.boostBase *= .9; p.hype = Math.max(5, p.hype - 4 * p.debtYears);
@@ -146,4 +146,22 @@ function endSeason(p, s, books) {
   return { streak, grow };
 }
 function hire(p, coach, years = 4) { coach.salary = coach.ask; coach.years = years; p.staff[coach.role] = coach; }
-module.exports = { fanMood, recPrices, FAIR, PR, startNil, startCash, gameAttendance, ROLES, makeCoach, coachPool, askingSalary, staffBonus, newProgram, seasonBooks, endSeason, hire, setSeed, TV };
+// Pay banked game-day money into cash as it happens: home gate + concessions/parking + merch
+// in, that game day's share of NIL/salaries/ops out. The season books still settle the rest
+// (TV, boosters, sponsors, playoff) at the end, minus what was already paid here.
+function settleCash(p) {
+  const rev = (p.ticketRev || 0) + (p.concRev || 0) + (p.merchRev || 0) + (p.otherRev || 0);
+  const spend = (p.nilSpend || 0) + (p.salarySpend || 0) + (p.opsSpend || 0);
+  const delta = (rev - (p.paidRev || 0)) - (spend - (p.paidSpend || 0));
+  p.cash = (p.cash || 0) + delta; p.paidRev = rev; p.paidSpend = spend;
+  return delta;
+}
+// TV, boosters, sponsors and university support, estimated at the current pace and paid
+// in game-day slices so cash moves all season instead of one lump after the title game.
+function otherIncome(p, wins) {
+  const boost = (p.boostBase * (.6 + p.hype / 125) * (1 + (wins >= 10 ? .15 : 0))) * (.8 + (wins || 0) * .033);
+  const spons = (6e5 + p.stars * 1.2e6) * (.55 + p.hype / 110) * (1 + ((wins || 0) - 6) * .07);
+  const school = P4.has(p.conference) ? 0 : p.division === 'FCS' ? 6.5e6 : 7e6;
+  return p.tv + boost + spons + school;
+}
+module.exports = { settleCash, otherIncome, fanMood, recPrices, FAIR, PR, startNil, startCash, gameAttendance, ROLES, makeCoach, coachPool, askingSalary, staffBonus, newProgram, seasonBooks, endSeason, hire, setSeed, TV };
