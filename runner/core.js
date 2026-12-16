@@ -23,7 +23,7 @@ const teamRow = (t, L) => ({
     rt: (() => { const r = RS.ratings(t.roster), b = P.staffBonus(t.staff), off = (r.qb * 1.5 + r.rb * .7 + r.wr + r.ol * 1.3) / 4.5 + b.off, def = (r.dl * 1.2 + r.lb * .8 + r.db * 1.2) / 3.2 + b.def; return { ovr: Math.round((off + def) / 2), off: Math.round(off), def: Math.round(def) }; })(),
     kr: (RS.returner(t.roster, t.kr) || {}).name || null, pr: (RS.returner(t.roster, t.pr) || {}).name || null, krSet: !!t.kr, prSet: !!t.pr,
     ev: (() => { const sch = []; (L.schedule || []).forEach((r, i) => { if (i < 3 && i >= L.round) { const g = r.find(([h]) => h === t); if (g) sch.push({ round: i, opp: g[1].name, neutral: (L.neutralGames || []).includes(i + '|' + t.i) }); } });
-      return { incident: t.incident || null, draft: t.draft || null, donor: t.donor || null, invite: t.invite || null, joining: t.joining || null, build: t.build || null, acad: Math.round(t.acad ?? 70), shady: t.shady || 0,
+      return { incident: t.incident || null, draft: t.draft || null, donor: t.donor || null, invite: t.invite || null, joining: t.joining || null, build: t.build || null, acad: Math.round(t.acad ?? 70), pipe: t.pipe || { [t.state]: 35 + t.stars * 8 }, shady: t.shady || 0,
         ban: !!t.banNow, lockO: t.lockO || null, rivals: EV.RIVALS.filter(p => p.includes(t.name)).map(p => p[0] === t.name ? p[1] : p[0]), neutral: sch,
         fr: t.roster.filter(p => p.yr === 'FR').map(p => [p.name, p.pos, p.ovr, p.rs ? 1 : 0]), ext: Object.fromEntries(Object.entries(t.staff).map(([k, c]) => [k, c && c.ext === L.season ? 1 : 0])),
         seatCost: ['SEC', 'Big Ten', 'ACC', 'Big 12'].includes(t.conference) ? 9000 : t.division === 'FCS' ? 5000 : 6500 }; })(),

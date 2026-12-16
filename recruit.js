@@ -29,6 +29,11 @@ function makeClass(T) {
   return list.sort((a, b) => b.stars - a.stars || b.ovr - a.ovr);
 }
 // how much a recruit likes a school (about 0.5 - 2.5)
+// ---------- pipelines (owner, Dec 16, 2026): where your program has roots ----------
+// Every school starts with a home-state pipeline. Signing kids from a state grows it
+// slowly (capped each year), neglect decays it slowly. A strong pipeline makes recruits
+// from that state like you more — like real life, it takes years to build.
+function pipe(t) { if (!t.pipe) t.pipe = { [t.state]: 35 + t.stars * 8 }; return t.pipe; }
 function likes(r, t) {
   const fit = 1 - Math.abs(r.stars - Math.min(5, t.stars)) * .12 + (r.stars <= t.stars ? .1 : 0);   // aims for his level
   const home = r.state === t.state ? .35 : 0;
@@ -36,7 +41,8 @@ function likes(r, t) {
   const fac = (t.facilities - 50) / 200 - (t.facilities < 40 ? .15 : 0) - (t.cash < 0 ? .2 : 0);   // run-down buildings and money trouble cost you recruits
   const room = t.roster.filter(p => p.pos === r.pos && p.yr !== 'SR').length < RS.POS[r.pos][0] ? .2 : -.15; // playing time
   const ev = Math.min(.4, (t.shady || 0) / 3e6) + ((t.acad ?? 70) > 80 ? .08 : 0) - (t.banNow ? .15 : 0);   // shady money, academics, NCAA ban (events.js)
-  return clamp(fit + home + nil + fac + room + t.stars * .12 + ev, .3, 3);
+  const pl = Math.min(.3, (pipe(t)[r.state] || 0) / 100 * .3);
+  return clamp(fit + home + pl + nil + fac + room + t.stars * .12 + ev, .3, 3);
 }
 const points = t => 60 + t.stars * 15 + (t.staff.RC.recruit - 60) * 1.2;   // per game day
 const slots = t => { const n = {}; for (const pos in RS.POS) n[pos] = Math.max(0, RS.POS[pos][0] - t.roster.filter(p => p.pos === pos && p.yr !== 'SR').length); return n; };
@@ -114,6 +120,16 @@ const classRoom = (t, r) => (r.stars < 5 || t.signed.filter(p => p.stars >= 5).l
 function commit(r, t, log) { r.committed = t; t.signed.push(r); if (log && r.stars >= 5) log.push(`5★ ${r.pos} ${r.name} commits to ${t.name}`); }
 // signing day: the rest pick the best school that still has room; leftover spots are walk-ons
 function signingDay(T, cls, log) {
+  // pipelines: slow decay everywhere, slow growth where you actually signed kids
+  for (const t of T) { const pp = pipe(t); for (const st in pp) { pp[st] = Math.max(0, pp[st] - 3); if (!pp[st]) delete pp[st]; } }
+  const gained = new Map();
+  for (const t of T) for (const r of t.signed) {
+    const key = t.i + '|' + r.state, g = gained.get(key) || 0;
+    if (g >= 12) continue;
+    const add = Math.min(12 - g, 3 + r.stars);
+    pipe(t)[r.state] = Math.min(100, (pipe(t)[r.state] || 0) + add);
+    gained.set(key, g + add);
+  }
   const SL = new Map(T.map(t => [t, slots(t)])), cnt = new Map(T.map(t => [t, {}]));
   for (const t of T) for (const r of t.signed) cnt.get(t)[r.pos] = (cnt.get(t)[r.pos] || 0) + 1;
   const room = (t, pos) => (cnt.get(t)[pos] || 0) < SL.get(t)[pos];
@@ -157,4 +173,4 @@ function portal(T, log) {
   }
   return pool.length;
 }
-module.exports = { setSeed: v => { x = v % 2147483646 + 1; }, makeClass, recruitDay, signingDay, toPlayer, classRank, portal, likes, points };
+module.exports = { pipe, setSeed: v => { x = v % 2147483646 + 1; }, makeClass, recruitDay, signingDay, toPlayer, classRank, portal, likes, points };
