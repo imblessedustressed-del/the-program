@@ -86,7 +86,7 @@ function play(home, away, opts = {}) {
   const g = SIM.playGame(home, away, opts), [a, b] = g.score;
   const rec = (t, us, them, opp, h) => { t.games.push({ opp, us, them, h, att, oplan: t.oplan || 'Balanced', dplan: t.dplan || 'Balanced' }); if (us > them) t.w++; else t.l++; };
   rec(home, a, b, away, !opts.neutral); rec(away, b, a, home, false);
-  if (!opts.neutral) home.att.push(att);
+  if (!opts.neutral) { home.att.push(att); const pr = P.PR(home); home.ticketRev = (home.ticketRev || 0) + att * pr.ticket; home.concRev = (home.concRev || 0) + att * (pr.conc + pr.park); }
   // season stats: team totals, player lines, head coach records
   const ST = g.st;
   [home, away].forEach((t, i) => {
