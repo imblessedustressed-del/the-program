@@ -181,7 +181,7 @@ function traitsOf(name, pos, ovr) {
   if (mind[1] > 0) pros.push(mind[0]); else if (mind[1] < 0) cons.push(mind[0]); else (r() < .5 ? pros : cons).push(mind[0]);
   return { pros, cons };
 }
-const traitsHtml = (name, pos, ovr) => { const t = traitsOf(name, pos, ovr); return `<div class="card"><h2>Intangibles</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div><b style="color:var(--win)">Pros</b>${t.pros.map(x => `<p style="margin:4px 0">✅ ${x}</p>`).join('')}</div><div><b style="color:var(--loss)">Cons</b>${t.cons.map(x => `<p style="margin:4px 0">⚠️ ${x}</p>`).join('')}</div></div></div>`; };
+const traitsHtml = (name, pos, ovr) => { const t = traitsOf(name, pos, ovr); return `<div class="card"><h2>Mental intangibles</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div><b style="color:var(--win)">Pros</b>${t.pros.map(x => `<p style="margin:4px 0">✅ ${x}</p>`).join('')}</div><div><b style="color:var(--loss)">Cons</b>${t.cons.map(x => `<p style="margin:4px 0">⚠️ ${x}</p>`).join('')}</div></div></div>`; };
 const measHtml = r => `<div class="lead"><span>Measurables</span>${measurables(r).map(([k, v]) => `<p style="margin:4px 0;display:flex;justify-content:space-between"><span class="mute">${k}</span><b>${v}</b></p>`).join('')}</div>`;
 
 // ---------- pages ----------
