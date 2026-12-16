@@ -258,6 +258,16 @@ function step(L) {
           for (const t of ts) t.tvMul = mul;
           if (ranked >= 3) L.news.push({ s: L.season, txt: `📺 ${conf} puts ${ranked} teams in the final Top 25 — its TV deal jumps ${Math.round((mul - 1) * 100)}% next season` });
         } }
+      { // program stars are earned, slowly (owner, Dec 16, 2026): sustained proof, not one good year.
+        // Points bank across seasons and decay; a star is gained or lost only on a multi-year body of work.
+        for (const t of T) {
+          let sc = (t.w - 6) + (t.inPlayoff ? 3 : 0) + (t.playoffWins || 0) * 2 + (ccs.has(t) ? 2 : 0)
+            + (t.rank && t.rank <= 10 ? 4 : t.rank && t.rank <= 25 ? 2 : 0) + (t === champ || t === fcsChamp ? 6 : 0)
+            - Math.max(0, t.stars - 3) * 2;   // the bigger you are, the more you must prove to grow
+          t.starPts = Math.round(((t.starPts || 0) * .6 + sc) * 10) / 10;
+          if (t.starPts >= 14 && t.stars < 6) { t.stars++; t.starPts = 0; L.news.push({ s: L.season, txt: `⭐ ${t.name} has earned its ${t.stars}${t.stars === 2 ? 'nd' : t.stars === 3 ? 'rd' : 'th'} star — years of proof, not one good season` }); }
+          else if (t.starPts <= -14 && t.stars > 1) { t.stars--; t.starPts = 0; L.news.push({ s: L.season, txt: `⭐ ${t.name} loses a star, down to ${t.stars} — the program has slipped for years` }); }
+        } }
       { const nw = []; EV.seasonEnd(L, nw); L.news.push(...nw.map(txt => ({ s: L.season, txt }))); }   // after the books: invites/draft/donor judge this season too
       L.news.push({ s: L.season, txt: `${champ.name} win the national championship` }, { s: L.season, txt: `${fcsChamp.name} win the FCS championship` });
       if (champ.staff.HC) champ.staff.HC.titles = (champ.staff.HC.titles || 0) + 1;
