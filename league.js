@@ -184,7 +184,12 @@ function delegateOps(L) {
       const pool = L.recruits.filter(x => !x.committed && x.div === t.division);
       pool.sort((a, b) => (b.stars * 20 + b.ovr + (b.state === t.state ? 8 : 0)) - (a.stars * 20 + a.ovr + (a.state === t.state ? 8 : 0)));
       const n = rc >= 75 ? 25 : rc >= 60 ? 18 : 12;
-      t.recruitActs = pool.slice(0, n).map((x, i) => ({ id: x.id, how: i < 5 ? 'visit' : i < 12 ? 'offer' : 'nil', since: L.round })); }
+      // the AD's own board adds are pinned: the RC recruits those kids first, then fills the rest
+      const pinned = (t.recruitActs || []).filter(a => L.recruits.some(x => x.id === a.id && !x.committed));
+      const pinIds = new Set(pinned.map(a => a.id));
+      const fill = pool.filter(x => !pinIds.has(x.id)).slice(0, Math.max(0, n - pinned.length))
+        .map((x, i) => ({ id: x.id, how: i < 5 ? 'visit' : i < 12 ? 'offer' : 'nil', since: L.round }));
+      t.recruitActs = [...pinned.map(a => ({ ...a, how: a.how === 'nil' ? 'visit' : a.how })), ...fill].slice(0, 25); }
   }
 }
 
