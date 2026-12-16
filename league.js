@@ -86,7 +86,7 @@ function setNonConf(L, t, level) {
 }
 function newSeason(L) {
   const T = L.teams;
-  for (const t of T) { t.ts = null; for (const p of t.roster) { if (p.ss) (p.car = p.car || []).push({ s: L.season - 1, t: t.i, ...p.ss }); delete p.ss; } for (const k in t.staff) if (t.staff[k]) { t.staff[k].sw = 0; t.staff[k].sl = 0; }
+  for (const t of T) { t.ts = null; for (const p of t.roster) { if (p.ss) (p.car = p.car || []).push({ s: L.season - 1, t: t.i, ...p.ss }); delete p.ss; } for (const k in t.staff) if (t.staff[k]) { t.staff[k].sw = 0; t.staff[k].sl = 0; t.staff[k].devSeason = 0; t.staff[k].devFrac = 0; }
     t.w = 0; t.l = 0; t.cw = 0; t.cl = 0; t.games = []; t.att = []; t.inPlayoff = 0; t.playoffWins = 0; t.bowl = 0; t.seed = 0; t.recruitActs = t.human ? [] : undefined;
     for (const p of t.roster) p.devSeason = 0; t.ticketRev = 0; t.concRev = 0; t.merchRev = 0; t.nilSpend = 0; t.salarySpend = 0; t.opsSpend = 0; t.paidRev = 0; t.paidSpend = 0; t.otherRev = 0; t.revInit = 1; }
   T.forEach((t, i) => t.i = i);
@@ -143,6 +143,18 @@ function step(L) {
       if (conf) { (r.score[0] > r.score[1] ? (h.cw++, a.cl++) : (a.cw++, h.cl++)); }
       results.push(gameRow(L, r, h, a, conf));
     }
+    // coaches progress slowly during the season too (owner, Dec 16, 2026): beat expectations and
+    // you sharpen, underperform and you dull. Tiny fractions each game day, capped at +-2 a season.
+    for (const [h, a] of L.schedule[L.round]) for (const [t, o] of [[h, a], [a, h]]) {
+      const g = t.games[t.games.length - 1]; if (!g) continue;
+      const won = g.us > g.them, expect = .5 + (t.stars - o.stars) * .09 + (t.division === o.division ? 0 : t.division === 'FBS' ? .18 : -.18);
+      let d = ((won ? 1 : 0) - expect) * .16;   // upset win ~ +.13, expected win ~ +.05, bad loss ~ -.13
+      for (const k in t.staff) { const c = t.staff[k]; if (!c) continue;
+        const ageF = c.age < 40 ? 1.3 : c.age < 52 ? 1 : c.age < 60 ? .7 : .45;
+        c.devFrac = (c.devFrac || 0) + d * ageF * (k === 'HC' ? 1 : .8);
+        while (c.devFrac >= 1 && (c.devSeason || 0) < 2 && c.ovr < 97) { c.ovr++; c.devSeason = (c.devSeason || 0) + 1; c.devFrac -= 1; for (const s2 of ['recruit','develop','calls']) if (c[s2]) c[s2] = Math.min(99, c[s2] + 1); }
+        while (c.devFrac <= -1 && (c.devSeason || 0) > -2 && c.ovr > 35) { c.ovr--; c.devSeason = (c.devSeason || 0) - 1; c.devFrac += 1; for (const s2 of ['recruit','develop','calls']) if (c[s2]) c[s2] = Math.max(30, c[s2] - 1); }
+        c.devFrac = Math.max(-1.5, Math.min(1.5, c.devFrac)); } }
     { const playing = new Set(); for (const [h, a] of L.schedule[L.round]) { playing.add(h); playing.add(a); }   // bye week: rest heals faster
       for (const t of T) if (!playing.has(t)) for (const p of t.roster) if (p.inj > 0) p.inj = Math.max(0, p.inj - 2); }
     // players get better during the season: young players most, a good strength coach adds a lot

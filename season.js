@@ -101,9 +101,13 @@ function play(home, away, opts = {}) {
     if (p.pos === 'QB' && (x.att || 0) >= 10) { const v = (x.py || 0) / 25 + (x.ptd || 0) * 4 - (x.int || 0) * 4 + (x.ry || 0) / 10 + (x.rtd || 0) * 6; good = v >= 22; bad = v < 5 || (x.int || 0) >= 3; }
     else if (p.pos === 'RB' && (x.car || 0) >= 8) { const y = (x.ry || 0) + (x.recy || 0), td = (x.rtd || 0) + (x.rectd || 0); good = y >= 130 || td >= 2; bad = (x.ry || 0) / x.car < 2.8 && td === 0; }
     else if ((p.pos === 'WR' || p.pos === 'TE') && (x.rec || 0) >= 1) { good = (x.recy || 0) >= (p.pos === 'TE' ? 80 : 110) || (x.rectd || 0) >= 2; }
-    else if (['DE', 'DT', 'LB', 'CB', 'S'].includes(p.pos)) good = (x.sk || 0) >= 2 || (x.defint || 0) >= 1 || (x.tk || 0) >= 12 || (x.tfl || 0) >= 3;
+    else if (['DE', 'DT', 'LB', 'CB', 'S'].includes(p.pos)) { good = (x.sk || 0) >= 2 || (x.defint || 0) >= 1 || (x.tk || 0) >= 12 || (x.tfl || 0) >= 3;
+      bad = (x.tk || 0) <= 1 && !(x.sk || x.defint || x.tfl || x.pbu); }   // a defender who never shows up in the box score is slipping
+    else if (p.pos === 'OL') { good = (x.pan || 0) >= 5 && !(x.ska || 0); bad = (x.ska || 0) >= 2; }
+    else if (p.pos === 'K' && (x.fga || 0) >= 2) { good = x.fgm === x.fga; bad = (x.fga - x.fgm) >= 2; }
+    else if ((p.pos === 'WR' || p.pos === 'TE') && !(x.rec || 0)) bad = true;   // targeted all day, caught nothing
     if (good && p.ovr < 99 && (p.devSeason || 0) < 2 && R() < .2) { p.ovr++; p.devSeason = (p.devSeason || 0) + 1; p.hot = (p.hot || 0) + 1; }
-    else if (bad && p.ovr > 40 && R() < .2) { p.ovr--; p.hot = (p.hot || 0) - 1; } }
+    else if (bad && p.ovr > 40 && (p.devSeason || 0) > -2 && R() < (p.yr === 'SR' ? .25 : .18)) { p.ovr--; p.devSeason = (p.devSeason || 0) - 1; p.hot = (p.hot || 0) - 1; } }
   for (const t of [home, away]) for (const p of t.roster) if (p.inj > 0 && !g.injuries.some(s => s.startsWith(p.name))) p.inj--; // a week passes
   return { home, away, score: g.score, att, g };
 }
