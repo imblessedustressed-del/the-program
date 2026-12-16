@@ -126,11 +126,19 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     // one game day per call (more runs out of memory); on auto nights several cron calls run until tonight's target is met
     const day = now.toISOString().slice(0, 10); let play = true;
     if (L.phase === 'regular' && L.wkKey !== wk) { L.wkKey = wk; L.wkN = 0; }
-    if (auto) { if (!L.night || L.night.d !== day) { const left = GAME_DAYS.filter(d => d >= wd).length; L.night = { d: day, target: false ? Math.max(1, Math.ceil((4 - (L.wkN || 0)) / left)) : 1, done: 0 }; }
-      if (L.night.done >= L.night.target) play = false; }
-    if (play) { const reg = L.phase === 'regular'; games.push(...LG.step(L)); if (reg) L.wkN = (L.wkN || 0) + 1; if (auto) L.night.done++; }
-    else return { ok: true, skipped: 'done for tonight', night: L.night };
-    if (auto) note.push(`game night ${L.night.done}/${L.night.target}`);
+    // Two game days a day in the regular season (8 AM and 8 PM Central). Postseason and
+    // offseason still run once a day in the evening, so the playoffs take their five days
+    // and everything offseason completes in that stretch.
+    const slot = now.getHours() < 12 ? 'am' : 'pm';
+    if (auto) {
+      if (!L.night || L.night.d !== day) L.night = { d: day, am: 0, pm: 0 };
+      if (L.night.done >= 1 && L.night.pm == null) L.night.pm = 1;   // old one-a-night record
+      if (L.night[slot]) play = false;
+      if (slot === 'am' && L.phase !== 'regular') play = false;
+    }
+    if (play) { const reg = L.phase === 'regular'; games.push(...LG.step(L)); if (reg) L.wkN = (L.wkN || 0) + 1; if (auto) L.night[slot] = 1; }
+    else return { ok: true, skipped: 'done for this slot', slot, night: L.night };
+    if (auto) note.push(`game slot ${slot} done`);
   }
   if (init || (publish && L.round === 0)) { LG.rankAll(L); L.polls = null; }
   else if (publish && L.phase === 'regular') LG.rankAll(L);

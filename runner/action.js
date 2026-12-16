@@ -8,13 +8,13 @@ const edge = async q => { const r = await fetch(`${URL0}/functions/v1/runner${q}
 (async () => {
   const force = process.argv.includes('--force');
   const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' })), wd = now.getDay();
-  // Game night is 8:00 PM Central. GitHub's scheduler often delivers these runs hours late,
-  // so a scheduled (non-force) run that lands outside the evening window must not play:
-  // otherwise a run meant for last night plays the next morning/afternoon, and the league
-  // sees two game days close together. Manual --force runs are exempt.
+  // Game days are 8:00 AM and 8:00 PM Central. GitHub's scheduler often delivers runs hours
+  // late, so a scheduled (non-force) run landing outside a window must not play, or a run
+  // meant for one slot plays in the wrong part of the day. Manual --force runs are exempt.
   const mins = now.getHours() * 60 + now.getMinutes();
-  if (!force && (mins < 19 * 60 + 55 || mins > 23 * 60 + 30))
-    return console.log('outside game-night window (8:00 PM Central); not playing. Chicago time:', now.toLocaleTimeString('en-US'));
+  const inWindow = (mins >= 7 * 60 + 55 && mins <= 11 * 60 + 30) || (mins >= 19 * 60 + 55 && mins <= 23 * 60 + 30);
+  if (!force && !inWindow)
+    return console.log('outside game windows (8:00 AM / 8:00 PM Central); not playing. Chicago time:', now.toLocaleTimeString('en-US'));
   await edge('?publish=1');
   const state = await rpc('runner_fetch', { k: K });
   const peek = JSON.parse(state);
