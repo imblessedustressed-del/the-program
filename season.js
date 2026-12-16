@@ -57,7 +57,7 @@ function schedule(T, byes) {
   // Notre Dame (owner, Dec 16, 2026): independent, no conference, a schedule of rivals
   // like real life. Force the classic slate every season by swapping opponents.
   { const nd = T.find(t => t.name === 'Notre Dame');
-    if (nd) { const RIVALS = ['USC', 'Navy', 'Stanford', 'Michigan', 'Michigan State', 'Purdue', 'Boston College', 'Pitt', 'Army', 'Georgia Tech', 'Miami', 'Florida State'];
+    if (nd) { const RIVALS = ['USC', 'Navy', 'Stanford', 'Michigan', 'Michigan State', 'Purdue', 'Boston College', 'Pittsburgh', 'Army', 'Georgia Tech', 'Miami', 'Florida State'];
       const has = (a, b) => rounds.some(g => g.some(([x, y]) => (x === a && y === b) || (x === b && y === a)));
       for (const rn of RIVALS) { const rv = T.find(t => t.name === rn); if (!rv || has(nd, rv)) continue;
         let done = false;
@@ -65,7 +65,7 @@ function schedule(T, byes) {
           const ni = g.findIndex(([x, y]) => x === nd || y === nd), ri = g.findIndex(([x, y]) => x === rv || y === rv);
           if (ni < 0 || ri < 0 || ni === ri) continue;
           const nOpp = g[ni][0] === nd ? g[ni][1] : g[ni][0], rOpp = g[ri][0] === rv ? g[ri][1] : g[ri][0];
-          if (has(nd, rv) || has(nOpp, rOpp)) continue;
+          if (has(nd, rv)) continue;
           g[ni] = R() < .5 ? [nd, rv] : [rv, nd]; g[ri] = R() < .5 ? [nOpp, rOpp] : [rOpp, nOpp]; done = true; }
       } } }
   if (!byes) return rounds;
