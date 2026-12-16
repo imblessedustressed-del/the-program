@@ -127,6 +127,34 @@ async function act(kind, payload) {
   say('Saved. It takes effect at the next game day.');
 }
 
+
+// Recruit measurables, derived deterministically from the recruit so they never change:
+// 40-yard dash, shuttle, bench, squat, standing vertical (no power clean).
+function measurables(r) {
+  let h = 2166136261; const str = r.id + '|' + r.name + '|' + r.pos;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  const rnd = () => { h = Math.imul(h ^ (h >>> 15), 2246822519); h ^= h >>> 13; return ((h >>> 0) % 10000) / 10000; };
+  const noise = a => (rnd() * 2 - 1) * a, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const wt = r.wt || 200, ovr = r.ovr || 70;
+  const base40 = { WR: 4.52, CB: 4.52, RB: 4.55, S: 4.58, LB: 4.68, TE: 4.72, QB: 4.78, DE: 4.78, K: 4.9, P: 4.9, DT: 5.02, OL: 5.18 }[r.pos] || 4.75;
+  const forty = clamp(base40 - (ovr - 70) * .004 + (wt - 200) * .0004 + noise(.06), 4.32, 5.6);
+  const shuttle = clamp(4.05 + (forty - 4.4) * .9 + noise(.08), 3.85, 5.1);
+  const vertBase = { WR: 32, CB: 32, RB: 31, S: 31, TE: 29, LB: 29, QB: 28, DE: 28, DT: 25, OL: 24, K: 26, P: 26 }[r.pos] || 28;
+  const vert = Math.round(clamp(vertBase + (ovr - 70) * .18 + noise(3), 20, 42));
+  const strAdj = { OL: 70, DT: 70, DE: 55, LB: 40, TE: 40, RB: 25, S: 10, CB: 5, WR: 0, QB: -30, K: -40, P: -40 }[r.pos] || 0;
+  const bench = Math.round(clamp(wt * 1.05 + strAdj + (ovr - 70) * 2 + noise(25), 135, 455) / 5) * 5;
+  const squat = Math.round(clamp(bench * 1.75 + noise(40), 225, 700) / 5) * 5;
+  const pct = (v, a, b) => Math.round(clamp((v - a) / (b - a), 0, 1) * 100);
+  return [
+    ['40-yard dash', forty.toFixed(2) + 's', pct(5.6 - forty, 0, 1.28)],
+    ['Shuttle', shuttle.toFixed(2) + 's', pct(5.1 - shuttle, 0, 1.25)],
+    ['Bench press', bench + ' lbs', pct(bench, 135, 455)],
+    ['Squat', squat + ' lbs', pct(squat, 225, 700)],
+    ['Standing vertical', vert + ' in', pct(vert, 20, 42)],
+  ];
+}
+const measHtml = r => `<div class="lead"><span>Measurables</span>${measurables(r).map(([k, v, pc]) => `<div class="lb"><i style="width:${pc}%;background:#f5d57a"></i><em>${k}</em><b>${v}</b></div>`).join('')}</div>`;
+
 // ---------- pages ----------
 const rcCss = c => `      .rc{background:linear-gradient(135deg,${esc(c[0])},#111 75%);border-radius:16px;padding:16px;color:#f4f4f4;font-family:Barlow,sans-serif}
       .rc .mute{color:#c8c8c8}.rch{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
@@ -578,10 +606,11 @@ const pages = {
       <td class="r"><span class="nil">◆</span> ${(nilCost(r.stars) / 1000).toFixed(0)}K</td><td class="r">${o ? o.pct + '%' : '—'}</td><td>${(r.top || []).map(([tid, p]) => `<span title="${esc(T(tid).name)} ${p}%" class="dot" style="background:${esc(T(tid).colors[0])};${tid === t.id ? 'outline:2px solid #fff;' : ''}margin-right:3px"></span>`).join('') || '<span class="mute">—</span>'}</td><td>${stage(r)}</td><td>${esc(r.state)}</td><td class="r">${r.ovr}</td></tr>`; };
     const card = () => { const r = find(pick); if (!r) return `<div class="pc empty">Tap a recruit to see his card.</div>`;
       const on = board.find(b => b.id === r.id);
-      return `<div class="pc"><div class="pcn">${esc(r.name.split(' ')[0])}<br><b>${esc(r.name.split(' ').slice(1).join(' '))}</b></div>
+      return `<div class="pc"><div class="pcn"><a href="#prospect-${r.id}" title="Player profile" style="color:#ffd56a;text-decoration:underline">${esc(r.name.split(' ')[0])}<br><b>${esc(r.name.split(' ').slice(1).join(' '))}</b></a></div>
       <div class="st big">${'★'.repeat(r.stars)}<span class="off">${'★'.repeat(5 - r.stars)}</span></div>
       <div class="pcg"><div><span>Position</span>${r.pos}</div><div><span>National rank</span>#${r.id + 1}</div><div><span>Position rank</span><b id="prk" data-pos="${r.pos}" data-id="${r.id}">${r.pos} …</b></div><div><span>Height / weight</span>${r.ht ? `${Math.floor(r.ht / 12)}'${r.ht % 12}" · ${r.wt} lbs` : '–'}</div><div><span>Hometown</span>${esc(r.town || r.state)}</div><div><span>Overall</span>${r.ovr}</div><div><span>Home state</span>${esc(r.state)}${r.state === t.state ? ' · in state' : ''}</div><div><span>NIL pitch</span>◆ $${(nilCost(r.stars) / 1000).toFixed(0)}K</div><div><span>Stage</span>${stage(r)}</div></div>
       <div class="lead"><span>Top 5 schools (share of his interest)</span>${(r.top || []).map(([tid, p]) => `<div class="lb"><i style="width:${p}%;background:${esc(T(tid).colors[0])}"></i><em>${tname(tid)}</em><b>${p}%</b></div>`).join('') || '<p class="mute">No school is in on him yet.</p>'}</div>
+      ${measHtml(r)}
       ${r.committed != null ? `<p>Committed to <b>${tname(r.committed)}</b>.</p>` : on ? `<div class="row"><select id="cHow">${Object.entries(HOW).map(([k, v]) => `<option value="${k}" ${on.how === k ? 'selected' : ''}>${v}</option>`).join('')}</select><button class="ghost" id="cRem">Remove</button></div>` : `<button id="cAdd">Add to board</button>`}</div>`; };
     const draw = () => {
       const rows = tab === 'board' ? board.map(b => find(b.id)).filter(Boolean) : tab === 'signed' ? signed || [] : list || [];
@@ -605,6 +634,19 @@ const pages = {
       const fs = $('#fs'); if (fs) fs.onchange = () => { sessionStorage.rst = fs.value; pages.recruit(); };
     };
     draw();
+  },
+  async prospect(id) {
+    const { data: r } = await sb.from('recruits').select('*').eq('season', LEAGUE.season).eq('id', id).maybeSingle();
+    if (!r) { app.innerHTML = '<div class="card">Recruit not found.</div>'; return; }
+    const board = TEAM ? (TEAM.detail.board || []) : [], on = board.find(b => b.id === r.id);
+    app.innerHTML = `<div class="card"><p><a href="#recruit">← Recruiting</a></p>
+      <h1>${esc(r.name)}</h1>
+      <p><b>${r.pos}</b> · ${'★'.repeat(r.stars)}${'☆'.repeat(5 - r.stars)} · Overall ${r.ovr} · National rank #${r.id + 1}</p>
+      <p class="mute">${r.ht ? Math.floor(r.ht / 12) + "'" + (r.ht % 12) + '"' : ''}${r.wt ? ' · ' + r.wt + ' lbs' : ''} · ${esc(r.town || r.state)}${r.state ? ', ' + esc(r.state) : ''}</p>
+      <div class="grid"><div class="card"><h2>Measurables</h2>${measurables(r).map(([k, v, pc]) => `<p style="margin:6px 0"><span class="mute">${k}</span> <b>${v}</b></p><div style="background:#333;border-radius:6px;height:8px"><div style="background:#f5d57a;border-radius:6px;height:8px;width:${pc}%"></div></div>`).join('')}</div>
+      <div class="card"><h2>Top 5 schools</h2>${(r.top || []).map(([tid, p]) => `<p style="margin:6px 0"><span class="dot" style="background:${esc(T(tid).colors[0])}"></span>${tname(tid)} <b>${p}%</b></p>`).join('') || '<p class="mute">No school is in on him yet.</p>'}
+      ${r.committed != null ? `<p>Committed to <b>${tname(r.committed)}</b>.</p>` : on ? '<p><b>On your board.</b></p>' : TEAM ? '<button id="pAdd">Add to board</button>' : ''}</div></div></div>`;
+    const ad = $('#pAdd'); if (ad) ad.onclick = async () => { if (board.length >= 25) return say('Your board is full (25).', 1); board.push({ id: r.id, how: 'offer' }); TEAM.detail.board = board.slice(); await act('recruit', { list: board }); pages.prospect(id); };
   },
   async coaches() {
     if (!TEAM) return jobs();
@@ -758,7 +800,7 @@ async function route() {
   if (h === 'recruit' && route._last !== 'recruit') sessionStorage.rtab = 'board'; route._last = h;
   document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + h));
   app.innerHTML = '<p class="mute">Loading…</p>';
-  try { clearInterval(pages._chat); if (h.startsWith('dm-')) await pages.dm(h.slice(3)); else if (h.startsWith('team-')) await pages.team(+h.slice(5)); else if (h.startsWith('player-')) { const m = h.match(/^player-(\d+)-(.*)$/); await pages.player(+m[1], decodeURIComponent(m[2])); } else if (h.startsWith('game-')) await pages.game(+h.slice(5)); else await (pages[h] || pages.home)(); window.scrollTo(0, 0); }
+  try { clearInterval(pages._chat); if (h.startsWith('dm-')) await pages.dm(h.slice(3)); else if (h.startsWith('team-')) await pages.team(+h.slice(5)); else if (h.startsWith('player-')) { const m = h.match(/^player-(\d+)-(.*)$/); await pages.player(+m[1], decodeURIComponent(m[2])); } else if (h.startsWith('game-')) await pages.game(+h.slice(5)); else if (h.startsWith('prospect-')) await pages.prospect(+h.slice(9)); else await (pages[h] || pages.home)(); window.scrollTo(0, 0); }
   catch (e) { app.innerHTML = `<div class="msg err">Something went wrong: ${esc(e.message)}</div>`; }
 }
 
