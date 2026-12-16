@@ -19,6 +19,7 @@ function save(L) {
     })),
     cls: L.cls.map(r => ({ ...r, interest: [...r.interest].map(([t, v]) => [t.i, Math.round(v)]), visited: [...r.visited].map(ti), committed: ti(r.committed) })),
     news: L.news.slice(-200), last: L.last, pday: L.pday, bracket: L.bracket, post: L.post, polls: L.polls, cfpOrder: L.cfpOrder, awards: L.awards, preAwards: L.preAwards,
+    neutralGames: L.neutralGames || [], portalSeason: L.portalSeason || null, champ: L.champ ?? null, fcsChamp: L.fcsChamp ?? null, classes: L.classes || null,
   };
 }
 const SKIP = new Set(['board', 'bonus', 'staff', 'games', 'signed']);
@@ -51,6 +52,12 @@ function load(S) {
         const cand = R.map((g, j) => [g, j]).filter(([[h, a], j]) => j !== gi && h.division === 'FBS' && a.division === 'FBS' && Math.max(h.stars, a.stars) <= 2 && h.conference !== nd.conference && a.conference !== nd.conference && !met.has(h) && !met.has(a)).sort((x, y) => (x[0][0].stars + x[0][1].stars) - (y[0][0].stars + y[0][1].stars))[0];
         if (!cand) continue; const [[h, a], j] = cand; met.add(h); R[gi] = [nd, h]; R[j] = [a, opp]; }
       nd.easySched = 1; } }
+  // mid-season migration: bank the money for games already played at current prices/settings,
+  // so the new game-by-game accrual does not undercount the part of the season before it existed
+  for (const t of T) if (!t.revInit) { t.revInit = 1; if (t.att && t.att.length && t.ticketRev == null) { const pr = P.PR(t), fans = t.att.reduce((a, b) => a + b, 0), frac = Math.min(1, (S.round || 0) / Math.max(1, schedule.length));
+    t.ticketRev = fans * pr.ticket; t.concRev = fans * (pr.conc + pr.park); t.merchRev = t.merchBase * (.5 + t.hype / 100) * pr.merch * frac;
+    t.nilSpend = (t.nil || 0) * frac; t.salarySpend = Object.values(t.staff).reduce((a, c) => a + (c ? c.salary || 0 : 0), 0) * frac;
+    t.opsSpend = (3e6 + t.stars * 2.5e6 + t.facilities * 0.8e5) * frac; } }
   return { ...S, pool, teams: T, cls, schedule };
 }
 
@@ -80,7 +87,8 @@ function setNonConf(L, t, level) {
 function newSeason(L) {
   const T = L.teams;
   for (const t of T) { t.ts = null; for (const p of t.roster) { if (p.ss) (p.car = p.car || []).push({ s: L.season - 1, t: t.i, ...p.ss }); delete p.ss; } for (const k in t.staff) if (t.staff[k]) { t.staff[k].sw = 0; t.staff[k].sl = 0; }
-    t.w = 0; t.l = 0; t.cw = 0; t.cl = 0; t.games = []; t.att = []; t.inPlayoff = 0; t.playoffWins = 0; t.bowl = 0; t.seed = 0; t.recruitActs = t.human ? [] : undefined; }
+    t.w = 0; t.l = 0; t.cw = 0; t.cl = 0; t.games = []; t.att = []; t.inPlayoff = 0; t.playoffWins = 0; t.bowl = 0; t.seed = 0; t.recruitActs = t.human ? [] : undefined;
+    t.ticketRev = 0; t.concRev = 0; t.merchRev = 0; t.nilSpend = 0; t.salarySpend = 0; t.opsSpend = 0; t.revInit = 1; }
   T.forEach((t, i) => t.i = i);
   L.schedule = SE.schedule(T, true); L.cls = RC.makeClass(T); L.cls.forEach((r, i) => r.id = i);
   for (const t of T) if (t.human || t.schedNext) { const ok = SCHED_LEVELS.filter(schedRule(t).ok), lv = t.schedNext || ok[Math.floor(Math.random() * ok.length)]; if (lv) setNonConf(L, t, lv); (t.schedHist = t.schedHist || []).push(lv || 'normal'); delete t.schedNext; }
@@ -99,8 +107,8 @@ function apply(L, acts) {
     else if (a.kind === 'recruit') t.recruitActs = (a.list || []).slice(0, 25).filter(x => ['offer', 'visit', 'nil'].includes(x.how));
     else if (a.kind === 'sched') { if (!SCHED_LEVELS.includes(a.level) || !schedRule(t).ok(a.level)) { out.push([a.id, 'not allowed']); continue; } t.schedNext = a.level; }
     else if (a.kind === 'prices') { const f = P.FAIR(t), pr = {}; for (const k of ['ticket', 'merch', 'conc', 'park']) { const v = +a[k]; if (v > 0) pr[k] = Math.max(f[k] * .3, Math.min(f[k] * 3, v)); } t.prices = { ...(t.prices || {}), ...pr }; }
-    else if (a.kind === 'nil') t.nil = Math.max(0, Math.min(30e6, +a.amount || 0));
-    else if (a.kind === 'facilities') { const amt = Math.max(0, Math.min(t.cash, +a.amount || 0)); t.cash -= amt; t.facilities = Math.min(100, t.facilities + amt / 1.2e6); }
+    else if (a.kind === 'nil') { const old = t.nil || 0; t.nil = Math.max(0, Math.min(30e6, +a.amount || 0)); if (t.nilLeft != null) t.nilLeft = Math.max(0, t.nilLeft + (t.nil - old) * .5); }
+    else if (a.kind === 'facilities') { const amt = Math.max(0, Math.min(t.cash, +a.amount || 0, Math.max(0, 100 - t.facilities) * 1.2e6)); t.cash -= amt; t.facilities = Math.min(100, t.facilities + amt / 1.2e6); }
     else if (a.kind === 'depth' && (a.pos === 'KR' || a.pos === 'PR')) { const k = a.pos.toLowerCase(); if (a.auto) delete t[k]; else t[k] = (a.order || [])[0]; }
     else if (a.kind === 'depth') {   // the AD sets his own depth chart at a position, or hands it back to the staff
       const pl = t.roster.filter(p => p.pos === a.pos); for (const p of pl) delete p.ds;
@@ -140,6 +148,11 @@ function step(L) {
     // players get better during the season: young players most, a good strength coach adds a lot
     for (const t of T) { const sc = t.staff.SC ? t.staff.SC.ovr : 55, base = .02 + (sc - 50) / 900;
       for (const p of t.roster) if (p.ovr < 99 && Math.random() < base * ({ FR: 1.6, SO: 1.3, JR: 1, SR: .7 }[p.yr] || 1)) p.ovr++; }
+    { const rounds = Math.max(1, L.schedule.length); for (const t of T) { const pr = P.PR(t);   // bank this game day's share at today's settings
+        t.merchRev = (t.merchRev || 0) + t.merchBase * (.5 + t.hype / 100) * pr.merch / rounds;
+        t.nilSpend = (t.nilSpend || 0) + (t.nil || 0) / rounds;
+        t.salarySpend = (t.salarySpend || 0) + Object.values(t.staff).reduce((a, c) => a + (c ? c.salary || 0 : 0), 0) / rounds;
+        t.opsSpend = (t.opsSpend || 0) + (3e6 + t.stars * 2.5e6 + t.facilities * 0.8e5) / rounds; } }
     EV.afterDay(L, evNews); L.news.push(...evNews.map(txt => ({ s: L.season, txt })));
     RC.recruitDay(T, L.cls, L.round, null, []);
     L.round++; L.day++;
@@ -176,11 +189,12 @@ function step(L) {
     } else {
       const champ = game('FBS', tm(B.FBS.sf[0]), tm(B.FBS.sf[1]), 'NATIONAL CHAMPIONSHIP', true), fcsChamp = game('FCS', tm(B.FCS.sf[0]), tm(B.FCS.sf[1]), 'FCS CHAMPIONSHIP', true);
       L.news.push(...CA.night(L, 5)); { const pl = []; RC.portal(T, pl); L.portalSeason = L.season; L.news.push({ s: L.season, txt: '🚪 The transfer portal is open: players are on the move' }, ...pl.slice(0, 25).map(txt => ({ s: L.season, txt }))); }
-      { const nw = []; EV.seasonEnd(L, nw); L.news.push(...nw.map(txt => ({ s: L.season, txt }))); }
       RC.signingDay(T, L.cls, log);
       const ccs = new Set(); { const by = {}; for (const t of T) if (t.conference && t.conference !== 'Independent') (by[t.conference] = by[t.conference] || []).push(t);
         const pc = (w, l) => w + l ? w / (w + l) : 0; for (const ts of Object.values(by)) { const c = ts.slice().sort((a, b) => pc(b.cw, b.cl) - pc(a.cw, a.cl) || b.cw - a.cw || pc(b.w, b.l) - pc(a.w, a.l) || (a.rank || 999) - (b.rank || 999))[0]; if (c) ccs.add(c); } }
-      for (const t of T) { const s = { home: t.att.length, att: t.att, wins: t.w, losses: t.l, inPlayoff: t.inPlayoff, playoffWins: t.playoffWins, bowl: t.bowl, season: L.season, cw: t.cw, cl: t.cl, cc: ccs.has(t) ? 1 : 0, nc: t === champ || t === fcsChamp ? 1 : 0, rank: t.rank || null, conf: t.conference }; t.books = P.seasonBooks(t, s); t.growth = P.endSeason(t, s, t.books); }
+      for (const t of T) { const s = { home: t.att.length, att: t.att, wins: t.w, losses: t.l, inPlayoff: t.inPlayoff, playoffWins: t.playoffWins, bowl: t.bowl, season: L.season, cw: t.cw, cl: t.cl, cc: ccs.has(t) ? 1 : 0, nc: t === champ || t === fcsChamp ? 1 : 0, rank: t.rank || null, conf: t.conference,
+          ticketRev: t.ticketRev, concRev: t.concRev, merchRev: t.merchRev, nilSpend: t.nilSpend, salarySpend: t.salarySpend, opsSpend: t.opsSpend }; t.books = P.seasonBooks(t, s); t.growth = P.endSeason(t, s, t.books); }
+      { const nw = []; EV.seasonEnd(L, nw); L.news.push(...nw.map(txt => ({ s: L.season, txt }))); }   // after the books: invites/draft/donor judge this season too
       L.news.push({ s: L.season, txt: `${champ.name} win the national championship` }, { s: L.season, txt: `${fcsChamp.name} win the FCS championship` });
       if (champ.staff.HC) champ.staff.HC.titles = (champ.staff.HC.titles || 0) + 1;
       L.champ = champ.i; L.fcsChamp = fcsChamp.i; L.classes = RC.classRank(T).slice(0, 25).map(c => c.t.i);
