@@ -84,7 +84,7 @@ function stats(L) {
   const RP = { 5: 100, 4: 60, 3: 30, 2: 12, 1: 4 }, rc = L.teams.filter(t => t.signed && t.signed.length).map(t => { const s = t.signed.slice().sort((a, b) => b.ovr - a.ovr);
     return { t: t.i, d: t.division, n: s.length, s5: s.filter(r => r.stars === 5).length, s4: s.filter(r => r.stars === 4).length, s3: s.filter(r => r.stars === 3).length, avg: +(s.reduce((a, r) => a + r.stars, 0) / s.length).toFixed(2), pts: Math.round(s.reduce((a, r, i) => a + (RP[r.stars] + r.ovr / 10) * Math.pow(.97, i), 0)) }; }).sort((a, b) => b.pts - a.pts);
   const recClass = { FBS: rc.filter(x => x.d === 'FBS').slice(0, 50), FCS: rc.filter(x => x.d === 'FCS').slice(0, 25), all: Object.fromEntries(['FBS', 'FCS'].flatMap(d => rc.filter(x => x.d === d).map((x, i) => [x.t, i + 1]))) };
-  return { season: L.season, nr: L.schedule.length, challenges: (L.challenges || []).slice(-30), bugs: (L.bugs || []).slice(-100), lastSeen: L.lastSeen || {}, series: (L.series || []).filter(x => x.season >= L.season), next, bracket, recClass, lead, teams, coaches, watch: require('../awards').watch(L), watchFcs: require('../awards').watchFcs(L), preFcs, draftBoard: L.draftBoard || null, kiperFinal: L.kiperFinal || null,
+  return { season: L.season, nr: L.schedule.length, challenges: (L.challenges || []).slice(-30), bugs: (L.bugs || []).slice(-100), lastSeen: L.lastSeen || {}, series: (L.series || []).filter(x => x.season >= L.season), next, bracket, recClass, lead, teams, coaches, watch: require('../awards').watch(L), heisBallot: L.round >= 10 && L.phase === 'regular' ? { finalists: require('../awards').watch(L).slice(0, 3), votes: Object.keys(L.heisVotes || {}).length } : null, watchFcs: require('../awards').watchFcs(L), preFcs, draftBoard: L.draftBoard || null, kiperFinal: L.kiperFinal || null,
     kiper: (L.round >= 8 || L.phase !== 'regular') ? (() => { const PV = { QB: 6, DE: 4, CB: 4, WR: 3, OL: 3, DT: 2, LB: 2, S: 1, RB: 1, TE: 1, K: -8, P: -8 }; const pool = [];
       for (const t of L.teams) for (const p of t.roster) if (p.yr === 'SR' || (p.yr === 'JR' && p.ovr >= 84))
         pool.push({ name: p.name, pos: p.pos, ovr: p.ovr, yr: p.yr, t: t.i, school: t.name, ss: p.ss || {}, g: p.ovr + (PV[p.pos] || 0) });
@@ -162,7 +162,13 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     if (me && me.name === 'Bobby W' && b) b.status = 'done';
     await db.from('actions').update({ status: 'done', result: b ? 'closed' : 'no such bug' }).eq('id', a.id);
   }
-  const res = LG.apply(L, (acts || []).filter(a => a.kind !== 'job' && a.kind !== 'commishMove' && !(a.payload && a.payload.commishMove) && !(a.payload && a.payload.seen) && !(a.payload && a.payload.bug) && !(a.payload && a.payload.bugDone)).map(a => ({ id: a.id, team: a.team, kind: a.kind, ...a.payload, user: a.user_id })).filter(a => byTeam.get(a.team) && byTeam.get(a.team).user_id === a.user));
+  L.heisVotes = L.heisVotes || {};
+  for (const a of (acts || []).filter(a => a.payload && a.payload.heisVote)) {
+    const me = (mgrs || []).find(x => x.user_id === a.user_id);
+    if (me && Array.isArray(a.payload.heisVote)) L.heisVotes[a.user_id] = a.payload.heisVote.slice(0, 3).map(String);
+    await db.from('actions').update({ status: 'done', result: 'voted' }).eq('id', a.id);
+  }
+  const res = LG.apply(L, (acts || []).filter(a => a.kind !== 'job' && a.kind !== 'commishMove' && !(a.payload && a.payload.commishMove) && !(a.payload && a.payload.seen) && !(a.payload && a.payload.bug) && !(a.payload && a.payload.bugDone) && !(a.payload && a.payload.heisVote)).map(a => ({ id: a.id, team: a.team, kind: a.kind, ...a.payload, user: a.user_id })).filter(a => byTeam.get(a.team) && byTeam.get(a.team).user_id === a.user));
   for (const [id, r] of res) await db.from('actions').update({ status: 'done', result: r }).eq('id', id);
   const phaseBefore = L.phase, seasonBefore = L.season;
   // four regular-season game days every week (Mon-Sun, Central): Saturday's run plays as many as it takes to make four

@@ -24,9 +24,13 @@ function award(L) {
   const C = []; for (const t of L.teams) if (t.division === 'FBS') for (const p of t.roster) if (p.ss) C.push({ p, t, sc: score(p, t) });
   const line = c => ({ n: c.p.name, pos: c.p.pos, yr: c.p.yr, t: c.t.i, rec: `${c.t.w}-${c.t.l}`, s: { ...(c.p.ss || {}) }, ovr: c.p.ovr });
   const best = (f, n = 1) => C.filter(f).sort((a, b) => b.sc - a.sc).slice(0, n);
-  // Heisman: four finalists, 870 voters rank three (3-2-1 points)
-  const fin = C.slice().sort((a, b) => b.sc - a.sc).slice(0, 4), pts = fin.map(() => 0), first = fin.map(() => 0);
+  // Theismann: three finalists invited to New York, 870 computer voters rank them (3-2-1),
+  // plus the human ADs' ballots (owner, Dec 16, 2026): each AD ballot counts as 25 voters,
+  // a real say in a prestigious award without drowning the electorate.
+  const fin = C.slice().sort((a, b) => b.sc - a.sc).slice(0, 3), pts = fin.map(() => 0), first = fin.map(() => 0);
   for (let v = 0; v < 870; v++) { const b = fin.map((c, i) => [i, c.sc * (1 + (R() - .5) * .35)]).sort((a, b) => b[1] - a[1]); pts[b[0][0]] += 3; pts[b[1][0]] += 2; pts[b[2][0]] += 1; first[b[0][0]]++; }
+  const adVotes = Object.values(L.heisVotes || {});
+  for (const ballot of adVotes) (ballot || []).slice(0, 3).forEach((nm, rank) => { const i = fin.findIndex(c => c.p.name === nm); if (i >= 0) { pts[i] += (3 - rank) * 25; if (rank === 0) first[i] += 25; } });
   const heis = fin.map((c, i) => ({ ...line(c), pts: pts[i], first: first[i] })).sort((a, b) => b.pts - a.pts);
   const one = (f, why) => { const c = best(f)[0]; return c ? { ...line(c), why } : null; };
   const pos = {
