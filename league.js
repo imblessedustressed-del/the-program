@@ -124,6 +124,7 @@ function apply(L, acts) {
     { const r = EV.apply(L, t, a); if (r !== null) { out.push([a.id, r]); continue; } }
     if (a.kind === 'plans') { if (a.oplan && !(t.lockO && t.lockO.s === L.season)) t.oplan = a.oplan; if (a.dplan) t.dplan = a.dplan; }
     else if (a.kind === 'recruit') t.recruitActs = (a.list || []).slice(0, 25).filter(x => ['offer', 'visit', 'nil'].includes(x.how));
+    else if (a.delegate) { t.delegate = { recruit: !!(a.delegate.recruit), plan: !!(a.delegate.plan), prices: !!(a.delegate.prices), depth: !!(a.delegate.depth) }; }
     else if (a.kind === 'sched' && !a.challenge && !a.challengeReply) { if (!SCHED_LEVELS.includes(a.level) || !schedRule(t).ok(a.level)) { out.push([a.id, 'not allowed']); continue; } t.schedNext = a.level; }
     else if (a.kind === 'prices') { const f = P.FAIR(t), pr = {}; for (const k of ['ticket', 'merch', 'conc', 'park']) { const v = +a[k]; if (v > 0) pr[k] = Math.max(f[k] * .3, Math.min(f[k] * 3, v)); } t.prices = { ...(t.prices || {}), ...pr }; }
     else if (a.kind === 'nil') { const old = t.nil || 0; t.nil = Math.max(0, Math.min(30e6, +a.amount || 0)); if (t.nilLeft != null) t.nilLeft = Math.max(0, t.nilLeft + (t.nil - old) * .5); }
@@ -170,8 +171,26 @@ function apply(L, acts) {
   return out;
 }
 
+// ---------- delegation (owner, Dec 16, 2026): lazy ADs hand daily ops to their staff ----------
+function delegateOps(L) {
+  for (const t of L.teams) { if (!t.human || !t.delegate) continue; const d = t.delegate;
+    if (d.prices) { const g = t.w + t.l, fill0 = Math.min(1.2, .42 + t.hype / 200 + (g ? (t.w / g - .5) * .55 * Math.min(1, g / 3) : 0));
+      t.prices = { ...P.recPrices(t, fill0).rec }; }
+    if (d.plan) { const r = require('./roster').ratings(t.roster);
+      t.oplan = r.qb >= r.rb + 4 ? 'Air It Out' : r.rb >= r.qb + 4 ? 'Ground and Pound' : 'Balanced';
+      t.dplan = r.db >= r.dl + 4 ? 'Lock Down' : r.dl >= r.db + 4 ? 'Bring the Heat' : 'Balanced'; }
+    if (d.depth) { for (const pl of t.roster) delete pl.ds; delete t.kr; delete t.pr; }
+    if (d.recruit && L.recruits) { const rc = t.staff.RC ? t.staff.RC.recruit : 55;
+      const pool = L.recruits.filter(x => !x.committed && x.div === t.division);
+      pool.sort((a, b) => (b.stars * 20 + b.ovr + (b.state === t.state ? 8 : 0)) - (a.stars * 20 + a.ovr + (a.state === t.state ? 8 : 0)));
+      const n = rc >= 75 ? 25 : rc >= 60 ? 18 : 12;
+      t.recruitActs = pool.slice(0, n).map((x, i) => ({ id: x.id, how: i < 5 ? 'visit' : i < 12 ? 'offer' : 'nil', since: L.round })); }
+  }
+}
+
 // ---------- one step ----------
 function step(L) {
+  delegateOps(L);
   SE.seed((L.seed || 1) + (L.day + 1) * 7919 + L.season * 104729); // fresh random numbers every game day
   const T = L.teams, results = [];
   if (L.phase === 'regular') {

@@ -668,6 +668,10 @@ const pages = {
           ${humans.length ? `<div class="row"><select id="chto">${humans.map(x => `<option value="${x.id}">${esc(x.name)} (${x.w}-${x.l})</option>`).join('')}</select>
             <select id="chsite"><option value="home">Home-and-home</option><option value="neutral">Neutral site</option></select>
             <button id="chsend">Send challenge</button></div>` : '<p class="mute">No other human ADs outside your conference yet. Recruit some rivals.</p>'}`; })()}</details>
+        <details ${d.delegate && (d.delegate.recruit || d.delegate.plan || d.delegate.prices || d.delegate.depth) ? 'open' : ''}><summary><b>🤝 Delegate to your staff</b>${d.delegate && (d.delegate.recruit || d.delegate.plan || d.delegate.prices || d.delegate.depth) ? ' (on)' : ''}</summary>
+          <p class="mute">Lazy AD? Hand daily operations to your coaches. Tick what they run for you every game day — everything, a couple of things, or nothing. You can take any of it back anytime. Better coaches delegate better: a sharp recruiting coordinator works a fuller board.</p>
+          ${[['recruit', '🎯 Recruiting — your recruiting coordinator works the board (offers, visits, NIL pitches)'], ['plan', '📋 Game plans — coordinators set offense/defense to your roster strengths'], ['prices', '🎟️ Prices — staff set ticket/merch/concessions/parking to the money-making picks'], ['depth', '🏈 Depth chart — staff start your best players, returners included']].map(([k, lbl]) => `<p><label><input type="checkbox" id="dg_${k}" ${d.delegate && d.delegate[k] ? 'checked' : ''}> ${lbl}</label></p>`).join('')}
+          <div class="row"><button id="dgsave">Save delegation</button><button id="dgall" style="background:#5a4614">Delegate everything</button><button id="dgnone" style="background:#333">I run it all</button></div></details>
         <details><summary><b>🕶️ Under the table</b>${E.shady ? ` (${M(E.shady)} this year)` : ''}</summary><p class="mute">Slip extra money to recruits: a real recruiting boost. Each offseason there's a chance the NCAA catches you: bowl and playoff ban, a big fine, lost scholarships. The more you pay, the likelier it is.</p><div class="row"><input id="evbag" type="number" step="0.25" min="0" max="5" value="0" style="width:110px"><span>million</span><button id="evbagb" style="background:#7a1f1f">Pay</button></div></details>
         ${E.rivals && E.rivals.length ? `<p class="mute" style="margin-top:8px">⚔️ Rivals: ${E.rivals.map(esc).join(', ')}. Beat them: hype and boosters up. Lose: you hear about it.</p>` : ''}
         <p class="mute" style="font-size:12px">Decisions happen at the next nightly run. Guarantee games are automatic: a big school pays you to visit (and you pay small schools to come to you).</p></div>`; })() : ''}
@@ -698,6 +702,10 @@ const pages = {
     if (d.ev) { app.querySelectorAll('[data-ev]').forEach(b => b.onclick = () => act(b.dataset.ev, JSON.parse(b.dataset.v)));
       const on = (id, f) => { const e = $(id); if (e) e.onclick = f; };
       on('#evbuild', () => act('stadium', { seats: +$('#evseats').value }));
+      const dg = v => act('sched', { delegate: v });
+      on('#dgsave', () => dg({ recruit: $('#dg_recruit').checked, plan: $('#dg_plan').checked, prices: $('#dg_prices').checked, depth: $('#dg_depth').checked }));
+      on('#dgall', () => dg({ recruit: true, plan: true, prices: true, depth: true }));
+      on('#dgnone', () => dg({ recruit: false, plan: false, prices: false, depth: false }));
       on('#evacadb', () => act('academics', { amount: Math.round(+$('#evacad').value * 1e6) }));
       on('#chsend', () => act('sched', { challenge: { to: +$('#chto').value, site: $('#chsite').value } }));
       on('#evbagb', () => { if (confirm('Pay players under the table? The NCAA might catch you.')) act('bagman', { amount: Math.round(+$('#evbag').value * 1e6) }); }); }
