@@ -736,15 +736,16 @@ const pages = {
   },
 
   draft() {
-    const db = LEAGUE.stats.draftBoard, kp = LEAGUE.stats.kiper;
+    const db = LEAGUE.stats.draftBoard, kp = LEAGUE.stats.kiper, kf = LEAGUE.stats.kiperFinal;
     const sel = sessionStorage.draftTeam || '';
     const picks = db ? db.picks.filter(x => !sel || x.t === +sel) : [];
-    app.innerHTML = `<div class="card"><h2>🏈 Bell Kiper's Draft Watch — Top 20</h2>
-      ${kp ? `<p class="mute">Bell Kiper's board for the upcoming MFL Draft, updated every game day from game day 8. Seniors and draft-ready juniors, graded like the pros grade them — quarterbacks and edge rushers rise.</p>
+    app.innerHTML = `<div class="card"><h2>🏈 Bill Kiper's Draft Watch — Top 20</h2>
+      ${kp ? `<p class="mute">Bill Kiper's board for the upcoming MFL Draft, updated every game day from game day 8. Seniors and draft-ready juniors, graded like the pros grade them — quarterbacks and edge rushers rise.</p>
       <div class="scroll"><table><tr><th>#</th><th>Player</th><th>Pos</th><th>Yr</th><th>School</th><th class="r">OVR</th><th>Season</th></tr>
       ${kp.map((x, i) => `<tr><td><b>${i + 1}</b></td><td>${PL(x.t, x.name)}</td><td>${x.pos}</td><td>${x.yr}</td><td>${tname(x.t)}</td><td class="r">${x.ovr}</td><td class="mute">${statLine(x.pos, x.ss)}</td></tr>`).join('')}</table></div>`
-      : '<p class="mute">Bell Kiper\'s board opens after game day 8, once the scouts have seen enough football.</p>'}</div>
+      : '<p class="mute">Bill Kiper\'s board opens after game day 8, once the scouts have seen enough football.</p>'}</div>
       <div class="card"><h2>MFL Draft ${db ? '— Season ' + db.season + ' results' : ''}</h2>
+${db && kf ? (() => { const byName = new Map(db.picks.map(x => [x.name + x.school, x.pick])); const rows = kf.map(k => ({ ...k, pick: byName.get(k.name + k.school) || null })); const hits = rows.filter(r => r.pick && Math.abs(r.pick - r.rank) <= 5).length; return `<div class="card"><h2>Bill Kiper's final board vs the real draft</h2><p class="mute">Kiper is not always right. He nailed ${hits} of his top 20 within five picks.</p><div class="scroll"><table><tr><th>Kiper</th><th>Player</th><th>Pos</th><th>School</th><th class="r">Actually picked</th></tr>${rows.map(r => `<tr><td><b>${r.rank}</b></td><td>${PL(r.t, r.name)}</td><td>${r.pos}</td><td>${tname(r.t)}</td><td class="r">${r.pick ? '#' + r.pick + (r.pick < r.rank ? ' ⬆️' : r.pick > r.rank + 10 ? ' ⬇️' : '') : 'undrafted 😬'}</td></tr>`).join('')}</table></div></div>`; })() : ''}
       ${db ? `<p class="mute">Every senior and declared junior, 7 rounds, pick by pick. Filter by school to see your guys.</p>
       <p><select id="dteam"><option value="">All schools</option>${TEAMS.map(t => `<option value="${t.id}" ${sel === String(t.id) ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></p>
       <div class="scroll"><table><tr><th>Pick</th><th>Rd</th><th>Player</th><th>Pos</th><th>Yr</th><th>School</th><th class="r">OVR</th></tr>
