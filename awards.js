@@ -11,7 +11,7 @@ const val = {
   RB: s => (s.ry || 0) / 11 + (s.rtd || 0) * 5 + (s.recy || 0) / 12 + (s.rectd || 0) * 5,
   WR: s => (s.recy || 0) / 7.5 + (s.rectd || 0) * 6 + (s.rec || 0) * .3,
   TE: s => (s.recy || 0) / 7 + (s.rectd || 0) * 7 + (s.rec || 0) * .3,
-  DEF: s => (s.sk || 0) * 16 + (s.defint || 0) * 24 + (s.tfl || 0) * 5 + (s.tk || 0) * .8 + (s.pbu || 0) * 3,
+  DEF: s => (s.sk || 0) * 18 + (s.defint || 0) * 28 + (s.tfl || 0) * 5 + (s.tk || 0) * .8 + (s.pbu || 0) * 3,
 };
 const DEFP = new Set(['DE', 'DT', 'LB', 'CB', 'S']);
 function score(p, t) {
