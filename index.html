@@ -182,6 +182,22 @@ function traitsOf(name, pos, ovr) {
   return { pros, cons };
 }
 const traitsHtml = (name, pos, ovr) => { const t = traitsOf(name, pos, ovr); return `<div class="card"><h2>Mental intangibles</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div><b style="color:var(--win)">Pros</b>${t.pros.map(x => `<p style="margin:4px 0">✅ ${x}</p>`).join('')}</div><div><b style="color:var(--loss)">Cons</b>${t.cons.map(x => `<p style="margin:4px 0">⚠️ ${x}</p>`).join('')}</div></div></div>`; };
+
+// recruit mental intangibles are scouted, not given: offer reveals a pro, a visit reveals
+// the pros, an NIL pitch (or weeks on your board) reveals the cons too
+const scoutHtml = (r, on) => {
+  const t = traitsOf(r.name, r.pos, r.ovr);
+  const mine = TEAM && r.committed === TEAM.i;
+  const weeks = on && on.since != null ? Math.max(0, (LEAGUE.round || 0) - on.since) : 0;
+  const lvl = mine ? 3 : !on ? 0 : on.how === 'nil' || weeks >= 6 ? 3 : on.how === 'visit' || weeks >= 3 ? 2 : 1;
+  const pros = lvl >= 2 ? t.pros : lvl === 1 ? t.pros.slice(0, 1) : [];
+  const cons = lvl >= 3 ? t.cons : [];
+  const note = lvl === 0 ? 'Not scouted yet. Put him on your board and offer him to start learning who he is.'
+    : lvl === 1 ? 'Early scouting. Bring him on a visit (or keep recruiting him) to learn more.'
+    : lvl === 2 ? 'Well scouted. An NIL pitch — or a few more weeks — reveals his cons too.'
+    : 'Fully scouted. You know exactly who you are getting.';
+  return `<div class="card"><h2>Mental intangibles</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div><b style="color:var(--win)">Pros</b>${pros.map(x => `<p style="margin:4px 0">✅ ${x}</p>`).join('') || '<p class="mute" style="margin:4px 0">❓ Unknown</p>'}</div><div><b style="color:var(--loss)">Cons</b>${cons.map(x => `<p style="margin:4px 0">⚠️ ${x}</p>`).join('') || '<p class="mute" style="margin:4px 0">❓ Unknown</p>'}</div></div><p class="mute" style="font-size:13px">${note}</p></div>`;
+};
 const measHtml = r => `<div class="lead"><span>Measurables</span>${measurables(r).map(([k, v]) => `<p style="margin:4px 0;display:flex;justify-content:space-between"><span class="mute">${k}</span><b>${v}</b></p>`).join('')}</div>`;
 
 // ---------- pages ----------
@@ -709,7 +725,7 @@ const pages = {
       app.querySelectorAll('[data-p]').forEach(tr => tr.onclick = () => { pick = +tr.dataset.p; sessionStorage.rpick = pick; const y = scrollY, sc = [...app.querySelectorAll('*')].filter(e => e.scrollTop).map(e => [e.className, e.scrollTop]); draw(); sc.forEach(([c, s]) => { const e = c && app.querySelector('.' + String(c).trim().split(/\s+/).join('.')); if (e) e.scrollTop = s; }); scrollTo(0, y); });
       const tbl = app.querySelector('.tbl'); if (tbl && tab === 'list') tbl.onscroll = () => { if (shown < (list || []).length && tbl.scrollTop + tbl.clientHeight > tbl.scrollHeight - 600) { shown += 400; const y = tbl.scrollTop; draw(); const t2 = app.querySelector('.tbl'); if (t2) t2.scrollTop = y; } };
       const saveBoard = async () => { TEAM.detail.board = board.slice(); await act('recruit', { list: board }); };
-      const ad = $('#cAdd'); if (ad) ad.onclick = async () => { if (board.length >= 25) return say('Your board is full (25).', 1); board.push({ id: pick, how: 'offer' }); if (!(mine || []).some(x => x.id === pick)) mine.push(find(pick)); draw(); await saveBoard(); };
+      const ad = $('#cAdd'); if (ad) ad.onclick = async () => { if (board.length >= 25) return say('Your board is full (25).', 1); board.push({ id: pick, how: 'offer', since: LEAGUE.round || 0 }); if (!(mine || []).some(x => x.id === pick)) mine.push(find(pick)); draw(); await saveBoard(); };
       const rm = $('#cRem'); if (rm) rm.onclick = async () => { board.splice(board.findIndex(b => b.id === pick), 1); draw(); await saveBoard(); };
       const hw = $('#cHow'); if (hw) hw.onchange = async () => { board.find(b => b.id === pick).how = hw.value; await saveBoard(); };
       const fp = $('#fp'); if (fp) fp.onchange = () => { sessionStorage.rpos = fp.value; pages.recruit(); };
@@ -725,10 +741,10 @@ const pages = {
       <h1>${esc(r.name)}</h1>
       <p><b>${r.pos}</b> · ${'★'.repeat(r.stars)}${'☆'.repeat(5 - r.stars)} · Overall ${r.ovr} · National rank #${r.id + 1}</p>
       <p class="mute">${r.ht ? Math.floor(r.ht / 12) + "'" + (r.ht % 12) + '"' : ''}${r.wt ? ' · ' + r.wt + ' lbs' : ''} · ${esc(r.town || r.state)}${r.state ? ', ' + esc(r.state) : ''}</p>
-      <div class="grid">${traitsHtml(r.name, r.pos, r.ovr)}<div class="card"><h2>Measurables</h2>${measurables(r).map(([k, v]) => `<p style="margin:4px 0;display:flex;justify-content:space-between"><span class="mute">${k}</span><b>${v}</b></p>`).join('')}</div>
+      <div class="grid">${scoutHtml(r, on)}<div class="card"><h2>Measurables</h2>${measurables(r).map(([k, v]) => `<p style="margin:4px 0;display:flex;justify-content:space-between"><span class="mute">${k}</span><b>${v}</b></p>`).join('')}</div>
       <div class="card"><h2>Top 5 schools</h2>${(r.top || []).map(([tid, p]) => `<p style="margin:6px 0"><span class="dot" style="background:${esc(T(tid).colors[0])}"></span>${tname(tid)} <b>${p}%</b></p>`).join('') || '<p class="mute">No school is in on him yet.</p>'}
       ${r.committed != null ? `<p>Committed to <b>${tname(r.committed)}</b>.</p>` : on ? '<p><b>On your board.</b></p>' : TEAM ? '<button id="pAdd">Add to board</button>' : ''}</div></div></div>`;
-    const ad = $('#pAdd'); if (ad) ad.onclick = async () => { if (board.length >= 25) return say('Your board is full (25).', 1); board.push({ id: r.id, how: 'offer' }); TEAM.detail.board = board.slice(); await act('recruit', { list: board }); pages.prospect(id); };
+    const ad = $('#pAdd'); if (ad) ad.onclick = async () => { if (board.length >= 25) return say('Your board is full (25).', 1); board.push({ id: r.id, how: 'offer', since: LEAGUE.round || 0 }); TEAM.detail.board = board.slice(); await act('recruit', { list: board }); pages.prospect(id); };
   },
   async coaches() {
     if (!TEAM) return jobs();
