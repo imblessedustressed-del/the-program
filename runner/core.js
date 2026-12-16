@@ -69,12 +69,22 @@ function stats(L) {
     for (const [cn, P] of Object.entries(by)) conf[cn] = { opoy: top(P, c => ['QB', 'RB', 'WR', 'TE'].includes(c.p.pos)), dpoy: top(P, c => ['DE', 'DT', 'LB', 'CB', 'S'].includes(c.p.pos)), foy: top(P, c => c.p.yr === 'FR'), team: pick(P) };
     pre = { heisman: C.sort((a, b) => b.sc - a.sc).slice(0, 5).map(line), aa, aa2, aafr, conf };
   }
+  // FCS preseason picks, published all season so the FCS tab has its bottom link like FBS
+  const preFcs = (() => { const C = []; for (const t of L.teams) if (t.division === 'FCS') for (const q of t.roster) C.push({ p: q, t, sc: q.ovr * 1.6 + t.stars * 4 + ({ QB: 14, RB: 9, WR: 7, TE: 2 }[q.pos] || (['DE', 'LB', 'CB'].includes(q.pos) ? 3 : -40)) + (q.yr === 'SR' || q.yr === 'JR' ? 3 : 0) });
+    const line = c => ({ n: c.p.name, pos: c.p.pos, yr: c.p.yr, t: c.t.i, ovr: c.p.ovr });
+    const slots = { QB: 1, RB: 2, WR: 3, TE: 1, OL: 5, DE: 2, DT: 2, LB: 3, CB: 3, S: 2, K: 1, P: 1 };
+    const pick = (pool, ok = () => true, skip) => { const o = {}; for (const ps in slots) { const s2 = pool.filter(c => c.p.pos === ps && ok(c.p) && !(skip && skip.has(c.p))).sort((a, b) => b.p.ovr - a.p.ovr || b.t.stars - a.t.stars).slice(0, slots[ps]); if (skip) s2.forEach(c => skip.add(c.p)); o[ps] = s2.map(line); } return o; };
+    const used = new Set(), aa = pick(C, undefined, used), aa2 = pick(C, undefined, used), aafr = pick(C, q => q.yr === 'FR');
+    const by = {}; for (const c of C) if (c.t.conference && c.t.conference !== 'Independent') (by[c.t.conference] = by[c.t.conference] || []).push(c);
+    const top = (P, f) => { const c = P.filter(f).sort((a, b) => b.sc - a.sc)[0]; return c ? line(c) : null; };
+    const conf = {}; for (const [cn, P] of Object.entries(by)) { const u = new Set(); conf[cn] = { opoy: top(P, c => ['QB', 'RB', 'WR', 'TE'].includes(c.p.pos)), dpoy: top(P, c => ['DE', 'DT', 'LB', 'CB', 'S'].includes(c.p.pos)), foy: top(P, c => c.p.yr === 'FR'), team: pick(P, undefined, u), team2: pick(P, undefined, u), teamfr: pick(P, q => q.yr === 'FR') }; }
+    return { payton: C.slice().sort((a, b) => b.sc - a.sc).slice(0, 5).map(line), aa, aa2, aafr, conf }; })();
   const next = L.phase === 'regular' && L.schedule[L.round] ? L.schedule[L.round].map(([h, a]) => [h.i, a.i]) : [];
   const bracket = L.bracket && L.bracket.FBS ? { FBS: L.bracket.FBS.seeds, FCS: L.bracket.FCS && L.bracket.FCS.seeds } : null;
   const RP = { 5: 100, 4: 60, 3: 30, 2: 12, 1: 4 }, rc = L.teams.filter(t => t.signed && t.signed.length).map(t => { const s = t.signed.slice().sort((a, b) => b.ovr - a.ovr);
     return { t: t.i, d: t.division, n: s.length, s5: s.filter(r => r.stars === 5).length, s4: s.filter(r => r.stars === 4).length, s3: s.filter(r => r.stars === 3).length, avg: +(s.reduce((a, r) => a + r.stars, 0) / s.length).toFixed(2), pts: Math.round(s.reduce((a, r, i) => a + (RP[r.stars] + r.ovr / 10) * Math.pow(.97, i), 0)) }; }).sort((a, b) => b.pts - a.pts);
   const recClass = { FBS: rc.filter(x => x.d === 'FBS').slice(0, 50), FCS: rc.filter(x => x.d === 'FCS').slice(0, 25), all: Object.fromEntries(['FBS', 'FCS'].flatMap(d => rc.filter(x => x.d === d).map((x, i) => [x.t, i + 1]))) };
-  return { season: L.season, nr: L.schedule.length, challenges: (L.challenges || []).slice(-30), lastSeen: L.lastSeen || {}, series: (L.series || []).filter(x => x.season >= L.season), next, bracket, recClass, lead, teams, coaches, watch: require('../awards').watch(L), watchFcs: require('../awards').watchFcs(L), draftBoard: L.draftBoard || null, kiperFinal: L.kiperFinal || null,
+  return { season: L.season, nr: L.schedule.length, challenges: (L.challenges || []).slice(-30), lastSeen: L.lastSeen || {}, series: (L.series || []).filter(x => x.season >= L.season), next, bracket, recClass, lead, teams, coaches, watch: require('../awards').watch(L), watchFcs: require('../awards').watchFcs(L), preFcs, draftBoard: L.draftBoard || null, kiperFinal: L.kiperFinal || null,
     kiper: (L.round >= 8 || L.phase !== 'regular') ? (() => { const PV = { QB: 6, DE: 4, CB: 4, WR: 3, OL: 3, DT: 2, LB: 2, S: 1, RB: 1, TE: 1, K: -8, P: -8 }; const pool = [];
       for (const t of L.teams) for (const p of t.roster) if (p.yr === 'SR' || (p.yr === 'JR' && p.ovr >= 84))
         pool.push({ name: p.name, pos: p.pos, ovr: p.ovr, yr: p.yr, t: t.i, school: t.name, ss: p.ss || {}, g: p.ovr + (PV[p.pos] || 0) });

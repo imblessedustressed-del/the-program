@@ -411,8 +411,16 @@ const pages = {
     if (!a && sessionStorage.awdiv === 'FCS') {
       const WF = LEAGUE.stats && LEAGUE.stats.watchFcs;
       app.innerHTML = css + `<div class="stage"><div class="sub">Season ${LEAGUE.season} <button class="ghost" data-awdiv="FBS" style="margin-left:10px">FBS</button> <button data-awdiv="FCS">FCS</button></div><p><a href="#awardshow"><button>🎬 Watch FCS Awards Night presentation</button></a></p><h1>PAYTON WATCH</h1><div style="margin:8px auto;font-size:64px;filter:drop-shadow(0 0 18px #f5d57a)">🏆</div><div style="color:#f5d57a;font-weight:700;margin:4px 0">Awarded to the FCS offensive player of the year</div><p class="mute">The top five FCS players right now. Buchanan (defense), Rice (freshman) and Robinson (coach) come out with the rest after game day 12.</p>
-        <div class="fins" style="text-align:left">${(WF || []).slice(0, 5).map((h, i) => `<div class="fin"><span class="mute">#${i + 1}</span><b>${PL(h.t, h.n)}</b><span class="mute">${h.pos} · ${tname(h.t)} (${h.rec})</span><br><span style="font-size:13px">${statLine(h.pos, h.s)}</span></div>`).join('') || '<p class="mute">The Payton watch starts after the next game day run.</p>'}</div></div>`;
+        <div class="fins" style="text-align:left">${(WF || []).slice(0, 5).map((h, i) => `<div class="fin"><span class="mute">#${i + 1}</span><b>${PL(h.t, h.n)}</b><span class="mute">${h.pos} · ${tname(h.t)} (${h.rec})</span><br><span style="font-size:13px">${statLine(h.pos, h.s)}</span></div>`).join('') || '<p class="mute">The Payton watch top five shows up after tonight\'s 8 PM run.</p>'}</div></div>${(() => { const PF = LEAGUE.stats && LEAGUE.stats.preFcs; if (!PF) return '<p class="mute" style="margin-top:14px">FCS preseason picks show up after tonight\'s 8 PM run.</p>';
+        const C = Object.keys(PF.conf || {}).sort(), cs = sessionStorage.pawcf || C[0], c = (PF.conf || {})[cs];
+        const pl = (k, w) => w ? `<p style="margin:4px 0"><span class="mute">${k}:</span> <b>${PL(w.t, w.n)}</b> <span class="mute">${w.pos} · ${w.yr} · ${tname(w.t)} · ${w.ovr} ovr</span></p>` : '';
+        return `<details style="margin-top:14px"><summary class="mute">FCS preseason picks</summary><div class="awd" style="grid-template-columns:1fr">
+          <div class="card"><h3>Preseason Payton watch list</h3><div class="fins" style="text-align:left">${(PF.payton || []).map((h, i) => `<div class="fin"><span class="mute">#${i + 1}</span><b>${PL(h.t, h.n)}</b><span class="mute">${h.pos} · ${tname(h.t)} · ${h.ovr} ovr</span></div>`).join('')}</div></div>
+          ${pT('Preseason FCS All-America first team', PF.aa)}${pT('Preseason FCS All-America second team', PF.aa2)}${pT('Preseason FCS Freshman All-America', PF.aafr)}
+          ${c ? `<div class="card"><h3>Preseason FCS conference awards <select id="pawcf">${C.map(n => `<option ${n === cs ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></h3>${pl('Offensive Player of the Year', c.opoy)}${pl('Defensive Player of the Year', c.dpoy)}${pl('Freshman of the Year', c.foy)}</div>${pT('Preseason All-' + esc(cs) + ' first team', c.team)}${pT('Preseason All-' + esc(cs) + ' second team', c.team2)}${pT('Preseason All-' + esc(cs) + ' freshman team', c.teamfr)}` : ''}
+        </div></details>`; })()}`;
       app.querySelectorAll('[data-awdiv]').forEach(b => b.onclick = () => { sessionStorage.awdiv = b.dataset.awdiv; pages.awards(); });
+      { const pw = $('#pawcf'); if (pw) pw.onchange = () => { sessionStorage.pawcf = pw.value; pages.awards(); }; }
       return;
     }
     if (!a) {
