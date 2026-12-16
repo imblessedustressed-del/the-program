@@ -3,12 +3,15 @@
 'use strict';
 const AD = require('./ad');
 let x = 777; const R = () => (x = (x * 16807) % 2147483647) / 2147483647;
+// Calibrated like the real vote: quarterbacks lead, a monster running back or receiver can
+// crash it, and a truly outstanding defensive season (18 sacks, or a ball-hawking secondary)
+// gets a real chance instead of being shut out.
 const val = {
-  QB: s => (s.py || 0) / 22 + (s.ptd || 0) * 4 + (s.ry || 0) / 10 + (s.rtd || 0) * 6 - (s.int || 0) * 4,
-  RB: s => (s.ry || 0) / 8 + (s.rtd || 0) * 6 + (s.recy || 0) / 12 + (s.rectd || 0) * 6,
-  WR: s => (s.recy || 0) / 8 + (s.rectd || 0) * 6 + (s.rec || 0) * .3,
+  QB: s => (s.py || 0) / 20 + (s.ptd || 0) * 4 + (s.ry || 0) / 10 + (s.rtd || 0) * 6 - (s.int || 0) * 4,
+  RB: s => (s.ry || 0) / 11 + (s.rtd || 0) * 5 + (s.recy || 0) / 12 + (s.rectd || 0) * 5,
+  WR: s => (s.recy || 0) / 7.5 + (s.rectd || 0) * 6 + (s.rec || 0) * .3,
   TE: s => (s.recy || 0) / 7 + (s.rectd || 0) * 7 + (s.rec || 0) * .3,
-  DEF: s => (s.sk || 0) * 9 + (s.defint || 0) * 12,
+  DEF: s => (s.sk || 0) * 16 + (s.defint || 0) * 24,
 };
 const DEFP = new Set(['DE', 'DT', 'LB', 'CB', 'S']);
 function score(p, t) {
@@ -56,6 +59,6 @@ function award(L) {
 }
 function watch(L) {   // Heisman watch during the season
   const C = []; for (const t of L.teams) if (t.division === 'FBS') for (const p of t.roster) if (p.ss) C.push({ p, t, sc: score(p, t) });
-  return C.sort((a, b) => b.sc - a.sc).slice(0, 10).map(c => ({ n: c.p.name, pos: c.p.pos, yr: c.p.yr, t: c.t.i, rec: `${c.t.w}-${c.t.l}`, s: { ...c.p.ss } }));
+  return C.sort((a, b) => b.sc - a.sc).slice(0, 5).map(c => ({ n: c.p.name, pos: c.p.pos, yr: c.p.yr, t: c.t.i, rec: `${c.t.w}-${c.t.l}`, s: { ...c.p.ss } }));
 }
 module.exports = { award, watch };

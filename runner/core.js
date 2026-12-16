@@ -67,7 +67,7 @@ function stats(L) {
     const by = {}; for (const c of all) if (c.t.conference && c.t.conference !== 'Independent') (by[c.t.conference] = by[c.t.conference] || []).push(c);
     const top = (P, f) => { const c = P.filter(f).sort((a, b) => b.sc - a.sc)[0]; return c ? line(c) : null; };
     for (const [cn, P] of Object.entries(by)) conf[cn] = { opoy: top(P, c => ['QB', 'RB', 'WR', 'TE'].includes(c.p.pos)), dpoy: top(P, c => ['DE', 'DT', 'LB', 'CB', 'S'].includes(c.p.pos)), foy: top(P, c => c.p.yr === 'FR'), team: pick(P) };
-    pre = { heisman: C.sort((a, b) => b.sc - a.sc).slice(0, 10).map(line), aa, aa2, aafr, conf };
+    pre = { heisman: C.sort((a, b) => b.sc - a.sc).slice(0, 5).map(line), aa, aa2, aafr, conf };
   }
   const next = L.phase === 'regular' && L.schedule[L.round] ? L.schedule[L.round].map(([h, a]) => [h.i, a.i]) : [];
   const bracket = L.bracket && L.bracket.FBS ? { FBS: L.bracket.FBS.seeds, FCS: L.bracket.FCS && L.bracket.FCS.seeds } : null;
