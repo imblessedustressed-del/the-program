@@ -148,7 +148,7 @@ function step(L) {
     for (const [h, a] of L.schedule[L.round]) for (const [t, o] of [[h, a], [a, h]]) {
       const g = t.games[t.games.length - 1]; if (!g) continue;
       const won = g.us > g.them, expect = .5 + (t.stars - o.stars) * .09 + (t.division === o.division ? 0 : t.division === 'FBS' ? .18 : -.18);
-      let d = ((won ? 1 : 0) - expect) * .16;   // upset win ~ +.13, expected win ~ +.05, bad loss ~ -.13
+      let d = ((won ? 1 : 0) - expect) * .45;   // upset win ~ +.36, expected win ~ +.14, bad loss ~ -.36
       for (const k in t.staff) { const c = t.staff[k]; if (!c) continue;
         const ageF = c.age < 40 ? 1.3 : c.age < 52 ? 1 : c.age < 60 ? .7 : .45;
         c.devFrac = (c.devFrac || 0) + d * ageF * (k === 'HC' ? 1 : .8);
