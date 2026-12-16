@@ -88,7 +88,7 @@ function newSeason(L) {
   const T = L.teams;
   for (const t of T) { t.ts = null; for (const p of t.roster) { if (p.ss) (p.car = p.car || []).push({ s: L.season - 1, t: t.i, ...p.ss }); delete p.ss; } for (const k in t.staff) if (t.staff[k]) { t.staff[k].sw = 0; t.staff[k].sl = 0; }
     t.w = 0; t.l = 0; t.cw = 0; t.cl = 0; t.games = []; t.att = []; t.inPlayoff = 0; t.playoffWins = 0; t.bowl = 0; t.seed = 0; t.recruitActs = t.human ? [] : undefined;
-    t.ticketRev = 0; t.concRev = 0; t.merchRev = 0; t.nilSpend = 0; t.salarySpend = 0; t.opsSpend = 0; t.paidRev = 0; t.paidSpend = 0; t.otherRev = 0; t.revInit = 1; }
+    for (const p of t.roster) p.devSeason = 0; t.ticketRev = 0; t.concRev = 0; t.merchRev = 0; t.nilSpend = 0; t.salarySpend = 0; t.opsSpend = 0; t.paidRev = 0; t.paidSpend = 0; t.otherRev = 0; t.revInit = 1; }
   T.forEach((t, i) => t.i = i);
   L.schedule = SE.schedule(T, true); L.cls = RC.makeClass(T); L.cls.forEach((r, i) => r.id = i);
   for (const t of T) if (t.human || t.schedNext) { const ok = SCHED_LEVELS.filter(schedRule(t).ok), lv = t.schedNext || ok[Math.floor(Math.random() * ok.length)]; if (lv) setNonConf(L, t, lv); (t.schedHist = t.schedHist || []).push(lv || 'normal'); delete t.schedNext; }
@@ -147,7 +147,9 @@ function step(L) {
       for (const t of T) if (!playing.has(t)) for (const p of t.roster) if (p.inj > 0) p.inj = Math.max(0, p.inj - 2); }
     // players get better during the season: young players most, a good strength coach adds a lot
     for (const t of T) { const sc = t.staff.SC ? t.staff.SC.ovr : 55, base = .02 + (sc - 50) / 900;
-      for (const p of t.roster) if (p.ovr < 99 && Math.random() < base * ({ FR: 1.6, SO: 1.3, JR: 1, SR: .7 }[p.yr] || 1)) p.ovr++; }
+      // in-season growth is small and capped: young players learn fastest, seniors are who they are,
+      // and nobody jumps more than +2 during a season (the big jump is the offseason)
+      for (const p of t.roster) if (p.ovr < 99 && (p.devSeason || 0) < 2 && Math.random() < base * ({ FR: 1.6, SO: 1.3, JR: .9, SR: .45 }[p.yr] || 1) * (p.ovr >= 90 ? .35 : p.ovr >= 85 ? .6 : 1)) { p.ovr++; p.devSeason = (p.devSeason || 0) + 1; } }
     { const rounds = Math.max(1, L.schedule.length); for (const t of T) { const pr = P.PR(t);   // bank this game day's share at today's settings
         t.merchRev = (t.merchRev || 0) + t.merchBase * (.5 + t.hype / 100) * pr.merch / rounds;
         t.nilSpend = (t.nilSpend || 0) + (t.nil || 0) / rounds;

@@ -102,7 +102,7 @@ function play(home, away, opts = {}) {
     else if (p.pos === 'RB' && (x.car || 0) >= 8) { const y = (x.ry || 0) + (x.recy || 0), td = (x.rtd || 0) + (x.rectd || 0); good = y >= 130 || td >= 2; bad = (x.ry || 0) / x.car < 2.8 && td === 0; }
     else if ((p.pos === 'WR' || p.pos === 'TE') && (x.rec || 0) >= 1) { good = (x.recy || 0) >= (p.pos === 'TE' ? 80 : 110) || (x.rectd || 0) >= 2; }
     else if (['DE', 'DT', 'LB', 'CB', 'S'].includes(p.pos)) good = (x.sk || 0) >= 2 || (x.defint || 0) >= 1 || (x.tk || 0) >= 12 || (x.tfl || 0) >= 3;
-    if (good && p.ovr < 99 && R() < .2) { p.ovr++; p.hot = (p.hot || 0) + 1; }
+    if (good && p.ovr < 99 && (p.devSeason || 0) < 2 && R() < .2) { p.ovr++; p.devSeason = (p.devSeason || 0) + 1; p.hot = (p.hot || 0) + 1; }
     else if (bad && p.ovr > 40 && R() < .2) { p.ovr--; p.hot = (p.hot || 0) - 1; } }
   for (const t of [home, away]) for (const p of t.roster) if (p.inj > 0 && !g.injuries.some(s => s.startsWith(p.name))) p.inj--; // a week passes
   return { home, away, score: g.score, att, g };
@@ -145,7 +145,13 @@ function offseason(T, skipPortal) {
   for (const t of T) {
     const devB = (t.staff.HC.develop - 65) / 20 + (t.staff.SC ? (t.staff.SC.ovr - 65) / 15 : 0); // developer HC and strength coach: up to about +3 a year together
     t.roster = t.roster.filter(p => p.yr !== 'SR');
-    for (const p of t.roster) { if (p.rs) { p.rs = 0; p.redshirted = 1; p.ovr += 2; } else p.yr = YRS[YRS.indexOf(p.yr) + 1]; p.ovr = Math.min(99, Math.round(p.ovr + 3 + R() * 2 + devB)); if (p.run) p.run = Math.min(99, p.run + 2); p.inj = 0; }
+    for (const p of t.roster) { if (p.rs) { p.rs = 0; p.redshirted = 1; p.ovr += 2; } else p.yr = YRS[YRS.indexOf(p.yr) + 1];
+      // offseason development varies like real life: most gain a little, a few break out, some stall;
+      // younger players gain more, and every player has a ceiling tied to his talent (stars)
+      const ceil = { 5: 99, 4: 96, 3: 92, 2: 88, 1: 84 }[p.stars] || 88;
+      const ageF = { SO: 1.15, JR: 1, SR: .7 }[p.yr] || 1, roll = R();
+      let gain = (roll < .08 ? 6 + R() * 3 : roll < .3 ? 4 + R() * 2 : roll < .75 ? 2 + R() * 2 : roll < .93 ? R() * 1.5 : -R()) * ageF + devB * .7;
+      p.ovr = Math.max(40, Math.min(ceil, Math.round(p.ovr + gain))); if (p.run) p.run = Math.min(99, p.run + 2); p.inj = 0; }
     for (const r of t.signed || []) t.roster.push(RC.toPlayer(r));
     t.signed = [];
   }

@@ -63,7 +63,8 @@ function agePool(pool, T) {
   const team = new Map(); for (const t of T || []) for (const k in t.staff) if (t.staff[k]) team.set(t.staff[k], t);
   for (const c of pool) { const t = team.get(c); let d = c.age < 40 ? 1.5 : c.age < 52 ? .5 : c.age < 60 ? -.3 : -1.5;
     if (t && t.history && t.history.length) { const h = t.history[t.history.length - 1]; d += (pct(h) - (EXPECT[t.stars] || .5)) * 6; }
-    d += (R() - .5) * 3; const o = c.ovr; c.ovr = Math.round(Math.max(35, Math.min(99, c.ovr + d)));
+    d += (R() - .5) * 3; if (d > 0) d *= Math.max(.15, (97 - c.ovr) / 40);   // elite coaches have less room to grow
+    const o = c.ovr; c.ovr = Math.round(Math.max(35, Math.min(97, c.ovr + d)));
     for (const k of ['recruit', 'develop', 'calls']) if (c[k]) c[k] = Math.round(Math.max(30, Math.min(99, c[k] + (c.ovr - o) + (R() - .5) * 2)));
     if (!c.taken) c.ask = P.askingSalary(c); }
   // retirement (owner, Dec 12, 2026): everyone retires at 70; from 60 it becomes a real chance, less for winners still chasing titles
