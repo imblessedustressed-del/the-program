@@ -164,4 +164,10 @@ function otherIncome(p, wins) {
   const school = P4.has(p.conference) ? 0 : p.division === 'FCS' ? 6.5e6 : 7e6;
   return p.tv * (p.tvMul || 1) + boost + spons + school;
 }
-module.exports = { settleCash, otherIncome, fanMood, recPrices, FAIR, PR, startNil, startCash, gameAttendance, ROLES, makeCoach, coachPool, askingSalary, staffBonus, newProgram, seasonBooks, endSeason, hire, setSeed, TV };
+// Player-pay salary cap (owner, Dec 16, 2026): analyzed every year, grows 3% a season.
+// Keeps the field even while blue bloods stay blue bloods: P4 cap > Group of Six > FCS.
+const P4SET = new Set(['SEC', 'Big Ten', 'ACC', 'Big 12']);
+function payCap(p, season = 1) { const base = p.division === 'FCS' ? 6e6 : P4SET.has(p.conference) ? 38e6 : 20e6;
+  return Math.round(base * Math.pow(1.03, Math.max(0, season - 1))); }
+function nilMax(p, season = 1) { const share = P4SET.has(p.conference) ? 20.5e6 : 0; return Math.max(0, payCap(p, season) - share); }
+module.exports = { payCap, nilMax, settleCash, otherIncome, fanMood, recPrices, FAIR, PR, startNil, startCash, gameAttendance, ROLES, makeCoach, coachPool, askingSalary, staffBonus, newProgram, seasonBooks, endSeason, hire, setSeed, TV };
