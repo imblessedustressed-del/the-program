@@ -92,8 +92,14 @@ function play(home, away, opts = {}) {
   const tvPts = { National: 10, Regional: 5, Local: 2, Streaming: .5 }[tv];
   home.tvExp = (home.tvExp || 0) * .82 + tvPts * (a > b ? 1.25 : 1);
   away.tvExp = (away.tvExp || 0) * .82 + tvPts * (b > a ? 1.25 : 1);
-  home.tvLast = away.tvLast = tv;
-  const rec = (t, us, them, opp, h) => { t.games.push({ opp, us, them, h, att, tv, oplan: t.oplan || 'Balanced', dplan: t.dplan || 'Balanced' }); if (us > them) t.w++; else t.l++; };
+  // networks, legally distinct (owner, Dec 16, 2026): ESPNN, ESPNN2, Box, ABZ, conference TV
+  const confNet = c => ({ 'Big Ten': 'Big 10 TV', 'SEC': 'SEC TV', 'ACC': 'ACC TV', 'Big 12': 'Big 12 TV', 'Pac-12': 'Pac TV', 'American': 'American TV', 'Mountain West': 'Mountain TV', 'Sun Belt': 'Sun Belt TV', 'MAC': 'MAC TV', 'CUSA': 'CUSA TV' })[c] || 'Local TV';
+  const pickNet = (arr) => arr[Math.abs([...(home.name + away.name)].reduce((h, ch) => h * 31 + ch.charCodeAt(0), 7)) % arr.length];
+  const net = tv === 'National' ? pickNet(['ESPNN', 'ABZ', 'Box'])
+    : tv === 'Regional' ? pickNet(['ESPNN2', confNet(home.conference), 'Box Sports'])
+    : tv === 'Local' ? confNet(home.conference) : 'Stream+';
+  home.tvLast = away.tvLast = tv + ' · ' + net;
+  const rec = (t, us, them, opp, h) => { t.games.push({ opp, us, them, h, att, tv, net, oplan: t.oplan || 'Balanced', dplan: t.dplan || 'Balanced' }); if (us > them) t.w++; else t.l++; };
   rec(home, a, b, away, !opts.neutral); rec(away, b, a, home, false);
   if (!opts.neutral) { home.att.push(att); const pr = P.PR(home); home.ticketRev = (home.ticketRev || 0) + att * pr.ticket; home.concRev = (home.concRev || 0) + att * (pr.conc + pr.park); }
   // season stats: team totals, player lines, head coach records
