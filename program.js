@@ -13,7 +13,7 @@ function makeCoach(role, level = 60 + (R() - .5) * 40) {
   const ovr = Math.round(clamp(level, 35, 99));
   const sub = () => Math.round(clamp(ovr + (R() - .5) * 20, 30, 99));
   const PERS = ['Loyal', 'Loyal', 'Ambitious', 'Ambitious', 'Jumper', 'Program builder', 'Homebody', 'Money talks'];
-  const c = { name: pick(FIRST) + ' ' + pick(LAST), role, ovr, age: Math.round(34 + R() * 30), recruit: sub(), develop: sub(), calls: sub(), years: 0, pers: R() < .025 ? 'Lane Kiffin 🐊' : pick(PERS) };   // easter egg: the ultimate jumper
+  const c = { name: pick(FIRST) + ' ' + pick(LAST), role, ovr, age: Math.round(34 + R() * 30), recruit: sub(), develop: sub(), calls: sub(), years: 0, pers: (() => { const e = R(); return e < .02 ? 'Lane Kiffin 🐊' : e < .04 ? 'Nick Saban 🐘' : e < .055 ? 'Bob Stoops ⭕' : e < .07 ? 'Dabo Swinney 🐅' : pick(PERS); })() };   // easter eggs
   if (role === 'HC' || role === 'OC') c.off = pick(OFFS);
   if (role === 'HC' || role === 'DC') c.def = pick(DEFS);
   c.ask = askingSalary(c); return c;
