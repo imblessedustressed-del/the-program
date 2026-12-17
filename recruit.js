@@ -39,7 +39,8 @@ function likes(r, t) {
   const home = r.state === t.state ? .35 : 0;
   const nil = Math.min(.5, t.nil / 30e6) * (r.stars / 3);                                         // stars care about NIL
   const fac = (t.facilities - 50) / 200 - (t.facilities < 40 ? .15 : 0) - (t.cash < 0 ? .2 : 0);   // run-down buildings and money trouble cost you recruits
-  const room = t.roster.filter(p => p.pos === r.pos && p.yr !== 'SR').length < RS.POS[r.pos][0] ? .2 : -.15; // playing time
+  const ahead = t.roster.filter(p => p.pos === r.pos && p.yr !== 'SR' && p.ovr >= r.ovr - 6).length;   // recruit AI: notices a stacked depth chart, especially young talent ahead of him
+  const room = ahead === 0 ? .3 : ahead === 1 ? .05 : ahead === 2 ? -.25 : -.5;
   const ev = Math.min(.4, (t.shady || 0) / 3e6) + ((t.acad ?? 70) > 80 ? .08 : 0) - (t.banNow ? .15 : 0);   // shady money, academics, NCAA ban (events.js)
   const pl = Math.min(.3, (pipe(t)[r.state] || 0) / 100 * .3);
   const tvx = Math.min(.22, (t.tvExp || 0) / 60);   // seen on TV lately: national games move kids
