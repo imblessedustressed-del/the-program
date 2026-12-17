@@ -153,9 +153,9 @@ function playoff(ranked, label, log) {
   const sf = [win(qf[0], qf[3], 6, 'Semifinal', true), win(qf[1], qf[2], 6, 'Semifinal', true)];
   return win(sf[0], sf[1], 7, 'NATIONAL CHAMPIONSHIP', true);
 }
-const BOWLS = ['Rosewood', 'Sugarcane', 'Tangerine', 'Cotton Gin', 'Peachtree', 'Sombrero', 'Orange Grove', 'Swamp', 'Riverwalk', 'Mistletoe', 'Sunburst', 'Freedom Bell', 'Neon Jackpot', 'Honky Tonk', 'Big Apple', 'Lone Star', 'Mayo Jar', 'Stars and Stripes', 'Iron City', 'Bayou Bash', 'Anchors Aweigh', 'Magnolia', 'Seashell', 'Green Chile', 'Aloha', 'Spud', 'Prairie Dog', 'Hollywood', 'Boardwalk', 'Hope', 'Gridiron Grits', 'Bluegrass', 'Desert Mirage', 'Snowcap', 'Crab Pot', 'Pinstripe Pines', 'Motor City', 'Cactus Flower', 'Liberty Bell', 'Independence Day', 'Gaslight', 'Birmingham Steel', 'Camellia Bloom'];
+const BOWLS = ['Rosewood', 'Sugarcane', 'Tangerine', 'Cotton Gin', 'Peachtree', 'Sombrero', 'Orange Grove', 'Swamp', 'Riverwalk', 'Mistletoe', 'Sunburst', 'Freedom Bell', 'Neon Jackpot', 'Honky Tonk', 'Big Apple', 'Lone Star', 'Mayo Jar', 'Stars and Stripes', 'Iron City', 'Bayou Bash', 'Anchors Aweigh', 'Magnolia', 'Seashell', 'Green Chile', 'Aloha', 'Spud', 'Prairie Dog', 'Hollywood', 'Boardwalk', 'Hope', 'Gridiron Grits', 'Bluegrass', 'Desert Mirage', 'Snowcap', 'Crab Pot', 'Pinstripe Pines', 'Motor City', 'Cactus Flower', 'Liberty Bell', 'Independence Day', 'Gaslight', 'Birmingham Steel', 'Camellia Bloom', 'Bison Stampede', 'Sooner Schooner', 'Bayou Lantern', 'High Plains', 'Golden Grain'];
 function bowls(ranked, log) {
-  const elig = ranked.filter(t => !t.inPlayoff && t.w >= 6);
+  const elig = ranked.filter(t => !t.inPlayoff && t.w >= 6).concat(ranked.filter(t => !t.inPlayoff && t.w === 5));
   for (let i = 0; i + 1 < elig.length && i / 2 < BOWLS.length; i += 2) { const a = elig[i], b = elig[i + 1]; a.bowl = b.bowl = 1; const r = play(a, b, { neutral: 1 }); log.push(`${BOWLS[i / 2]} Bowl: ${a.name} ${r.score[0]}, ${b.name} ${r.score[1]}`); }
 }
 

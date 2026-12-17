@@ -265,7 +265,7 @@ function step(L) {
         else { const champs = Object.values(best), top = fbs.find(t => champs.includes(t)); if (top && fbs.indexOf(top) >= 24) { fbs.splice(fbs.indexOf(top), 1); fbs.splice(23, 0, top); L.news.push({ s: L.season, txt: `${top.name} gets the Group of Six bid as the highest-ranked conference champion` }); } } }
       for (const [div, list] of [['FBS', fbs], ['FCS', fcs]]) { const seeds = list.slice(0, 24); seeds.forEach((t, i) => { t.seed = i + 1; t.inPlayoff = 1; t.playoffWins = 0; }); B[div] = { seeds: seeds.map(t => t.i) }; }
       for (const t of T) { t.out = 0; if (t.bowl === 'pending') t.bowl = 0; }
-      B.bowlTeams = fbs.filter(t => !t.inPlayoff && t.w >= 6).map(t => t.i); B.bowlTeams.slice(0, SE.BOWLS.length * 2).forEach(i => T[i].bowl = 'pending');
+      B.bowlTeams = fbs.filter(t => !t.inPlayoff && t.w >= 6).concat(fbs.filter(t => !t.inPlayoff && t.w === 5)).map(t => t.i); B.bowlTeams.slice(0, SE.BOWLS.length * 2).forEach(i => T[i].bowl = 'pending');
       for (const div of ['FBS', 'FCS']) { const S = B[div].seeds.map(tm), r1 = []; for (let s2 = 9; s2 <= 16; s2++) r1.push(game(div, S[s2 - 1], S[32 - s2], 'First round', false)); B[div].r1 = r1.map(t => t.i); }
     } else if (d === 2) {
       for (const div of ['FBS', 'FCS']) { const S = B[div].seeds.map(tm), r1 = B[div].r1.map(tm), r16 = []; for (let s2 = 1; s2 <= 8; s2++) r16.push(game(div, S[s2 - 1], r1[8 - s2], 'Round of 16', false)); B[div].r16 = r16.map(t => t.i); }
