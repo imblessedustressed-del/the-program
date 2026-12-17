@@ -60,7 +60,10 @@ function night(L, n) {
           if (sc > score && c.ovr > cur.ovr && c.ask * 1.1 <= Math.max(cap, cur.ask * 2) && c.ovr >= 55 + t.stars * 3) { score = sc; best = c; from = [o, r]; } } }
       // (b) or the open market
       for (const c of L.pool) if (c.role === role && !c.taken && c.ask <= Math.max(cap, cur.ask * 2) && c.ovr + 4 > score) { score = c.ovr + 4; best = c; from = null; }
-      if (!best || (from && R() < .25)) continue;   // sometimes the target says no; try again next pass/night
+      if (!best) continue;
+      if (from) { const pers = best.pers || 'Ambitious';   // personalities: loyal coaches stay, jumpers jump
+        const noOdds = pers === 'Loyal' ? .75 : pers === 'Homebody' ? .65 : pers === 'Program builder' ? .55 : pers === 'Jumper' ? .05 : pers === 'Money talks' ? .15 : .25;
+        if (R() < noOdds) continue; }
       if (from) { const [o, r] = from; interim(o, r, best); o.carousel = L.season; }
       move(best, t, role); best.hired = L.season;
       say(role === 'HC' ? (from ? `✍️ ${t.name} hires ${best.name} as head coach from ${from[0].name}${from[1] !== 'HC' ? ` (was ${NAME[from[1]]})` : ''}` : `✍️ ${t.name} hires ${best.name} as head coach`)

@@ -12,7 +12,8 @@ const ROLES = { HC: 'Head Coach', OC: 'Offensive Coordinator', DC: 'Defensive Co
 function makeCoach(role, level = 60 + (R() - .5) * 40) {
   const ovr = Math.round(clamp(level, 35, 99));
   const sub = () => Math.round(clamp(ovr + (R() - .5) * 20, 30, 99));
-  const c = { name: pick(FIRST) + ' ' + pick(LAST), role, ovr, age: Math.round(34 + R() * 30), recruit: sub(), develop: sub(), calls: sub(), years: 0 };
+  const PERS = ['Loyal', 'Loyal', 'Ambitious', 'Ambitious', 'Jumper', 'Program builder', 'Homebody', 'Money talks'];
+  const c = { name: pick(FIRST) + ' ' + pick(LAST), role, ovr, age: Math.round(34 + R() * 30), recruit: sub(), develop: sub(), calls: sub(), years: 0, pers: pick(PERS) };
   if (role === 'HC' || role === 'OC') c.off = pick(OFFS);
   if (role === 'HC' || role === 'DC') c.def = pick(DEFS);
   c.ask = askingSalary(c); return c;
