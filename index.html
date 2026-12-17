@@ -332,6 +332,22 @@ function drawStadium() { const c = document.getElementById('stad3d'); if (!c) re
   [[-62, -38], [62, -38], [-62, 38], [62, 38]].forEach(([u, v]) => { const base = P(u, v), top2 = P(u, v, 34);
     x.strokeStyle = '#e5e7eb'; x.lineWidth = 1.6; x.beginPath(); x.moveTo(base[0], base[1]); x.lineTo(top2[0], top2[1]); x.stroke();
     x.fillStyle = '#fff8c9'; x.fillRect(top2[0] - 6, top2[1] - 3, 12, 4); });
+  // campus buildings filling the grounds
+  const bldg = (u, v, w, dep, h, col, roof) => {
+    poly([P(u, v, h), P(u + w, v, h), P(u + w, v + dep, h), P(u, v + dep, h)], roof);
+    poly([P(u, v + dep, h), P(u + w, v + dep, h), P(u + w, v + dep), P(u, v + dep)], col);
+    poly([P(u + w, v, h), P(u + w, v + dep, h), P(u + w, v + dep), P(u + w, v)], col);
+    x.fillStyle = '#ffe9a3';
+    for (let wy = 0; wy < Math.floor(h / 4); wy++) for (let wx = 0; wx < Math.floor(w / 5); wx++)
+      if (rr() > .35) { const pt = P(u + 3 + wx * 5, v + dep, h - 3 - wy * 4); x.fillRect(pt[0] - 1.6, pt[1] - 1.6, 3.2, 3.2); } };
+  bldg(-96, 62, 30, 18, 13, '#9c4a38', '#6b7280');
+  bldg(-60, 70, 24, 16, 10, '#b08968', '#7d3b2c');
+  bldg(-92, 86, 26, 14, 16, '#8a6d4b', '#5d5347');
+  bldg(64, 64, 28, 18, 12, '#9c4a38', '#6b7280');
+  bldg(-96, -88, 26, 16, 11, '#b08968', '#7d3b2c');
+  bldg(70, -86, 24, 15, 14, '#8a6d4b', '#5d5347');
+  // clock tower
+  bldg(-38, 78, 9, 9, 26, '#9c4a38', '#3d4a5f');
   // trees
   for (let n = 0; n < 40; n++) { const tx = rr() * 340, ty = 56 + rr() * 128;
     if (tx > 24 && tx < 316 && ty > 36 && ty < 168) continue;
