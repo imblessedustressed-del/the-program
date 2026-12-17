@@ -106,7 +106,7 @@ function runPlay(g, off, def, call) {
     if (call === 'rpo-pass' || depth === 'short') out.depth = 'short';
     const base = { short: .72, med: .57, deep: .37, screen: .82 }[depth];
     const compP = clamp(base + cover * .14 + edge(O.qb, 70) * .06 + pa + (dc.blitz ? .04 : 0) + (g.ball >= 80 ? .05 : 0), .15, .92);
-    const intP = clamp({ short: .018, med: .028, deep: .052, screen: .007 }[depth] - edge(O.qb, X.db) * .012, .003, .08) * planOf(off).risk * dplanOf(def).take;
+    const intP = clamp({ short: .013, med: .021, deep: .04, screen: .005 }[depth] - edge(O.qb, X.db) * .012, .003, .08) * planOf(off).risk * dplanOf(def).take;
     if (R() < intP) { out.int = true; out.yds = 0; return out; }
     if (R() < compP) {
       out.comp = true;
