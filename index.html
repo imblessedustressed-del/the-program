@@ -535,21 +535,21 @@ const pages = {
         ['🔥 Highest-scoring team', teamPts ? `${tname(teamPts.t)} — <b>${(teamPts.pf / teamPts.g).toFixed(1)} pts/game</b>` : '—'],
       ];
       const HIST = div === 'FCS' ? [
-        ['🎯 Career passing yards', 'Devon Hodges (Samford) — <b>14,584 yds</b>'],
-        ['🚀 Career passing TDs', 'Bruce Evans (Grambling State) — <b>140 TD</b>'],
-        ['🏃 Career rushing yards', 'Adrian Peters (Georgia Southern) — <b>7,590 yds</b>'],
-        ['🙌 Career receiving yards', 'Cooper Kidd (Eastern Washington) — <b>6,464 yds</b>'],
-        ['🧲 Career catches', 'Cooper Kidd (Eastern Washington) — <b>428 rec</b>'],
-        ['👑 Career rushing TDs', 'Adrian Peters (Georgia Southern) — <b>84 TD</b>'],
+        ['🎯 Career passing yards', 'Devlin Hodges (Samford) — <b>14,584 yds</b>'],
+        ['🚀 Career passing TDs', 'Bruce Eugene (Grambling State) — <b>140 TD</b>'],
+        ['🏃 Career rushing yards', 'Adrian Peterson (Georgia Southern) — <b>7,590 yds</b>'],
+        ['🙌 Career receiving yards', 'Cooper Kupp (Eastern Washington) — <b>6,464 yds</b>'],
+        ['🧲 Career catches', 'Cooper Kupp (Eastern Washington) — <b>428 rec</b>'],
+        ['👑 Career rushing TDs', 'Adrian Peterson (Georgia Southern) — <b>84 TD</b>'],
       ] : [
-        ['🎯 Career passing yards', 'Case Keene (Houston) — <b>19,217 yds</b>'],
-        ['🚀 Career passing TDs', 'Cam Wardell (Miami) — <b>158 TD</b>'],
-        ['🏃 Career rushing yards', 'Ron Dane (Wisconsin) — <b>7,125 yds</b>'],
-        ['🙌 Career receiving yards', 'Corey Davidson (Western Michigan) — <b>5,285 yds</b>'],
-        ['🧲 Career catches', 'Zay Johnson (East Carolina) — <b>399 rec</b>'],
-        ['👑 Career rushing TDs', 'Keenan Reynard (Navy) — <b>88 TD</b>'],
+        ['🎯 Career passing yards', 'Case Keenum (Houston) — <b>19,217 yds</b>'],
+        ['🚀 Career passing TDs', 'Cam Ward (Miami) — <b>158 TD</b>'],
+        ['🏃 Career rushing yards', 'Ron Dayne (Wisconsin) — <b>7,125 yds</b>'],
+        ['🙌 Career receiving yards', 'Corey Davis (Western Michigan) — <b>5,285 yds</b>'],
+        ['🧲 Career catches', 'Zay Jones (East Carolina) — <b>399 rec</b>'],
+        ['👑 Career rushing TDs', 'Keenan Reynolds (Navy) — <b>88 TD</b>'],
       ];
-      body = `<p class="mute">The record book, ${div}. Historical marks use real all-time numbers with renamed holders. Season 1 is being written right now — every game day somebody can take a crown.</p><div class="scroll"><table>${HIST.map(([k, v]) => `<tr><td><b>${k}</b></td><td>${v}</td></tr>`).join('')}</table></div><h3>Season 1 leaders chasing history</h3><div class="scroll"><table>${rows.map(([k, v]) => `<tr><td><b>${k}</b></td><td>${v}</td></tr>`).join('')}</table></div>`;
+      body = `<p class="mute">The record book, ${div}. Historical marks are the real all-time records. Season 1 is being written right now — every game day somebody can take a crown.</p><div class="scroll"><table>${HIST.map(([k, v]) => `<tr><td><b>${k}</b></td><td>${v}</td></tr>`).join('')}</table></div><h3>Season 1 leaders chasing history</h3><div class="scroll"><table>${rows.map(([k, v]) => `<tr><td><b>${k}</b></td><td>${v}</td></tr>`).join('')}</table></div>`;
     } else {
       const list = S.coaches.filter(x => div === 'All' || x.d === div).sort((a, b) => b.cw - a.cw || b.sw - a.sw).slice(0, 60);
       body = `<div class="scroll"><table><tr><th></th><th>Head coach</th><th>School</th><th>Schemes</th><th class="r">This season</th><th class="r">Career</th><th class="r">Win %</th><th class="r">National titles</th><th class="r">Conference titles</th></tr>${list.map((x, i) => `<tr><td class="r">${i + 1}</td><td><b>${PL(x.t, x.n)}</b> <span class="mute">${x.ovr}</span></td><td><span class="dot" style="background:${esc(T(x.t).colors[0])}"></span>${tname(x.t)}</td><td class="mute">${esc([x.off, x.def].filter(Boolean).join(' / '))}</td><td class="r">${x.sw}-${x.sl}</td><td class="r">${x.cw}-${x.cl}</td><td class="r">${x.cw + x.cl ? Math.round(100 * x.cw / (x.cw + x.cl)) + '%' : '—'}</td><td class="r">${x.ti || 0}</td><td class="r">${x.cc || 0}</td></tr>`).join('')}</table></div><p class="mute">Records count from season 1 of this league.</p>`;
