@@ -62,7 +62,7 @@ function night(L, n) {
       for (const c of L.pool) if (c.role === role && !c.taken && c.ask <= Math.max(cap, cur.ask * 2) && c.ovr + 4 > score) { score = c.ovr + 4; best = c; from = null; }
       if (!best) continue;
       if (from) { const pers = best.pers || 'Ambitious';   // personalities: loyal coaches stay, jumpers jump
-        const noOdds = pers === 'Loyal' ? .75 : pers === 'Homebody' ? .65 : pers === 'Program builder' ? .55 : pers === 'Jumper' ? .05 : pers === 'Money talks' ? .15 : .25;
+        const noOdds = pers === 'Loyal' ? .75 : pers === 'Homebody' ? .65 : pers === 'Program builder' ? .55 : pers.startsWith('Lane Kiffin') ? 0 : pers === 'Jumper' ? .05 : pers === 'Money talks' ? .15 : .25;
         if (R() < noOdds) continue; }
       if (from) { const [o, r] = from; interim(o, r, best); o.carousel = L.season; }
       move(best, t, role); best.hired = L.season;
