@@ -231,6 +231,27 @@ const TROPHY = `<svg viewBox="0 0 140 200" width="130" height="186" aria-hidden=
     <path d="M50 124h17v6H48zM84 126l14-3 2 6-14 3z"/>
   </g>
   <rect x="30" y="134" width="80" height="12" rx="2" fill="url(#gold)"/><rect x="22" y="146" width="96" height="44" rx="4" fill="#24190a"/><rect x="28" y="152" width="84" height="32" rx="3" fill="url(#gold)" opacity=".9"/></svg>`;
+function drawStadium() { const c = document.getElementById('stad3d'); if (!c) return; const x = c.getContext('2d');
+  const seats = +c.dataset.seats || 20000, fillP = (+c.dataset.fill || 0) / 100;
+  const scale = .55 + Math.min(1, seats / 110000) * .45, cx = 170, cy = 100;
+  const rx = 150 * scale, ry = 62 * scale, tiers = seats > 70000 ? 4 : seats > 45000 ? 3 : seats > 22000 ? 2 : 1;
+  x.fillStyle = '#0d2818'; x.fillRect(0, 0, 340, 190);
+  for (let i = tiers; i >= 1; i--) { const r = i / tiers, h = i * 13 * scale;
+    x.beginPath(); x.ellipse(cx, cy - h, rx * (.55 + .45 * r), ry * (.55 + .45 * r), 0, 0, 7);
+    x.fillStyle = i % 2 ? '#3a3f4a' : '#2e333d'; x.fill(); x.strokeStyle = 'rgba(255,255,255,.18)'; x.stroke(); }
+  let seed = 42; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const cols = ['#f5d57a', '#ffffff', '#e74c3c', '#5dade2', '#f39c12'];
+  for (let n = 0; n < 900 * fillP; n++) { const a = rnd() * Math.PI * 2, r = .6 + rnd() * .4, tier = Math.ceil(r * tiers);
+    x.fillStyle = cols[Math.floor(rnd() * cols.length)];
+    x.fillRect(cx + Math.cos(a) * rx * r, cy - tier * 13 * scale + Math.sin(a) * ry * r, 2, 2); }
+  x.beginPath(); x.ellipse(cx, cy, rx * .52, ry * .52, 0, 0, 7); x.fillStyle = '#1e7a3c'; x.fill();
+  x.strokeStyle = 'rgba(255,255,255,.85)'; x.lineWidth = 1.5;
+  for (let i = -4; i <= 4; i++) { const fx = cx + i * rx * .11; x.beginPath(); x.moveTo(fx, cy - ry * .42); x.lineTo(fx, cy + ry * .42); x.stroke(); }
+  x.beginPath(); x.ellipse(cx, cy, rx * .52, ry * .52, 0, 0, 7); x.stroke();
+  [[cx - rx, cy - 72 * scale], [cx + rx, cy - 72 * scale]].forEach(([lx, ly]) => { x.strokeStyle = '#888'; x.beginPath(); x.moveTo(lx, ly + 42); x.lineTo(lx, ly); x.stroke();
+    x.fillStyle = '#fff8c9'; x.beginPath(); x.arc(lx, ly, 5, 0, 7); x.fill();
+    const g = x.createRadialGradient(lx, ly, 2, lx, ly, 42); g.addColorStop(0, 'rgba(255,248,180,.35)'); g.addColorStop(1, 'rgba(255,248,180,0)'); x.fillStyle = g; x.beginPath(); x.arc(lx, ly, 42, 0, 7); x.fill(); });
+}
 const pages = {
   async gday() {
     const G = LEAGUE.gday;
@@ -773,33 +794,9 @@ const pages = {
           <div style="background:#1a1a1a;border-radius:6px;height:14px;margin:8px 0 4px"><div style="width:${fill}%;height:14px;border-radius:6px;background:${adv[1]}"></div></div>
           <div class="mute" style="font-size:13px">${att ? att.toLocaleString() + ' avg fans' : 'No home games yet'} · ${t.seats.toLocaleString()} seats · <b>${fill}% full</b>${mood ? ' · Fan mood: ' + esc(mood.txt) + ' (' + mood.score + '/100)' : ''}</div>
           <p class="mute" style="margin-top:6px">${adv[2]}</p>
-          <div style="text-align:center;margin-top:10px"><canvas id="stad3d" width="340" height="190" style="max-width:100%"></canvas>
+          <div style="text-align:center;margin-top:10px"><canvas id="stad3d" width="340" height="190" style="max-width:100%" data-seats="${t.seats}" data-fill="${fill}"></canvas>
           <div class="mute" style="font-size:13px">${esc(t.stadium || 'Your stadium')} · ${t.seats.toLocaleString()} seats — the bowl grows as you expand</div></div>
-          <script>requestAnimationFrame(() => { const c = document.getElementById('stad3d'); if (!c) return; const x = c.getContext('2d');
-            const seats = ${'${t.seats}'}, fillP = ${'${fill}'} / 100;
-            const scale = .55 + Math.min(1, seats / 110000) * .45, cx = 170, cy = 95;
-            const rx = 150 * scale, ry = 62 * scale, tiers = seats > 70000 ? 4 : seats > 45000 ? 3 : seats > 22000 ? 2 : 1;
-            x.fillStyle = '#0d2818'; x.fillRect(0, 0, 340, 190);
-            for (let i = tiers; i >= 1; i--) { const r = i / tiers, h = i * 13 * scale;
-              x.beginPath(); x.ellipse(cx, cy - h, rx * (.55 + .45 * r), ry * (.55 + .45 * r), 0, 0, 7);
-              x.fillStyle = i % 2 ? '#3a3f4a' : '#2e333d'; x.fill();
-              x.strokeStyle = 'rgba(255,255,255,.18)'; x.stroke(); }
-            // crowd dots on tiers
-            let seed = 42; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
-            const cols = ['#f5d57a', '#ffffff', '#e74c3c', '#5dade2', '#f39c12'];
-            for (let n = 0; n < 900 * fillP; n++) { const a = rnd() * Math.PI * 2, r = .6 + rnd() * .4, tier = Math.ceil(r * tiers);
-              const px = cx + Math.cos(a) * rx * r, py = cy - tier * 13 * scale + Math.sin(a) * ry * r;
-              x.fillStyle = cols[Math.floor(rnd() * cols.length)]; x.fillRect(px, py, 2, 2); }
-            // field
-            x.beginPath(); x.ellipse(cx, cy, rx * .52, ry * .52, 0, 0, 7); x.fillStyle = '#1e7a3c'; x.fill();
-            x.strokeStyle = 'rgba(255,255,255,.85)'; x.lineWidth = 1.5;
-            for (let i = -4; i <= 4; i++) { const fx = cx + i * rx * .11; x.beginPath(); x.moveTo(fx, cy - ry * .42); x.lineTo(fx, cy + ry * .42); x.stroke(); }
-            x.beginPath(); x.ellipse(cx, cy, rx * .52, ry * .52, 0, 0, 7); x.stroke();
-            // lights
-            [[cx - rx, cy - 70 * scale], [cx + rx, cy - 70 * scale]].forEach(([lx, ly]) => { x.strokeStyle = '#888'; x.beginPath(); x.moveTo(lx, ly + 40); x.lineTo(lx, ly); x.stroke();
-              x.fillStyle = '#fff8c9'; x.beginPath(); x.arc(lx, ly, 5, 0, 7); x.fill();
-              const g = x.createRadialGradient(lx, ly, 2, lx, ly, 42); g.addColorStop(0, 'rgba(255,248,180,.35)'); g.addColorStop(1, 'rgba(255,248,180,0)'); x.fillStyle = g; x.beginPath(); x.arc(lx, ly, 42, 0, 7); x.fill(); });
-          });<\/script></div>`; })()}`; })()}</div>
+          </div>`; })()}`; })()}</div>
       <div class="card"><h2>🏆 Season outlook</h2>${(() => { const rem = (d.schedule || []).filter(([rd, o]) => o != null && rd > LEAGUE.round);
         const P = LEAGUE.polls || {}, rk = a => { const i = (a || []).findIndex(r => r.t === t.id); return i >= 0 ? '#' + (i + 1) : 'NR'; };
         const hard = rem.filter(([, o]) => T(o).stars >= 4).length, conf = rem.filter(([, o]) => T(o).conference === t.conference).length;
@@ -893,6 +890,7 @@ const pages = {
           <p><b>Rules of thumb:</b> keep cash above about a quarter of a year's spending, so a bad year doesn't sink you. Losing money heats up your seat, and ADs get fired for it. Winning first is the cheapest way to grow: crowds, boosters and ticket prices all go up after good seasons.</p>
         </details></div>
       </div>`;
+    drawStadium();
     $('#sp').onclick = () => act('plans', { oplan: $('#op').value, dplan: $('#dp').value });
     const prev = () => { const n = +$('#nil').value * 1e6, f = +$('#fac').value * 1e6;
       $('#mprev').innerHTML = `NIL ${M(n)}/yr gives you ${M(n / 2)} for recruit pitches (about ${Math.floor(n / 2 / 4e5)} 4-star pitch days)${n > SUGG * 1.5 ? ' · <span class="L">well above the usual for your size</span>' : ''}. ${f ? `Facilities +${Math.floor(f / 1.2e6)} points, cash left ${M(d.cash - f)}${d.cash - f < 0 ? ' <span class="L">(not enough cash)</span>' : ''}.` : ''}`; };
