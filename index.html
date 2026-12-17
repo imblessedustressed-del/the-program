@@ -240,8 +240,8 @@ function drawStadium() { const c = document.getElementById('stad3d'); if (!c) re
   const sky = x.createLinearGradient(0, 0, 0, 70); sky.addColorStop(0, '#bcd6ea'); sky.addColorStop(1, '#e8f1f7');
   x.fillStyle = sky; x.fillRect(0, 0, 340, 190);
   const st = c.dataset.state || '';
-  const mtn = ['Colorado','Utah','Wyoming','Montana','Idaho','Nevada','Washington','Oregon','California','Alaska','West Virginia','Virginia','Tennessee','Kentucky','North Carolina','Pennsylvania','Vermont','New Hampshire','Maine'].includes(st);
-  const desert = ['Arizona','New Mexico','Texas','Oklahoma'].includes(st);
+  const mtn = ['CO','UT','WY','MT','ID','NV','WA','OR','CA','AK','WV','VA','TN','KY','NC','PA','VT','NH','ME','Colorado','Utah','Wyoming','Montana','Idaho','Nevada','Washington','Oregon','California','Alaska','West Virginia','Virginia','Tennessee','Kentucky','North Carolina','Pennsylvania','Vermont','New Hampshire','Maine'].includes(st);
+  const desert = ['AZ','NM','TX','OK','Arizona','New Mexico','Texas','Oklahoma'].includes(st);
   if (mtn) { for (let layer = 0; layer < 2; layer++) { x.fillStyle = layer ? '#7d9b76' : '#a8bf9d';
       x.beginPath(); x.moveTo(0, 52);
       for (let hx = 0; hx <= 340; hx += 42) { x.lineTo(hx + 21, 14 + layer * 10 + rr() * 8); x.lineTo(hx + 42, 52); }
@@ -300,9 +300,9 @@ function drawStadium() { const c = document.getElementById('stad3d'); if (!c) re
   // field
   const turf = { 'Boise State': ['#1d4ed8', '#2563eb'], 'Eastern Washington': ['#b91c1c', '#dc2626'],
     'Coastal Carolina': ['#0f766e', '#14b8a6'], 'Eastern Michigan': ['#6b7280', '#9ca3af'],
-    'Central Arkansas': ['#6d28a8', '#9ca3af'] }[c.dataset.name] || ['#2fae4e', '#3aba58'];
+    'Central Arkansas': ['#6d28a8', '#9ca3af'], 'New Haven': ['#1d4ed8', '#2563eb'] }[c.dataset.name] || ['#2fae4e', '#3aba58'];
   poly([P(-52, -26), P(52, -26), P(52, 26), P(-52, 26)], turf[0]);
-  for (let i = 0; i < 10; i += 2) poly([P(-52 + i * 10.4, -26), P(-52 + (i + 1) * 10.4, -26), P(-52 + (i + 1) * 10.4, 26), P(-52 + i * 10.4, 26)], 'rgba(255,255,255,.09)');
+  for (let i = 0; i < 10; i += 2) poly([P(-52 + i * 10.4, -26), P(-52 + (i + 1) * 10.4, -26), P(-52 + (i + 1) * 10.4, 26), P(-52 + i * 10.4, 26)], c.dataset.name === 'Central Arkansas' ? '#9ca3af' : 'rgba(255,255,255,.09)');
   x.strokeStyle = 'rgba(255,255,255,.92)'; x.lineWidth = 1.3;
   for (let i = 0; i <= 10; i++) { const a = P(-52 + i * 10.4, -26), b = P(-52 + i * 10.4, 26); x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke(); }
   poly([P(-52, -26), P(-44, -26), P(-44, 26), P(-52, 26)], c.dataset.color || '#6d28a8');
@@ -1227,8 +1227,8 @@ ${db && kf ? (() => { const byName = new Map(db.picks.map(x => [x.name + x.schoo
     const pl = i => (g.box.players[i] || []).map(p => `<tr><td>${esc(p.pos)} ${PL(i === 0 ? g.home : g.away, p.n)}</td><td class="mute">${[p.att ? `${p.cmp}/${p.att} ${p.py} yds ${p.ptd} TD ${p.int} INT` : '', p.car ? `${p.car} car ${p.ry} yds ${p.rtd} TD` : '', p.rec ? `${p.rec} rec ${p.recy} yds ${p.rectd} TD` : '', p.tk ? `${p.tk} tackles (${p.solo || 0} solo)` : '', p.tfl ? `${p.tfl} TFL` : '', p.sk ? `${p.sk} sack` : '', p.defint ? `${p.defint} INT` : '', p.pbu ? `${p.pbu} pass breakup${p.pbu > 1 ? 's' : ''}` : '', p.pan ? `${p.pan} pancakes` : '', p.ska ? `${p.ska} sack${p.ska > 1 ? 's' : ''} allowed` : '', p.fga ? `${p.fgm}/${p.fga} FG` : '', p.xpa ? `${p.xpm}/${p.xpa} XP` : '', p.punts ? `${p.punts} punts ${p.puntY ? Math.round(p.puntY / p.punts) : 0} avg` : ''].filter(Boolean).join(', ')}</td></tr>`).join('');
     const wx = (() => { let sd = g.id * 7919 + g.round * 104729; const rr = () => (sd = (sd * 1103515245 + 12345) % 2147483648) / 2147483648;
       const st = T(g.home).state || '';
-      const cold = ['North Dakota','South Dakota','Minnesota','Wisconsin','Michigan','Iowa','Nebraska','Montana','Wyoming','Maine','Vermont','New Hampshire','Idaho','Alaska'].includes(st);
-      const hot = ['Florida','Texas','Arizona','Louisiana','Mississippi','Alabama','Georgia','South Carolina','Hawaii','Nevada'].includes(st);
+      const cold = ['ND','SD','MN','WI','MI','IA','NE','MT','WY','ME','VT','NH','ID','AK','North Dakota','South Dakota','Minnesota','Wisconsin','Michigan','Iowa','Nebraska','Montana','Wyoming','Maine','Vermont','New Hampshire','Idaho','Alaska'].includes(st);
+      const hot = ['FL','TX','AZ','LA','MS','AL','GA','SC','HI','NV','Florida','Texas','Arizona','Louisiana','Mississippi','Alabama','Georgia','South Carolina','Hawaii','Nevada'].includes(st);
       const base = (hot ? 88 : cold ? 58 : 72) - Math.max(0, g.round - 4) * (cold ? 4.5 : hot ? 2 : 3.2);
       const temp = Math.round(base + (rr() - .5) * 18);
       const roll = rr();
