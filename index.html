@@ -398,7 +398,11 @@ const pages = {
       ${[['GO ' + H.nickname.toUpperCase() + '!', hc, 8, 18], [esc(H.name).toUpperCase() + ' HOUSE', hc, 72, 22], ['GAME OF THE WEEK!', ac, 18, 48], [A.nickname.toUpperCase() + ' NATION', ac, 78, 52]].map(([t2, c2, x, y]) => `<div class="sign hid" style="left:${x}%;top:${y}%;background:${esc(c2[0])};color:${esc(c2[1])}">${esc(t2)}</div>`).join('')}
       <div class="desk hid" id="gdesk"><div class="logo">COLLEGE <span>GAME OF THE WEEK</span></div><div class="mu">${rk(G.ar)}${tname(A.id)} <span class="mute">at</span> ${rk(G.hr)}${tname(H.id)}</div><div class="where">Live from ${esc(G.stadium)} · ${esc(G.city)}, ${esc(G.state)} · ${G.seats.toLocaleString()} seats · game day ${G.round}</div></div>
       <div class="fx" id="gfx"></div><div class="lower" id="glow"></div><button id="gm" class="hid" style="position:absolute;top:10px;right:10px;z-index:4;background:#000a;border:1px solid #fff4">🔊 Sound on</button><div class="intro" id="gi"><div class="mute">This week the show goes to</div><h1>? ? ?</h1><div class="mute" style="margin-top:6px">Game of the week: hidden until the show</div><button id="gg" style="margin-top:16px;font:700 20px Oswald;padding:12px 26px;background:${esc(hc[0])}">START THE SHOW</button></div></div>
-    <p class="mute">College Game of the Week goes to the biggest game of the next game day.</p>`;
+    <div class="grid" style="margin-top:14px">
+      <div class="card"><h2>⏰ Next game day</h2><p>Game day ${G.round} — 8 AM / 8 PM Central. Kickoff weather and the full box score land right after the run.</p></div>
+      <div class="card"><h2>🎩 The headgear pick</h2><p>Watch to the end of the show — the mascot head comes out and somebody gets picked. No spoilers.</p></div>
+      <div class="card"><h2>📍 Why this game</h2><p>The show hunts ranked-vs-ranked, unbeaten-vs-unbeaten, and rivalry blood. Small schools with a story get visited too — earn the stage and the stage comes to you.</p></div>
+    </div>`;
     let AC = null, on = true, master;
     const tone = (f, t0, d, type = 'sawtooth', v = .12) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(v, t0 + .03); g.gain.exponentialRampToValueAtTime(.001, t0 + d); o.connect(g).connect(master); o.start(t0); o.stop(t0 + d + .05); };
     const noise = (t0, d, v, f = 900, q = .6) => { const b = AC.createBuffer(1, AC.sampleRate * d, AC.sampleRate), x = b.getChannelData(0); for (let i = 0; i < x.length; i++) x[i] = Math.random() * 2 - 1; const s = AC.createBufferSource(), bp = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = b; bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(v, t0 + d * .3); g.gain.linearRampToValueAtTime(0, t0 + d); s.connect(bp).connect(g).connect(master); s.start(t0); };
@@ -426,8 +430,10 @@ const pages = {
       setTimeout(() => say(`${G.ar ? 'Number ' + G.ar + '... ' : ''}${A.name}... rolls into town... to take on... ${G.hr ? 'number ' + G.hr + '... ' : ''}${H.name}! BANG! What a matchup!`, 1.08, .7), 10200);
       low(`<div style="color:${esc(ac[0])};-webkit-text-stroke:1px #fff">${rk(G.ar)}${esc(A.name.toUpperCase())}</div><div style="font-size:28px;margin:6px">AT</div><div style="color:${esc(hc[0])};-webkit-text-stroke:1px #fff">${rk(G.hr)}${esc(H.name.toUpperCase())}</div>`, 10400);
       setTimeout(() => { confetti(160); $('#gdesk').classList.remove('hid'); }, 11600);
-      low('', 16500);
-      setTimeout(() => say(`So who you got?! ${['Pick your side, folks.','The whole country is watching.','Somebody is leaving with a statement win.'][Math.floor(Math.random()*3)]} Kickoff is game day ${G.round}. Do NOT miss it. This has been College Game of the Week... we'll see you out there!`, 1.2, .74), 16000);
+      low(`<div style="color:#f5d57a">🎩 THE HEADGEAR PICK</div><div style="color:${esc((G.hr || 99) <= (G.ar || 99) ? hc[0] : ac[0])};-webkit-text-stroke:2px #fff">${esc(((G.hr || 99) <= (G.ar || 99) ? H : A).name.toUpperCase())}!</div>`, 16500);
+      setTimeout(() => { confetti(200); }, 16800);
+      low('', 23000);
+      setTimeout(() => say(`So who you got?! ${['Pick your side, folks.','The whole country is watching.','Somebody is leaving with a statement win.'][Math.floor(Math.random()*3)]} The headgear is ON... and I'm taking ${(G.hr || 99) <= (G.ar || 99) ? H.name : A.name}! Kickoff is game day ${G.round}. Do NOT miss it. This has been College Game of the Week... we'll see you out there!`, 1.2, .74), 16000);
     };
     $('#gm').onclick = () => { on = !on; if (master) master.gain.value = on ? .9 : 0; if (!on && window.speechSynthesis) speechSynthesis.cancel(); $('#gm').textContent = on ? '🔊 Sound on' : '🔇 Sound off'; };
     const stop = () => { try { AC && AC.close(); } catch (e) {} window.speechSynthesis && speechSynthesis.cancel(); window.removeEventListener('hashchange', stop); }; window.addEventListener('hashchange', stop);
