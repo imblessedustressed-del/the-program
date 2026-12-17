@@ -107,4 +107,12 @@ function offers(ad, T, cur) {
   take(ok.filter(t => (t.division === 'FBS' ? t.stars : 1) >= top - 2), 'They like what you have built');
   return out.map(o => ({ team: o.t.i, name: o.t.name, stars: o.t.stars, div: o.t.division, conf: o.t.conference, why: o.why }));
 }
-module.exports = { offers, setSeed: v => { x = v % 2147483646 + 1; }, aiOffseason, agePool, newAD, jobOpenings, takeJob, adSeason, EXPECT, JOB_REP };
+// in-season computer AD (owner, Dec 16, 2026): strategically trying to get better and beat the humans
+function aiGameDay(t) {
+  learnPlans(t);   // game plans adapt to what's working
+  const g = t.w + t.l, fill0 = .42 + t.hype / 200 + (g ? (t.w / g - .5) * .55 * Math.min(1, g / 3) : 0);
+  t.prices = P.recPrices(t, Math.min(1.2, fill0)).rec;   // prices chase the money-making point
+  if (t.cash > 8e6 && t.nil < P.nilMax(t, 1)) t.nil = Math.min(P.nilMax(t, 1), t.nil + t.cash * .02);   // rich ADs feed NIL up to the cap
+  if (t.cash > 15e6 && t.facilities < 95) { const spend = Math.min(t.cash * .03, (100 - t.facilities) * 1.2e6); t.facilities += spend / 1.2e6; t.cash -= spend; }
+}
+module.exports = { aiGameDay, offers, setSeed: v => { x = v % 2147483646 + 1; }, aiOffseason, agePool, newAD, jobOpenings, takeJob, adSeason, EXPECT, JOB_REP };

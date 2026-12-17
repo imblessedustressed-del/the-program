@@ -203,6 +203,7 @@ function delegateOps(L) {
 // ---------- one step ----------
 function step(L) {
   delegateOps(L);
+  for (const t of L.teams) if (!t.human) AD.aiGameDay(t);   // computer ADs compete strategically every game day
   SE.seed((L.seed || 1) + (L.day + 1) * 7919 + L.season * 104729); // fresh random numbers every game day
   const T = L.teams, results = [];
   if (L.phase === 'regular') {
