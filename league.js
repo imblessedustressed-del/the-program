@@ -341,8 +341,12 @@ function rankAll(L) {
   const all = L.teams.slice().sort((a, b) => b.power - a.power); all.forEach((t, i) => t.rank = i + 1); return all;
 }
 function gameRow(L, r, h, a, conf) {
-  const g = r.g, top = (i) => [...g.players].filter(([p]) => L.teams[[h, a][i].i].roster.includes(p)).map(([p, s]) => ({ n: p.name, pos: p.pos, ...s }))
-    .filter(x => x.att || x.car >= 3 || x.rec >= 2 || x.sk || x.defint || x.tk >= 5 || x.fga || x.punts >= 2 || x.pan >= 4).sort((x, y) => (y.py || 0) + (y.ry || 0) + (y.recy || 0) - (x.py || 0) - (x.ry || 0) - (x.recy || 0)).slice(0, 8);
+  const g = r.g, top = (i) => { const all = [...g.players].filter(([p]) => L.teams[[h, a][i].i].roster.includes(p)).map(([p, s]) => ({ n: p.name, pos: p.pos, ...s }));
+    const off = all.filter(x => x.att || x.car >= 3 || x.rec >= 2).sort((x, y) => (y.py || 0) + (y.ry || 0) + (y.recy || 0) - (x.py || 0) - (x.ry || 0) - (x.recy || 0)).slice(0, 8);
+    const def = all.filter(x => x.tk >= 3 || x.sk || x.defint || x.pbu >= 2).sort((x, y) => (y.tk || 0) + (y.sk || 0) * 4 + (y.defint || 0) * 4 - (x.tk || 0) - (x.sk || 0) * 4 - (x.defint || 0) * 4).slice(0, 6);
+    const line = all.filter(x => x.pan >= 3 || x.ska).sort((x, y) => (y.pan || 0) - (x.pan || 0)).slice(0, 3);
+    const kick = all.filter(x => x.fga || x.xpa || x.punts >= 2);
+    const seen = new Set(); return [...off, ...def, ...line, ...kick].filter(x => !seen.has(x.n) && seen.add(x.n)); };
   return { season: L.season, round: L.round + 1, home: h.i, away: a.i, hs: r.score[0], as: r.score[1], att: r.att, conf, ot: g.ot,
     box: { st: g.st, players: [top(0), top(1)], injuries: g.injuries } };
 }
