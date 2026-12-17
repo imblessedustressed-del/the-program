@@ -107,7 +107,7 @@ function recruitDay(T, cls, day, human, log) {
   }
   // Commitments follow the real calendar: a summer wave before/at the season's start (most top
   // recruits are pledged by August), a quieter fall, then an uptick again into signing day.
-  const wave = day <= 2 ? .45 : day <= 5 ? .7 : day <= 8 ? 1 : day <= 10 ? .75 : day <= 12 ? .5 : .32;   // late ramp: signing wraps up before the playoffs
+  const wave = day <= 2 ? .45 : day <= 5 ? .7 : day <= 8 ? 1 : day <= 9 ? .7 : day <= 11 ? .45 : .28;   // late ramp: signing wraps up before the playoffs
   for (const r of cls) {
     if (r.committed) continue;
     const top = [...r.interest].sort((a, b) => b[1] - a[1]); if (!top.length) continue;
