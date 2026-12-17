@@ -295,6 +295,8 @@ function step(L) {
       { const nw = []; EV.seasonEnd(L, nw); L.news.push(...nw.map(txt => ({ s: L.season, txt }))); }   // after the books: invites/draft/donor judge this season too
       L.news.push({ s: L.season, txt: `${champ.name} win the national championship` }, { s: L.season, txt: `${fcsChamp.name} win the FCS championship` });
       if (champ.staff.HC) champ.staff.HC.titles = (champ.staff.HC.titles || 0) + 1;
+      if (fcsChamp.staff.HC) fcsChamp.staff.HC.titles = (fcsChamp.staff.HC.titles || 0) + 1;
+      for (const t of ccs) if (t.staff.HC) t.staff.HC.ccTitles = (t.staff.HC.ccTitles || 0) + 1;
       L.champ = champ.i; L.fcsChamp = fcsChamp.i; L.classes = RC.classRank(T).slice(0, 25).map(c => c.t.i);
       L.phase = 'off'; L.pday = 0; L.day++; L.last = new Date().toISOString(); return results;
     }
