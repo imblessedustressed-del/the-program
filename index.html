@@ -1185,7 +1185,21 @@ ${db && kf ? (() => { const byName = new Map(db.picks.map(x => [x.name + x.schoo
     const { data: g } = await sb.from('games').select('*').eq('id', id).single(); if (!g) return;
     const S = g.box.st, cols = [['pts', 'Points'], ['yds', 'Total yards'], ['passC', 'Completions'], ['passA', 'Pass attempts'], ['passY', 'Pass yards'], ['rushA', 'Rushes'], ['rushY', 'Rush yards'], ['fd', 'First downs'], ['third', '3rd downs'], ['int', 'Interceptions thrown'], ['fumL', 'Fumbles lost'], ['sacks', 'Sacked'], ['pen', 'Penalties'], ['punts', 'Punts']];
     const pl = i => (g.box.players[i] || []).map(p => `<tr><td>${esc(p.pos)} ${PL(i === 0 ? g.home : g.away, p.n)}</td><td class="mute">${[p.att ? `${p.cmp}/${p.att} ${p.py} yds ${p.ptd} TD ${p.int} INT` : '', p.car ? `${p.car} car ${p.ry} yds ${p.rtd} TD` : '', p.rec ? `${p.rec} rec ${p.recy} yds ${p.rectd} TD` : '', p.tk ? `${p.tk} tackles (${p.solo || 0} solo)` : '', p.tfl ? `${p.tfl} TFL` : '', p.sk ? `${p.sk} sack` : '', p.defint ? `${p.defint} INT` : '', p.pbu ? `${p.pbu} pass breakup${p.pbu > 1 ? 's' : ''}` : '', p.pan ? `${p.pan} pancakes` : '', p.ska ? `${p.ska} sack${p.ska > 1 ? 's' : ''} allowed` : '', p.fga ? `${p.fgm}/${p.fga} FG` : '', p.xpa ? `${p.xpm}/${p.xpa} XP` : '', p.punts ? `${p.punts} punts ${p.puntY ? Math.round(p.puntY / p.punts) : 0} avg` : ''].filter(Boolean).join(', ')}</td></tr>`).join('');
+    const wx = (() => { let sd = g.id * 7919 + g.round * 104729; const rr = () => (sd = (sd * 1103515245 + 12345) % 2147483648) / 2147483648;
+      const st = T(g.home).state || '';
+      const cold = ['North Dakota','South Dakota','Minnesota','Wisconsin','Michigan','Iowa','Nebraska','Montana','Wyoming','Maine','Vermont','New Hampshire','Idaho','Alaska'].includes(st);
+      const hot = ['Florida','Texas','Arizona','Louisiana','Mississippi','Alabama','Georgia','South Carolina','Hawaii','Nevada'].includes(st);
+      const base = (hot ? 88 : cold ? 58 : 72) - Math.max(0, g.round - 4) * (cold ? 4.5 : hot ? 2 : 3.2);
+      const temp = Math.round(base + (rr() - .5) * 18);
+      const roll = rr();
+      const cond = temp <= 32 && roll < .3 ? '❄️ Snow' : roll < .16 ? '🌧️ Rain' : roll < .22 ? '⛈️ Storms nearby' : roll < .42 ? '☁️ Overcast' : roll < .62 ? '⛅ Partly cloudy' : '☀️ Clear';
+      const wind = Math.round(3 + rr() * (cond.includes('Storm') ? 22 : 14));
+      const kicks = ['11:00 a.m. CT', '2:30 p.m. CT', '3:30 p.m. CT', '6:00 p.m. CT', '7:00 p.m. CT', '7:30 p.m. CT', '9:30 p.m. CT'];
+      const kick = kicks[Math.floor(rr() * kicks.length)];
+      const note = cond.includes('Snow') ? 'Snow game — footing was treacherous and the ball was a rock.' : cond.includes('Rain') ? 'Wet ball all day; grip and footing were a factor.' : cond.includes('Storm') ? 'Lightning in the area, delays possible, wind swirling.' : wind >= 15 ? 'Wind was a real factor, especially on kicks and deep balls.' : temp >= 92 ? 'Brutal heat — cramps and rotations mattered.' : temp <= 35 ? 'Bitter cold. Hits hurt more in this one.' : 'Good football weather.';
+      return { temp, cond, wind, kick, note }; })();
     app.innerHTML = `<div class="card"><h2>${tname(g.away)} ${g.aws}, ${tname(g.home)} ${g.hs}${g.ot ? ' (OT)' : ''}</h2><p class="mute">Season ${g.season}, game day ${g.round} · ${g.att ? g.att.toLocaleString() + ' at ' + esc(T(g.home).stadium) : 'neutral site'}</p>
+    <p>🕐 Kickoff <b>${wx.kick}</b> · ${wx.cond} · <b>${wx.temp}°F</b> · 💨 Wind ${wx.wind} mph<br><span class="mute">${wx.note}</span></p>
     <div class="scroll"><table><tr><th></th><th class="r">${tname(g.away)}</th><th class="r">${tname(g.home)}</th></tr>${cols.map(([k, n]) => `<tr><td>${n}</td><td class="r">${k === 'third' ? `${S[1].thirdC}/${S[1].third}` : S[1][k]}</td><td class="r">${k === 'third' ? `${S[0].thirdC}/${S[0].third}` : S[0][k]}</td></tr>`).join('')}</table></div></div>
     <div class="grid"><div class="card"><h3>${tname(g.away)}</h3><table>${pl(1)}</table></div><div class="card"><h3>${tname(g.home)}</h3><table>${pl(0)}</table></div></div>
     ${g.box.injuries && g.box.injuries.length ? `<div class="card"><h3>Injuries</h3><p class="mute">${g.box.injuries.map(esc).join('<br>')}</p></div>` : ''}`;
