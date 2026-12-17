@@ -730,7 +730,19 @@ const pages = {
         <table>${units.map(([nm, v]) => `<tr><td>${nm}</td><td><div style="background:#1a1a1a;border-radius:6px;height:10px;width:110px"><div style="width:${v}%;height:10px;border-radius:6px;background:${v >= 78 ? 'var(--win)' : v >= 70 ? '#f5d57a' : 'var(--loss)'}"></div></div></td><td class="r"><b>${v}</b></td></tr>`).join('')}</table>
         <p style="margin-top:10px">💪 <b>Your edge:</b> ${best[0]} (${best[1]}). Lean on it.<br>⚠️ <b>Watch out:</b> ${worst[0]} (${worst[1]}) is your soft spot — scheme around it.</p>
         <p>📋 <b>Staff suggestion:</b> offense <b>${plan}</b>, defense <b>${dplan}</b>. <span class="mute">Set it in Game plans above — or delegate and let your coordinators call it.</span></p>
-        <p class="mute">Keys to win: win the turnover battle, protect your QB, and get your best unit the ball early. Momentum is real — a hot start lifts the whole sideline.</p>`; })()}</div>
+        <p class="mute">Keys to win: win the turnover battle, protect your QB, and get your best unit the ball early. Momentum is real — a hot start lifts the whole sideline.</p>
+        ${(() => { const hg = (games || []).filter(x => x.home === t.id && x.att); const att = hg.length ? Math.round(hg.reduce((a, x) => a + x.att, 0) / hg.length) : 0;
+          const fill = t.seats ? Math.min(100, Math.round(100 * att / t.seats)) : 0;
+          const mood = d.prices && d.prices.mood ? d.prices.mood : null;
+          const adv = fill >= 95 ? ['🏟️ FORTRESS', 'var(--win)', 'Full house. Visiting QBs can\'t hear the snap count — false starts, burned timeouts, and your defense feeds off it. This is a real edge.']
+            : fill >= 80 ? ['🔊 LOUD', 'var(--win)', 'Nearly full and rocking. Opponents feel it on third down. Keep winning and it becomes a fortress.']
+            : fill >= 60 ? ['📣 DECENT', '#f5d57a', 'A solid crowd, but empty seats don\'t make noise. Cheaper tickets or a win streak fills this place.']
+            : fill >= 40 ? ['😐 QUIET', '#f5d57a', 'Half-empty. Visiting teams settle in like it\'s a neutral site. Drop prices or start winning — fans follow both.']
+            : ['🦗 LIBRARY', 'var(--loss)', 'You can hear the popcorn. No home edge at all until fans show up. Price cut, winning, or both — fast.'];
+          return `<div style="margin-top:14px;border-top:1px solid #333;padding-top:12px"><div class="row" style="justify-content:space-between"><b>🏟️ Home field advantage</b><b style="color:${adv[1]}">${adv[0]}</b></div>
+          <div style="background:#1a1a1a;border-radius:6px;height:14px;margin:8px 0 4px"><div style="width:${fill}%;height:14px;border-radius:6px;background:${adv[1]}"></div></div>
+          <div class="mute" style="font-size:13px">${att ? att.toLocaleString() + ' avg fans' : 'No home games yet'} · ${t.seats.toLocaleString()} seats · <b>${fill}% full</b>${mood ? ' · Fan mood: ' + esc(mood.txt) + ' (' + mood.score + '/100)' : ''}</div>
+          <p class="mute" style="margin-top:6px">${adv[2]}</p></div>`; })()}`; })()}</div>
       <div class="card"><h2>🏆 Season outlook</h2>${(() => { const rem = (d.schedule || []).filter(([rd, o]) => o != null && rd > LEAGUE.round);
         const P = LEAGUE.polls || {}, rk = a => { const i = (a || []).findIndex(r => r.t === t.id); return i >= 0 ? '#' + (i + 1) : 'NR'; };
         const hard = rem.filter(([, o]) => T(o).stars >= 4).length, conf = rem.filter(([, o]) => T(o).conference === t.conference).length;
