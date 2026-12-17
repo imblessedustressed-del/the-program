@@ -158,7 +158,7 @@ function playGame(home, away, opts = {}) {
     for (let k = 0; k < n; k++) { const o = d.OL[Math.floor(R() * Math.min(5, d.OL.length))]; if (o) ps(o).pan++; } };
   const credit = (i, r) => {
     const d = D[i], od = D[1 - i]; if (!d) return;
-    const qb = d.QB[0];
+    const qb = (g.q >= 4 && Math.abs(g.score[i] - g.score[1 - i]) >= 28 && d.QB[1]) ? d.QB[1] : d.QB[0];   // QB plays every snap -- except garbage time in a blowout
     if (r.sack) { const s = R() < .7 ? d && od && [...od.DE.slice(0, 2), ...od.DT.slice(0, 2)][Math.floor(R() * 4)] : od && od.LB[Math.floor(R() * 3)];
       if (s) { const S = ps(s); S.sk++; S.tk++; S.solo++; S.tfl++; }
       const o = d.OL && d.OL[Math.floor(R() * Math.min(5, d.OL.length))]; if (o) ps(o).ska++; return; }
