@@ -271,14 +271,14 @@ function drawStadium() { const c = document.getElementById('stad3d'); if (!c) re
   poly([P(-88, -52), P(-80, -52), P(-80, 52), P(-88, 52)], '#8d939c');
   poly([P(80, -52), P(88, -52), P(88, 52), P(80, 52)], '#8d939c');
   // parking lots with cars
-  const lot = (u0, v0, u1, v1) => { poly([P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)], '#a7adb6');
+  const lot = (u0, v0, u1, v1, dens) => { poly([P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)], '#a7adb6');
     x.strokeStyle = 'rgba(255,255,255,.55)'; x.lineWidth = 1;
     for (let i = 1; i < 6; i++) { const u = u0 + (u1 - u0) * i / 6; const a = P(u, v0), b = P(u, v1);
       x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke(); }
     const cc = ['#c0392b', '#ecf0f1', '#2e86c1', '#f39c12', '#2c3e50', '#16a085'];
-    for (let n = 0; n < 90 * fillP; n++) { const pt = P(u0 + rr() * (u1 - u0), v0 + rr() * (v1 - v0));
+    for (let n = 0; n < (dens || 90) * fillP; n++) { const pt = P(u0 + rr() * (u1 - u0), v0 + rr() * (v1 - v0));
       x.fillStyle = cc[Math.floor(rr() * 6)]; x.fillRect(pt[0] - 2.5, pt[1] - 1.4, 5, 2.8); } };
-  const ps = .8 + Math.min(1, seats / 110000) * .45; lot(-96 * ps, 52, -6, 96 * ps); lot(6, 52, 96 * ps, 96 * ps); lot(-96 * ps, -96 * ps, -28, -52); lot(28, -96 * ps, 96 * ps, -52); lot(-100 * ps, -46, -90, 46); lot(90, -46, 100 * ps, 46);
+  const ps = .8 + Math.min(1, seats / 110000) * .45; lot(-96 * ps, 52, -6, 96 * ps, 220); lot(6, 52, 96 * ps, 96 * ps, 220); lot(-96 * ps, -96 * ps, -28, -52); lot(28, -96 * ps, 96 * ps, -52); lot(-100 * ps, -46, -90, 46); lot(90, -46, 100 * ps, 46);
   // practice field bottom-left, field house bottom-right
   poly([P(-92, 58), P(-52, 58), P(-52, 86), P(-92, 86)], '#57b25e');
   x.strokeStyle = 'rgba(255,255,255,.7)';
@@ -326,7 +326,7 @@ function drawStadium() { const c = document.getElementById('stad3d'); if (!c) re
   const sb = P(-58, 0, H + 14);
   x.fillStyle = '#141a24'; x.fillRect(sb[0] - 15, sb[1] - 10, 30, 17);
   x.strokeStyle = '#f5d57a'; x.lineWidth = 1.4; x.strokeRect(sb[0] - 15, sb[1] - 10, 30, 17);
-  x.fillStyle = '#f5d57a'; x.font = 'bold 7px sans-serif'; x.fillText('★ GAME DAY ★', sb[0], sb[1] + 1);
+  x.fillStyle = '#f5d57a'; x.beginPath(); x.arc(sb[0], sb[1] - 2, 4, 0, 7); x.fill();
   x.strokeStyle = '#666'; x.beginPath(); x.moveTo(sb[0] - 9, sb[1] + 7); x.lineTo(sb[0] - 9, sb[1] + 22); x.moveTo(sb[0] + 9, sb[1] + 7); x.lineTo(sb[0] + 9, sb[1] + 22); x.stroke();
   // light towers
   [[-62, -38], [62, -38], [-62, 38], [62, 38]].forEach(([u, v]) => { const base = P(u, v), top2 = P(u, v, 34);
