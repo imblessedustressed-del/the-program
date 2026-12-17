@@ -57,7 +57,7 @@ function aiBoard(t, cls, day) {
     const need = open[pos] - (mine.get(pos) || 0); if (need <= 0) continue;
     const score = r => { const me = r.interest.get(t) || 0; let rivals = 0; for (const [s, v] of r.interest) if (s !== t && v > me) rivals++; return likes(r, t) * r.ovr / (1 + rivals * .5); };
     const lo = lvl - reach, byPos = cls._byPos && cls._byPos.get(pos) || cls.filter(r => r.pos === pos);
-    const c = []; for (const r of byPos) if (!r.committed && r.stars >= lo && r.stars <= lvl + (r.stars >= 4 && t.stars >= 4 ? 1 : R() < .2 ? 1 : 0)) c.push([r, score(r)]);  // blue-chips get recruited by every big program, not just the top tier
+    const c = []; for (const r of byPos) if (!r.committed && r.stars >= lo && r.stars <= lvl + 1) c.push([r, score(r)]);  // blue-chips get recruited by every big program, not just the top tier
     c.sort((a, b) => b[1] - a[1]); for (let k = 0; k < c.length; k++) c[k] = c[k][0];
     board.push(...c.slice(0, need * 3));
   }
@@ -108,12 +108,12 @@ function recruitDay(T, cls, day, human, log) {
   }
   // Commitments follow the real calendar: a summer wave before/at the season's start (most top
   // recruits are pledged by August), a quieter fall, then an uptick again into signing day.
-  const wave = day <= 2 ? .45 : day <= 5 ? .7 : day <= 8 ? 1 : day <= 9 ? .7 : day <= 11 ? .45 : .28;   // late ramp: signing wraps up before the playoffs
+  const wave = day <= 2 ? .4 : day <= 5 ? .6 : day <= 8 ? .75 : day <= 9 ? .5 : day <= 10 ? .38 : day <= 11 ? .28 : .18;   // late ramp: signing wraps up before the playoffs
   for (const r of cls) {
     if (r.committed) continue;
     const top = [...r.interest].sort((a, b) => b[1] - a[1]); if (!top.length) continue;
     const [t, v] = top[0], second = top[1] ? top[1][1] : 0;
-    if (v > (120 + r.stars * 40) * wave && v > second * (day <= 2 ? 1.15 : 1.25) && t.signed.filter(p => p.pos === r.pos).length < slots(t)[r.pos] && classRoom(t, r)) commit(r, t, log);
+    if (v > (70 + r.stars * 28) * wave && v > second * (day <= 2 || day >= 9 ? 1.12 : 1.22) && t.signed.filter(p => p.pos === r.pos).length < slots(t)[r.pos] && classRoom(t, r)) commit(r, t, log);
   }
 }
 // No program stockpiles five-stars past real life: 5 was the best 2025 haul, 7 is the modern
