@@ -46,6 +46,12 @@ const OPLANS = {
   'Ball Control':    { run: 1.15, deep: .65,  tempo: 6,  go: 0, risk: .8  },
   'Go For It':       { run: 1,    deep: 1.2,  tempo: -3, go: 1, risk: 1.05 },
   'Hurry-Up':        { run: .9,   deep: 1,    tempo: -8, go: 0, risk: 1.05 },
+  'Play-Action Heavy':{ run: 1.1, deep: 1.35, tempo: 1,  go: 0, risk: 1.1 },
+  'Dink and Dunk':   { run: .85,  deep: .45,  tempo: -2, go: 0, risk: .7 },
+  'Deep Shots':      { run: .8,   deep: 1.9,  tempo: 0,  go: 1, risk: 1.45 },
+  'QB Run Heavy':    { run: 1.2,  deep: .8,   tempo: 0,  go: 0, risk: .9, ypc: .2 },
+  'Smashmouth':      { run: 1.45, deep: .7,   tempo: 4,  go: 1, risk: .65, ypc: .5 },
+  'Trick Plays':     { run: .95,  deep: 1.3,  tempo: 0,  go: 1, risk: 1.6 },
 };
 const DPLANS = {
   'Balanced':          { blitz: 1,   man: 1,   runD: 0,   passD: 0,   take: 1,   big: 1   },
@@ -54,6 +60,12 @@ const DPLANS = {
   'Bend Don\'t Break': { blitz: .6,  man: .7,  runD: -.06, passD: .06, take: .9,  big: .82 },
   'Lock Down':         { blitz: .9,  man: 1.6, runD: -.04, passD: .06, take: 1,  big: 1.1 },
   'Take It Away':      { blitz: 1.1, man: 1,   runD: -.02, passD: -.02, take: 1.5, big: 1.12 },
+  'Zone Coverage':     { blitz: .7,  man: .45, runD: -.02, passD: .05,  take: 1.1,  big: .9 },
+  'Man Coverage':      { blitz: 1,   man: 1.9, runD: 0,    passD: .03,  take: 1.05, big: 1.15 },
+  'Spy the QB':        { blitz: .8,  man: 1,   runD: .06,  passD: -.02, take: .9,   big: .95 },
+  'Prevent':           { blitz: .35, man: .5,  runD: -.08, passD: .1,   take: .8,   big: .7 },
+  'Goal Line Stand':   { blitz: 1.3, man: 1.2, runD: .14,  passD: -.06, take: 1,    big: 1.05 },
+  'Nickel and Dime':   { blitz: .9,  man: 1.1, runD: -.07, passD: .09,  take: 1.1,  big: .92 },
 };
 const PLANS = OPLANS;
 const planOf = t => OPLANS[t.oplan || t.plan] || OPLANS.Balanced;
