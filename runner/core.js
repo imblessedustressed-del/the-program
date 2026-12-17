@@ -54,7 +54,7 @@ function stats(L) {
     sack: top(s => s.sk, 40), int: top(s => s.defint, 40), tack: top(s => s.tk, 40), tfl: top(s => s.tfl, 40), pbu: top(s => s.pbu, 40), fg: top(s => s.fgm, 40), punt: top(s => s.punts ? s.puntY / s.punts : 0, 40, s => s.punts >= 10), pan: top(s => s.pan, 40),
   };
   const teams = L.teams.filter(t => t.ts).map(t => ({ t: t.i, d: t.division, ...t.ts }));
-  const coaches = L.teams.map(t => { const c = t.staff.HC; return c && { t: t.i, d: t.division, n: c.name, ovr: c.ovr, off: c.off, def: c.def, sw: c.sw || 0, sl: c.sl || 0, cw: c.cw || 0, cl: c.cl || 0, ti: c.titles || 0 }; }).filter(Boolean);
+  const coaches = L.teams.map(t => { const c = t.staff.HC; return c && { t: t.i, d: t.division, n: c.name, ovr: c.ovr, off: c.off, def: c.def, sw: c.sw || 0, sl: c.sl || 0, cw: c.cw || 0, cl: c.cl || 0, ti: c.titles || 0, cc: c.ccTitles || 0 }; }).filter(Boolean);
   const played = L.teams.some(t => t.games.length);
   let pre = null;
   if (!played) {   // preseason: on paper, the best players on the best teams
