@@ -438,9 +438,11 @@ const pages = {
       setTimeout(() => { confetti(160); $('#gdesk').classList.remove('hid'); }, 11600);
       { const picks = [['KIRK HERBSTREIT', (G.round % 2 ? A : H)], ['NICK SABAN', H], ['PAT McAFEE', (G.round % 3 ? H : A)]];
         picks.forEach(([who, tm], i) => low(`<div style="font-size:clamp(20px,4vw,36px);color:#f5d57a">${who}'S PICK</div><div style="color:${esc(tm.colors[0])};-webkit-text-stroke:2px #fff">${esc(tm.name.toUpperCase())}!</div>`, 12400 + i * 2600)); }
-      low(`<div style="color:#f5d57a">🎩 LEE CORSO'S HEADGEAR PICK</div><div style="color:${esc((G.hr || 99) <= (G.ar || 99) ? hc[0] : ac[0])};-webkit-text-stroke:2px #fff">${esc(((G.hr || 99) <= (G.ar || 99) ? H : A).name.toUpperCase())}!</div>`, 20600);
-      setTimeout(() => { confetti(320); const f = $('#gflash'); if (f) { f.style.transition = 'opacity .12s'; f.style.opacity = .85; setTimeout(() => { f.style.transition = 'opacity .9s'; f.style.opacity = 0; }, 140); } }, 20900);
-            low("", 28000);
+      low(`<div style="color:#f5d57a;font-size:clamp(26px,6vw,56px)">NOT SO FAST, MY FRIEND!</div>`, 20600);
+      setTimeout(() => say('Not so fast, my friend!', 1.05, .68), 20600);
+      low(`<div style="color:#f5d57a">🎩 LEE CORSO'S HEADGEAR PICK</div><div style="color:${esc((G.hr || 99) <= (G.ar || 99) ? hc[0] : ac[0])};-webkit-text-stroke:2px #fff">${esc(((G.hr || 99) <= (G.ar || 99) ? H : A).name.toUpperCase())}!</div>`, 23200);
+      setTimeout(() => { confetti(320); const f = $('#gflash'); if (f) { f.style.transition = 'opacity .12s'; f.style.opacity = .85; setTimeout(() => { f.style.transition = 'opacity .9s'; f.style.opacity = 0; }, 140); } }, 23500);
+            low("", 30500);
       setTimeout(() => say(`So who you got?! ${['Pick your side, folks.','The whole country is watching.','Somebody is leaving with a statement win.'][Math.floor(Math.random()*3)]} The headgear is ON... and I'm taking ${(G.hr || 99) <= (G.ar || 99) ? H.name : A.name}! Kickoff is game day ${G.round}. Do NOT miss it. This has been College Game of the Week... we'll see you out there!`, 1.2, .74), 16000);
     };
     $('#gm').onclick = () => { on = !on; if (master) master.gain.value = on ? .9 : 0; if (!on && window.speechSynthesis) speechSynthesis.cancel(); $('#gm').textContent = on ? '🔊 Sound on' : '🔇 Sound off'; };
