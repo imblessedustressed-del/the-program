@@ -60,6 +60,11 @@ function load(S) {
     t.ticketRev = fans * pr.ticket; t.concRev = fans * (pr.conc + pr.park); t.merchRev = t.merchBase * (.5 + t.hype / 100) * pr.merch * frac;
     t.nilSpend = (t.nil || 0) * frac; t.salarySpend = Object.values(t.staff).reduce((a, c) => a + (c ? c.salary || 0 : 0), 0) * frac;
     t.opsSpend = (3e6 + t.stars * 2.5e6 + t.facilities * 0.8e5) * frac; } }
+  // repair (Dec 16, 2026): the migration backfilled spending but not TV/booster/sponsor income,
+  // which drove small programs millions negative on first settlement. Credit it once.
+  for (const t of T) if (!t.revFix2) { t.revFix2 = 1; const frac = Math.min(1, (S.round || 0) / Math.max(1, schedule.length));
+    if (frac > 0 && (t.paidSpend || 0) > 0) { const credit = P.otherIncome(t, t.w || 0) * frac - (t.otherRev || 0);
+      if (credit > 0) { t.otherRev = (t.otherRev || 0) + credit; t.paidRev = (t.paidRev || 0) + credit; t.cash = (t.cash || 0) + credit; } } }
   return { ...S, pool, teams: T, cls, schedule };
 }
 
