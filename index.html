@@ -516,11 +516,30 @@ const pages = {
       const [nm, f, dir] = K[sk], list = S.teams.filter(x => div === 'All' || x.d === div).sort((a, b) => dir * (f(b) - f(a))).slice(0, 40);
       body = `<div class="row" style="margin:10px 0"><select id="sts">${Object.entries(K).map(([k, v]) => `<option value="${k}" ${k === sk ? 'selected' : ''}>${v[0]}</option>`).join('')}</select></div>
       <div class="scroll"><table><tr><th></th><th>Team</th><th class="r">G</th><th class="r">Pts</th><th class="r">Opp</th><th class="r">Yds</th><th class="r">Yds allowed</th><th class="r">Pass</th><th class="r">Rush</th><th class="r">TO +/-</th><th class="r">Sacks</th></tr>${list.map((x, i) => `<tr><td class="r">${i + 1}</td><td><span class="dot" style="background:${esc(T(x.t).colors[0])}"></span>${tname(x.t)}</td><td class="r">${x.g}</td><td class="r">${(x.pf / x.g).toFixed(1)}</td><td class="r">${(x.pa / x.g).toFixed(1)}</td><td class="r">${(x.yds / x.g).toFixed(0)}</td><td class="r">${(x.ya / x.g).toFixed(0)}</td><td class="r">${(x.py / x.g).toFixed(0)}</td><td class="r">${(x.ry / x.g).toFixed(0)}</td><td class="r">${x.tk - x.to > 0 ? '+' : ''}${x.tk - x.to}</td><td class="r">${x.sk}</td></tr>`).join('')}</table></div><p class="mute">Per game, except turnover margin and sacks (season totals).</p>`;
+    } else if (tab === 'records') {
+      const L = S.lead || {}, one = (arr, f, fmt) => { const x = (arr || []).filter(y => div === 'All' || y.d === div).sort((a, b) => f(b.s) - f(a.s))[0]; return x ? `${PL(x.t, x.n)} (${esc(T(x.t).name)}) — <b>${fmt(f(x.s))}</b>` : '—'; };
+      const coach = S.coaches.filter(x => div === 'All' || x.d === div).sort((a, b) => b.cw - a.cw)[0];
+      const teamPts = (S.teams || []).filter(x => div === 'All' || x.d === div).sort((a, b) => b.pf / b.g - a.pf / a.g)[0];
+      const rows = [
+        ['🎯 Most passing yards (season)', one(L.pass, s => s.py || 0, v => v.toLocaleString() + ' yds')],
+        ['🚀 Most passing TDs (season)', one(L.passTD, s => s.ptd || 0, v => v + ' TD')],
+        ['🏃 Most rushing yards (season)', one(L.rush, s => s.ry || 0, v => v.toLocaleString() + ' yds')],
+        ['🙌 Most receiving yards (season)', one(L.rec, s => s.recy || 0, v => v.toLocaleString() + ' yds')],
+        ['🧲 Most catches (season)', one(L.recN, s => s.rec || 0, v => v + ' rec')],
+        ['💥 Most sacks (season)', one(L.sack, s => s.sk || 0, v => v + ' sacks')],
+        ['🕵️ Most interceptions (season)', one(L.int, s => s.defint || 0, v => v + ' INT')],
+        ['🧱 Most tackles (season)', one(L.tack, s => s.tk || 0, v => v + ' tackles')],
+        ['🥞 Most pancakes (season)', one(L.pan, s => s.pan || 0, v => v + ' pancakes')],
+        ['🦵 Most field goals (season)', one(L.fg, s => s.fgm || 0, v => v + ' FG')],
+        ['👑 Winningest coach (career)', coach ? `${esc(coach.n)} (${esc(T(coach.t).name)}) — <b>${coach.cw}-${coach.cl}</b>` : '—'],
+        ['🔥 Highest-scoring team', teamPts ? `${tname(teamPts.t)} — <b>${(teamPts.pf / teamPts.g).toFixed(1)} pts/game</b>` : '—'],
+      ];
+      body = `<p class="mute">The record book, ${div}. Season 1 is being written right now — every game day somebody can take a crown. Career and single-game records grow as seasons stack up.</p><div class="scroll"><table>${rows.map(([k, v]) => `<tr><td><b>${k}</b></td><td>${v}</td></tr>`).join('')}</table></div>`;
     } else {
       const list = S.coaches.filter(x => div === 'All' || x.d === div).sort((a, b) => b.cw - a.cw || b.sw - a.sw).slice(0, 60);
       body = `<div class="scroll"><table><tr><th></th><th>Head coach</th><th>School</th><th>Schemes</th><th class="r">This season</th><th class="r">Career</th><th class="r">Win %</th><th class="r">National titles</th><th class="r">Conference titles</th></tr>${list.map((x, i) => `<tr><td class="r">${i + 1}</td><td><b>${PL(x.t, x.n)}</b> <span class="mute">${x.ovr}</span></td><td><span class="dot" style="background:${esc(T(x.t).colors[0])}"></span>${tname(x.t)}</td><td class="mute">${esc([x.off, x.def].filter(Boolean).join(' / '))}</td><td class="r">${x.sw}-${x.sl}</td><td class="r">${x.cw}-${x.cl}</td><td class="r">${x.cw + x.cl ? Math.round(100 * x.cw / (x.cw + x.cl)) + '%' : '—'}</td><td class="r">${x.ti || 0}</td><td class="r">${x.cc || 0}</td></tr>`).join('')}</table></div><p class="mute">Records count from season 1 of this league.</p>`;
     }
-    app.innerHTML = `<div class="card"><h2>Stats · season ${S.season}</h2><div class="row">${[['players', 'Player leaders'], ['team', 'Team stats'], ['indiv', 'Individual team stats'], ['teams', 'Team leaders'], ['coaches', 'Coach records']].map(([k, v]) => `<button class="${k === tab ? '' : 'ghost'}" data-st="${k}">${v}</button>`).join('')}
+    app.innerHTML = `<div class="card"><h2>Stats · season ${S.season}</h2><div class="row">${[['players', 'Player leaders'], ['team', 'Team stats'], ['indiv', 'Individual team stats'], ['teams', 'Team leaders'], ['coaches', 'Coach records'], ['records', '🏆 All-time records']].map(([k, v]) => `<button class="${k === tab ? '' : 'ghost'}" data-st="${k}">${v}</button>`).join('')}
       <select id="sd">${['FBS', 'FCS', 'All'].map(d => `<option ${d === div ? 'selected' : ''}>${d}</option>`).join('')}</select></div>${body}</div>`;
     app.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { sessionStorage.sttab = b.dataset.st; pages.stats(); });
     $('#sd').onchange = () => { sessionStorage.stdiv = $('#sd').value; pages.stats(); };
