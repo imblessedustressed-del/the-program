@@ -129,7 +129,7 @@ function apply(L, acts) {
   for (let a of acts) {
     const t = L.teams[a.team]; if (!t || !t.human) { out.push([a.id, 'not your team']); continue; }
     { const r = EV.apply(L, t, a); if (r !== null) { out.push([a.id, r]); continue; } }
-    if (a.kind === 'plans') { if (a.oplan && !(t.lockO && t.lockO.s === L.season)) t.oplan = a.oplan; if (a.dplan) t.dplan = a.dplan; }
+    if (a.kind === 'plans') { if (a.oplan && !(t.lockO && t.lockO.s === L.season)) t.oplan = a.oplan; if (a.dplan) t.dplan = a.dplan; t.planManual = L.round; }
     else if (a.kind === 'recruit') t.recruitActs = (a.list || []).slice(0, 25).filter(x => ['offer', 'visit', 'nil'].includes(x.how));
     else if (a.delegate) { t.delegate = { recruit: !!(a.delegate.recruit), plan: !!(a.delegate.plan), prices: !!(a.delegate.prices), depth: !!(a.delegate.depth) }; }
     else if (a.kind === 'sched' && !a.challenge && !a.challengeReply) { if (!SCHED_LEVELS.includes(a.level) || !schedRule(t).ok(a.level)) { out.push([a.id, 'not allowed']); continue; } t.schedNext = a.level; }
@@ -183,7 +183,7 @@ function delegateOps(L) {
   for (const t of L.teams) { if (!t.human || !t.delegate) continue; const d = t.delegate;
     if (d.prices) { const g = t.w + t.l, fill0 = Math.min(1.2, .42 + t.hype / 200 + (g ? (t.w / g - .5) * .55 * Math.min(1, g / 3) : 0));
       t.prices = { ...P.recPrices(t, fill0).rec }; }
-    if (d.plan) { const r = require('./roster').ratings(t.roster);
+    if (d.plan && t.planManual == null) { const r = require('./roster').ratings(t.roster);
       t.oplan = r.qb >= r.rb + 4 ? 'Air It Out' : r.rb >= r.qb + 4 ? 'Ground and Pound' : 'Balanced';
       t.dplan = r.db >= r.dl + 4 ? 'Lock Down' : r.dl >= r.db + 4 ? 'Bring the Heat' : 'Balanced'; }
     if (d.depth) { for (const pl of t.roster) delete pl.ds; delete t.kr; delete t.pr; }
