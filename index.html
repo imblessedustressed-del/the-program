@@ -47,6 +47,7 @@ const REP = m => `reputation <b>${G100(m.rep)}</b> <span class="mute" style="fon
 const GR = v => [[84,'A+'],[82,'A'],[80,'A-'],[78,'B+'],[76,'B'],[74,'B-'],[72,'C+'],[70,'C'],[68,'C-'],[66,'D+'],[64,'D'],[62,'D-']].find(([n]) => v >= n)?.[1] || 'F';
 const T = id => TEAMS.find(t => t.id === id) || { name: '?', colors: ['#888', '#888'] };
 const PL = (t, n) => `<a class="tl" href="#player-${t}-${encodeURIComponent(n)}">${esc(n)}</a>`;
+const CL = (t, role, n) => `<a class="tl" href="#coach-${t}-${role}">${esc(n)}</a>`;
 const tname = id => `<a class="tl" href="#team-${id}">${esc(T(id).name)}</a>`;
 const say = (txt, bad) => { document.querySelectorAll('.msg').forEach(x => x.remove()); const d = document.createElement('div'); d.className = 'msg' + (bad ? ' err' : ''); d.textContent = (bad ? '⚠️ ' : '✅ ') + txt; document.body.append(d); setTimeout(() => d.remove(), 6000); };
 const phaseTxt = L => !L ? '' : L.phase === 'regular' ? `Season ${L.season}, game day ${L.round + 1} of ${(L.stats && L.stats.nr) || 12} is next` : L.phase === 'post' ? `Season ${L.season}: postseason night ${(L.pday || 0) + 1} of 5 is next` : `Season ${L.season}: offseason (portal and signing) is next`;
@@ -608,6 +609,26 @@ const pages = {
       <div class="card"><h2>Career</h2>${rows.length ? `<div class="scroll"><table><tr><th>Season</th><th>Team</th>${cols.map(([, l]) => `<th class="r">${l}</th>`).join('')}</tr>${rows.map(r => `<tr><td>${r.s}${r.cur ? ' <span class="mute">(now)</span>' : ''}</td><td>${tname(r.t)}</td>${line(r)}</tr>`).join('')}<tr style="font-weight:700"><td>Career</td><td></td>${line(tot)}</tr></table></div>` : '<p class="mute">His career starts with game day 1.</p>'}</div>
     </div>`;
   },
+  async coach(id, role) {
+    const { data: t } = await sb.from('teams').select('*').eq('id', id).maybeSingle();
+    const c = t && t.detail && t.detail.staff && t.detail.staff[role];
+    if (!c) { app.innerHTML = '<div class="card">Coach not found.</div>'; return; }
+    const RN = { HC: 'Head coach', OC: 'Offensive coordinator', DC: 'Defensive coordinator', RC: 'Recruiting coordinator', SC: 'Strength coach' };
+    const bar = (k, v) => `<div class="row" style="gap:8px;margin:6px 0;flex-wrap:nowrap"><span style="width:8em;flex:none">${k}</span><div style="flex:1;background:#1a1a1a;border-radius:6px;height:12px"><div style="width:${v}%;height:12px;border-radius:6px;background:#f5d57a"></div></div><b style="width:2.5em;text-align:right">${v}</b></div>`;
+    app.innerHTML = `<div class="hero" style="background:linear-gradient(120deg,${esc(t.colors[0])} 60%,${esc(t.colors[1])})">
+      <div style="color:#fff;opacity:.85">${RN[role]} · ${tname(t.id)}</div><h1>${esc(c.name)}</h1>
+      <div style="opacity:.95">${c.ovr} overall · age ${c.age}${c.pers ? ' · ' + esc(c.pers) : ''}${c.off ? ' · Offense: ' + esc(c.off) : ''}${c.def ? ' · Defense: ' + esc(c.def) : ''}</div></div>
+    <div class="grid">
+      <div class="card"><h2>Coaching ratings</h2>${bar('Play calls', c.calls)}${bar('Recruiting', c.recruit)}${bar('Development', c.develop)}
+      <p class="mute">Personality decides the carousel: loyal coaches stay, jumpers jump, Money talks listens to the biggest raise. Renew him before the offseason and nobody can poach him.</p></div>
+      <div class="card"><h2>Record & contract</h2>
+      <p>This season <b>${c.sw || 0}-${c.sl || 0}</b> · Career <b>${c.cw || 0}-${c.cl || 0}</b> (${(c.cw || 0) + (c.cl || 0) ? Math.round(100 * (c.cw || 0) / ((c.cw || 0) + (c.cl || 0))) : 0}% wins)</p>
+      <p>${c.titles || 0} national title${c.titles === 1 ? '' : 's'} · ${c.ccTitles || 0} conference title${c.ccTitles === 1 ? '' : 's'}</p>
+      <p>Salary <b>${M(c.salary)}</b> · <b>${c.years || 0} year${c.years === 1 ? '' : 's'}</b> left on his deal${c.interim ? ' · <span class="L">interim</span>' : ''}</p>
+      <p class="mute">Scouting him to poach one day? Watch his personality and his years left — an expiring deal and a Jumper streak is your opening.</p>
+      <p><a href="#team-${t.id}">← ${esc(t.name)} program page</a></p></div>
+    </div>`;
+  },
   async team(id) {
     const [{ data: t }, { data: g }, { data: m }] = await Promise.all([sb.from('teams').select('*').eq('id', id).maybeSingle(), sb.from('games').select('id,round,home,away,hs,aws,post').or(`home.eq.${id},away.eq.${id}`).eq('season', LEAGUE.season).order('round'), sb.from('managers').select('name,rep').eq('team', id)]);
     if (!t) { app.innerHTML = '<div class="card">Team not found.</div>'; return; }
@@ -643,7 +664,7 @@ const pages = {
         const extra = (g || []).filter(x => !used.has(x.id)).map(x => { const o = x.home === t.id ? x.away : x.home, us = x.home === t.id ? x.hs : x.aws, th = x.home === t.id ? x.aws : x.hs;
           return `<tr><td class="r mute">${esc(x.post || '')}</td><td>${x.home === t.id ? 'vs' : 'at'} <span class="dot" style="background:${esc(T(o).colors[0])}"></span>${tname(o)}</td><td class="r"><a href="#game-${x.id}" title="Box score"><b style="color:${us > th ? '#7CFC9A' : '#ff8a7a'}">${us > th ? 'W' : 'L'} ${us}-${th}</b> Box</a></td></tr>`; });
         return rows.concat(extra).join(''); })()}</table></div>
-      <div class="card"><h2>Coaching staff</h2>${['HC', 'OC', 'DC', 'RC', 'SC'].map(k => S[k] ? `<p style="margin:5px 0"><span class="mute">${k}</span> <b>${esc(S[k].name)}</b> <span class="mute">${S[k].ovr} ovr${S[k].off ? ' · ' + esc(S[k].off) : ''}${S[k].def ? ' · ' + esc(S[k].def) : ''}</span></p>` : '').join('')}
+      <div class="card"><h2>Coaching staff</h2>${['HC', 'OC', 'DC', 'RC', 'SC'].map(k => S[k] ? `<p style="margin:5px 0"><span class="mute">${k}</span> <b>${CL(t.id, k, S[k].name)}</b> <span class="mute">${S[k].ovr} ovr${S[k].off ? ' · ' + esc(S[k].off) : ''}${S[k].def ? ' · ' + esc(S[k].def) : ''}</span></p>` : '').join('')}
         ${d.hc ? `<p class="mute">Head coach ${esc(d.hc.n)}: this season ${d.hc.sw || 0}-${d.hc.sl || 0} · career ${d.hc.cw}-${d.hc.cl} (${d.hc.cw + d.hc.cl ? Math.round(100 * d.hc.cw / (d.hc.cw + d.hc.cl)) : 0}% wins) · ${d.hc.ti || 0} national title${d.hc.ti === 1 ? '' : 's'} · ${d.hc.cc || 0} conference title${d.hc.cc === 1 ? '' : 's'}</p>` : ''}</div>
       <div class="card"><h2>Top players</h2><table>${top.map(p => `<tr><td><b>${p[1]}</b></td><td>${PL(t.id, p[0])} <span class="mute">${p[2]} · ${'★'.repeat(p[3])}</span></td><td class="r">${p[4]}</td></tr>`).join('')}</table></div>
     </div>`;
@@ -687,7 +708,7 @@ const pages = {
         return hurt.length ? `<table><tr><th>Player</th><th>Pos</th><th class="r">Ovr</th><th>Status</th><th>Back</th></tr>${hurt.map(x => `<tr><td>${PL(t.id, x[0])}</td><td><b>${x[1]}</b></td><td class="r"><b>${x[4]}</b></td><td><span class="L">Out</span></td><td>${x[5]} game day${x[5] > 1 ? 's' : ''}</td></tr>`).join('')}</table><p class="mute">${hurt.length} player${hurt.length > 1 ? 's' : ''} out. Backups step in automatically; a strong strength coach gets them back sooner.</p>` : '<p class="mute">✅ Nobody injured. Full squad available.</p>'; })()}</div>
       <div class="card"><h2>Staff</h2><p class="mute">Your team runs your OC's offense and your DC's defense.</p><div class="row" style="gap:8px;margin-bottom:8px"><span class="pill" style="margin:0;font-size:14px;padding:6px 12px">Offense: <b>${esc(d.off)}</b></span><span class="pill" style="margin:0;font-size:14px;padding:6px 12px">Defense: <b>${esc(d.def)}</b></span></div>
         <table>${Object.entries(ROLE).map(([k, r]) => { const s = d.staff[k]; const sch = s ? [s.off && (k !== 'DC') ? 'Offense: ' + s.off : '', s.def && (k !== 'OC') ? 'Defense: ' + s.def : ''].filter(Boolean).join(' · ') : '';
-          return `<tr><td>${r}<br><b>${esc(s && s.name)}</b>${sch ? `<br><span class="mute">${esc(sch)}</span>` : ''}${s ? `<br><span class="mute">Calls ${s.calls} · Recruit ${s.recruit} · Develop ${s.develop} · age ${s.age}</span>` : ''}</td><td class="r"><b>${s ? s.ovr : ''}</b><br><span class="mute">${s ? M(s.salary) : ''}</span><br><span class="mute">${s && s.years ? s.years + ' yr' : ''}</span></td></tr>`; }).join('')}</table><p><a href="#coaches">Hire or replace coaches →</a></p></div>
+          return `<tr><td>${r}<br><b>${s ? CL(t.id, k, s.name) : ''}</b>${sch ? `<br><span class="mute">${esc(sch)}</span>` : ''}${s ? `<br><span class="mute">Calls ${s.calls} · Recruit ${s.recruit} · Develop ${s.develop} · age ${s.age}</span>` : ''}</td><td class="r"><b>${s ? s.ovr : ''}</b><br><span class="mute">${s ? M(s.salary) : ''}</span><br><span class="mute">${s && s.years ? s.years + ' yr' : ''}</span></td></tr>`; }).join('')}</table><p><a href="#coaches">Hire or replace coaches →</a></p></div>
       <div class="card" style="grid-column:1/-1"><h2>Program finances</h2>${(() => { const p = d.proj; if (!p) return '<p class="mute">Your budget shows after the next game day.</p>';
         const inc = [['Tickets', p.tickets], ['Conference TV', p.tv], ['Boosters', p.boost], ['Merchandise', p.merch], ['Concessions & parking', p.conc], ['Sponsorships', p.spons], ['University support', p.school], ['Bowl / playoff', p.post]].filter(x => x[1] > 0);
         const out = [['Coach salaries', p.salaries], ['Operations', p.ops], ['Revenue sharing', p.share], ['NIL collective', p.nil]].filter(x => x[1] > 0), mx = Math.max(...inc.map(x => x[1]), ...out.map(x => x[1]));
@@ -1115,7 +1136,7 @@ async function route() {
   if (h === 'recruit' && route._last !== 'recruit') sessionStorage.rtab = 'board'; route._last = h;
   document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + h));
   app.innerHTML = '<p class="mute">Loading…</p>';
-  try { clearInterval(pages._chat); if (h.startsWith('dm-')) await pages.dm(h.slice(3)); else if (h.startsWith('team-')) await pages.team(+h.slice(5)); else if (h.startsWith('player-')) { const m = h.match(/^player-(\d+)-(.*)$/); await pages.player(+m[1], decodeURIComponent(m[2])); } else if (h.startsWith('game-')) await pages.game(+h.slice(5)); else if (h.startsWith('prospect-')) await pages.prospect(+h.slice(9)); else if (h.startsWith('class-')) await pages.class(+h.slice(6)); else await (pages[h] || pages.home)(); window.scrollTo(0, 0); }
+  try { clearInterval(pages._chat); if (h.startsWith('dm-')) await pages.dm(h.slice(3)); else if (h.startsWith('coach-')) { const m = h.match(/^coach-(\d+)-(HC|OC|DC|RC|SC)$/); await pages.coach(+m[1], m[2]); } else if (h.startsWith('team-')) await pages.team(+h.slice(5)); else if (h.startsWith('player-')) { const m = h.match(/^player-(\d+)-(.*)$/); await pages.player(+m[1], decodeURIComponent(m[2])); } else if (h.startsWith('game-')) await pages.game(+h.slice(5)); else if (h.startsWith('prospect-')) await pages.prospect(+h.slice(9)); else if (h.startsWith('class-')) await pages.class(+h.slice(6)); else await (pages[h] || pages.home)(); window.scrollTo(0, 0); }
   catch (e) { app.innerHTML = `<div class="msg err">Something went wrong: ${esc(e.message)}</div>`; }
 }
 
