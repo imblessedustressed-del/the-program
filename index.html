@@ -754,11 +754,11 @@ const pages = {
         <tr><td>Games left</td><td class="r"><b>${rem.length}</b> (${conf} conference)</td></tr>
         <tr><td>Ranked-caliber tests left</td><td class="r"><b>${hard}</b></td></tr></table>
         <p style="margin-top:10px">🛣️ <b>The path:</b> ${t.l === 0 ? 'undefeated — win out and the committee has to take you seriously, schedule or not. One slip and the Group of Six road gets steep.' : t.w >= 6 ? 'bowl eligible and hunting more. Stack wins, steal a ranked scalp, and the playoff conversation finds you.' : 'every game is a must-win now. Protect home field, steal one on the road, and finish strong for recruiting.'}</p>
-        <p class="mute">Remember the ladder: win → bigger TV windows → recruits see you → sign better kids → win more. You're ${t.w >= 6 ? 'climbing it' : 'building the first rung'}.</p>`; })()}</div>
-      <div class="card"><h2>🌟 Program pulse</h2>${(() => { const R = d.roster || [];
+        <p class="mute">Remember the ladder: win → bigger TV windows → recruits see you → sign better kids → win more. You're ${t.w >= 6 ? 'climbing it' : 'building the first rung'}.</p>
+      <div style="margin-top:14px;border-top:1px solid #333;padding-top:12px"><h3 style="margin:0 0 8px">🌟 Program pulse</h3>${(() => { const R = d.roster || [];
         const star = R.slice().sort((a, b) => b[4] - a[4])[0];
         const seniors = R.filter(x => x[2] === 'SR').length, young = R.filter(x => x[2] === 'FR' || x[2] === 'SO').length;
-        const bar = (k, v) => `<div class="row" style="gap:8px;margin:6px 0;flex-wrap:nowrap"><span style="width:7.5em;flex:none">${k}</span><div style="flex:1;background:#1a1a1a;border-radius:6px;height:12px"><div style="width:${v}%;height:12px;border-radius:6px;background:#f5d57a"></div></div><b style="width:2.5em;text-align:right">${v}</b></div>`;
+        const bar = (k, v) => `<div class="row" style="gap:8px;margin:6px 0;flex-wrap:nowrap"><span style="width:7.5em;flex:none">${k}</span><div style="flex:1;background:#1a1a1a;border-radius:6px;height:12px"><div style="width:${v}%;height:12px;border-radius:6px;background:#f5d57a"></div>`; })()}</div></div><b style="width:2.5em;text-align:right">${v}</b></div>`;
         return `${star ? `<p>⭐ <b>Face of the program:</b> ${PL(t.id, star[0])} <span class="mute">${star[1]} · ${star[2]} · ${star[4]} ovr</span></p>` : ''}
         ${bar('Hype', d.hype || 0)}${bar('Prestige', d.prestige || 0)}${bar('Facilities', d.facilities || 0)}
         <table style="margin-top:8px"><tr><td>Seniors on their last ride</td><td class="r"><b>${seniors}</b></td></tr>
