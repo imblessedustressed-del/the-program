@@ -266,12 +266,26 @@ function drawStadium() { const c = document.getElementById('stad3d'); if (!c) re
   const stand = (pts, col) => { x.beginPath(); x.moveTo(pts[0][0], pts[0][1]); pts.slice(1).forEach(pt => x.lineTo(pt[0], pt[1])); x.closePath(); x.fillStyle = col; x.fill(); };
   const depth = (16 + tiers * 9) * scale;
   // far stand + press box
-  stand([[fx - depth, fy], [fx, fy - depth * .72], [fx + fw, fy - depth * .72], [fx + fw + depth, fy]], '#39424f');
+  for (let tr = tiers; tr >= 1; tr--) { const d2 = depth * tr / tiers, lift = (tiers - tr) * 5 * scale;
+    stand([[fx - d2, fy + lift], [fx, fy - d2 * .72 + lift], [fx + fw, fy - d2 * .72 + lift], [fx + fw + d2, fy + lift]], tr % 2 ? '#46536a' : '#39424f'); }
+  x.strokeStyle = 'rgba(255,255,255,.22)'; x.lineWidth = 1;
+  for (let rw = 1; rw <= tiers * 3; rw++) { const yy = fy - depth * .72 + rw * depth * .72 / (tiers * 3);
+    x.beginPath(); x.moveTo(fx - depth + rw * 2, yy + depth * .2); x.lineTo(fx, yy); x.lineTo(fx + fw, yy); x.lineTo(fx + fw + depth - rw * 2, yy + depth * .2); x.stroke(); }
+  x.strokeStyle = 'rgba(0,0,0,.35)';
+  for (let ai = 1; ai < 8; ai++) { const ax = fx + ai * fw / 8; x.beginPath(); x.moveTo(ax, fy - depth * .72); x.lineTo(ax, fy); x.stroke(); }
   x.fillStyle = '#dfe9f5'; x.fillRect(cx - 62 * scale, fy - depth * .72 - 13, 124 * scale, 13);
   x.fillStyle = '#7fb2e5'; for (let i = 0; i < 12; i++) x.fillRect(cx - 58 * scale + i * 10 * scale, fy - depth * .72 - 10, 6 * scale, 6);
   // side stands
-  stand([[fx - depth, fy], [fx, fy - depth * .72], [fx, fy + fh], [fx - depth, fy + fh + depth * .4]], '#313a46');
-  stand([[fx + fw + depth, fy], [fx + fw, fy - depth * .72], [fx + fw, fy + fh], [fx + fw + depth, fy + fh + depth * .4]], '#313a46');
+  const gL = x.createLinearGradient(fx - depth, 0, fx, 0); gL.addColorStop(0, '#232a34'); gL.addColorStop(1, '#414d5f');
+  stand([[fx - depth, fy], [fx, fy - depth * .72], [fx, fy + fh], [fx - depth, fy + fh + depth * .4]], gL);
+  const gR = x.createLinearGradient(fx + fw, 0, fx + fw + depth, 0); gR.addColorStop(0, '#414d5f'); gR.addColorStop(1, '#232a34');
+  stand([[fx + fw + depth, fy], [fx + fw, fy - depth * .72], [fx + fw, fy + fh], [fx + fw + depth, fy + fh + depth * .4]], gR);
+  x.strokeStyle = 'rgba(255,255,255,.16)';
+  for (let rw = 1; rw <= tiers * 3; rw++) { const o = depth * rw / (tiers * 3);
+    x.beginPath(); x.moveTo(fx - o, fy - o * .72 + depth * .72 - o * .0); x.lineTo(fx - o, fy + fh + o * .4); x.stroke();
+    x.beginPath(); x.moveTo(fx + fw + o, fy - o * .72 + depth * .72); x.lineTo(fx + fw + o, fy + fh + o * .4); x.stroke(); }
+  // outer walls with shadow
+  x.fillStyle = 'rgba(0,0,0,.45)'; x.fillRect(fx - depth, fy + fh + depth * .4, fw + depth * 2, 5);
   // field
   x.fillStyle = '#1e8a46'; x.fillRect(fx, fy, fw, fh);
   x.fillStyle = 'rgba(255,255,255,.07)';
@@ -281,7 +295,10 @@ function drawStadium() { const c = document.getElementById('stad3d'); if (!c) re
   x.fillStyle = '#f5d57a'; x.fillRect(fx + 3, fy + 3, fw * .07, fh - 6); x.fillRect(fx + fw * .93 - 3, fy + 3, fw * .07, fh - 6);
   x.beginPath(); x.arc(cx, fy + fh / 2, 9 * scale, 0, 7); x.strokeStyle = '#f5d57a'; x.lineWidth = 2; x.stroke();
   // near stand (front, lower)
-  stand([[fx - depth, fy + fh + depth * .4], [fx, fy + fh], [fx + fw, fy + fh], [fx + fw + depth, fy + fh + depth * .4]], '#454f5e');
+  const gN = x.createLinearGradient(0, fy + fh, 0, fy + fh + depth * .4); gN.addColorStop(0, '#55637a'); gN.addColorStop(1, '#2c333f');
+  stand([[fx - depth, fy + fh + depth * .4], [fx, fy + fh], [fx + fw, fy + fh], [fx + fw + depth, fy + fh + depth * .4]], gN);
+  x.strokeStyle = 'rgba(245,213,122,.85)'; x.lineWidth = 2;
+  x.beginPath(); x.moveTo(fx - depth, fy); x.lineTo(fx, fy - depth * .72); x.lineTo(fx + fw, fy - depth * .72); x.lineTo(fx + fw + depth, fy); x.stroke();
   // crowd dots in stands
   const cols = ['#ffffff', '#f5d57a', '#dfe9f5', '#e74c3c', '#5dade2'];
   for (let n = 0; n < 1500 * fillP; n++) { const side = rr();
