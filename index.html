@@ -262,7 +262,7 @@ function drawStadium() { const c = document.getElementById('stad3d'); if (!c) re
   for (let n = 0; n < 26; n++) { const bx = rr() * 330, by = 50 + rr() * 16;
     x.fillStyle = rr() > .5 ? '#e8e2d4' : '#b08968'; x.fillRect(bx, by, 8 + rr() * 10, 5 + rr() * 4); }
   // isometric helper: u along field length, v across, h up
-  const ox = 182, oy = 86, ux = 1.28 * sc, uy = .64 * sc, vx = -.86 * sc, vy = .43 * sc;
+  const ox = 182, oy = 98, ux = 1.28 * sc, uy = .64 * sc, vx = -.86 * sc, vy = .43 * sc;
   const P = (u, v, h) => [ox + u * ux + v * vx, oy + u * uy + v * vy - (h || 0)];
   const poly = (pts, col) => { x.beginPath(); x.moveTo(pts[0][0], pts[0][1]); pts.slice(1).forEach(pt => x.lineTo(pt[0], pt[1])); x.closePath(); x.fillStyle = col; x.fill(); };
   // roads (iso strips)
@@ -278,7 +278,7 @@ function drawStadium() { const c = document.getElementById('stad3d'); if (!c) re
     const cc = ['#c0392b', '#ecf0f1', '#2e86c1', '#f39c12', '#2c3e50', '#16a085'];
     for (let n = 0; n < 16 * fillP + 2; n++) { const pt = P(u0 + rr() * (u1 - u0), v0 + rr() * (v1 - v0));
       x.fillStyle = cc[Math.floor(rr() * 6)]; x.fillRect(pt[0] - 2.5, pt[1] - 1.4, 5, 2.8); } };
-  lot(-92, 54, -8, 92); lot(8, 54, 92, 92); lot(-92, -92, -30, -54); lot(30, -92, 92, -54); lot(-96, -44, -90, 44); lot(90, -44, 96, 44);
+  const ps = .8 + Math.min(1, seats / 110000) * .45; lot(-96 * ps, 52, -6, 96 * ps); lot(6, 52, 96 * ps, 96 * ps); lot(-96 * ps, -96 * ps, -28, -52); lot(28, -96 * ps, 96 * ps, -52); lot(-100 * ps, -46, -90, 46); lot(90, -46, 100 * ps, 46);
   // practice field bottom-left, field house bottom-right
   poly([P(-92, 58), P(-52, 58), P(-52, 86), P(-92, 86)], '#57b25e');
   x.strokeStyle = 'rgba(255,255,255,.7)';
