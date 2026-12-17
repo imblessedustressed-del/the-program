@@ -24,7 +24,7 @@ function makeClass(T) {
   list.sort((a, b) => b.raw - a.raw);
   list.forEach((r, i) => {
     r.stars = i < STAR_QUOTA[5] ? 5 : i < STAR_QUOTA[5] + STAR_QUOTA[4] ? 4 : i < STAR_QUOTA[5] + STAR_QUOTA[4] + STAR_QUOTA[3] ? 3 : (i % 20 < 11 ? 2 : 1);
-    const [lo, hi] = STAR_OVR[r.stars]; r.ovr = Math.round(hi - (i % 97) / 97 * (hi - lo)); delete r.raw;
+    const [lo, hi] = STAR_OVR[r.stars]; r.ovr = Math.round(lo + R() * (hi - lo)); delete r.raw;
   });
   return list.sort((a, b) => b.stars - a.stars || b.ovr - a.ovr);
 }
