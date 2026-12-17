@@ -80,6 +80,7 @@ function defCall(g, def) { const s = DEF[def.def]; return { blitz: R() < s.blitz
 
 function runPlay(g, off, def, call) {
   const dc = defCall(g, def), D = DEF[def.def], O = off.r, X = def.r;
+  const fat = Math.max(0, (g.q - 1) * 900 + (900 - g.clock) - 1800) / 1800;   // 0 in first half, 1 by late 4th: skill guys and defense tire, QB/OL don't
   const out = { call, yds: 0, comp: false, pass: false, sack: false, int: false, fum: false, td: false, inc: false, who: '' };
   const isRun = /run/.test(call) && call !== 'rpo-pass';
   if (isRun) {
@@ -88,7 +89,7 @@ function runPlay(g, off, def, call) {
       : call === 'qb-run' ? edge(O.qbRun * .6 + O.ol * .4, X.lb * .6 + X.dl * .4)
       : edge(O.ol * .5 + O.rb * .5, X.dl * .5 + X.lb * .5)) / D.runD - dplanOf(def).runD * 2.5 + (dc.blitz ? -.08 : .05);
     // run yards: lumpy, mostly 0-6, some losses, a long tail
-    let y = 3.0 + (OFF[off.off].runBonus || 0) + (planOf(off).ypc || 0) + ed * 2.1 + gauss() * 3.1;
+    let y = 3.0 + (OFF[off.off].runBonus || 0) + (planOf(off).ypc || 0) + ed * 2.1 + fat * .55 + gauss() * 3.1;   // tired defense gives up more late
     if (R() < (.10 + ed * .03) * dplanOf(def).big) y += 8 + R() * 26 * (1 + ed * .5);       // breakaway
     if (R() < .11 - ed * .03) y = -1 - R() * 3;                          // stuffed
     if (g.ball >= 85) y += 2;   // goal line push
@@ -104,7 +105,7 @@ function runPlay(g, off, def, call) {
     const sackP = clamp((depth === 'deep' ? .095 : depth === 'screen' ? .012 : .06) - prot * .025 - pa * .2, .005, .16);
     if (R() < sackP) { out.sack = true; out.yds = -Math.round(5 + R() * 5); if (R() < .1) out.fum = true; return out; }
     if (call === 'rpo-pass' || depth === 'short') out.depth = 'short';
-    const base = { short: .72, med: .57, deep: .37, screen: .82 }[depth];
+    const base = { short: .72, med: .57, deep: .37, screen: .82 }[depth] + fat * .018;   // DBs a step slow late
     const compP = clamp(base + cover * .14 + edge(O.qb, 70) * .06 + pa + (dc.blitz ? .04 : 0) + (g.ball >= 80 ? .05 : 0), .15, .92);
     const intP = clamp({ short: .013, med: .021, deep: .04, screen: .005 }[depth] - edge(O.qb, X.db) * .012, .003, .08) * planOf(off).risk * dplanOf(def).take;
     if (R() < intP) { out.int = true; out.yds = 0; return out; }
