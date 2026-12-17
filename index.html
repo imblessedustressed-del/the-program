@@ -297,9 +297,6 @@ function drawStadium() { const c = document.getElementById('stad3d'); if (!c) re
   poly([P(-30, -26 - D + 7, pbh), P(30, -26 - D + 7, pbh), P(30, -26 - D + 7, H), P(-30, -26 - D + 7, H)], '#a33b2e');
   x.fillStyle = '#ffe9a3'; for (let i = 0; i < 10; i++) { const pt = P(-26 + i * 5.6, -26 - D + 7, pbh - 3); x.fillRect(pt[0] - 2, pt[1] - 2, 4, 3.4); }
   // end stands
-  for (let tr = tiers; tr >= 1; tr--) { const d = D * .55 * tr / tiers, h = H * tr / tiers;
-    poly([P(-52 - d, -26 - d * .9, h), P(-52, -26, h * .25), P(-52, 26, h * .25), P(-52 - d, 26 + d * .9, h)], tr % 2 ? '#36445a' : '#46536a');
-    poly([P(52 + d, -26 - d * .9, h), P(52, -26, h * .25), P(52, 26, h * .25), P(52 + d, 26 + d * .9, h)], tr % 2 ? '#2c3748' : '#39465c'); }
   // field
   poly([P(-52, -26), P(52, -26), P(52, 26), P(-52, 26)], '#2fae4e');
   for (let i = 0; i < 10; i += 2) poly([P(-52 + i * 10.4, -26), P(-52 + (i + 1) * 10.4, -26), P(-52 + (i + 1) * 10.4, 26), P(-52 + i * 10.4, 26)], 'rgba(255,255,255,.09)');
@@ -309,6 +306,9 @@ function drawStadium() { const c = document.getElementById('stad3d'); if (!c) re
   poly([P(44, -26), P(52, -26), P(52, 26), P(44, 26)], '#6d28a8');
   x.fillStyle = '#f5d57a'; x.font = 'bold 8px sans-serif'; x.textAlign = 'center';
   const mid = P(0, 0); x.beginPath(); x.arc(mid[0], mid[1], 6, 0, 7); x.strokeStyle = '#f5d57a'; x.lineWidth = 1.6; x.stroke();
+  for (let tr = tiers; tr >= 1; tr--) { const d = D * .55 * tr / tiers, h = H * tr / tiers;
+    poly([P(-52 - d, -26 - d * .9, h), P(-52, -26, h * .25), P(-52, 26, h * .25), P(-52 - d, 26 + d * .9, h)], tr % 2 ? '#36445a' : '#46536a');
+    poly([P(52 + d, -26 - d * .9, h), P(52, -26, h * .25), P(52, 26, h * .25), P(52 + d, 26 + d * .9, h)], tr % 2 ? '#2c3748' : '#39465c'); }
   // near stand (front) with outer wall
   for (let tr = tiers; tr >= 1; tr--) { const d = D * tr / tiers, h = H * tr / tiers;
     poly([P(-52, 26, h * .25), P(52, 26, h * .25), P(52 + d * .4, 26 + d, h), P(-52 - d * .4, 26 + d, h)], tr % 2 ? '#46536a' : '#39465c'); }
