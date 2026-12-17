@@ -800,6 +800,31 @@ const pages = {
         <div style="text-align:center;margin-top:10px"><canvas id="stad3d" width="340" height="190" style="max-width:100%" data-seats="${t.seats || t.capacity || 20000}" data-fill="${Math.min(98, 45 + t.stars * 8 + (t.w || 0) * 2)}" data-state="${esc(t.state || '')}" data-color="${esc((t.colors || [])[0] || '#6d28a8')}" data-name="${esc(t.name || '')}"></canvas>
         <div class="mute" style="font-size:13px">${esc(t.stadium || t.name + ' Stadium')} · ${(t.seats || t.capacity || 0).toLocaleString()} seats</div></div></div>
       <div class="card"><h2>Top players</h2><table>${top.map(p => `<tr><td><b>${p[1]}</b></td><td>${PL(t.id, p[0])} <span class="mute">${p[2]} · ${'★'.repeat(p[3])}</span></td><td class="r">${p[4]}</td></tr>`).join('')}</table></div>
+      <div class="card"><h2>📊 Season leaders</h2>${(() => { const R = (d.roster || []).filter(p => p[11]);
+        const lead = (label, key, fmt) => { const b = R.slice().sort((a, b2) => ((b2[11][key] || 0) - (a[11][key] || 0)))[0];
+          return b && b[11][key] ? `<p style="margin:6px 0"><span class="mute">${label}:</span> <b>${PL(t.id, b[0])}</b> <span class="mute">${b[1]}</span> — ${fmt(b[11])}</p>` : ''; };
+        return lead('Passing', 'py', s2 => s2.py.toLocaleString() + ' yds · ' + (s2.ptd || 0) + ' TD · ' + (s2.int || 0) + ' INT')
+          + lead('Rushing', 'ry', s2 => s2.ry.toLocaleString() + ' yds · ' + (s2.rtd || 0) + ' TD')
+          + lead('Receiving', 'recy', s2 => (s2.rec || 0) + ' rec · ' + s2.recy.toLocaleString() + ' yds · ' + (s2.rectd || 0) + ' TD')
+          + lead('Tackles', 'tk', s2 => s2.tk + ' tackles · ' + (s2.tfl || 0) + ' TFL')
+          + lead('Sacks', 'sk', s2 => s2.sk + ' sacks')
+          + lead('Interceptions', 'defint', s2 => s2.defint + ' INT')
+          + lead('Kicking', 'fgm', s2 => s2.fgm + '/' + (s2.fga || 0) + ' FG')
+          || '<p class="mute">No stats yet this season.</p>'; })()}
+        <p class="mute" style="margin-top:8px"><a href="#stats">Full league stats →</a></p></div>
+      <div class="card"><h2>🔥 Team pulse</h2>${(() => { const played = (g || []).filter(x => x.hs != null);
+        const pf = played.reduce((a, x) => a + (x.home === t.id ? x.hs : x.aws), 0);
+        const pa = played.reduce((a, x) => a + (x.home === t.id ? x.aws : x.hs), 0);
+        let streak = 0; for (let i = played.length - 1; i >= 0; i--) { const x = played[i], won = (x.home === t.id ? x.hs > x.aws : x.aws > x.hs);
+          if (i === played.length - 1) streak = won ? 1 : -1; else if ((streak > 0) === won) streak += won ? 1 : -1; else break; }
+        const bar = (label, v) => `<p style="margin:6px 0">${label} <b>${v}</b></p><div style="background:#222;border-radius:6px;height:10px"><div style="width:${Math.max(4, Math.min(100, v))}%;height:10px;border-radius:6px;background:${v >= 70 ? '#2ecc71' : v >= 45 ? '#f5d57a' : '#e74c3c'}"></div></div>`;
+        return `<p style="margin:6px 0"><span class="mute">Points:</span> <b>${pf} for · ${pa} against</b>${played.length ? ` <span class="mute">(${(pf / played.length).toFixed(1)} scored, ${(pa / played.length).toFixed(1)} allowed per game)</span>` : ''}</p>
+        <p style="margin:6px 0"><span class="mute">Streak:</span> <b>${streak > 0 ? 'W' + streak + ' 🔥' : streak < 0 ? 'L' + (-streak) : '—'}</b> · <span class="mute">Scheme:</span> ${esc(d.off || '')} / ${esc(d.def || '')}</p>
+        ${bar('Hype', d.hype || 0)}${bar('Prestige', d.prestige || 0)}${bar('Facilities', d.facilities || 0)}
+        <p class="mute" style="margin-top:8px">TV exposure ${d.tvExp || 0} pts${d.tvLast ? ' · last: ' + esc(d.tvLast) : ''} · Signed class: ${(d.signed || []).length} commits</p>`; })()}</div>
+      <div class="card"><h2>🏥 Injury report</h2>${(() => { const hurt = (d.roster || []).filter(p => p[5] > 0).sort((a, b) => b[4] - a[4]);
+        return hurt.length ? `<table>${hurt.map(p => `<tr><td><b>${p[1]}</b></td><td>${PL(t.id, p[0])}</td><td class="r">${p[4]} ovr</td><td class="r" style="color:#ff8a7a">Out ${p[5]} game day${p[5] === 1 ? '' : 's'}</td></tr>`).join('')}</table>`
+          : '<p>✅ Nobody injured. Full squad available.</p>'; })()}</div>
     </div>`;
     drawStadium();
   },
