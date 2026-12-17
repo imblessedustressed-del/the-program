@@ -19,7 +19,7 @@ const teamRow = (t, L) => ({
   city: t.city, state: t.state, stadium: t.stadium, seats: t.seats, w: t.w, l: t.l, cw: t.cw || 0, cl: t.cl || 0, rank: t.rank || null,
   detail: {
     real: REAL[t.name] || null, sched: { hist: t.schedHist || [], next: t.schedNext || null, mustHard: LG.schedRule(t).mustHard, ok: ['hard', 'easy', 'cupcake'].filter(LG.schedRule(t).ok) },
-    hist: t.history || [], hc: t.staff.HC ? { n: t.staff.HC.name, cw: t.staff.HC.cw || 0, cl: t.staff.HC.cl || 0, ti: t.staff.HC.titles || 0 } : null,
+    hist: t.history || [], hc: t.staff.HC ? { n: t.staff.HC.name, sw: t.staff.HC.sw || 0, sl: t.staff.HC.sl || 0, cw: t.staff.HC.cw || 0, cl: t.staff.HC.cl || 0, ti: t.staff.HC.titles || 0, cc: t.staff.HC.ccTitles || 0 } : null,
     rt: (() => { const r = RS.ratings(t.roster), b = P.staffBonus(t.staff), off = (r.qb * 1.5 + r.rb * .7 + r.wr + r.ol * 1.3) / 4.5 + b.off, def = (r.dl * 1.2 + r.lb * .8 + r.db * 1.2) / 3.2 + b.def; return { ovr: Math.round((off + def) / 2), off: Math.round(off), def: Math.round(def) }; })(),
     kr: (RS.returner(t.roster, t.kr) || {}).name || null, pr: (RS.returner(t.roster, t.pr) || {}).name || null, krSet: !!t.kr, prSet: !!t.pr,
     ev: (() => { const sch = []; (L.schedule || []).forEach((r, i) => { if (i < 3 && i >= L.round) { const g = r.find(([h]) => h === t); if (g) sch.push({ round: i, opp: g[1].name, neutral: (L.neutralGames || []).includes(i + '|' + t.i) }); } });
