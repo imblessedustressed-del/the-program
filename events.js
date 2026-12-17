@@ -34,8 +34,20 @@ function apply(L, t, a) {
     case 'redshirt': { const p = find(a.name); if (!p || p.yr !== 'FR') return 'freshmen only'; if (a.on && p.ss && (p.ss.gp || 0) > 4) return 'he has played too many games to redshirt';
       if (a.on) { const healthy = t.roster.filter(q => q.pos === p.pos && !q.inj && !q.rs).length, need = (require('./roster').POS[p.pos] || [0, 1])[1]; if (healthy - 1 < need + 1) return 'not enough depth'; }
       p.rs = a.on ? 1 : 0; return a.on ? 'redshirted' : 'back on the field'; }
-    case 'extend': { const c = t.staff[a.role]; if (!c || c.interim) return 'no coach'; if (c.ext === S) return 'already extended';
-      c.years = (c.years || 1) + 3; c.salary = Math.round(c.salary * 1.15); c.ext = S; return `extended through ${c.years} more years`; }
+    case 'extend': { const c = t.staff[a.role]; if (!c || c.interim) return 'no coach'; if (c.ext === S) return 'already renewed';
+      // Renewal offer: the AD always gets his chance to keep his staff before the carousel,
+      // but the coach decides -- personality, the raise, and whether the program is winning.
+      const raise = clamp(+a.raise || .15, .1, .6), pers = c.pers || 'Ambitious';
+      let odds = pers.startsWith('Nick Saban') || pers.startsWith('Bob Stoops') ? .95 : pers.startsWith('Dabo Swinney') ? .92 : pers.startsWith('Curt Cignetti') ? .8
+        : pers === 'Loyal' ? .88 : pers === 'Homebody' ? .8 : pers === 'Program builder' ? .72 : pers.startsWith('Lane Kiffin') ? .08
+        : pers === 'Jumper' ? .22 : pers === 'Money talks' ? .35 : .5;
+      odds += (raise - .15) * (pers === 'Money talks' ? 1.6 : .9);                 // a bigger raise talks, loudest to Money talks
+      odds += ((t.w + t.l ? t.w / (t.w + t.l) : .5) - .5) * .35;                    // winning programs keep coaches
+      odds += (c.years || 1) <= 1 ? .08 : -0.04 * ((c.years || 1) - 1);             // expiring deals get signed
+      odds -= Math.max(0, c.ovr - 82) * .012;                                       // stars know the blue bloods are calling
+      if (R() >= clamp(odds, .03, .97)) { c.declined = S; return `${c.name} turned down the renewal -- he wants to see what the carousel brings`; }
+      c.years = (c.years || 1) + 3; c.salary = Math.round(c.salary * (1 + raise)); c.ext = S; c.declined = 0;
+      return `${c.name} signed the renewal: +3 years, +${Math.round(raise * 100)}% -- nobody can poach him this offseason`; }
     case 'promote': { const hc = t.staff.HC, c = t.staff[a.role]; if (!hc || !hc.interim) return 'head coach job is not open'; if (!c || c.interim || !['OC', 'DC'].includes(a.role)) return 'no coordinator';
       CA.interim(t, a.role, c); c.role = 'HC'; c.off = c.off || t.off; c.def = c.def || t.def; c.salary = Math.round(c.salary * 1.8); c.years = 4; c.taken = 1; t.staff.HC = c; return `${c.name} promoted to head coach`; }
     case 'bagman': { const amt = clamp(Math.min(+a.amount || 0, 5e6 - (t.shady || 0)), 0, 5e6); if (!amt) return 'that is all the under-the-table money for one year'; if (t.cash < amt) return 'not enough cash'; t.cash -= amt; t.shady = (t.shady || 0) + amt; return 'the money went out the back door'; }
