@@ -60,6 +60,8 @@ function load(S) {
     t.ticketRev = fans * pr.ticket; t.concRev = fans * (pr.conc + pr.park); t.merchRev = t.merchBase * (.5 + t.hype / 100) * pr.merch * frac;
     t.nilSpend = (t.nil || 0) * frac; t.salarySpend = Object.values(t.staff).reduce((a, c) => a + (c ? c.salary || 0 : 0), 0) * frac;
     t.opsSpend = (3e6 + t.stars * 2.5e6 + t.facilities * 0.8e5) * frac; } }
+  for (const t of T) if (t.name === 'North Texas' && !t.ntStaffFix) { t.ntStaffFix = 1;   // owner, Dec 16 2026: staff is better than 70
+    for (const k in t.staff) { const c = t.staff[k]; if (c && c.ovr < 75) { const d = 75 + (k === 'HC' ? 1 : 0) - c.ovr; c.ovr += d; for (const f of ['recruit','develop','calls']) if (c[f]) c[f] = Math.min(99, c[f] + d); } } }
   // repair (Dec 16, 2026): the migration backfilled spending but not TV/booster/sponsor income,
   // which drove small programs millions negative on first settlement. Credit it once.
   for (const t of T) if (!t.revFix2) { t.revFix2 = 1; const frac = Math.min(1, (S.round || 0) / Math.max(1, schedule.length));
