@@ -146,7 +146,9 @@ function playGame(home, away, opts = {}) {
   for (const i of [0, 1]) { const rb = D[i] && D[i].RB[0]; T[i].rbElite = rb ? clamp((RS.attrs(rb).CTH - 80) / 10, 0, 1) * clamp((rb.ovr - 82) / 8, 0, 1) : 0; }
   const injuries = [];
   const hurt = (i, p) => { if (!p) return; const mind = RS.traits(p).mind; if (R() > .006 * (mind === 'Injury prone' ? 1.9 : mind === 'Workhorse' ? .55 : 1)) return; p.inj = 1 + Math.floor(R() * R() * 6); injuries.push(`${p.name} (${T[i].abbr} ${p.pos}) hurt, out ${p.inj} wk`); D[i] = RS.depth(T[i].roster); const nr = RS.ratings(T[i].roster); for (const k in nr) T[i].r[k] = nr[k] + T[i].f; };
-  const pickFrom = (od, mix) => { let x = R(); for (const [pos, w] of mix) { if ((x -= w) <= 0) { const a = od[pos]; if (!a) return a; const m = Math.min(a.length, pos === 'OL' ? 5 : 3), x2 = R(); return a[pos === 'OL' ? Math.floor(x2 * m) : x2 < .45 ? 0 : x2 < .8 ? Math.min(1, m - 1) : m - 1]; } } return od.LB && od.LB[0]; };
+  const pickFrom = (od, mix) => { let x = R(); for (const [pos, w] of mix) { if ((x -= w) <= 0) { const a = od[pos]; if (!a) return a; const m = Math.min(a.length, pos === 'OL' ? 6 : 4), x2 = R(); return a[pos === 'OL' ? Math.floor(x2 * m) : x2 < .38 ? 0 : x2 < .68 ? Math.min(1, m - 1) : x2 < .88 ? Math.min(2, m - 1) : Math.min(3, m - 1)]; } } return od.LB && od.LB[0]; };
+  // rotations: starters rest, backups get real snaps in packages (owner check Dec 17)
+  const rot = (a, w) => { if (!a || !a.length) return null; let x = R(); for (let k = 0; k < Math.min(a.length, w.length); k++) { if ((x -= w[k]) <= 0) return a[k]; } return a[Math.min(a.length - 1, w.length - 1)]; };
   const tackle = (od, kind, yds) => { if (!od) return;
     const mix = kind === 'run' ? [['LB', .42], ['DT', .16], ['DE', .16], ['S', .16], ['CB', .10]] : [['CB', .34], ['S', .30], ['LB', .24], ['DE', .06], ['DT', .06]];
     const a = pickFrom(od, mix); if (!a) return; const A = ps(a); A.tk++;
@@ -164,11 +166,11 @@ function playGame(home, away, opts = {}) {
       const q = ps(qb); q.att++; if (r.int) { q.int++; const t = R() < .8 ? [...od.CB.slice(0, 3), ...od.S.slice(0, 2)][Math.floor(R() * 5)] : od.LB[Math.floor(R() * 3)]; if (t) ps(t).defint++; return; }
       if (!r.comp) { if (od && R() < .45) { const b = R() < .22 ? pickFrom(od, [['DE', .6], ['DT', .4]]) : pickFrom(od, [['CB', .5], ['S', .3], ['LB', .2]]);
         if (b) ps(b).pbu++; } return; }
-      const x = R(), tgt = r.who === 'RB' ? d.RB[R() < .75 ? 0 : 1] || d.RB[0] : r.who === 'TE' ? d.TE[0] : d.WR[x < .42 ? 0 : x < .74 ? 1 : 2];
+      const tgt = r.who === 'RB' ? rot(d.RB, [.72, .22, .06]) : r.who === 'TE' ? rot(d.TE, [.68, .24, .08]) : rot(d.WR, [.34, .26, .20, .12, .08]);
       q.cmp++; q.py += r.yds; q.passLong = Math.max(q.passLong, r.yds); if (tgt) { const t = ps(tgt); t.rec++; t.recy += r.yds; t.recLong = Math.max(t.recLong, r.yds); if (r.td) { t.rectd++; } } if (r.td) q.ptd++; if (!r.td) tackle(od, 'pass', r.yds);
       hurt(i, tgt); return;
     }
-    const c = r.who === 'QB' ? qb : d.RB[R() < .68 ? 0 : 1]; if (!c) return;
+    const c = r.who === 'QB' ? qb : rot(d.RB, [.58, .28, .14]); if (!c) return;
     const t = ps(c); t.car++; t.ry += r.yds; t.rushLong = Math.max(t.rushLong, r.yds); if (r.td) t.rtd++; if (!r.td) tackle(od, 'run', r.yds); pancakes(d, r.yds); hurt(i, c);
   };
   const g = { q: 1, clock: 900, pos: R() < .5 ? 0 : 1, score: [0, 0], down: 1, togo: 10, ball: 25, st: [newTeamStats(), newTeamStats()], log: [], ot: 0 };
