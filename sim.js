@@ -101,7 +101,7 @@ function runPlay(g, off, def, call) {
     const pa = /^pa/.test(call) ? .04 + (OFF[off.off].paBonus || 0) : 0;
     const prot = edge(O.ol, X.dl) + (dc.blitz ? -.35 : .05);
     const cover = edge(O.wr * .6 + O.qb * .4, X.db * .75 + X.lb * .25) / D.passD - dplanOf(def).passD * 2.5 + (dc.man ? (O.wr > X.db ? .07 : -.07) : 0);
-    const sackP = clamp((depth === 'deep' ? .085 : depth === 'screen' ? .01 : .052) - prot * .025 - pa * .2, .005, .16);
+    const sackP = clamp((depth === 'deep' ? .095 : depth === 'screen' ? .012 : .06) - prot * .025 - pa * .2, .005, .16);
     if (R() < sackP) { out.sack = true; out.yds = -Math.round(5 + R() * 5); if (R() < .1) out.fum = true; return out; }
     if (call === 'rpo-pass' || depth === 'short') out.depth = 'short';
     const base = { short: .72, med: .57, deep: .37, screen: .82 }[depth];
@@ -118,7 +118,7 @@ function runPlay(g, off, def, call) {
       const elite = off.rbElite || 0;
       const rbP = { screen: .7 + .25 * elite, short: .06 + .12 * elite, med: .015 + .04 * elite, deep: .002 + .012 * elite }[depth];
       out.who = R() < rbP ? 'RB' : (R() < .25 ? 'TE' : 'WR');
-      const air = { short: 2 + R() * 6, med: 8 + R() * 8, deep: 18 + R() * 18, screen: -2 + R() * 3 }[depth];
+      const air = { short: 2 + R() * 5, med: 7 + R() * 7, deep: 16 + R() * 15, screen: -2 + R() * 3 }[depth];
       let yac = Math.max(0, 1.2 + edge(O.wr, X.db) * 1.6 + gauss() * 2.4 + (R() < (.05 + (dc.blitz ? .05 : 0)) * dplanOf(def).big ? 10 + R() * 30 : 0));
       if (depth === 'screen') yac += 3 + gauss() * 3;
       if (out.who === 'RB') yac *= .9 + .35 * elite;   // checkdowns end quicker; a receiving back makes men miss
@@ -146,7 +146,7 @@ function playGame(home, away, opts = {}) {
   for (const i of [0, 1]) { const rb = D[i] && D[i].RB[0]; T[i].rbElite = rb ? clamp((RS.attrs(rb).CTH - 80) / 10, 0, 1) * clamp((rb.ovr - 82) / 8, 0, 1) : 0; }
   const injuries = [];
   const hurt = (i, p) => { if (!p) return; const mind = RS.traits(p).mind; if (R() > .006 * (mind === 'Injury prone' ? 1.9 : mind === 'Workhorse' ? .55 : 1)) return; p.inj = 1 + Math.floor(R() * R() * 6); injuries.push(`${p.name} (${T[i].abbr} ${p.pos}) hurt, out ${p.inj} wk`); D[i] = RS.depth(T[i].roster); const nr = RS.ratings(T[i].roster); for (const k in nr) T[i].r[k] = nr[k] + T[i].f; };
-  const pickFrom = (od, mix) => { let x = R(); for (const [pos, w] of mix) { if ((x -= w) <= 0) { const a = od[pos]; return a && a[Math.floor(R() * Math.min(a.length, pos === 'OL' ? 5 : 3))]; } } return od.LB && od.LB[0]; };
+  const pickFrom = (od, mix) => { let x = R(); for (const [pos, w] of mix) { if ((x -= w) <= 0) { const a = od[pos]; if (!a) return a; const m = Math.min(a.length, pos === 'OL' ? 5 : 3), x2 = R(); return a[pos === 'OL' ? Math.floor(x2 * m) : x2 < .45 ? 0 : x2 < .8 ? Math.min(1, m - 1) : m - 1]; } } return od.LB && od.LB[0]; };
   const tackle = (od, kind, yds) => { if (!od) return;
     const mix = kind === 'run' ? [['LB', .42], ['DT', .16], ['DE', .16], ['S', .16], ['CB', .10]] : [['CB', .34], ['S', .30], ['LB', .24], ['DE', .06], ['DT', .06]];
     const a = pickFrom(od, mix); if (!a) return; const A = ps(a); A.tk++;
