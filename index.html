@@ -764,7 +764,7 @@ const pages = {
         <table style="margin-top:8px"><tr><td>Seniors on their last ride</td><td class="r"><b>${seniors}</b></td></tr>
         <tr><td>Young core (FR/SO)</td><td class="r"><b>${young}</b></td></tr>
         <tr><td>TV exposure</td><td class="r"><b>${d.tvExp || 0} pts</b>${d.tvLast ? ' <span class="mute">' + esc(d.tvLast) + '</span>' : ''}</td></tr></table>
-        <p class="mute" style="margin-top:8px">Hype fills seats, prestige impresses recruits, facilities close the deal. Win, get on TV, and all three climb together — that's the whole game.</p>`; })()}</div>
+        <p class="mute" style="margin-top:8px">Hype fills seats, prestige impresses recruits, facilities close the deal. Win, get on TV, and all three climb together — that's the whole game.</p>`; })()}</div>`; })()}</div>
       <div class="card" style="grid-column:1/-1"><h2>Program finances</h2>${(() => { const p = d.proj; if (!p) return '<p class="mute">Your budget shows after the next game day.</p>';
         const inc = [['Tickets', p.tickets], ['Conference TV', p.tv], ['Boosters', p.boost], ['Merchandise', p.merch], ['Concessions & parking', p.conc], ['Sponsorships', p.spons], ['University support', p.school], ['Bowl / playoff', p.post]].filter(x => x[1] > 0);
         const out = [['Coach salaries', p.salaries], ['Operations', p.ops], ['Revenue sharing', p.share], ['NIL collective', p.nil]].filter(x => x[1] > 0), mx = Math.max(...inc.map(x => x[1]), ...out.map(x => x[1]));
