@@ -758,7 +758,7 @@ const pages = {
       <div style="margin-top:14px;border-top:1px solid #333;padding-top:12px"><h3 style="margin:0 0 8px">🌟 Program pulse</h3>${(() => { const R = d.roster || [];
         const star = R.slice().sort((a, b) => b[4] - a[4])[0];
         const seniors = R.filter(x => x[2] === 'SR').length, young = R.filter(x => x[2] === 'FR' || x[2] === 'SO').length;
-        const bar = (k, v) => `<div class="row" style="gap:8px;margin:6px 0;flex-wrap:nowrap"><span style="width:7.5em;flex:none">${k}</span><div style="flex:1;background:#1a1a1a;border-radius:6px;height:12px"><div style="width:${v}%;height:12px;border-radius:6px;background:#f5d57a"></div>`; })()}</div></div><b style="width:2.5em;text-align:right">${v}</b></div>`;
+        const bar = (k, v) => `<div class="row" style="gap:8px;margin:6px 0;flex-wrap:nowrap"><span style="width:7.5em;flex:none">${k}</span><div style="flex:1;background:#1a1a1a;border-radius:6px;height:12px"><div style="width:${v}%;height:12px;border-radius:6px;background:#f5d57a"></div></div><b style="width:2.5em;text-align:right">${v}</b></div>`;
         return `${star ? `<p>⭐ <b>Face of the program:</b> ${PL(t.id, star[0])} <span class="mute">${star[1]} · ${star[2]} · ${star[4]} ovr</span></p>` : ''}
         ${bar('Hype', d.hype || 0)}${bar('Prestige', d.prestige || 0)}${bar('Facilities', d.facilities || 0)}
         <table style="margin-top:8px"><tr><td>Seniors on their last ride</td><td class="r"><b>${seniors}</b></td></tr>
