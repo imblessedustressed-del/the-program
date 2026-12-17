@@ -604,7 +604,7 @@ const pages = {
       <p style="margin:6px 0">📍 The show hunts ranked-vs-ranked, unbeaten-vs-unbeaten, and rivalry blood. Small schools with a story get visited too.</p>
       <p class="mute" style="margin:8px 0 0">Signs, crowds, and chaos — the biggest stage in the country, twice a day.</p></div></div>` : ''}
       <div class="card"><h2>Around the nation</h2>${(last || []).map(g => `<p style="margin:4px 0">${tname(g.away)} ${g.aws}, ${tname(g.home)} ${g.hs} <a href="#game-${g.id}">Box</a> <span class="mute">${g.att.toLocaleString()}</span></p>`).join('') || '<p class="mute">No games yet. Game day 1 is next.</p>'}<p><a href="#scores">All scores →</a></p></div>
-      ${LEAGUE.stats.kiper ? `<div class="card"><h2>🏈 Bell Kiper's Top 20</h2>${LEAGUE.stats.kiper.slice(0, 5).map((x, i) => `<p style="margin:4px 0">${i + 1}. ${PL(x.t, x.name)} <span class="mute">${x.pos} · ${esc(x.school)}</span></p>`).join('')}<p><a href="#draft">Full Top 20 and the MFL Draft →</a></p></div>` : ''}
+      ${LEAGUE.stats.kiper ? `<div class="card"><h2>🏈 Bell Kiper's Top 20</h2>${LEAGUE.stats.kiper.slice(0, 10).map((x, i) => `<p style="margin:4px 0">${i + 1}. ${PL(x.t, x.name)} <span class="mute">${x.pos} · ${esc(x.school)}</span></p>`).join('')}<p><a href="#draft">Full Top 20 and the MFL Draft →</a></p></div>` : ''}
       <div class="card"><h2>League news</h2>${(news || []).map(n => `<p style="margin:4px 0">${esc(n.txt)}</p>`).join('') || '<p class="mute">Nothing yet.</p>'}</div></div>`;
   },
   async stats() {
