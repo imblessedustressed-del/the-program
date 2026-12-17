@@ -239,9 +239,22 @@ function drawStadium() { const c = document.getElementById('stad3d'); if (!c) re
   // sky + hills
   const sky = x.createLinearGradient(0, 0, 0, 70); sky.addColorStop(0, '#bcd6ea'); sky.addColorStop(1, '#e8f1f7');
   x.fillStyle = sky; x.fillRect(0, 0, 340, 190);
-  x.fillStyle = '#9db98a'; x.beginPath(); x.moveTo(0, 44);
-  for (let hx = 0; hx <= 340; hx += 34) x.quadraticCurveTo(hx + 17, 30 + rr() * 10, hx + 34, 44);
-  x.lineTo(340, 60); x.lineTo(0, 60); x.fill();
+  const st = c.dataset.state || '';
+  const mtn = ['Colorado','Utah','Wyoming','Montana','Idaho','Nevada','Washington','Oregon','California','Alaska','West Virginia','Virginia','Tennessee','Kentucky','North Carolina','Pennsylvania','Vermont','New Hampshire','Maine'].includes(st);
+  const desert = ['Arizona','New Mexico','Texas','Oklahoma'].includes(st);
+  if (mtn) { for (let layer = 0; layer < 2; layer++) { x.fillStyle = layer ? '#7d9b76' : '#a8bf9d';
+      x.beginPath(); x.moveTo(0, 52);
+      for (let hx = 0; hx <= 340; hx += 42) { x.lineTo(hx + 21, 14 + layer * 10 + rr() * 8); x.lineTo(hx + 42, 52); }
+      x.lineTo(340, 62); x.lineTo(0, 62); x.fill();
+      x.fillStyle = 'rgba(255,255,255,.85)';
+      for (let hx = 21; hx <= 340; hx += 42) { x.beginPath(); x.moveTo(hx - 6, 24 + layer * 10); x.lineTo(hx, 15 + layer * 10); x.lineTo(hx + 6, 24 + layer * 10); x.fill(); } } }
+  else if (desert) { x.fillStyle = '#d9a05b';
+    [[10, 34, 90, 20], [130, 28, 110, 26], [262, 36, 80, 18]].forEach(([mx, my, mw, mh]) => {
+      x.beginPath(); x.moveTo(mx, my + mh); x.lineTo(mx + 14, my); x.lineTo(mx + mw - 14, my); x.lineTo(mx + mw, my + mh); x.fill();
+      x.fillStyle = '#b97f3f'; x.fillRect(mx + 14, my, mw - 28, 4); x.fillStyle = '#d9a05b'; }); }
+  else { x.fillStyle = '#9db98a'; x.beginPath(); x.moveTo(0, 44);
+    for (let hx = 0; hx <= 340; hx += 34) x.quadraticCurveTo(hx + 17, 30 + rr() * 10, hx + 34, 44);
+    x.lineTo(340, 60); x.lineTo(0, 60); x.fill(); }
   // ground
   x.fillStyle = '#4d9e4f'; x.fillRect(0, 48, 340, 142);
   x.fillStyle = 'rgba(255,255,255,.06)'; for (let i = 0; i < 8; i += 2) x.fillRect(0, 48 + i * 18, 340, 18);
@@ -249,7 +262,7 @@ function drawStadium() { const c = document.getElementById('stad3d'); if (!c) re
   for (let n = 0; n < 26; n++) { const bx = rr() * 330, by = 50 + rr() * 16;
     x.fillStyle = rr() > .5 ? '#e8e2d4' : '#b08968'; x.fillRect(bx, by, 8 + rr() * 10, 5 + rr() * 4); }
   // isometric helper: u along field length, v across, h up
-  const ox = 170, oy = 62, ux = 1.55 * sc, uy = .78 * sc, vx = -1.05 * sc, vy = .53 * sc;
+  const ox = 170, oy = 44, ux = 1.28 * sc, uy = .64 * sc, vx = -.86 * sc, vy = .43 * sc;
   const P = (u, v, h) => [ox + u * ux + v * vx, oy + u * uy + v * vy - (h || 0)];
   const poly = (pts, col) => { x.beginPath(); x.moveTo(pts[0][0], pts[0][1]); pts.slice(1).forEach(pt => x.lineTo(pt[0], pt[1])); x.closePath(); x.fillStyle = col; x.fill(); };
   // roads (iso strips)
@@ -867,7 +880,7 @@ const pages = {
           <div style="background:#1a1a1a;border-radius:6px;height:14px;margin:8px 0 4px"><div style="width:${fill}%;height:14px;border-radius:6px;background:${adv[1]}"></div></div>
           <div class="mute" style="font-size:13px">${att ? att.toLocaleString() + ' avg fans' : 'No home games yet'} · ${t.seats.toLocaleString()} seats · <b>${fill}% full</b>${mood ? ' · Fan mood: ' + esc(mood.txt) + ' (' + mood.score + '/100)' : ''}</div>
           <p class="mute" style="margin-top:6px">${adv[2]}</p>
-          <div style="text-align:center;margin-top:10px"><canvas id="stad3d" width="340" height="190" style="max-width:100%" data-seats="${t.seats}" data-fill="${fill}"></canvas>
+          <div style="text-align:center;margin-top:10px"><canvas id="stad3d" width="340" height="190" style="max-width:100%" data-seats="${t.seats}" data-fill="${fill}" data-state="${esc(t.state || '')}"></canvas>
           <div class="mute" style="font-size:13px">${esc(t.stadium || 'Your stadium')} · ${t.seats.toLocaleString()} seats — the bowl grows as you expand</div></div>
           </div>`; })()}`; })()}</div>
       <div class="card"><h2>🏆 Season outlook</h2>${(() => { const rem = (d.schedule || []).filter(([rd, o]) => o != null && rd > LEAGUE.round);
