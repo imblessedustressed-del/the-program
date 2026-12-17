@@ -731,6 +731,18 @@ const pages = {
         <p style="margin-top:10px">💪 <b>Your edge:</b> ${best[0]} (${best[1]}). Lean on it.<br>⚠️ <b>Watch out:</b> ${worst[0]} (${worst[1]}) is your soft spot — scheme around it.</p>
         <p>📋 <b>Staff suggestion:</b> offense <b>${plan}</b>, defense <b>${dplan}</b>. <span class="mute">Set it in Game plans above — or delegate and let your coordinators call it.</span></p>
         <p class="mute">Keys to win: win the turnover battle, protect your QB, and get your best unit the ball early. Momentum is real — a hot start lifts the whole sideline.</p>`; })()}</div>
+      <div class="card"><h2>🏆 Season outlook</h2>${(() => { const rem = (d.schedule || []).filter(([rd, o]) => o != null && rd > LEAGUE.round);
+        const P = LEAGUE.polls || {}, rk = a => { const i = (a || []).findIndex(r => r.t === t.id); return i >= 0 ? '#' + (i + 1) : 'NR'; };
+        const hard = rem.filter(([, o]) => T(o).stars >= 4).length, conf = rem.filter(([, o]) => T(o).conference === t.conference).length;
+        return `<p><b>${t.w}-${t.l}</b> overall · <b>${t.cw}-${t.cl}</b> in the ${esc(t.conference)}</p>
+        <table><tr><td>AP Poll</td><td class="r"><b>${rk(P.ap)}</b></td></tr>
+        <tr><td>Coaches Poll</td><td class="r"><b>${rk(P.coaches)}</b></td></tr>
+        ${P.cfp && P.cfp.length ? `<tr><td>Playoff Committee</td><td class="r"><b>${rk(P.cfp)}</b></td></tr>` : ''}
+        <tr><td>Computer</td><td class="r"><b>${t.rank ? '#' + t.rank : 'NR'}</b></td></tr>
+        <tr><td>Games left</td><td class="r"><b>${rem.length}</b> (${conf} conference)</td></tr>
+        <tr><td>Ranked-caliber tests left</td><td class="r"><b>${hard}</b></td></tr></table>
+        <p style="margin-top:10px">🛣️ <b>The path:</b> ${t.l === 0 ? 'undefeated — win out and the committee has to take you seriously, schedule or not. One slip and the Group of Six road gets steep.' : t.w >= 6 ? 'bowl eligible and hunting more. Stack wins, steal a ranked scalp, and the playoff conversation finds you.' : 'every game is a must-win now. Protect home field, steal one on the road, and finish strong for recruiting.'}</p>
+        <p class="mute">Remember the ladder: win → bigger TV windows → recruits see you → sign better kids → win more. You're ${t.w >= 6 ? 'climbing it' : 'building the first rung'}.</p>`; })()}</div>
       <div class="card" style="grid-column:1/-1"><h2>Program finances</h2>${(() => { const p = d.proj; if (!p) return '<p class="mute">Your budget shows after the next game day.</p>';
         const inc = [['Tickets', p.tickets], ['Conference TV', p.tv], ['Boosters', p.boost], ['Merchandise', p.merch], ['Concessions & parking', p.conc], ['Sponsorships', p.spons], ['University support', p.school], ['Bowl / playoff', p.post]].filter(x => x[1] > 0);
         const out = [['Coach salaries', p.salaries], ['Operations', p.ops], ['Revenue sharing', p.share], ['NIL collective', p.nil]].filter(x => x[1] > 0), mx = Math.max(...inc.map(x => x[1]), ...out.map(x => x[1]));
