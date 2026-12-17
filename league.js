@@ -250,7 +250,8 @@ function step(L) {
     // postseason over 5 days: 1 first round, 2 round of 16 + bowls, 3 quarterfinals, 4 semifinals, 5 title games + signing day + the books
     const log = L.post = L.post && L.pday ? L.post : [], d = (L.pday || 0) + 1;
     const B = L.bracket = d === 1 ? {} : L.bracket, tm = i => T[i];
-    const game = (div, a, b, round, neutral) => { const r = SE.play(a, b, { neutral }); const w = r.score[0] > r.score[1] ? a : b, lo = w === a ? b : a; w.playoffWins++; lo.out = 1;
+    const SITES = ['Rosewood Bowl', 'Sugarcane Bowl', 'Cotton Gin Bowl', 'Orange Grove Bowl', 'Peachtree Bowl', 'Sombrero Bowl']; let siteI = (L.season - 1) % 6;
+    const game = (div, a, b, round, neutral) => { const r = SE.play(a, b, { neutral }); if (neutral && div === 'FBS' && round !== 'NATIONAL CHAMPIONSHIP') round = round + ' — ' + SITES[siteI++ % 6]; const w = r.score[0] > r.score[1] ? a : b, lo = w === a ? b : a; w.playoffWins++; lo.out = 1;
       log.push(`${div} ${round}: #${a.seed} ${a.name} ${r.score[0]}, #${b.seed} ${b.name} ${r.score[1]}${neutral ? '' : ` (${r.att.toLocaleString()} at ${a.stadium})`}`);
       results.push({ ...gameRow(L, r, a, b, false), round: L.schedule.length + d, post: round, div }); return w; };
     if (d === 1) {
