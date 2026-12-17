@@ -335,7 +335,6 @@ function drawStadium() { const c = document.getElementById('stad3d'); if (!c) re
     else if (side < .92) { const f = rr(); pt = P(-52 - f * D * .55, -26 + rr() * 52, H * f); }
     else { const f = rr(); pt = P(52 + f * D * .55, -26 + rr() * 52, H * f); }
     x.fillStyle = cols[Math.floor(rr() * cols.length)]; x.fillRect(pt[0], pt[1], 1.7, 1.7); }
-  x.strokeStyle = '#666'; x.beginPath(); x.moveTo(sb[0] - 9, sb[1] + 7); x.lineTo(sb[0] - 9, sb[1] + 22); x.moveTo(sb[0] + 9, sb[1] + 7); x.lineTo(sb[0] + 9, sb[1] + 22); x.stroke();
   // light towers
   [[-62, -38], [62, -38], [-62, 38], [62, 38]].forEach(([u, v]) => { const base = P(u, v), top2 = P(u, v, 34);
     x.strokeStyle = '#e5e7eb'; x.lineWidth = 1.6; x.beginPath(); x.moveTo(base[0], base[1]); x.lineTo(top2[0], top2[1]); x.stroke();
