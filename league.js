@@ -285,7 +285,7 @@ function step(L) {
       { // program stars are earned, slowly (owner, Dec 16, 2026): sustained proof, not one good year.
         // Points bank across seasons and decay; a star is gained or lost only on a multi-year body of work.
         for (const t of T) {
-          let sc = (t.w - 6) + (t.inPlayoff ? 3 : 0) + (t.playoffWins || 0) * 2 + (ccs.has(t) ? 2 : 0)
+          let sc = (t.staff.HC && (t.staff.HC.pers || '').startsWith('Curt Cignetti') ? 2 : 0) + (t.w - 6)   // Cignetti: program improves a little faster, still has to prove it + (t.inPlayoff ? 3 : 0) + (t.playoffWins || 0) * 2 + (ccs.has(t) ? 2 : 0)
             + (t.rank && t.rank <= 10 ? 4 : t.rank && t.rank <= 25 ? 2 : 0) + (t === champ || t === fcsChamp ? 6 : 0)
             - Math.max(0, t.stars - 3) * 2;   // the bigger you are, the more you must prove to grow
           t.starPts = Math.round(((t.starPts || 0) * .6 + sc) * 10) / 10;
