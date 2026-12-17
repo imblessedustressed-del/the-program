@@ -125,7 +125,7 @@ function offerCard() {   // job offers after the season (owner, Dec 12, 2026)
 async function act(kind, payload) {
   const { error } = await sb.from('actions').insert({ team: MGR.team, kind, payload });
   if (error) return say(error.message, 1);
-  say('Saved! It takes effect after the next game day run (8 AM / 8 PM Central).');
+  say('Saved! It takes effect for the next game day run (8 AM / 8 PM Central) — before that game, not after.');
 }
 
 
@@ -234,7 +234,7 @@ const TROPHY = `<svg viewBox="0 0 140 200" width="130" height="186" aria-hidden=
 const INJPART = n => { const parts = ['ankle','knee','hamstring','shoulder','head/neck','back','foot','hip','elbow','wrist','ribs','groin','calf','thigh','concussion protocol'];
   let h = 0; for (const ch of n) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return parts[h % parts.length]; };
 const INJSTAT = (n, w) => w >= 2 ? `Out ${Math.ceil(w / 2)} week${w > 3 ? 's' : ''} (${INJPART(n)})`
-  : `Questionable — game-time decision (${INJPART(n)})`;
+  : `Probable — game-time decision (${INJPART(n)})`;
 function drawStadium() { const c = document.getElementById('stad3d'); if (!c) return; const x = c.getContext('2d');
   const seats = +c.dataset.seats || 20000, fillP = (+c.dataset.fill || 0) / 100;
   const sc = .70 + Math.min(1, seats / 110000) * .20;
