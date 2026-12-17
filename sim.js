@@ -155,7 +155,7 @@ function playGame(home, away, opts = {}) {
     if (yds <= -2 || (yds < 0 && R() < .5)) A.tfl++;
     if (R() < .78) A.solo++; else { const b = pickFrom(od, mix); if (b && b !== a) ps(b).tk++; else A.solo++; } };
   const pancakes = (d, yds) => { if (!d || !d.OL) return; const n = yds >= 15 ? (R() < .6 ? 2 : 1) : yds >= 5 ? (R() < .7 ? 1 : 0) : R() < .12 ? 1 : 0;
-    for (let k = 0; k < n; k++) { const o = R() < .95 || !d.OL[5] ? d.OL[Math.floor(R() * Math.min(5, d.OL.length))] : d.OL[5]; if (o) ps(o).pan++; }   // OL plays ~95% of snaps, like the QB };
+    for (let k = 0; k < n; k++) { const o = R() < .95 || !d.OL[5] ? d.OL[Math.floor(R() * Math.min(5, d.OL.length))] : d.OL[5]; if (o) ps(o).pan++; } };   // OL plays ~95% of snaps, like the QB };
   const credit = (i, r) => {
     const d = D[i], od = D[1 - i]; if (!d) return;
     const qb = (g.q >= 4 && Math.abs(g.score[i] - g.score[1 - i]) >= 28 && d.QB[1]) ? d.QB[1] : d.QB[0];   // QB plays every snap -- except garbage time in a blowout
