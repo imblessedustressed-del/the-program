@@ -755,6 +755,16 @@ const pages = {
         <tr><td>Ranked-caliber tests left</td><td class="r"><b>${hard}</b></td></tr></table>
         <p style="margin-top:10px">🛣️ <b>The path:</b> ${t.l === 0 ? 'undefeated — win out and the committee has to take you seriously, schedule or not. One slip and the Group of Six road gets steep.' : t.w >= 6 ? 'bowl eligible and hunting more. Stack wins, steal a ranked scalp, and the playoff conversation finds you.' : 'every game is a must-win now. Protect home field, steal one on the road, and finish strong for recruiting.'}</p>
         <p class="mute">Remember the ladder: win → bigger TV windows → recruits see you → sign better kids → win more. You're ${t.w >= 6 ? 'climbing it' : 'building the first rung'}.</p>`; })()}</div>
+      <div class="card"><h2>🌟 Program pulse</h2>${(() => { const R = d.roster || [];
+        const star = R.slice().sort((a, b) => b[4] - a[4])[0];
+        const seniors = R.filter(x => x[2] === 'SR').length, young = R.filter(x => x[2] === 'FR' || x[2] === 'SO').length;
+        const bar = (k, v) => `<div class="row" style="gap:8px;margin:6px 0;flex-wrap:nowrap"><span style="width:7.5em;flex:none">${k}</span><div style="flex:1;background:#1a1a1a;border-radius:6px;height:12px"><div style="width:${v}%;height:12px;border-radius:6px;background:#f5d57a"></div></div><b style="width:2.5em;text-align:right">${v}</b></div>`;
+        return `${star ? `<p>⭐ <b>Face of the program:</b> ${PL(t.id, star[0])} <span class="mute">${star[1]} · ${star[2]} · ${star[4]} ovr</span></p>` : ''}
+        ${bar('Hype', d.hype || 0)}${bar('Prestige', d.prestige || 0)}${bar('Facilities', d.facilities || 0)}
+        <table style="margin-top:8px"><tr><td>Seniors on their last ride</td><td class="r"><b>${seniors}</b></td></tr>
+        <tr><td>Young core (FR/SO)</td><td class="r"><b>${young}</b></td></tr>
+        <tr><td>TV exposure</td><td class="r"><b>${d.tvExp || 0} pts</b>${d.tvLast ? ' <span class="mute">' + esc(d.tvLast) + '</span>' : ''}</td></tr></table>
+        <p class="mute" style="margin-top:8px">Hype fills seats, prestige impresses recruits, facilities close the deal. Win, get on TV, and all three climb together — that's the whole game.</p>`; })()}</div>
       <div class="card" style="grid-column:1/-1"><h2>Program finances</h2>${(() => { const p = d.proj; if (!p) return '<p class="mute">Your budget shows after the next game day.</p>';
         const inc = [['Tickets', p.tickets], ['Conference TV', p.tv], ['Boosters', p.boost], ['Merchandise', p.merch], ['Concessions & parking', p.conc], ['Sponsorships', p.spons], ['University support', p.school], ['Bowl / playoff', p.post]].filter(x => x[1] > 0);
         const out = [['Coach salaries', p.salaries], ['Operations', p.ops], ['Revenue sharing', p.share], ['NIL collective', p.nil]].filter(x => x[1] > 0), mx = Math.max(...inc.map(x => x[1]), ...out.map(x => x[1]));
