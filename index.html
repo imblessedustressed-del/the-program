@@ -233,92 +233,97 @@ const TROPHY = `<svg viewBox="0 0 140 200" width="130" height="186" aria-hidden=
   <rect x="30" y="134" width="80" height="12" rx="2" fill="url(#gold)"/><rect x="22" y="146" width="96" height="44" rx="4" fill="#24190a"/><rect x="28" y="152" width="84" height="32" rx="3" fill="url(#gold)" opacity=".9"/></svg>`;
 function drawStadium() { const c = document.getElementById('stad3d'); if (!c) return; const x = c.getContext('2d');
   const seats = +c.dataset.seats || 20000, fillP = (+c.dataset.fill || 0) / 100;
-  const scale = .72 + Math.min(1, seats / 110000) * .28;
+  const sc = .78 + Math.min(1, seats / 110000) * .22;
   const tiers = seats > 70000 ? 4 : seats > 45000 ? 3 : seats > 22000 ? 2 : 1;
-  let sd = 11; const rr = () => (sd = (sd * 1103515245 + 12345) % 2147483648) / 2147483648;
-  // night sky + city skyline
-  const sky = x.createLinearGradient(0, 0, 0, 190); sky.addColorStop(0, '#050914'); sky.addColorStop(.55, '#0b1a2e'); sky.addColorStop(1, '#0d2818');
+  let sd = 23; const rr = () => (sd = (sd * 1103515245 + 12345) % 2147483648) / 2147483648;
+  // sky + hills
+  const sky = x.createLinearGradient(0, 0, 0, 70); sky.addColorStop(0, '#bcd6ea'); sky.addColorStop(1, '#e8f1f7');
   x.fillStyle = sky; x.fillRect(0, 0, 340, 190);
-  for (let n = 0; n < 60; n++) { x.fillStyle = 'rgba(255,255,255,' + (.3 + rr() * .7) + ')'; x.fillRect(rr() * 340, rr() * 42, 1.4, 1.4); }
-  for (let bx = 0; bx < 340;) { const bw = 12 + rr() * 22, bh = 14 + rr() * 34;
-    x.fillStyle = '#101826'; x.fillRect(bx, 58 - bh, bw, bh);
-    x.fillStyle = '#ffd97a';
-    for (let wy = 58 - bh + 3; wy < 54; wy += 5) for (let wx = bx + 2; wx < bx + bw - 3; wx += 5) if (rr() > .45) x.fillRect(wx, wy, 2.4, 2.8);
-    bx += bw + 2; }
-  // grounds, roads, parking
-  x.fillStyle = '#12351f'; x.fillRect(0, 58, 340, 132);
-  x.fillStyle = '#1b1e24'; x.fillRect(0, 168, 340, 22);
-  x.strokeStyle = 'rgba(245,213,122,.8)'; x.setLineDash([8, 8]); x.beginPath(); x.moveTo(0, 179); x.lineTo(340, 179); x.stroke(); x.setLineDash([]);
-  [[4, 132, 62, 32], [274, 132, 62, 32]].forEach(([px, py, pw, ph]) => {
-    x.fillStyle = '#23262c'; x.fillRect(px, py, pw, ph);
-    x.strokeStyle = 'rgba(255,255,255,.28)'; x.lineWidth = 1;
-    for (let i = 1; i < 7; i++) { x.beginPath(); x.moveTo(px + i * pw / 7, py + 2); x.lineTo(px + i * pw / 7, py + ph - 2); x.stroke(); }
-    const cc = ['#c0392b', '#ecf0f1', '#2e86c1', '#f39c12', '#95a5a6', '#16a085'];
-    for (let n = 0; n < 20 * fillP + 3; n++) { x.fillStyle = cc[Math.floor(rr() * 6)];
-      x.fillRect(px + 2 + rr() * (pw - 9), py + 2 + rr() * (ph - 7), 6, 3.4); }
-  });
-  for (let n = 0; n < 34; n++) { const tx = rr() * 340, ty = 62 + rr() * 122;
-    if (tx > 52 && tx < 288 && ty > 66 && ty < 168) continue;
-    x.fillStyle = rr() > .5 ? '#14532d' : '#1b6b3a'; x.beginPath(); x.arc(tx, ty, 3 + rr() * 3.4, 0, 7); x.fill(); }
-  // stadium: perspective bowl, field rectangle
-  const cx = 170, top = 78, fw = 196 * scale, fh = 62 * scale;
-  const fx = cx - fw / 2, fy = top + 34 * scale;
-  const stand = (pts, col) => { x.beginPath(); x.moveTo(pts[0][0], pts[0][1]); pts.slice(1).forEach(pt => x.lineTo(pt[0], pt[1])); x.closePath(); x.fillStyle = col; x.fill(); };
-  const depth = (16 + tiers * 9) * scale;
-  // far stand + press box
-  for (let tr = tiers; tr >= 1; tr--) { const d2 = depth * tr / tiers, lift = (tiers - tr) * 5 * scale;
-    stand([[fx - d2, fy + lift], [fx, fy - d2 * .72 + lift], [fx + fw, fy - d2 * .72 + lift], [fx + fw + d2, fy + lift]], tr % 2 ? '#46536a' : '#39424f'); }
-  x.strokeStyle = 'rgba(255,255,255,.22)'; x.lineWidth = 1;
-  for (let rw = 1; rw <= tiers * 3; rw++) { const yy = fy - depth * .72 + rw * depth * .72 / (tiers * 3);
-    x.beginPath(); x.moveTo(fx - depth + rw * 2, yy + depth * .2); x.lineTo(fx, yy); x.lineTo(fx + fw, yy); x.lineTo(fx + fw + depth - rw * 2, yy + depth * .2); x.stroke(); }
-  x.strokeStyle = 'rgba(0,0,0,.35)';
-  for (let ai = 1; ai < 8; ai++) { const ax = fx + ai * fw / 8; x.beginPath(); x.moveTo(ax, fy - depth * .72); x.lineTo(ax, fy); x.stroke(); }
-  x.fillStyle = '#dfe9f5'; x.fillRect(cx - 62 * scale, fy - depth * .72 - 13, 124 * scale, 13);
-  x.fillStyle = '#7fb2e5'; for (let i = 0; i < 12; i++) x.fillRect(cx - 58 * scale + i * 10 * scale, fy - depth * .72 - 10, 6 * scale, 6);
-  // side stands
-  const gL = x.createLinearGradient(fx - depth, 0, fx, 0); gL.addColorStop(0, '#232a34'); gL.addColorStop(1, '#414d5f');
-  stand([[fx - depth, fy], [fx, fy - depth * .72], [fx, fy + fh], [fx - depth, fy + fh + depth * .4]], gL);
-  const gR = x.createLinearGradient(fx + fw, 0, fx + fw + depth, 0); gR.addColorStop(0, '#414d5f'); gR.addColorStop(1, '#232a34');
-  stand([[fx + fw + depth, fy], [fx + fw, fy - depth * .72], [fx + fw, fy + fh], [fx + fw + depth, fy + fh + depth * .4]], gR);
-  x.strokeStyle = 'rgba(255,255,255,.16)';
-  for (let rw = 1; rw <= tiers * 3; rw++) { const o = depth * rw / (tiers * 3);
-    x.beginPath(); x.moveTo(fx - o, fy - o * .72 + depth * .72 - o * .0); x.lineTo(fx - o, fy + fh + o * .4); x.stroke();
-    x.beginPath(); x.moveTo(fx + fw + o, fy - o * .72 + depth * .72); x.lineTo(fx + fw + o, fy + fh + o * .4); x.stroke(); }
-  // outer walls with shadow
-  x.fillStyle = 'rgba(0,0,0,.45)'; x.fillRect(fx - depth, fy + fh + depth * .4, fw + depth * 2, 5);
+  x.fillStyle = '#9db98a'; x.beginPath(); x.moveTo(0, 44);
+  for (let hx = 0; hx <= 340; hx += 34) x.quadraticCurveTo(hx + 17, 30 + rr() * 10, hx + 34, 44);
+  x.lineTo(340, 60); x.lineTo(0, 60); x.fill();
+  // ground
+  x.fillStyle = '#4d9e4f'; x.fillRect(0, 48, 340, 142);
+  x.fillStyle = 'rgba(255,255,255,.06)'; for (let i = 0; i < 8; i += 2) x.fillRect(0, 48 + i * 18, 340, 18);
+  // distant town
+  for (let n = 0; n < 26; n++) { const bx = rr() * 330, by = 50 + rr() * 16;
+    x.fillStyle = rr() > .5 ? '#e8e2d4' : '#b08968'; x.fillRect(bx, by, 8 + rr() * 10, 5 + rr() * 4); }
+  // isometric helper: u along field length, v across, h up
+  const ox = 170, oy = 62, ux = 1.55 * sc, uy = .78 * sc, vx = -1.05 * sc, vy = .53 * sc;
+  const P = (u, v, h) => [ox + u * ux + v * vx, oy + u * uy + v * vy - (h || 0)];
+  const poly = (pts, col) => { x.beginPath(); x.moveTo(pts[0][0], pts[0][1]); pts.slice(1).forEach(pt => x.lineTo(pt[0], pt[1])); x.closePath(); x.fillStyle = col; x.fill(); };
+  // roads (iso strips)
+  poly([P(-95, -52), P(95, -52), P(95, -44), P(-95, -44)], '#8d939c');
+  poly([P(-95, 44), P(95, 44), P(95, 52), P(-95, 52)], '#8d939c');
+  poly([P(-88, -52), P(-80, -52), P(-80, 52), P(-88, 52)], '#8d939c');
+  poly([P(80, -52), P(88, -52), P(88, 52), P(80, 52)], '#8d939c');
+  // parking lots with cars
+  const lot = (u0, v0, u1, v1) => { poly([P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)], '#a7adb6');
+    x.strokeStyle = 'rgba(255,255,255,.55)'; x.lineWidth = 1;
+    for (let i = 1; i < 6; i++) { const u = u0 + (u1 - u0) * i / 6; const a = P(u, v0), b = P(u, v1);
+      x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke(); }
+    const cc = ['#c0392b', '#ecf0f1', '#2e86c1', '#f39c12', '#2c3e50', '#16a085'];
+    for (let n = 0; n < 16 * fillP + 2; n++) { const pt = P(u0 + rr() * (u1 - u0), v0 + rr() * (v1 - v0));
+      x.fillStyle = cc[Math.floor(rr() * 6)]; x.fillRect(pt[0] - 2.5, pt[1] - 1.4, 5, 2.8); } };
+  lot(-78, 54, -30, 78); lot(30, 54, 78, 78); lot(-78, -78, -34, -54); lot(38, -78, 78, -54);
+  // practice field bottom-left, field house bottom-right
+  poly([P(-92, 58), P(-52, 58), P(-52, 86), P(-92, 86)], '#57b25e');
+  x.strokeStyle = 'rgba(255,255,255,.7)';
+  for (let i = 1; i < 5; i++) { const a = P(-92 + i * 8, 58), b = P(-92 + i * 8, 86); x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke(); }
+  const fh = 9; poly([P(34, 60, fh), P(78, 60, fh), P(78, 86, fh), P(34, 86, fh)], '#6b7280');
+  poly([P(34, 86, fh), P(78, 86, fh), P(78, 86), P(34, 86)], '#9c4a38');
+  poly([P(78, 60, fh), P(78, 86, fh), P(78, 86), P(78, 60)], '#7d3b2c');
+  // stadium footprint: field u -52..52, v -26..26; stands depth by tiers
+  const D = 7 + tiers * 5, H = 5 + tiers * 5.5;
+  // far stand (v negative side) tiered
+  for (let tr = tiers; tr >= 1; tr--) { const d = D * tr / tiers, h = H * tr / tiers;
+    poly([P(-52 - d * .4, -26 - d, h), P(52 + d * .4, -26 - d, h), P(52, -26, h * .25), P(-52, -26, h * .25)], tr % 2 ? '#2f3a4a' : '#3d4a5f'); }
+  // press box on far stand
+  const pbh = H + 8;
+  poly([P(-30, -26 - D, pbh), P(30, -26 - D, pbh), P(30, -26 - D + 7, pbh), P(-30, -26 - D + 7, pbh)], '#c8ccd2');
+  poly([P(-30, -26 - D + 7, pbh), P(30, -26 - D + 7, pbh), P(30, -26 - D + 7, H), P(-30, -26 - D + 7, H)], '#a33b2e');
+  x.fillStyle = '#ffe9a3'; for (let i = 0; i < 10; i++) { const pt = P(-26 + i * 5.6, -26 - D + 7, pbh - 3); x.fillRect(pt[0] - 2, pt[1] - 2, 4, 3.4); }
+  // end stands
+  poly([P(-52 - D * .55, -26 - D * .5, H * .8), P(-52, -26, H * .2), P(-52, 26, H * .2), P(-52 - D * .55, 26 + D * .5, H * .8)], '#36445a');
+  poly([P(52 + D * .55, -26 - D * .5, H * .8), P(52, -26, H * .2), P(52, 26, H * .2), P(52 + D * .55, 26 + D * .5, H * .8)], '#2c3748');
   // field
-  x.fillStyle = '#1e8a46'; x.fillRect(fx, fy, fw, fh);
-  x.fillStyle = 'rgba(255,255,255,.07)';
-  for (let i = 0; i < 10; i += 2) x.fillRect(fx + i * fw / 10, fy, fw / 10, fh);
-  x.strokeStyle = 'rgba(255,255,255,.9)'; x.lineWidth = 1.4; x.strokeRect(fx + 3, fy + 3, fw - 6, fh - 6);
-  for (let i = 1; i < 10; i++) { x.beginPath(); x.moveTo(fx + i * fw / 10, fy + 3); x.lineTo(fx + i * fw / 10, fy + fh - 3); x.stroke(); }
-  x.fillStyle = '#f5d57a'; x.fillRect(fx + 3, fy + 3, fw * .07, fh - 6); x.fillRect(fx + fw * .93 - 3, fy + 3, fw * .07, fh - 6);
-  x.beginPath(); x.arc(cx, fy + fh / 2, 9 * scale, 0, 7); x.strokeStyle = '#f5d57a'; x.lineWidth = 2; x.stroke();
-  // near stand (front, lower)
-  const gN = x.createLinearGradient(0, fy + fh, 0, fy + fh + depth * .4); gN.addColorStop(0, '#55637a'); gN.addColorStop(1, '#2c333f');
-  stand([[fx - depth, fy + fh + depth * .4], [fx, fy + fh], [fx + fw, fy + fh], [fx + fw + depth, fy + fh + depth * .4]], gN);
-  x.strokeStyle = 'rgba(245,213,122,.85)'; x.lineWidth = 2;
-  x.beginPath(); x.moveTo(fx - depth, fy); x.lineTo(fx, fy - depth * .72); x.lineTo(fx + fw, fy - depth * .72); x.lineTo(fx + fw + depth, fy); x.stroke();
-  // crowd dots in stands
-  const cols = ['#ffffff', '#f5d57a', '#dfe9f5', '#e74c3c', '#5dade2'];
-  for (let n = 0; n < 1500 * fillP; n++) { const side = rr();
-    let px, py;
-    if (side < .38) { px = fx - depth + rr() * (fw + depth * 2); py = fy - depth * .72 + rr() * depth * .72; }
-    else if (side < .62) { px = fx - depth + rr() * depth; py = fy + rr() * fh; }
-    else if (side < .86) { px = fx + fw + rr() * depth; py = fy + rr() * fh; }
-    else { px = fx - depth + rr() * (fw + depth * 2); py = fy + fh + rr() * depth * .4; }
-    x.fillStyle = cols[Math.floor(rr() * cols.length)]; x.fillRect(px, py, 1.8, 1.8); }
-  // scoreboard
-  x.fillStyle = '#0a0f1a'; x.fillRect(cx - 34, 40, 68, 26);
-  x.strokeStyle = '#f5d57a'; x.lineWidth = 1.6; x.strokeRect(cx - 34, 40, 68, 26);
-  x.fillStyle = '#f5d57a'; x.font = 'bold 11px sans-serif'; x.textAlign = 'center'; x.fillText('★ GAME DAY ★', cx, 57);
-  x.strokeStyle = '#555'; x.beginPath(); x.moveTo(cx - 24, 66); x.lineTo(cx - 24, fy - depth * .72 - 13); x.moveTo(cx + 24, 66); x.lineTo(cx + 24, fy - depth * .72 - 13); x.stroke();
-  // floodlights
-  [[fx - depth - 8, fy - 26], [fx + fw + depth + 8, fy - 26]].forEach(([lx, ly]) => {
-    x.strokeStyle = '#9aa5b1'; x.lineWidth = 2; x.beginPath(); x.moveTo(lx, ly + 44); x.lineTo(lx, ly); x.stroke();
-    x.fillStyle = '#fff8c9'; x.fillRect(lx - 7, ly - 5, 14, 7);
-    const g = x.createRadialGradient(lx, ly, 2, lx, ly, 52); g.addColorStop(0, 'rgba(255,248,180,.4)'); g.addColorStop(1, 'rgba(255,248,180,0)');
-    x.fillStyle = g; x.beginPath(); x.arc(lx, ly, 52, 0, 7); x.fill(); });
+  poly([P(-52, -26), P(52, -26), P(52, 26), P(-52, 26)], '#2fae4e');
+  for (let i = 0; i < 10; i += 2) poly([P(-52 + i * 10.4, -26), P(-52 + (i + 1) * 10.4, -26), P(-52 + (i + 1) * 10.4, 26), P(-52 + i * 10.4, 26)], 'rgba(255,255,255,.09)');
+  x.strokeStyle = 'rgba(255,255,255,.92)'; x.lineWidth = 1.3;
+  for (let i = 0; i <= 10; i++) { const a = P(-52 + i * 10.4, -26), b = P(-52 + i * 10.4, 26); x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke(); }
+  poly([P(-52, -26), P(-44, -26), P(-44, 26), P(-52, 26)], '#6d28a8');
+  poly([P(44, -26), P(52, -26), P(52, 26), P(44, 26)], '#6d28a8');
+  x.fillStyle = '#f5d57a'; x.font = 'bold 8px sans-serif'; x.textAlign = 'center';
+  const mid = P(0, 0); x.beginPath(); x.arc(mid[0], mid[1], 6, 0, 7); x.strokeStyle = '#f5d57a'; x.lineWidth = 1.6; x.stroke();
+  // near stand (front) with outer wall
+  for (let tr = tiers; tr >= 1; tr--) { const d = D * tr / tiers, h = H * tr / tiers;
+    poly([P(-52, 26, h * .25), P(52, 26, h * .25), P(52 + d * .4, 26 + d, h), P(-52 - d * .4, 26 + d, h)], tr % 2 ? '#46536a' : '#39465c'); }
+  poly([P(-52 - D * .4, 26 + D, H), P(52 + D * .4, 26 + D, H), P(52 + D * .4, 26 + D), P(-52 - D * .4, 26 + D)], '#cfd3d8');
+  x.fillStyle = '#a33b2e';
+  for (let i = 0; i < 5; i++) { const a = P(-40 + i * 20, 26 + D, H * .55); x.fillRect(a[0] - 5, a[1], 10, H * .45); }
+  // crowd dots
+  const cols = ['#ffffff', '#f5d57a', '#dfe9f5', '#e74c3c'];
+  for (let n = 0; n < 1300 * fillP; n++) { const side = rr(); let pt;
+    if (side < .42) pt = P(-52 + rr() * 104, -26 - rr() * D, H * (0.3 + rr() * .7));
+    else if (side < .84) pt = P(-52 + rr() * 104, 26 + rr() * D, H * (0.3 + rr() * .7));
+    else if (side < .92) pt = P(-52 - rr() * D * .5, -26 + rr() * 52, H * .5);
+    else pt = P(52 + rr() * D * .5, -26 + rr() * 52, H * .5);
+    x.fillStyle = cols[Math.floor(rr() * cols.length)]; x.fillRect(pt[0], pt[1], 1.7, 1.7); }
+  // scoreboard at far end
+  const sb = P(-58, 0, H + 14);
+  x.fillStyle = '#141a24'; x.fillRect(sb[0] - 15, sb[1] - 10, 30, 17);
+  x.strokeStyle = '#f5d57a'; x.lineWidth = 1.4; x.strokeRect(sb[0] - 15, sb[1] - 10, 30, 17);
+  x.fillStyle = '#f5d57a'; x.font = 'bold 7px sans-serif'; x.fillText('★ GAME DAY ★', sb[0], sb[1] + 1);
+  x.strokeStyle = '#666'; x.beginPath(); x.moveTo(sb[0] - 9, sb[1] + 7); x.lineTo(sb[0] - 9, sb[1] + 22); x.moveTo(sb[0] + 9, sb[1] + 7); x.lineTo(sb[0] + 9, sb[1] + 22); x.stroke();
+  // light towers
+  [[-62, -38], [62, -38], [-62, 38], [62, 38]].forEach(([u, v]) => { const base = P(u, v), top2 = P(u, v, 34);
+    x.strokeStyle = '#e5e7eb'; x.lineWidth = 1.6; x.beginPath(); x.moveTo(base[0], base[1]); x.lineTo(top2[0], top2[1]); x.stroke();
+    x.fillStyle = '#fff8c9'; x.fillRect(top2[0] - 6, top2[1] - 3, 12, 4); });
+  // trees
+  for (let n = 0; n < 40; n++) { const tx = rr() * 340, ty = 56 + rr() * 128;
+    if (tx > 46 && tx < 294 && ty > 58 && ty < 172) continue;
+    x.fillStyle = '#14532d'; x.beginPath(); x.moveTo(tx, ty - 9); x.lineTo(tx - 3.4, ty); x.lineTo(tx + 3.4, ty); x.fill();
+    x.fillStyle = '#7dd87d'; x.beginPath(); x.arc(tx, ty - 6, 2.6, 0, 7); x.fill(); }
 }
 const pages = {
   async gday() {
