@@ -231,6 +231,10 @@ const TROPHY = `<svg viewBox="0 0 140 200" width="130" height="186" aria-hidden=
     <path d="M50 124h17v6H48zM84 126l14-3 2 6-14 3z"/>
   </g>
   <rect x="30" y="134" width="80" height="12" rx="2" fill="url(#gold)"/><rect x="22" y="146" width="96" height="44" rx="4" fill="#24190a"/><rect x="28" y="152" width="84" height="32" rx="3" fill="url(#gold)" opacity=".9"/></svg>`;
+const INJPART = n => { const parts = ['ankle','knee','hamstring','shoulder','head/neck','back','foot','hip','elbow','wrist','ribs','groin','calf','thigh','concussion protocol'];
+  let h = 0; for (const ch of n) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return parts[h % parts.length]; };
+const INJSTAT = (n, w) => w >= 2 ? `Out ${Math.ceil(w / 2)} week${w > 3 ? 's' : ''} (${INJPART(n)})`
+  : `Questionable — game-time decision (${INJPART(n)})`;
 function drawStadium() { const c = document.getElementById('stad3d'); if (!c) return; const x = c.getContext('2d');
   const seats = +c.dataset.seats || 20000, fillP = (+c.dataset.fill || 0) / 100;
   const sc = .70 + Math.min(1, seats / 110000) * .20;
@@ -823,7 +827,7 @@ const pages = {
         ${bar('Hype', d.hype || 0)}${bar('Prestige', d.prestige || 0)}${bar('Facilities', d.facilities || 0)}
         <p class="mute" style="margin-top:8px">TV exposure ${d.tvExp || 0} pts${d.tvLast ? ' · last: ' + esc(d.tvLast) : ''} · Signed class: ${(d.signed || []).length} commits</p>`; })()}</div>
       <div class="card"><h2>🏥 Injury report</h2>${(() => { const hurt = (d.roster || []).filter(p => p[5] > 0).sort((a, b) => b[4] - a[4]);
-        return hurt.length ? `<table>${hurt.map(p => `<tr><td><b>${p[1]}</b></td><td>${PL(t.id, p[0])}</td><td class="r">${p[4]} ovr</td><td class="r" style="color:#ff8a7a">Out ${p[5]} game day${p[5] === 1 ? '' : 's'}</td></tr>`).join('')}</table>`
+        return hurt.length ? `<table>${hurt.map(p => `<tr><td><b>${p[1]}</b></td><td>${PL(t.id, p[0])}</td><td class="r">${p[4]} ovr</td><td class="r" style="color:#ff8a7a">${INJSTAT(p[0], p[5])}</td></tr>`).join('')}</table>`
           : '<p>✅ Nobody injured. Full squad available.</p>'; })()}</div>
     </div>`;
     drawStadium();
@@ -897,7 +901,7 @@ const pages = {
         const units = [['QB', ['QB']], ['Backfield', ['RB']], ['Receivers', ['WR', 'TE']], ['Offensive line', ['OL']], ['Defensive line', ['DE', 'DT']], ['Linebackers', ['LB']], ['Secondary', ['CB', 'S']], ['Specialists', ['K', 'P']]];
         const health = R.length ? Math.round(100 * (R.length - hurt.length) / R.length) : 100;
         const sc = d.staff && d.staff.SC;
-        return `${hurt.length ? `<table><tr><th>Player</th><th>Pos</th><th class="r">Ovr</th><th>Status</th><th>Back</th></tr>${hurt.map(x => `<tr><td>${PL(t.id, x[0])}</td><td><b>${x[1]}</b></td><td class="r"><b>${x[4]}</b></td><td><span class="L">Out</span></td><td>${x[5]} game day${x[5] > 1 ? 's' : ''}</td></tr>`).join('')}</table>` : '<p>✅ <b>Nobody injured.</b> Full squad available.</p>'}
+        return `${hurt.length ? `<table><tr><th>Player</th><th>Pos</th><th class="r">Ovr</th><th>Status</th><th>Back</th></tr>${hurt.map(x => `<tr><td>${PL(t.id, x[0])}</td><td><b>${x[1]}</b></td><td class="r"><b>${x[4]}</b></td><td colspan="2"><span class="L">${INJSTAT(x[0], x[5])}</span></td></tr>`).join('')}</table>` : '<p>✅ <b>Nobody injured.</b> Full squad available.</p>'}
         <div style="margin:12px 0"><div class="row" style="justify-content:space-between"><span class="mute">Squad health</span><b style="color:${health >= 95 ? 'var(--win)' : health >= 88 ? '#f5d57a' : 'var(--loss)'}">${health}%</b></div>
         <div style="background:#1a1a1a;border-radius:6px;height:12px;margin-top:4px"><div style="width:${health}%;height:12px;border-radius:6px;background:${health >= 95 ? 'var(--win)' : health >= 88 ? '#f5d57a' : 'var(--loss)'}"></div></div>
         <div class="mute" style="font-size:13px;margin-top:4px">${R.length - hurt.length} of ${R.length} players available</div></div>
