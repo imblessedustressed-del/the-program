@@ -306,9 +306,21 @@ function drawStadium() { const c = document.getElementById('stad3d'); if (!c) re
   poly([P(44, -26), P(52, -26), P(52, 26), P(44, 26)], '#6d28a8');
   x.fillStyle = '#f5d57a'; x.font = 'bold 8px sans-serif'; x.textAlign = 'center';
   const mid = P(0, 0); x.beginPath(); x.arc(mid[0], mid[1], 6, 0, 7); x.strokeStyle = '#f5d57a'; x.lineWidth = 1.6; x.stroke();
-  for (let tr = tiers; tr >= 1; tr--) { const d = D * .55 * tr / tiers, h = H * tr / tiers;
-    poly([P(-52 - d, -26 - d * .9, h), P(-52, -26, h * .25), P(-52, 26, h * .25), P(-52 - d, 26 + d * .9, h)], tr % 2 ? '#36445a' : '#46536a');
-    poly([P(52 + d, -26 - d * .9, h), P(52, -26, h * .25), P(52, 26, h * .25), P(52 + d, 26 + d * .9, h)], tr % 2 ? '#2c3748' : '#39465c'); }
+  // end-zone stands: structured walls closing the bowl
+  [-1, 1].forEach(sgn => {
+    const inner = sgn * 52, outer = sgn * (52 + D * .62);
+    for (let tr = tiers; tr >= 1; tr--) { const f = tr / tiers, u = inner + (outer - inner) * f, h = H * f;
+      poly([P(u, -26 - D * .55 * f, h), P(inner, -26, H * .08), P(inner, 26, H * .08), P(u, 26 + D * .55 * f, h)], tr % 2 ? '#36445a' : '#46536a'); }
+    // outer wall + rim
+    poly([P(outer, -26 - D * .55, H), P(outer, 26 + D * .55, H), P(outer, 26 + D * .55), P(outer, -26 - D * .55)], '#cfd3d8');
+    x.strokeStyle = 'rgba(245,213,122,.9)'; x.lineWidth = 2;
+    const a = P(outer, -26 - D * .55, H), b = P(outer, 26 + D * .55, H);
+    x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke();
+    x.strokeStyle = 'rgba(255,255,255,.25)'; x.lineWidth = 1;
+    for (let rw = 1; rw <= tiers * 3; rw++) { const f = rw / (tiers * 3), u = inner + (outer - inner) * f;
+      const p1 = P(u, -26 - D * .55 * f, H * f), p2 = P(u, 26 + D * .55 * f, H * f);
+      x.beginPath(); x.moveTo(p1[0], p1[1]); x.lineTo(p2[0], p2[1]); x.stroke(); }
+  });
   // near stand (front) with outer wall
   for (let tr = tiers; tr >= 1; tr--) { const d = D * tr / tiers, h = H * tr / tiers;
     poly([P(-52, 26, h * .25), P(52, 26, h * .25), P(52 + d * .4, 26 + d, h), P(-52 - d * .4, 26 + d, h)], tr % 2 ? '#46536a' : '#39465c'); }
