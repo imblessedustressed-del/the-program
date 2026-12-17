@@ -371,13 +371,13 @@ const pages = {
     const G = LEAGUE.gday;
     if (!G) { app.innerHTML = '<div class="card"><h2>College Game of the Week</h2><p class="mute">The show picks its host site before each regular-season game day.</p></div>'; return; }
     const H = T(G.home), A = T(G.away), hc = H.colors, ac = A.colors, rk = r => r ? '#' + r + ' ' : '';
-    const crowd = Array.from({ length: 140 }, (_, i) => `<i style="left:${(i * 37) % 100}%;top:${(i * 53) % 100}%;background:${i % 3 ? esc(hc[0]) : esc(i % 2 ? hc[1] : ac[0])}"></i>`).join('');
+    const crowd = Array.from({ length: 420 }, (_, i) => `<i style="left:${(i * 37) % 100}%;top:${(i * 53) % 100}%;background:${i % 3 ? esc(hc[0]) : esc(i % 2 ? hc[1] : ac[0])}"></i>`).join('');
     app.innerHTML = `<style>
       .gd{position:relative;height:min(78vh,620px);border-radius:18px;overflow:hidden;background:linear-gradient(#05070d,#101826 55%,#0b0b0b);perspective:900px;border:1px solid #222}
       .gd .sky{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 10%,#ffffff22,transparent 60%)}
       .gd .bowl{position:absolute;left:-10%;right:-10%;top:28%;height:70%;transform:rotateX(62deg);transform-origin:50% 0;border-radius:50%/40%;background:repeating-radial-gradient(ellipse at 50% 50%,${esc(hc[0])} 0 18px,#111 18px 22px);box-shadow:inset 0 0 120px #000}
       .gd .field{position:absolute;left:28%;right:28%;top:40%;height:34%;transform:rotateX(62deg);transform-origin:50% 0;background:repeating-linear-gradient(90deg,#1f6b2a 0 6%,#237a30 6% 12%);border:3px solid #fff8}
-      .gd .crowd{position:absolute;left:5%;right:5%;top:30%;height:18%;transform:rotateX(55deg);transform-origin:50% 100%}.gd .crowd i{position:absolute;width:6px;height:9px;border-radius:3px;animation:bob 1.2s ease-in-out infinite alternate}
+      .gd .crowd{position:absolute;left:5%;right:5%;top:30%;height:18%;transform:rotateX(55deg);transform-origin:50% 100%}.gd .crowd i{position:absolute;width:5px;height:8px;border-radius:3px;animation:bob 1.2s ease-in-out infinite alternate}
       @keyframes bob{to{transform:translateY(-4px)}}
       .gd .desk{position:absolute;left:50%;bottom:6%;width:min(560px,86%);transform:translateX(-50%) translateZ(60px);background:linear-gradient(#1b1b1b,#050505);border:2px solid ${esc(hc[0])};border-radius:14px;padding:14px 16px;text-align:center;box-shadow:0 20px 60px #000}
       .gd .logo{font:700 clamp(26px,5vw,44px)/1 Oswald;letter-spacing:3px;color:#fff;text-shadow:0 0 18px ${esc(hc[0])}}.gd .logo span{color:#f5d57a}
@@ -393,11 +393,17 @@ const pages = {
       .gd .fx{position:absolute;inset:0;pointer-events:none;z-index:2}.gd .fx i{position:absolute;width:8px;height:14px;border-radius:2px;animation:fall 3.5s linear forwards}@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
       .gd .beam{position:absolute;bottom:0;width:120px;height:140%;transform-origin:50% 100%;background:linear-gradient(transparent,#fff3);filter:blur(6px);animation:sweep 3s ease-in-out infinite alternate}@keyframes sweep{from{transform:rotate(-25deg)}to{transform:rotate(25deg)}}
       .gd.live .crowd i{animation-duration:.35s}
+      .gd .ticker{position:absolute;left:0;right:0;bottom:0;height:34px;background:#000e;border-top:2px solid #f5d57a;overflow:hidden;z-index:3}
+      .gd .ticker div{white-space:nowrap;font:700 17px Oswald;line-height:34px;animation:tick 22s linear infinite}
+      @keyframes tick{from{transform:translateX(100%)}to{transform:translateX(-100%)}}
+      .gd .bug{position:absolute;left:12px;top:12px;z-index:3;background:#c0392b;color:#fff;font:700 15px Oswald;padding:5px 12px;border-radius:6px;letter-spacing:2px;animation:pulse 1.4s ease-in-out infinite alternate}
+      @keyframes pulse{to{opacity:.55}}
+      .gd .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:2}
       @media (prefers-reduced-motion:reduce){.gd *{animation:none!important}}</style>
     <div class="gd"><div class="cam"><div class="sky"></div><div class="bowl"></div><div class="crowd">${crowd}</div><div class="field"></div></div>
       ${[['GO ' + H.nickname.toUpperCase() + '!', hc, 8, 18], [esc(H.name).toUpperCase() + ' HOUSE', hc, 72, 22], ['GAME OF THE WEEK!', ac, 18, 48], [A.nickname.toUpperCase() + ' NATION', ac, 78, 52]].map(([t2, c2, x, y]) => `<div class="sign hid" style="left:${x}%;top:${y}%;background:${esc(c2[0])};color:${esc(c2[1])}">${esc(t2)}</div>`).join('')}
       <div class="desk hid" id="gdesk"><div class="logo">COLLEGE <span>GAME OF THE WEEK</span></div><div class="mu">${rk(G.ar)}${tname(A.id)} <span class="mute">at</span> ${rk(G.hr)}${tname(H.id)}</div><div class="where">Live from ${esc(G.stadium)} · ${esc(G.city)}, ${esc(G.state)} · ${G.seats.toLocaleString()} seats · game day ${G.round}</div></div>
-      <div class="fx" id="gfx"></div><div class="lower" id="glow"></div><button id="gm" class="hid" style="position:absolute;top:10px;right:10px;z-index:4;background:#000a;border:1px solid #fff4">🔊 Sound on</button><div class="intro" id="gi"><div class="mute">This week the show goes to</div><h1>? ? ?</h1><div class="mute" style="margin-top:6px">Game of the week: hidden until the show</div><button id="gg" style="margin-top:16px;font:700 20px Oswald;padding:12px 26px;background:${esc(hc[0])}">START THE SHOW</button></div></div>
+      <div class="bug hid" id="gbug">🔴 LIVE</div><div class="ticker hid" id="gtick"><div>🏈 COLLEGE GAME OF THE WEEK &nbsp;•&nbsp; ${esc(A.name.toUpperCase())} AT ${esc(H.name.toUpperCase())} &nbsp;•&nbsp; LIVE FROM ${esc(G.city.toUpperCase())}, ${esc(G.state)} &nbsp;•&nbsp; GAME DAY ${G.round} &nbsp;•&nbsp; HEADGEAR PICK AT THE END OF THE SHOW &nbsp;•&nbsp; SIGNS UP, AMERICA 🏈</div></div><div class="flash" id="gflash"></div><div class="fx" id="gfx"></div><div class="lower" id="glow"></div><button id="gm" class="hid" style="position:absolute;top:10px;right:10px;z-index:4;background:#000a;border:1px solid #fff4">🔊 Sound on</button><div class="intro" id="gi"><div class="mute">This week the show goes to</div><h1>? ? ?</h1><div class="mute" style="margin-top:6px">Game of the week: hidden until the show</div><button id="gg" style="margin-top:16px;font:700 20px Oswald;padding:12px 26px;background:${esc(hc[0])}">START THE SHOW</button></div></div>
     <div class="grid" style="margin-top:14px">
       <div class="card"><h2>⏰ Next game day</h2><p>Game day ${G.round} — 8 AM / 8 PM Central. Kickoff weather and the full box score land right after the run.</p></div>
       <div class="card"><h2>🎩 The headgear pick</h2><p>Watch to the end of the show — the mascot head comes out and somebody gets picked. No spoilers.</p></div>
@@ -413,7 +419,7 @@ const pages = {
     const confetti = n => { const fx = $('#gfx'); if (!fx) return; for (let i = 0; i < n; i++) { const d = document.createElement('i'); d.style.left = Math.random() * 100 + '%'; d.style.top = -10 - Math.random() * 30 + '%'; d.style.background = [hc[0], hc[1], ac[0], ac[1], '#f5d57a'][i % 5]; d.style.animationDuration = 2.5 + Math.random() * 2.5 + 's'; d.style.animationDelay = Math.random() * 1.5 + 's'; fx.appendChild(d); } };
     const low = (html, ms) => setTimeout(() => { const l = $('#glow'); if (l) l.innerHTML = html; }, ms);
     $('#gg').onclick = () => {
-      $('#gi').classList.add('go'); const gd = document.querySelector('.gd'); gd.classList.add('live'); $('#gm').classList.remove('hid');
+      $('#gi').classList.add('go'); const gd = document.querySelector('.gd'); gd.classList.add('live'); $('#gm').classList.remove('hid'); $('#gbug').classList.remove('hid'); $('#gtick').classList.remove('hid');
       for (let i = 0; i < 4; i++) { const b = document.createElement('div'); b.className = 'beam'; b.style.left = (10 + i * 25) + '%'; b.style.animationDelay = i * .6 + 's'; gd.querySelector('.cam').appendChild(b); }
       try { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = .9; master.connect(AC.destination); } catch (e) {}
       if (AC) { const t = AC.currentTime + .1;
@@ -431,7 +437,7 @@ const pages = {
       low(`<div style="color:${esc(ac[0])};-webkit-text-stroke:1px #fff">${rk(G.ar)}${esc(A.name.toUpperCase())}</div><div style="font-size:28px;margin:6px">AT</div><div style="color:${esc(hc[0])};-webkit-text-stroke:1px #fff">${rk(G.hr)}${esc(H.name.toUpperCase())}</div>`, 10400);
       setTimeout(() => { confetti(160); $('#gdesk').classList.remove('hid'); }, 11600);
       low(`<div style="color:#f5d57a">🎩 THE HEADGEAR PICK</div><div style="color:${esc((G.hr || 99) <= (G.ar || 99) ? hc[0] : ac[0])};-webkit-text-stroke:2px #fff">${esc(((G.hr || 99) <= (G.ar || 99) ? H : A).name.toUpperCase())}!</div>`, 16500);
-      setTimeout(() => { confetti(200); }, 16800);
+      setTimeout(() => { confetti(320); const f = $('#gflash'); if (f) { f.style.transition = 'opacity .12s'; f.style.opacity = .85; setTimeout(() => { f.style.transition = 'opacity .9s'; f.style.opacity = 0; }, 140); } }, 16800);
       low('', 23000);
       setTimeout(() => say(`So who you got?! ${['Pick your side, folks.','The whole country is watching.','Somebody is leaving with a statement win.'][Math.floor(Math.random()*3)]} The headgear is ON... and I'm taking ${(G.hr || 99) <= (G.ar || 99) ? H.name : A.name}! Kickoff is game day ${G.round}. Do NOT miss it. This has been College Game of the Week... we'll see you out there!`, 1.2, .74), 16000);
     };
@@ -546,6 +552,12 @@ const pages = {
       @keyframes pop{0%{transform:scale(.4);opacity:0}70%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
       .dust{position:absolute;width:6px;height:6px;border-radius:50%;background:#f5d57a;top:-10px;animation:fall linear forwards;opacity:.9}@keyframes fall{to{transform:translateY(520px) rotate(360deg);opacity:0}}
       .awd{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin-top:16px}.awd .card{border-top:3px solid var(--b);margin:0}.awd h3{color:var(--b)}
+      .gd .ticker{position:absolute;left:0;right:0;bottom:0;height:34px;background:#000e;border-top:2px solid #f5d57a;overflow:hidden;z-index:3}
+      .gd .ticker div{white-space:nowrap;font:700 17px Oswald;line-height:34px;animation:tick 22s linear infinite}
+      @keyframes tick{from{transform:translateX(100%)}to{transform:translateX(-100%)}}
+      .gd .bug{position:absolute;left:12px;top:12px;z-index:3;background:#c0392b;color:#fff;font:700 15px Oswald;padding:5px 12px;border-radius:6px;letter-spacing:2px;animation:pulse 1.4s ease-in-out infinite alternate}
+      @keyframes pulse{to{opacity:.55}}
+      .gd .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:2}
       @media (prefers-reduced-motion:reduce){.winner,.dust{animation:none}}</style>`;
     const pT = (title, o) => o ? `<div class="card"><h3>${title}</h3><div class="scroll"><table>${Object.entries(o).map(([p, L2]) => L2.map(x => `<tr><td><b>${p}</b></td><td>${PL(x.t, x.n)} <span class="mute">${x.yr}</span></td><td><span class="dot" style="background:${esc(T(x.t).colors[0])}"></span>${tname(x.t)}</td><td class="r">${x.ovr}</td></tr>`).join('')).join('')}</table></div></div>` : '';
     const PRE = LEAGUE.stats && LEAGUE.stats.pre, preHTML = PRE ? `<div class="awd" style="grid-template-columns:1fr"><div class="card"><h3>Preseason Theismann watch list</h3><div class="fins" style="text-align:left">${PRE.heisman.slice(0, 5).map((h, i) => `<div class="fin"><span class="mute">#${i + 1}</span><b>${PL(h.t, h.n)}</b><span class="mute">${h.pos} · ${h.yr} · ${tname(h.t)} · ${h.ovr} ovr</span></div>`).join('')}</div></div>
