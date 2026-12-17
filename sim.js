@@ -89,7 +89,7 @@ function runPlay(g, off, def, call) {
       : call === 'qb-run' ? edge(O.qbRun * .6 + O.ol * .4, X.lb * .6 + X.dl * .4)
       : edge(O.ol * .5 + O.rb * .5, X.dl * .5 + X.lb * .5)) / D.runD - dplanOf(def).runD * 2.5 + (dc.blitz ? -.08 : .05);
     // run yards: lumpy, mostly 0-6, some losses, a long tail
-    let y = 3.0 + (OFF[off.off].runBonus || 0) + (planOf(off).ypc || 0) + ed * 2.1 + fat * .55 + gauss() * 3.1;   // tired defense gives up more late
+    let y = 3.0 - (call === 'qb-run' ? Math.max(0, (g.qbCar[g.pos] || 0) - 8) * .12 : 0) + (OFF[off.off].runBonus || 0)   // a QB carrying it 15x tires a little, but stays in + (planOf(off).ypc || 0) + ed * 2.1 + fat * .55 + gauss() * 3.1;   // tired defense gives up more late
     if (R() < (.10 + ed * .03) * dplanOf(def).big) y += 8 + R() * 26 * (1 + ed * .5);       // breakaway
     if (R() < .11 - ed * .03) y = -1 - R() * 3;                          // stuffed
     if (g.ball >= 85) y += 2;   // goal line push
@@ -171,10 +171,10 @@ function playGame(home, away, opts = {}) {
       q.cmp++; q.py += r.yds; q.passLong = Math.max(q.passLong, r.yds); if (tgt) { const t = ps(tgt); t.rec++; t.recy += r.yds; t.recLong = Math.max(t.recLong, r.yds); if (r.td) { t.rectd++; } } if (r.td) q.ptd++; if (!r.td) tackle(od, 'pass', r.yds);
       hurt(i, tgt); return;
     }
-    const c = r.who === 'QB' ? qb : rot(d.RB, [.58, .28, .14]); if (!c) return;
+    const c = r.who === 'QB' ? qb : rot(d.RB, [.58, .28, .14]); if (r.who === 'QB') g.qbCar[i] = (g.qbCar[i] || 0) + 1; if (!c) return;
     const t = ps(c); t.car++; t.ry += r.yds; t.rushLong = Math.max(t.rushLong, r.yds); if (r.td) t.rtd++; if (!r.td) tackle(od, 'run', r.yds); pancakes(d, r.yds); hurt(i, c);
   };
-  const g = { q: 1, clock: 900, pos: R() < .5 ? 0 : 1, score: [0, 0], down: 1, togo: 10, ball: 25, st: [newTeamStats(), newTeamStats()], log: [], ot: 0 };
+  const g = { q: 1, clock: 900, pos: R() < .5 ? 0 : 1, score: [0, 0], down: 1, togo: 10, ball: 25, st: [newTeamStats(), newTeamStats()], log: [], ot: 0, qbCar: [0, 0] };
   const firstRecv = g.pos;
   const L = (t) => opts.log && g.log.push(`Q${g.q} ${Math.floor(g.clock / 60)}:${String(Math.round(g.clock % 60)).padStart(2, '0')} ${t}`);
   const retMul = (i, kind) => { if (!T[i].roster) return 1; const p = RS.returner(T[i].roster, T[i][kind]); return p ? clamp(1 + (RS.attrs(p).SPD - 82) / 25, .6, 1.6) : 1; };
