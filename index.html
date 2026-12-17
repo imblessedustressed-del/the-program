@@ -276,7 +276,7 @@ function drawStadium() { const c = document.getElementById('stad3d'); if (!c) re
     for (let i = 1; i < 6; i++) { const u = u0 + (u1 - u0) * i / 6; const a = P(u, v0), b = P(u, v1);
       x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke(); }
     const cc = ['#c0392b', '#ecf0f1', '#2e86c1', '#f39c12', '#2c3e50', '#16a085'];
-    for (let n = 0; n < 16 * fillP + 2; n++) { const pt = P(u0 + rr() * (u1 - u0), v0 + rr() * (v1 - v0));
+    for (let n = 0; n < 90 * fillP; n++) { const pt = P(u0 + rr() * (u1 - u0), v0 + rr() * (v1 - v0));
       x.fillStyle = cc[Math.floor(rr() * 6)]; x.fillRect(pt[0] - 2.5, pt[1] - 1.4, 5, 2.8); } };
   const ps = .8 + Math.min(1, seats / 110000) * .45; lot(-96 * ps, 52, -6, 96 * ps); lot(6, 52, 96 * ps, 96 * ps); lot(-96 * ps, -96 * ps, -28, -52); lot(28, -96 * ps, 96 * ps, -52); lot(-100 * ps, -46, -90, 46); lot(90, -46, 100 * ps, 46);
   // practice field bottom-left, field house bottom-right
@@ -340,14 +340,14 @@ function drawStadium() { const c = document.getElementById('stad3d'); if (!c) re
     x.fillStyle = '#ffe9a3';
     for (let wy = 0; wy < Math.floor(h / 4); wy++) for (let wx = 0; wx < Math.floor(w / 5); wx++)
       if (rr() > .35) { const pt = P(u + 3 + wx * 5, v + dep, h - 3 - wy * 4); x.fillRect(pt[0] - 1.6, pt[1] - 1.6, 3.2, 3.2); } };
-  bldg(-96, 62, 30, 18, 13, '#9c4a38', '#6b7280');
-  bldg(-60, 70, 24, 16, 10, '#b08968', '#7d3b2c');
-  bldg(-92, 86, 26, 14, 16, '#8a6d4b', '#5d5347');
+  bldg(-128, 84, 30, 18, 13, '#9c4a38', '#6b7280');
+  bldg(-122, 58, 24, 16, 10, '#b08968', '#7d3b2c');
+  bldg(-104, 104, 26, 14, 16, '#8a6d4b', '#5d5347');
   bldg(64, 64, 28, 18, 12, '#9c4a38', '#6b7280');
   bldg(-96, -88, 26, 16, 11, '#b08968', '#7d3b2c');
   bldg(70, -86, 24, 15, 14, '#8a6d4b', '#5d5347');
   // clock tower
-  bldg(-38, 78, 9, 9, 26, '#9c4a38', '#3d4a5f');
+  bldg(-112, 78, 9, 9, 26, '#9c4a38', '#3d4a5f');
   // trees
   for (let n = 0; n < 40; n++) { const tx = rr() * 340, ty = 56 + rr() * 128;
     if (tx > 24 && tx < 316 && ty > 36 && ty < 168) continue;
