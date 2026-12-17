@@ -16,7 +16,7 @@ function setup(schools) {
   };
   return schools.map((s) => {
     const p = P.newProgram(s), lvl = 38 + s.stars * 9 + (R() - .5) * 10;
-    for (const r of ['HC', 'OC', 'DC', 'RC', 'SC']) P.hire(p, take(r, lvl));
+    for (const r of ['HC', 'OC', 'DC', 'RC', 'SC', 'ST']) P.hire(p, take(r, lvl));
     p.off = p.staff.OC.off; p.def = p.staff.DC.def;
     p.oplan = R() < .5 ? 'Balanced' : OP[Math.floor(R() * OP.length)]; p.dplan = R() < .5 ? 'Balanced' : DP[Math.floor(R() * DP.length)];
     p.roster = RS.makeRoster(R, s.stars); p.abbr = s.school; p.name = s.school;

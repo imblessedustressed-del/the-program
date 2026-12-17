@@ -7,7 +7,7 @@ const P = require('./program'), CA = require('./carousel');
 let x = 9191; const R = () => (x = (x * 16807) % 2147483647) / 2147483647;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const P4 = ['SEC', 'Big Ten', 'ACC', 'Big 12'], G5 = ['American', 'Mountain West', 'Sun Belt', 'MAC', 'CUSA', 'Pac-12'];
-const ROLE = { HC: 'head coach', OC: 'offensive coordinator', DC: 'defensive coordinator', SC: 'strength coach', RC: 'recruiting coordinator' };
+const ROLE = { HC: 'head coach', OC: 'offensive coordinator', DC: 'defensive coordinator', SC: 'strength coach', RC: 'recruiting coordinator', ST: 'special teams coach' };
 // real rivalries (both schools must be in the league)
 const RIVALS = [['Alabama', 'Auburn'], ['Ohio State', 'Michigan'], ['Texas', 'Texas A&M'], ['Texas', 'Oklahoma'], ['Florida', 'Florida State'], ['Florida', 'Georgia'], ['Georgia', 'Georgia Tech'], ['Clemson', 'South Carolina'],
   ['USC', 'UCLA'], ['USC', 'Notre Dame'], ['Oregon', 'Oregon State'], ['Washington', 'Washington State'], ['Michigan', 'Michigan State'], ['Minnesota', 'Wisconsin'], ['Iowa', 'Iowa State'], ['Kansas', 'Kansas State'],

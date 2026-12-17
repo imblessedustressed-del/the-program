@@ -7,7 +7,7 @@
 'use strict';
 const P = require('./program'), AD = require('./ad');
 let x = 4242; const R = () => (x = (x * 16807) % 2147483647) / 2147483647;
-const ROLES = ['HC', 'OC', 'DC', 'SC', 'RC'], NAME = { HC: 'head coach', OC: 'offensive coordinator', DC: 'defensive coordinator', SC: 'strength coach', RC: 'recruiting coordinator' };
+const ROLES = ['HC', 'OC', 'DC', 'SC', 'RC', 'ST'], NAME = { HC: 'head coach', OC: 'offensive coordinator', DC: 'defensive coordinator', SC: 'strength coach', RC: 'recruiting coordinator', ST: 'special teams coach' };
 const inc = t => (t.books && t.books.income) || (t.division === 'FCS' ? 8e6 : 10e6 + t.stars * 25e6);
 const pct = t => t.w + t.l ? t.w / (t.w + t.l) : .5;
 const busy = (t, night) => (t.inPlayoff && !t.out) || (t.bowl === 'pending' && night <= 2);
@@ -51,7 +51,7 @@ function night(L, n) {
     const open = T.filter(t => !t.human && free(t) && ROLES.some(r => t.staff[r] && t.staff[r].interim)).sort((a, b) => b.stars - a.stars || pct(b) - pct(a));
     if (!open.length) break;
     for (const t of open) for (const role of ROLES) { const cur = t.staff[role]; if (!cur || !cur.interim) continue;
-      const cap = inc(t) * (role === 'HC' ? .08 : role === 'RC' || role === 'SC' ? .008 : .02);
+      const cap = inc(t) * (role === 'HC' ? .08 : role === 'RC' || role === 'SC' || role === 'ST' ? .008 : .02);
       let best = null, from = null, score = -1;
       // (a) poach from other schools: HC from smaller FBS or FCS head coaches who won, or coordinators of good programs
       for (const o of T) { if (o === t || !free(o) || o.human && R() < .5) continue;
@@ -77,7 +77,7 @@ function night(L, n) {
 // offseason: any interim still in place gets replaced (human schools too, so nobody starts a season shorthanded)
 function settle(L, log) {
   for (const t of L.teams) for (const role of ROLES) { const cur = t.staff[role]; if (!cur || !cur.interim) continue;
-    let best = null; const cap = Math.max(inc(t) * (role === 'HC' ? .08 : role === 'RC' || role === 'SC' ? .008 : .02), cur.ask * 2);
+    let best = null; const cap = Math.max(inc(t) * (role === 'HC' ? .08 : role === 'RC' || role === 'SC' || role === 'ST' ? .008 : .02), cur.ask * 2);
     for (const c of L.pool) if (c.role === role && !c.taken && c.ask <= cap && (!best || c.ovr > best.ovr)) best = c;
     if (best && best.ovr > cur.ovr) { move(best, t, role); log.push(`${t.name} hires ${NAME[role]} ${best.name}`); } else { delete cur.interim; cur.years = 3; } }
 }

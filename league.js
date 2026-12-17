@@ -31,6 +31,8 @@ function load(S) {
   T.forEach((t, i) => { t.games = S.teams[i].games.map(g => ({ ...g, opp: T[g.opp] })); });
   const cls = S.cls.map(r => ({ ...r, interest: new Map(r.interest.map(([i, v]) => [T[i], v])), visited: new Set(r.visited.map(i => T[i])), committed: r.committed == null ? null : T[r.committed] }));
   T.forEach((t, i) => { t.signed = S.teams[i].signed.map(id => cls[id]); });
+  for (const t of T) if (!t.staff.ST) { const avg = Math.round(Object.values(t.staff).filter(Boolean).reduce((a, c) => a + c.ovr, 0) / Math.max(1, Object.values(t.staff).filter(Boolean).length));
+    const c = P.makeCoach('ST', avg); c.id = Math.max(...pool.map(x => x.id || 0)) + 1; pool.push(c); c.taken = 1; P.hire(t, c); }   // special teams coach, rated around the staff average
   for (const t of T) if (!t.staff.SC) { let c = pool.find(c => c.role === 'SC' && !c.taken && Math.abs(c.ovr - (40 + t.stars * 9)) < 10); if (!c) { c = P.makeCoach('SC', 40 + t.stars * 9); c.id = Math.max(...pool.map(x => x.id || 0)) + 1; pool.push(c); } c.taken = 1; P.hire(t, c); }
   for (const t of T) for (const [old, a, b, na] of [['DL', 'DE', 'DT', 6], ['DB', 'CB', 'S', 7]]) {
     const g = t.roster.filter(p => p.pos === old).sort((x, y) => y.ovr - x.ovr); g.forEach((p, k) => { p.pos = k % 2 === 0 && g.filter(q => q.pos === a).length < na ? a : (g.filter(q => q.pos === b).length < 13 - na ? b : a); });
@@ -74,7 +76,7 @@ function load(S) {
 function create(schools, seed = 1) {
   SE.seed(seed);
   const T = SE.setup(schools), pool = SE.setup.pool;
-  for (const r of ['HC', 'OC', 'DC', 'RC', 'SC']) for (let k = 0; k < 60; k++) pool.push(P.makeCoach(r)); // coaches out of work, ready to hire
+  for (const r of ['HC', 'OC', 'DC', 'RC', 'SC', 'ST']) for (let k = 0; k < 60; k++) pool.push(P.makeCoach(r)); // coaches out of work, ready to hire
   let id = 1; for (const c of pool) c.id = id++; for (const t of T) for (const k in t.staff) if (!t.staff[k].id) { t.staff[k].id = id++; pool.push(t.staff[k]); }
   T.forEach((t, i) => { t.i = i; t.id = i; t.games = []; t.att = []; t.w = 0; t.l = 0; t.signed = []; t.cash = P.startCash(t); });
   const L = { season: 1, phase: 'regular', round: 0, day: 0, seed, pool, teams: T, news: [], last: null };
@@ -316,7 +318,7 @@ function step(L) {
     for (const t of T) if (!t.human) AD.aiOffseason(t, L.pool, log, t.carousel === L.season);
     CA.settle(L, log);
     { const gone = AD.agePool(L.pool, T); for (const { c, t } of gone) { const role = Object.keys(t.staff).find(k => t.staff[k] === c); if (!role) continue;
-      CA.interim(t, role, c); L.news.push({ s: L.season, txt: `👋 ${t.name} ${({ HC: 'head coach', OC: 'offensive coordinator', DC: 'defensive coordinator', SC: 'strength coach', RC: 'recruiting coordinator' })[role]} ${c.name} retires at ${c.age}${c.titles ? ` with ${c.titles} national title${c.titles > 1 ? 's' : ''}` : ''}` }); }
+      CA.interim(t, role, c); L.news.push({ s: L.season, txt: `👋 ${t.name} ${({ HC: 'head coach', OC: 'offensive coordinator', DC: 'defensive coordinator', SC: 'strength coach', RC: 'recruiting coordinator', ST: 'special teams coach' })[role]} ${c.name} retires at ${c.age}${c.titles ? ` with ${c.titles} national title${c.titles > 1 ? 's' : ''}` : ''}` }); }
       CA.settle(L, log); } let id = Math.max(...L.pool.map(c => c.id || 0)) + 1; for (const c of L.pool) if (!c.id) c.id = id++;
     for (const t of T) if (t.human) for (const k in t.staff) t.staff[k].years--;
     { const nw = []; EV.offseason(L, nw); L.news.push(...nw.map(txt => ({ s: L.season, txt }))); }

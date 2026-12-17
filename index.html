@@ -39,7 +39,7 @@ const stars = n => '★'.repeat(n) + '☆'.repeat(Math.max(0, 6 - n));
 const OPL = ['Balanced', 'Ground and Pound', 'Smashmouth', 'Air It Out', 'Deep Shots', 'Dink and Dunk', 'Play-Action Heavy', 'QB Run Heavy', 'Ball Control', 'Hurry-Up', 'Go For It', 'Trick Plays'];
 const DPL = ['Balanced', 'Bring the Heat', 'Stop the Run', 'Goal Line Stand', "Bend Don't Break", 'Lock Down', 'Man Coverage', 'Zone Coverage', 'Nickel and Dime', 'Spy the QB', 'Take It Away', 'Prevent'];
 const OFFS = ['Air Raid', 'Spread RPO', 'Pro Style', 'West Coast', 'Pistol Power', 'Run and Shoot', 'Wing-T', 'Triple Option'], DEFS = ['4-3', '3-4', '4-2-5', '3-3-5', 'Tampa 2', '3-2-6', 'Cover 3', 'Multiple'];
-const ROLE = { HC: 'Head Coach', OC: 'Offensive Coordinator', DC: 'Defensive Coordinator', RC: 'Recruiting Coordinator', SC: 'Strength Coach' };
+const ROLE = { HC: 'Head Coach', OC: 'Offensive Coordinator', DC: 'Defensive Coordinator', RC: 'Recruiting Coordinator', SC: 'Strength Coach', ST: 'Special Teams Coach' };
 const NEED = { 1: 0, 2: 0, 3: 0, 4: 35, 5: 60, 6: 80 };
 let ME = null, MGR = null, LEAGUE = null, TEAMS = [], TEAM = null;
 const G100 = v => [[97,'A+'],[93,'A'],[90,'A-'],[87,'B+'],[83,'B'],[80,'B-'],[77,'C+'],[73,'C'],[70,'C-'],[67,'D+'],[63,'D'],[60,'D-']].find(([n]) => v >= n)?.[1] || 'F';
@@ -775,7 +775,7 @@ const pages = {
     const { data: t } = await sb.from('teams').select('*').eq('id', id).maybeSingle();
     const c = t && t.detail && t.detail.staff && t.detail.staff[role];
     if (!c) { app.innerHTML = '<div class="card">Coach not found.</div>'; return; }
-    const RN = { HC: 'Head coach', OC: 'Offensive coordinator', DC: 'Defensive coordinator', RC: 'Recruiting coordinator', SC: 'Strength coach' };
+    const RN = { HC: 'Head coach', OC: 'Offensive coordinator', DC: 'Defensive coordinator', RC: 'Recruiting coordinator', SC: 'Strength coach', ST: 'Special teams coach' };
     const bar = (k, v) => `<div class="row" style="gap:8px;margin:6px 0;flex-wrap:nowrap"><span style="width:8em;flex:none">${k}</span><div style="flex:1;background:#1a1a1a;border-radius:6px;height:12px"><div style="width:${v}%;height:12px;border-radius:6px;background:#f5d57a"></div></div><b style="width:2.5em;text-align:right">${v}</b></div>`;
     app.innerHTML = `<div class="hero" style="background:linear-gradient(120deg,${esc(t.colors[0])} 60%,${esc(t.colors[1])})">
       <div style="color:#fff;opacity:.85">${RN[role]} · ${tname(t.id)}</div><h1>${esc(c.name)}</h1>
@@ -830,7 +830,7 @@ const pages = {
         const extra = (g || []).filter(x => !used.has(x.id)).map(x => { const o = x.home === t.id ? x.away : x.home, us = x.home === t.id ? x.hs : x.aws, th = x.home === t.id ? x.aws : x.hs;
           return `<tr><td class="r mute">${esc(x.post || '')}</td><td>${x.home === t.id ? 'vs' : 'at'} <span class="dot" style="background:${esc(T(o).colors[0])}"></span>${tname(o)}</td><td class="r"><a href="#game-${x.id}" title="Box score"><b style="color:${us > th ? '#7CFC9A' : '#ff8a7a'}">${us > th ? 'W' : 'L'} ${us}-${th}</b> Box</a></td></tr>`; });
         return rows.concat(extra).join(''); })()}</table></div>
-      <div class="card"><h2>Coaching staff</h2>${['HC', 'OC', 'DC', 'RC', 'SC'].map(k => S[k] ? `<p style="margin:5px 0"><span class="mute">${k}</span> <b>${CL(t.id, k, S[k].name)}</b> <span class="mute">${S[k].ovr} ovr${S[k].off ? ' · ' + esc(S[k].off) : ''}${S[k].def ? ' · ' + esc(S[k].def) : ''}</span></p>` : '').join('')}
+      <div class="card"><h2>Coaching staff</h2>${['HC', 'OC', 'DC', 'RC', 'SC', 'ST'].map(k => S[k] ? `<p style="margin:5px 0"><span class="mute">${k}</span> <b>${CL(t.id, k, S[k].name)}</b> <span class="mute">${S[k].ovr} ovr${S[k].off ? ' · ' + esc(S[k].off) : ''}${S[k].def ? ' · ' + esc(S[k].def) : ''}</span></p>` : '').join('')}
         ${d.hc ? `<p class="mute">Head coach ${esc(d.hc.n)}: this season ${d.hc.sw || 0}-${d.hc.sl || 0} · career ${d.hc.cw}-${d.hc.cl} (${d.hc.cw + d.hc.cl ? Math.round(100 * d.hc.cw / (d.hc.cw + d.hc.cl)) : 0}% wins) · ${d.hc.ti || 0} national title${d.hc.ti === 1 ? '' : 's'} · ${d.hc.cc || 0} conference title${d.hc.cc === 1 ? '' : 's'}</p>` : ''}
         <div style="text-align:center;margin-top:10px"><canvas id="stad3d" width="340" height="190" style="max-width:100%" data-seats="${t.seats || t.capacity || 20000}" data-fill="${Math.min(98, 45 + t.stars * 8 + (t.w || 0) * 2)}" data-state="${esc(t.state || '')}" data-color="${esc((t.colors || [])[0] || '#6d28a8')}" data-name="${esc(t.name || '')}"></canvas>
         <div class="mute" style="font-size:13px">${esc(t.stadium || t.name + ' Stadium')} · ${(t.seats || t.capacity || 0).toLocaleString()} seats</div></div></div>
@@ -1008,7 +1008,7 @@ const pages = {
           <div class="mute">This season at your current pace: in ${M(p.income)}, out ${M(p.spend)}, <b class="${p.net >= 0 ? 'W' : 'L'}">net ${M(p.net)}</b></div>${d.banked ? `<div class="mute" style="margin-top:6px">Banked so far this season, already in your cash: tickets ${M(d.banked.gate)}, concessions & parking ${M(d.banked.conc)}, merch ${M(d.banked.merch)}; paid out ${M(d.banked.out)} (NIL, salaries, operations). TV, boosters and sponsors settle after the season.</div>` : ''}${b ? `<p class="mute">Last season net: ${M(b.net)}</p>` : ''}</div>
           <div><div class="mute">Money in</div>${inc.map(([k, v]) => bar(k, v, 'var(--win)')).join('')}<div class="mute" style="margin-top:8px">Money out</div>${out.map(([k, v]) => bar(k, v, 'var(--loss)')).join('')}</div>
           <div><div class="mute">Tips</div>${tips.map(x => `<p style="margin:6px 0">• ${x}</p>`).join('')}</div></div>`; })()}</div>
-      ${d.ev ? (() => { const E = d.ev, st = d.staff || {}, RN = { HC: 'Head coach', OC: 'Off. coordinator', DC: 'Def. coordinator', SC: 'Strength coach', RC: 'Recruiting coord.' };
+      ${d.ev ? (() => { const E = d.ev, st = d.staff || {}, RN = { HC: 'Head coach', OC: 'Off. coordinator', DC: 'Def. coordinator', SC: 'Strength coach', RC: 'Recruiting coord.', ST: 'Special teams coach' };
         const alerts = [];
         if (E.ban) alerts.push(`<p style="color:var(--loss)"><b>⚖️ NCAA ban:</b> no bowl or playoff this season, and recruits are wary.</p>`);
         if (E.incident) alerts.push(`<p><b>📰 ${esc(E.incident.pos)} ${esc(E.incident.name)} is in trouble off the field.</b> Suspend him two games, or play him (wins now, but about a 1-in-3 chance it blows up into a scandal: hype and boosters drop).${E.incident.play == null ? '' : ` <i>Decision: ${E.incident.play ? 'he plays' : 'suspended'}</i>`}<br><button data-ev="discipline" data-v='{"play":false}'>Suspend him</button> <button data-ev="discipline" data-v='{"play":true}' style="background:#5a4614">Play him</button></p>`);

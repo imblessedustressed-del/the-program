@@ -75,7 +75,7 @@ function agePool(pool, T) {
       go = R() < clamp(.08 + (c.age - 60) * .06 - won * .3 - Math.min(3, c.titles || 0) * .02, .03, .7); }
     if (!go && !c.taken && R() < .05) go = true;   // free agents drift out of coaching
     if (go) { pool.splice(i, 1); if (c.taken && team.get(c)) gone.push({ c, t: team.get(c) }); } }
-  for (const r of ['HC', 'OC', 'DC', 'RC', 'SC']) for (let k = 0; k < 25; k++) pool.push(P.makeCoach(r));
+  for (const r of ['HC', 'OC', 'DC', 'RC', 'SC', 'ST']) for (let k = 0; k < 25; k++) pool.push(P.makeCoach(r));
   return gone;
 }
 
