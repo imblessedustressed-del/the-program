@@ -335,11 +335,6 @@ function drawStadium() { const c = document.getElementById('stad3d'); if (!c) re
     else if (side < .92) { const f = rr(); pt = P(-52 - f * D * .55, -26 + rr() * 52, H * f); }
     else { const f = rr(); pt = P(52 + f * D * .55, -26 + rr() * 52, H * f); }
     x.fillStyle = cols[Math.floor(rr() * cols.length)]; x.fillRect(pt[0], pt[1], 1.7, 1.7); }
-  // scoreboard at far end
-  const sb = P(-58, 0, H + 14);
-  x.fillStyle = '#141a24'; x.fillRect(sb[0] - 15, sb[1] - 10, 30, 17);
-  x.strokeStyle = '#f5d57a'; x.lineWidth = 1.4; x.strokeRect(sb[0] - 15, sb[1] - 10, 30, 17);
-  x.fillStyle = '#f5d57a'; x.beginPath(); x.arc(sb[0], sb[1] - 2, 4, 0, 7); x.fill();
   x.strokeStyle = '#666'; x.beginPath(); x.moveTo(sb[0] - 9, sb[1] + 7); x.lineTo(sb[0] - 9, sb[1] + 22); x.moveTo(sb[0] + 9, sb[1] + 7); x.lineTo(sb[0] + 9, sb[1] + 22); x.stroke();
   // light towers
   [[-62, -38], [62, -38], [-62, 38], [62, 38]].forEach(([u, v]) => { const base = P(u, v), top2 = P(u, v, 34);
@@ -357,8 +352,8 @@ function drawStadium() { const c = document.getElementById('stad3d'); if (!c) re
   bldg(-122, 58, 24, 16, 10, '#b08968', '#7d3b2c');
   bldg(-104, 104, 26, 14, 16, '#8a6d4b', '#5d5347');
   bldg(64, 64, 28, 18, 12, '#9c4a38', '#6b7280');
-  bldg(-96, -88, 26, 16, 11, '#b08968', '#7d3b2c');
-  bldg(70, -86, 24, 15, 14, '#8a6d4b', '#5d5347');
+  bldg(-128, -64, 26, 16, 11, '#b08968', '#7d3b2c');
+  bldg(88, 84, 24, 15, 14, '#8a6d4b', '#5d5347');
   // clock tower
   bldg(-112, 78, 9, 9, 26, '#9c4a38', '#3d4a5f');
   // trees
