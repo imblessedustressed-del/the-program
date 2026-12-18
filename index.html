@@ -1150,7 +1150,11 @@ const pages = {
         tr.ondragstart = e => { dragK = +tr.dataset.k; e.dataTransfer.effectAllowed = 'move'; if (e.dataTransfer.setDragImage) e.dataTransfer.setDragImage(tr, 20, 20); }; tr.style.userSelect='none';
         tr.ondragover = e => { e.preventDefault(); tr.style.outline = '2px solid #f5d57a'; };
         tr.ondragleave = () => { tr.style.outline = ''; };
-        tr.ondrop = e => { e.preventDefault(); const to = +tr.dataset.k; if (dragK == null || dragK === to) return; const L = edit.list, [m] = L.splice(dragK, 1); L.splice(to, 0, m); dragK = null; draw(); };
+        tr.ondrop = async e => { e.preventDefault(); const to = +tr.dataset.k; if (dragK == null || dragK === to) return;
+          if (edit) { const L = edit.list, [m] = L.splice(dragK, 1); L.splice(to, 0, m); dragK = null; draw(); return; }
+          const L = depth(pos).slice(), [m] = L.splice(dragK, 1); L.splice(to, 0, m); dragK = null;
+          L.forEach((x, k) => x.ds = k); draw();
+          await act('depth', { pos, order: L.map(x => x.name) }); };
       });
     };
     draw();
