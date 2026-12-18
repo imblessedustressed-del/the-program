@@ -144,6 +144,17 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     }
     await db.from('actions').update({ status: 'done', result: r }).eq('id', a.id);
   }
+  for (const a of (acts || []).filter(a => a.payload && a.payload.commishRemove)) {
+    const me = (mgrs || []).find(x => x.user_id === a.user_id), target = (mgrs || []).find(x => x.name === a.payload.commishRemove);
+    let r = 'not allowed';
+    if (me && me.name === 'Bobby W' && target && target.name !== 'Bobby W') {
+      if (target.team != null) { byTeam.delete(target.team); L.teams[target.team].human = 0; await db.from('teams').update({ manager: null }).eq('id', target.team); }
+      await db.from('managers').delete().eq('user_id', target.user_id);
+      const i = mgrs.indexOf(target); if (i >= 0) mgrs.splice(i, 1);
+      r = 'removed';
+    }
+    await db.from('actions').update({ status: 'done', result: r }).eq('id', a.id);
+  }
   // last-active heartbeat (owner, Dec 16, 2026): the site sends one a day per AD
   L.lastSeen = L.lastSeen || {};
   for (const a of (acts || []).filter(a => a.payload && a.payload.seen)) {
@@ -168,7 +179,7 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     if (me && Array.isArray(a.payload.heisVote)) L.heisVotes[a.user_id] = a.payload.heisVote.slice(0, 3).map(String);
     await db.from('actions').update({ status: 'done', result: 'voted' }).eq('id', a.id);
   }
-  const res = LG.apply(L, (acts || []).filter(a => a.kind !== 'job' && a.kind !== 'commishMove' && !(a.payload && a.payload.commishMove) && !(a.payload && a.payload.seen) && !(a.payload && a.payload.bug) && !(a.payload && a.payload.bugDone) && !(a.payload && a.payload.heisVote)).map(a => ({ id: a.id, team: a.team, kind: a.kind, ...a.payload, user: a.user_id })).filter(a => byTeam.get(a.team) && byTeam.get(a.team).user_id === a.user));
+  const res = LG.apply(L, (acts || []).filter(a => a.kind !== 'job' && a.kind !== 'commishMove' && !(a.payload && a.payload.commishMove) && !(a.payload && a.payload.seen) && !(a.payload && a.payload.bug) && !(a.payload && a.payload.bugDone) && !(a.payload && a.payload.heisVote) && !(a.payload && a.payload.commishRemove)).map(a => ({ id: a.id, team: a.team, kind: a.kind, ...a.payload, user: a.user_id })).filter(a => byTeam.get(a.team) && byTeam.get(a.team).user_id === a.user));
   for (const [id, r] of res) await db.from('actions').update({ status: 'done', result: r }).eq('id', id);
   const phaseBefore = L.phase, seasonBefore = L.season;
   // four regular-season game days every week (Mon-Sun, Central): Saturday's run plays as many as it takes to make four
