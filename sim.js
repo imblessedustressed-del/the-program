@@ -130,7 +130,7 @@ function runPlay(g, off, def, call) {
       // gets schemed targets like a receiver.
       const elite = off.rbElite || 0;
       const rbP = { screen: .7 + .25 * elite, short: .06 + .12 * elite, med: .015 + .04 * elite, deep: .002 + .012 * elite }[depth];
-      out.who = R() < rbP ? 'RB' : (R() < .25 ? 'TE' : 'WR');
+      out.who = R() < rbP ? 'RB' : (R() < .32 ? 'TE' : 'WR');
       const air = { short: 2 + R() * 5, med: 7 + R() * 7, deep: 16 + R() * 15, screen: -2 + R() * 3 }[depth];
       let yac = Math.max(0, 1.2 + edge(O.wr, X.db) * 1.6 + gauss() * 2.4 + (R() < (.05 + (dc.blitz ? .05 : 0)) * dplanOf(def).big ? 10 + R() * 30 : 0));
       if (depth === 'screen') yac += 3 + gauss() * 3;
