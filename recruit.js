@@ -44,7 +44,8 @@ function likes(r, t) {
   const ev = Math.min(.4, (t.shady || 0) / 3e6) + ((t.acad ?? 70) > 80 ? .08 : 0) - (t.banNow ? .15 : 0);   // shady money, academics, NCAA ban (events.js)
   const pl = Math.min(.3, (pipe(t)[r.state] || 0) / 100 * .3);
   const tvx = Math.min(.22, (t.tvExp || 0) / 60);   // seen on TV lately: national games move kids
-  return clamp(fit + home + pl + tvx + nil + fac + room + t.stars * .12 + ev, .3, 3);
+  const buzz = Math.min(.35, t.buzz || 0);   // postseason buzz (owner Dec 18): bowl/playoff/champ runs — recruits watch and notice
+  return clamp(fit + home + pl + tvx + buzz + nil + fac + room + t.stars * .12 + ev, .3, 3);
 }
 const points = t => 60 + t.stars * 15 + (t.staff.RC.recruit - 60) * 1.2;   // per game day
 const slots = t => { const n = {}; for (const pos in RS.POS) n[pos] = Math.max(0, RS.POS[pos][0] - t.roster.filter(p => p.pos === pos && p.yr !== 'SR').length); return n; };

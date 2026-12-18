@@ -79,7 +79,7 @@ function create(schools, seed = 1) {
   const T = SE.setup(schools), pool = SE.setup.pool;
   for (const r of ['HC', 'OC', 'DC', 'RC', 'SC', 'ST']) for (let k = 0; k < 60; k++) pool.push(P.makeCoach(r)); // coaches out of work, ready to hire
   let id = 1; for (const c of pool) c.id = id++; for (const t of T) for (const k in t.staff) if (!t.staff[k].id) { t.staff[k].id = id++; pool.push(t.staff[k]); }
-  T.forEach((t, i) => { t.i = i; t.id = i; t.games = []; t.att = []; t.w = 0; t.l = 0; t.signed = []; t.cash = P.startCash(t); });
+  T.forEach((t, i) => { t.i = i; t.id = i; t.games = []; t.att = []; t.buzz = Math.round((t.buzz || 0) * .5 * 100) / 100; t.w = 0; t.l = 0; t.signed = []; t.cash = P.startCash(t); });
   const L = { season: 1, phase: 'regular', round: 0, day: 0, seed, pool, teams: T, news: [], last: null };
   newSeason(L);
   return L;
@@ -254,7 +254,7 @@ function step(L) {
     const log = L.post = L.post && L.pday ? L.post : [], d = (L.pday || 0) + 1;
     const B = L.bracket = d === 1 ? {} : L.bracket, tm = i => T[i];
     const SITES = ['Rosewood Bowl', 'Sugarcane Bowl', 'Cotton Gin Bowl', 'Orange Grove Bowl', 'Peachtree Bowl', 'Sombrero Bowl']; let siteI = (L.season - 1) % 6;
-    const game = (div, a, b, round, neutral) => { const r = SE.play(a, b, { neutral }); if (neutral && div === 'FBS' && round !== 'NATIONAL CHAMPIONSHIP') round = round + ' — ' + SITES[siteI++ % 6]; const w = r.score[0] > r.score[1] ? a : b, lo = w === a ? b : a; w.playoffWins++; lo.out = 1;
+    const game = (div, a, b, round, neutral) => { const r = SE.play(a, b, { neutral }); if (neutral && div === 'FBS' && round !== 'NATIONAL CHAMPIONSHIP') round = round + ' — ' + SITES[siteI++ % 6]; const w = r.score[0] > r.score[1] ? a : b, lo = w === a ? b : a; w.playoffWins++; w.buzz = (w.buzz || 0) + (round.includes('CHAMPIONSHIP') ? .2 : .08); lo.out = 1;
       log.push(`${div} ${round}: #${a.seed} ${a.name} ${r.score[0]}, #${b.seed} ${b.name} ${r.score[1]}${neutral ? '' : ` (${r.att.toLocaleString()} at ${a.stadium})`}`);
       results.push({ ...gameRow(L, r, a, b, false), round: L.schedule.length + d, post: round, div }); return w; };
     if (d === 1) {
@@ -267,13 +267,13 @@ function step(L) {
         const g6top = fbs.slice(0, 25).filter(t => G6.has(t.conference));
         if (g6top.length >= 2) { for (const t of g6top.slice(0, 2)) if (fbs.indexOf(t) >= 24) { fbs.splice(fbs.indexOf(t), 1); fbs.splice(23, 0, t); L.news.push({ s: L.season, txt: `${t.name} is locked into the playoff as one of two ranked Group of Six teams` }); } }   // two ranked G6 teams: both locked in
         else { const champs = Object.values(best), top = fbs.find(t => champs.includes(t)); if (top && fbs.indexOf(top) >= 24) { fbs.splice(fbs.indexOf(top), 1); fbs.splice(23, 0, top); L.news.push({ s: L.season, txt: `${top.name} gets the Group of Six bid as the highest-ranked conference champion` }); } } }
-      for (const [div, list] of [['FBS', fbs], ['FCS', fcs]]) { const seeds = list.slice(0, 24); seeds.forEach((t, i) => { t.seed = i + 1; t.inPlayoff = 1; t.playoffWins = 0; }); B[div] = { seeds: seeds.map(t => t.i) }; }
+      for (const [div, list] of [['FBS', fbs], ['FCS', fcs]]) { const seeds = list.slice(0, 24); seeds.forEach((t, i) => { t.seed = i + 1; t.inPlayoff = 1; t.playoffWins = 0; t.buzz = (t.buzz || 0) + .12; }); B[div] = { seeds: seeds.map(t => t.i) }; }
       for (const t of T) { t.out = 0; if (t.bowl === 'pending') t.bowl = 0; }
-      B.bowlTeams = fbs.filter(t => !t.inPlayoff && t.w >= 6).concat(fbs.filter(t => !t.inPlayoff && t.w === 5)).map(t => t.i); B.bowlTeams.slice(0, SE.BOWLS.length * 2).forEach(i => T[i].bowl = 'pending');
+      B.bowlTeams = fbs.filter(t => !t.inPlayoff && t.w >= 6).concat(fbs.filter(t => !t.inPlayoff && t.w === 5)).map(t => t.i); B.bowlTeams.slice(0, SE.BOWLS.length * 2).forEach(i => { T[i].bowl = 'pending'; T[i].buzz = (T[i].buzz || 0) + .06; });
       for (const div of ['FBS', 'FCS']) { const S = B[div].seeds.map(tm), r1 = []; for (let s2 = 9; s2 <= 16; s2++) r1.push(game(div, S[s2 - 1], S[32 - s2], 'First round', false)); B[div].r1 = r1.map(t => t.i); }
     } else if (d === 2) {
       for (const div of ['FBS', 'FCS']) { const S = B[div].seeds.map(tm), r1 = B[div].r1.map(tm), r16 = []; for (let s2 = 1; s2 <= 8; s2++) r16.push(game(div, S[s2 - 1], r1[8 - s2], 'Round of 16', false)); B[div].r16 = r16.map(t => t.i); }
-      const bt = B.bowlTeams.map(tm); for (let i = 0; i + 1 < bt.length && i / 2 < SE.BOWLS.length; i += 2) { const a = bt[i], b2 = bt[i + 1]; a.bowl = b2.bowl = 1; const r = SE.play(a, b2, { neutral: 1 }); log.push(`${SE.BOWLS[i / 2]} Bowl: ${a.name} ${r.score[0]}, ${b2.name} ${r.score[1]}`); results.push({ ...gameRow(L, r, a, b2, false), round: L.schedule.length + d, post: SE.BOWLS[i / 2] + ' Bowl', div: 'FBS' }); }
+      const bt = B.bowlTeams.map(tm); for (let i = 0; i + 1 < bt.length && i / 2 < SE.BOWLS.length; i += 2) { const a = bt[i], b2 = bt[i + 1]; a.bowl = b2.bowl = 1; const r = SE.play(a, b2, { neutral: 1 }); (r.score[0] > r.score[1] ? a : b2).buzz = ((r.score[0] > r.score[1] ? a : b2).buzz || 0) + .06; a.bowlWin = r.score[0] > r.score[1] ? 1 : 0; b2.bowlWin = r.score[1] > r.score[0] ? 1 : 0; log.push(`${SE.BOWLS[i / 2]} Bowl: ${a.name} ${r.score[0]}, ${b2.name} ${r.score[1]}`); results.push({ ...gameRow(L, r, a, b2, false), round: L.schedule.length + d, post: SE.BOWLS[i / 2] + ' Bowl', div: 'FBS' }); }
     } else if (d === 3) {
       for (const div of ['FBS', 'FCS']) { const r = B[div].r16.map(tm), qf = []; for (let i = 0; i < 4; i++) qf.push(game(div, r[i], r[7 - i], 'Quarterfinal', true)); B[div].qf = qf.map(t => t.i); }
     } else if (d === 4) {
