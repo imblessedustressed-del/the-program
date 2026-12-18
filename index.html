@@ -1148,7 +1148,7 @@ const pages = {
   },
   async recruit() {
     if (!TEAM) return jobs();
-    const t = TEAM, c = t.colors, board = (t.detail.board || []).slice(), tab = sessionStorage.rtab || 'list';
+    const t = TEAM, c = t.colors, board = (() => { try { const saved = JSON.parse(localStorage.getItem('board-' + t.id + '-' + LEAGUE.season) || 'null'); if (saved && saved.round >= (LEAGUE.round || 0)) return saved.list; } catch (e) {} return (t.detail.board || []).slice(); })(), tab = sessionStorage.rtab || 'list';
     const pos = sessionStorage.rpos || '', st = sessionStorage.rst || '';
     const MAX = { QB: 4, RB: 5, WR: 9, TE: 4, OL: 15, DE: 6, DT: 6, LB: 9, CB: 7, S: 6, K: 2, P: 2 };
     // every uncommitted recruit, five stars down to one: fetched in batches, shown as you scroll
@@ -1200,7 +1200,7 @@ const pages = {
       app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { sessionStorage.rtab = b.dataset.tab; pages.recruit(); });
       app.querySelectorAll('[data-p]').forEach(tr => tr.onclick = () => { pick = +tr.dataset.p; sessionStorage.rpick = pick; const y = scrollY, sc = [...app.querySelectorAll('*')].filter(e => e.scrollTop).map(e => [e.className, e.scrollTop]); draw(); sc.forEach(([c, s]) => { const e = c && app.querySelector('.' + String(c).trim().split(/\s+/).join('.')); if (e) e.scrollTop = s; }); scrollTo(0, y); });
       const tbl = app.querySelector('.tbl'); if (tbl && tab === 'list') tbl.onscroll = () => { if (shown < (list || []).length && tbl.scrollTop + tbl.clientHeight > tbl.scrollHeight - 600) { shown += 400; const y = tbl.scrollTop; draw(); const t2 = app.querySelector('.tbl'); if (t2) t2.scrollTop = y; } };
-      const saveBoard = async () => { TEAM.detail.board = board.slice(); await act('recruit', { list: board }); };
+      const saveBoard = async () => { TEAM.detail.board = board.slice(); try { localStorage.setItem('board-' + TEAM.id + '-' + LEAGUE.season, JSON.stringify({ round: LEAGUE.round || 0, list: board })); } catch (e) {} await act('recruit', { list: board }); };
       const ad = $('#cAdd'); if (ad) ad.onclick = async () => { if (board.length >= 25) return say('Your board is full (25).', 1); board.push({ id: pick, how: 'offer', since: LEAGUE.round || 0 }); if (!(mine || []).some(x => x.id === pick)) mine.push(find(pick)); draw(); await saveBoard(); };
       const rm = $('#cRem'); if (rm) rm.onclick = async () => { board.splice(board.findIndex(b => b.id === pick), 1); draw(); await saveBoard(); };
       const hw = $('#cHow'); if (hw) hw.onchange = async () => { board.find(b => b.id === pick).how = hw.value; await saveBoard(); };
