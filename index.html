@@ -233,7 +233,7 @@ const TROPHY = `<svg viewBox="0 0 140 200" width="130" height="186" aria-hidden=
   <rect x="30" y="134" width="80" height="12" rx="2" fill="url(#gold)"/><rect x="22" y="146" width="96" height="44" rx="4" fill="#24190a"/><rect x="28" y="152" width="84" height="32" rx="3" fill="url(#gold)" opacity=".9"/></svg>`;
 const INJPART = n => { const parts = ['ankle','knee','hamstring','shoulder','head/neck','back','foot','hip','elbow','wrist','ribs','groin','calf','thigh','concussion protocol'];
   let h = 0; for (const ch of n) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return parts[h % parts.length]; };
-const INJSTAT = (n, w) => w >= 2 ? `Out ${Math.ceil(w / 2)} week${w > 3 ? 's' : ''} (${INJPART(n)})`
+const INJSTAT = (n, w) => w >= 2 ? `Out ${Math.ceil(w / 2)} week${Math.ceil(w / 2) > 1 ? 's' : ''} (${INJPART(n)})`
   : `Probable — game-time decision (${INJPART(n)})`;
 function drawStadium() { const c = document.getElementById('stad3d'); if (!c) return; const x = c.getContext('2d');
   const seats = +c.dataset.seats || 20000, fillP = (+c.dataset.fill || 0) / 100;
@@ -858,7 +858,7 @@ const pages = {
         ${bar('Hype', d.hype || 0)}${bar('Prestige', d.prestige || 0)}${bar('Facilities', d.facilities || 0)}
         <p class="mute" style="margin-top:8px">TV exposure ${d.tvExp || 0} pts${d.tvLast ? ' · last: ' + esc(d.tvLast) : ''} · Signed class: ${(d.signed || []).length} commits</p>`; })()}</div>
       <div class="card"><h2>🏥 Injury report</h2>${(() => { const hurt = (d.roster || []).filter(p => p[5] > 0).sort((a, b) => b[4] - a[4]);
-        return hurt.length ? `<table>${hurt.map(p => `<tr><td><b>${p[1]}</b></td><td>${PL(t.id, p[0])}</td><td class="r">${p[4]} ovr</td><td class="r" style="color:#ff8a7a">${INJSTAT(p[0], p[5])}</td></tr>`).join('')}</table>`
+        return hurt.length ? `<table>${hurt.map(p => `<tr><td><b>${p[1]}</b></td><td>${PL(t.id, p[0])}</td><td class="r">${p[4]} ovr</td><td class="r" style="color:#ff8a7a;white-space:normal;text-align:right">${INJSTAT(p[0], p[5])}</td></tr>`).join('')}</table>`
           : '<p>✅ Nobody injured. Full squad available.</p>'; })()}</div>
     </div>`;
     drawStadium();
