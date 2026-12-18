@@ -191,13 +191,13 @@ const scoutHtml = (r, on) => {
   const t = traitsOf(r.name, r.pos, r.ovr);
   const mine = TEAM && r.committed === TEAM.i;
   const weeks = on && on.since != null ? Math.max(0, (LEAGUE.round || 0) - on.since) : 0;
-  const lvl = mine ? 3 : !on ? 0 : on.how === 'nil' || weeks >= 6 ? 3 : on.how === 'visit' || weeks >= 3 ? 2 : 1;
+  const lvl = (mine || r.committed != null) ? 3 : !on ? 0 : on.how === 'nil' || weeks >= 6 ? 3 : on.how === 'visit' || weeks >= 3 ? 2 : 1;
   const pros = lvl >= 2 ? t.pros : lvl === 1 ? t.pros.slice(0, 1) : [];
   const cons = lvl >= 3 ? t.cons : [];
   const note = lvl === 0 ? 'Not scouted yet. Put him on your board and offer him to start learning who he is.'
     : lvl === 1 ? 'Early scouting. Bring him on a visit (or keep recruiting him) to learn more.'
     : lvl === 2 ? 'Well scouted. An NIL pitch — or a few more weeks — reveals his cons too.'
-    : 'Fully scouted. You know exactly who you are getting.';
+    : r.committed != null && !mine ? 'Committed — his intangibles are public now.' : 'Fully scouted. You know exactly who you are getting.';
   return `<div class="card"><h2>Mental intangibles</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div><b style="color:var(--win)">Pros</b>${pros.map(x => `<p style="margin:4px 0">✅ ${x}</p>`).join('') || '<p class="mute" style="margin:4px 0">❓ Unknown</p>'}</div><div><b style="color:var(--loss)">Cons</b>${cons.map(x => `<p style="margin:4px 0">⚠️ ${x}</p>`).join('') || '<p class="mute" style="margin:4px 0">❓ Unknown</p>'}</div></div><p class="mute" style="font-size:13px">${note}</p></div>`;
 };
 const measHtml = r => `<div class="lead"><span>Measurables</span>${measurables(r).map(([k, v]) => `<p style="margin:4px 0;display:flex;justify-content:space-between"><span class="mute">${k}</span><b>${v}</b></p>`).join('')}</div>`;
