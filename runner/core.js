@@ -86,8 +86,10 @@ function stats(L) {
   const recClass = { FBS: rc.filter(x => x.d === 'FBS').slice(0, 50), FCS: rc.filter(x => x.d === 'FCS').slice(0, 25), all: Object.fromEntries(['FBS', 'FCS'].flatMap(d => rc.filter(x => x.d === d).map((x, i) => [x.t, i + 1]))) };
   return { season: L.season, nr: L.schedule.length, challenges: (L.challenges || []).slice(-30), bugs: (L.bugs || []).slice(-100), lastSeen: L.lastSeen || {}, series: (L.series || []).filter(x => x.season >= L.season), next, bracket, recClass, lead, teams, coaches, watch: require('../awards').watch(L), heisBallot: L.round >= 10 && L.phase === 'regular' ? { finalists: require('../awards').watch(L).slice(0, 3), votes: Object.keys(L.heisVotes || {}).length } : null, watchFcs: require('../awards').watchFcs(L), preFcs, draftBoard: L.draftBoard || null, kiperFinal: L.kiperFinal || null,
     kiper: (L.round >= 8 || L.phase !== 'regular') ? (() => { const PV = { QB: 6, DE: 4, CB: 4, WR: 3, OL: 3, DT: 2, LB: 2, S: 1, RB: 1, TE: 1, K: -8, P: -8 }; const pool = [];
-      for (const t of L.teams) for (const p of t.roster) if (p.yr === 'SR' || (p.yr === 'JR' && p.ovr >= 84))
-        pool.push({ name: p.name, pos: p.pos, ovr: p.ovr, yr: p.yr, t: t.i, school: t.name, ss: p.ss || {}, g: p.ovr + (PV[p.pos] || 0) });
+      for (const t of L.teams) for (const p of t.roster) if (p.yr === 'SR' || (p.yr === 'JR' && p.ovr >= 84)) {
+        const ss = p.ss || {}, stat = Math.min(6, ((ss.passY||0)/900) + ((ss.passTD||0)/8) + ((ss.rushY||0)/350) + ((ss.recY||0)/350) + ((ss.sacks||0)/3) + ((ss.int||0)/2.5) + ((ss.tkl||0)/35) + ((ss.td||0)/6));
+        pool.push({ name: p.name, pos: p.pos, ovr: p.ovr, yr: p.yr, t: t.i, school: t.name, ss, g: p.ovr + (PV[p.pos] || 0) + stat }); // Kiper moves weekly: overall + position value + season production
+      }
       return pool.sort((a, b) => b.g - a.g).slice(0, 20); })() : null, pre: pre || (L.preAwards && L.preAwards.season === L.season ? L.preAwards.data : null) };
 }
 // College G-Day: the next game day's biggest matchup by AP rank (then the computer)
