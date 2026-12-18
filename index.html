@@ -58,7 +58,7 @@ function authView(mode = '') {
   const form = m => `<div class="card auth" id="af" style="margin:0 auto"><h2>${m === 'up' ? 'Sign up (free)' : 'Sign in'}</h2>
     ${m === 'up' ? `<label>Your AD name (what others see)</label><input id="nm" maxlength="30" style="width:100%">` : ''}
     <label>Email</label><input id="em" type="email" autocomplete="email" style="width:100%"><label>Password</label><input id="pw" type="password" autocomplete="${m === 'up' ? 'new-password' : 'current-password'}" style="width:100%">
-    <div class="row" style="margin-top:14px"><button id="go">${m === 'up' ? 'Join the league' : 'Sign in'}</button><a href="#" id="sw" class="mute">${m === 'up' ? 'I already have an account' : 'New here? Sign up free'}</a></div><p id="aerr" class="mute"></p></div>`;
+    <div class="row" style="margin-top:14px"><button id="go">${m === 'up' ? 'Join the league' : 'Sign in'}</button><a href="#" id="sw" class="mute">${m === 'up' ? 'I already have an account' : 'New here? Sign up free'}</a>${m === 'in' ? '<a href="#" id="fp" class="mute">Forgot password?</a>' : ''}</div><p id="aerr" class="mute"></p></div>`;
   app.innerHTML = `<style>
     .land{margin:-18px calc(-1 * max(4vw,12px)) 0;background:radial-gradient(ellipse at 50% 0,#3a2a00 0,#000 70%);padding:56px max(5vw,16px) 40px;text-align:center;border-bottom:1px solid #222}
     .land h1{font:700 clamp(48px,10vw,110px)/.95 Oswald;letter-spacing:2px;margin:0;color:#fff}.land h1 span{color:var(--b)}
@@ -84,7 +84,7 @@ function authView(mode = '') {
   const show = m => { $('#fbox').innerHTML = form(m); wire(m); $('#fbox').scrollIntoView({ behavior: 'smooth' }); };
   $('#bu').onclick = () => show('up'); $('#bi').onclick = () => show('in');
   const wire = m => {
-    $('#sw').onclick = e => { e.preventDefault(); show(m === 'up' ? 'in' : 'up'); };
+    $('#sw').onclick = e => { e.preventDefault(); show(m === 'up' ? 'in' : 'up'); }; const fp=$('#fp'); if(fp) fp.onclick=async e=>{e.preventDefault(); const email=$('#em').value.trim(); if(!email) return $('#aerr').textContent='Type your email first, then tap Forgot password.'; const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname}); $('#aerr').textContent=error?error.message:'Reset email sent — check your inbox.';};
     $('#go').onclick = async () => {
       const email = $('#em').value.trim(), password = $('#pw').value; $('#aerr').textContent = '';
       if (m === 'up') {
@@ -98,6 +98,7 @@ function authView(mode = '') {
   };
   if (mode) wire(mode);
 }
+sb.auth.onAuthStateChange(async(ev,sess)=>{ if(ev==='PASSWORD_RECOVERY'){ const np=prompt('Set a new password (6+ characters):'); if(np){ const {error}=await sb.auth.updateUser({password:np}); alert(error?error.message:'Password updated — you are signed in.'); location.hash='main'; boot(); } } });
 $('#out').onclick = async e => { e.preventDefault(); await sb.auth.signOut(); location.hash = ''; boot(); };
 
 // ---------- data ----------
