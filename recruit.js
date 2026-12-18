@@ -113,7 +113,7 @@ function recruitDay(T, cls, day, human, log) {
     if (r.committed) continue;
     const top = [...r.interest].sort((a, b) => b[1] - a[1]); if (!top.length) continue;
     const [t, v] = top[0], second = top[1] ? top[1][1] : 0;
-    if (v > (70 + r.stars * 28) * wave && v > second * (day <= 2 || day >= 9 ? 1.12 : 1.22) && t.signed.filter(p => p.pos === r.pos).length < slots(t)[r.pos] && classRoom(t, r)) commit(r, t, log);
+    if (v > (70 + r.stars * 28) * wave * (t.division === 'FCS' ? .55 : 1) && v > second * (day <= 2 || day >= 9 ? 1.12 : 1.22) && t.signed.filter(p => p.pos === r.pos).length < slots(t)[r.pos] && classRoom(t, r)) commit(r, t, log);
   }
 }
 // No program stockpiles five-stars past real life: 5 was the best 2025 haul, 7 is the modern
