@@ -1360,6 +1360,19 @@ ${db && kf ? (() => { const byName = new Map(db.picks.map(x => [x.name + x.schoo
         
         <div class="bwrap">${col(L1.map(j => r1[7 - j]), 'r1')}${col(L1.map(j => r16[j]), 'r16')}${col([qf[0], qf[3]], 'qf')}${col([sf[0]], 'sf')}<div class="bcol fin"><div class="lab" style="color:#f5d57a">${div === 'FBS' ? 'National' : 'FCS'} title</div>${box(fin)}${champ ? `<div class="champ">🏆 ${esc(T(champ).name).toUpperCase()}</div>` : ''}</div>${col([sf[1]], 'sf')}${col([qf[1], qf[2]], 'qf')}${col(R1.map(j => r16[j]), 'r16')}${col(R1.map(j => r1[7 - j]), 'r1')}</div>
         ${out.length ? `<div class="bout"><div class="hd2">FIRST ${out.length} OUT</div><div class="row2">${out.map((id, k) => row(id, null, null).replace('<span class="sd"></span>', '<span class="sd">' + (25 + k) + '</span>')).join('')}</div></div>` : ''}</div>`;
+    } else if (tab === 'bowl') {
+      const BOWLS = ['Rosewood','Sugarcane','Tangerine','Cotton Gin','Peachtree','Sombrero','Orange Grove','Swamp','Riverwalk','Mistletoe','Sunburst','Freedom Bell','Neon Jackpot','Honky Tonk','Big Apple','Lone Star','Mayo Jar','Stars and Stripes','Iron City','Bayou Bash','Anchors Aweigh','Magnolia','Seashell','Green Chile','Aloha','Spud','Prairie Dog','Hollywood','Boardwalk','Hope','Gridiron Grits','Bluegrass','Desert Mirage','Snowcap','Crab Pot','Pinstripe Pines','Motor City','Cactus Flower','Liberty Bell','Independence Day','Gaslight','Birmingham Steel','Camellia Bloom','Bison Stampede','Sooner Schooner','Bayou Lantern','High Plains','Golden Grain'];
+      const po = new Set(((P.cfp||[]).slice(0,24)).map(r=>r.t));
+      const fbs = TEAMS.filter(t=>t.division==='FBS'&&!po.has(t.id)).sort((a,b)=>(b.w-a.w)||((a.rank||999)-(b.rank||999)));
+      const elig = fbs.filter(t=>t.w>=6).concat(fbs.filter(t=>t.w===5));
+      const pairs=[]; for(let i=0;i+1<elig.length&&i/2<BOWLS.length;i+=2) pairs.push([BOWLS[i/2],elig[i],elig[i+1]]);
+      const my = TEAM ? pairs.find(x=>x[1].id===TEAM.id||x[2].id===TEAM.id) : null;
+      const left = fbs.filter(t=>t.w<5||elig.indexOf(t)>=BOWLS.length*2);
+      body = `<p class="mute">🎳 Bowl projections if the season ended today — top 24 go to the playoff, 6+ wins go bowling, 5-7 teams fill the last spots. All ${BOWLS.length} bowls, best matchups first. Updates every game day.</p>
+      ${TEAM&&TEAM.division==='FBS'?`<p>${po.has(TEAM.id)?'🏆 <b>'+esc(TEAM.name)+'</b> is projected in the <b>playoff</b> right now.':my?'🎳 <b>'+esc(TEAM.name)+'</b> is projected for the <b>'+my[0]+' Bowl</b> vs <b>'+esc((my[1].id===TEAM.id?my[2]:my[1]).name)+'</b>.':'<b>'+esc(TEAM.name)+'</b> needs more wins to go bowling — 6 wins locks it in.'}</p>`:''}
+      <div class="scroll"><table><tr><th>Bowl</th><th>Matchup</th><th class="r">Records</th></tr>
+      ${pairs.map(([n,a,b])=>`<tr${TEAM&&(a.id===TEAM.id||b.id===TEAM.id)?' style="background:#2a2a10"':''}><td><b>${n} Bowl</b></td><td><span class="dot" style="background:${esc(a.colors[0])}"></span>${tname(a.id)} vs <span class="dot" style="background:${esc(b.colors[0])}"></span>${tname(b.id)}</td><td class="r">${a.w}-${a.l} · ${b.w}-${b.l}</td></tr>`).join('')||'<tr><td>No bowl-eligible teams yet.</td></tr>'}</table></div>
+      <p class="mute"><b>Still hunting 6 wins:</b> ${left.slice(0,20).map(t=>tname(t.id)+' '+t.w+'-'+t.l).join(' · ')||'everybody is in'}</p>`;
     } else if (tab === 'all') {
       const div = sessionStorage.atdiv || 'FBS', list = ((LEAGUE.stats || {}).allTime || {})[div] || [];
       body = `<div class="row">${['FBS', 'FCS'].map(d => `<button class="${d === div ? '' : 'ghost'} atd" data-d="${d}">${d}</button>`).join('')}</div>
@@ -1370,7 +1383,7 @@ ${db && kf ? (() => { const byName = new Map(db.picks.map(x => [x.name + x.schoo
       const div = tab === 'fcs' ? 'FCS' : 'FBS', list = TEAMS.filter(t => t.division === div && t.rank).sort((a, b) => a.rank - b.rank).slice(0, 40);
       body = `<p class="mute">${div === 'FCS' ? 'FCS Computer Top 40 — the top 25 are ranked on their program pages, just like FBS. Seeds the FCS playoff.' : 'Computer ranking: record, margin and strength of schedule.'}</p><table>${list.map((t, i) => `<tr><td class="r" style="width:2.5em">${i + 1}</td><td><span class="dot" style="background:${esc(t.colors[0])}"></span>${tname(t.id)}${t.manager ? '<span class="pill">human AD</span>' : ''}</td><td class="mute">${esc(t.conference)}</td><td class="r">${t.w}-${t.l} (${t.cw}-${t.cl})</td></tr>`).join('')}</table>`;
     }
-    app.innerHTML = `<div class="card"><h2>Rankings</h2><div class="row">${[['ap', 'AP Top 25'], ['coaches', 'Coaches Poll'], ['cfp', 'Playoff Committee'], ['fbs', 'Computer FBS'], ['po', 'Playoff'], ['rec', 'Recruiting'], ['fcs', 'FCS Computer'], ['all', '🏆 All-Time Top 25']].map(([k, v]) => `<button class="${k === tab ? '' : 'ghost'}" data-k="${k}">${v}</button>`).join('')}</div>${body}</div>`;
+    app.innerHTML = `<div class="card"><h2>Rankings</h2><div class="row">${[['ap', 'AP Top 25'], ['coaches', 'Coaches Poll'], ['cfp', 'Playoff Committee'], ['fbs', 'Computer FBS'], ['po', 'Playoff'], ['rec', 'Recruiting'], ['fcs', 'FCS Computer'], ['bowl', '🎳 Bowl Projections'], ['all', '🏆 All-Time Top 25']].map(([k, v]) => `<button class="${k === tab ? '' : 'ghost'}" data-k="${k}">${v}</button>`).join('')}</div>${body}</div>`;
     app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { sessionStorage.rtabk = b.dataset.k; pages.rank(); });
     app.querySelectorAll('.rcd').forEach(b => b.onclick = () => { sessionStorage.rcdiv = b.dataset.d; pages.rank(); });
     app.querySelectorAll('.atd').forEach(b => b.onclick = () => { sessionStorage.atdiv = b.dataset.d; pages.rank(); });
