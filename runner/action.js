@@ -13,7 +13,6 @@ const edge = async q => { const r = await fetch(`${URL0}/functions/v1/runner${q}
   if (!force) {
     const sh = new Date(now.getTime() - 8 * 3600e3), day = sh.getFullYear() + '-' + String(sh.getMonth() + 1).padStart(2, '0') + '-' + String(sh.getDate()).padStart(2, '0'), slot = sh.getHours() < 12 ? 'am' : 'pm';
     const st = await rpc('runner_slot', { k: K }) || {}, n = st.night || {};
-    if (slot === 'am' && st.phase !== 'regular') return console.log('postseason/offseason: evening slot only');
     if (n.d === day && n[slot]) return console.log('slot', day, slot, 'already played');
   }
   await edge('?publish=1');
