@@ -1135,7 +1135,17 @@ const pages = {
       ${tab === 'depth' && (pos === 'KR' || pos === 'PR') ? `<div class="rfoot"><button id="rSet" ${pick >= 0 && R[pick] && RETS.includes(R[pick].pos) ? '' : 'disabled'}>Make ${pick >= 0 && R[pick] ? esc(R[pick].name) : 'the selected player'} the ${POSN[pos].toLowerCase()}</button><button class="ghost" id="rAuto">Let my staff pick</button><span class="mute">Now: <b>${esc(t.detail[pos.toLowerCase()] || '-')}</b>${t.detail[pos.toLowerCase() + 'Set'] ? ' (your pick)' : ' (staff pick: fastest healthy RB/WR/CB/S)'}. A faster returner breaks more long returns.</span></div>` : tab === 'depth' ? `<div class="rfoot">${edit ? '<button id="dSave">Save my order</button><button class="ghost" id="dCancel">Cancel</button>' : '<button id="dEdit">Set it myself</button><button class="ghost" id="dAuto">Let my staff set it</button>'}<span class="mute">${POSN[pos]}: the top ${START[pos]} start (green). ${R.some(x => x.pos === pos && x.ds != null) ? 'You set this order yourself.' : 'Your staff sets this order by overall.'} Injured players always sit until healthy.</span></div>` : '<p class="mute" style="margin-top:10px">Tap a player for his card.</p>'}</div>`;
       app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { sessionStorage.rotab = b.dataset.tab; pages.roster(); });
       app.querySelectorAll('[data-pos]').forEach(b => b.onclick = () => { sessionStorage.ropos = pos = b.dataset.pos; edit = null; draw(); });
-      app.querySelectorAll('[data-x]').forEach(tr => tr.onclick = () => { pick = +tr.dataset.x; sessionStorage.ropick = pick; draw(); });
+      let swapK = null;
+      app.querySelectorAll('[data-x]').forEach(tr => tr.onclick = async () => {
+        if (tab === 'depth' && pos !== 'KR' && pos !== 'PR' && tr.dataset.k != null) {
+          const k = +tr.dataset.k;
+          if (swapK == null) { swapK = k; pick = +tr.dataset.x; sessionStorage.ropick = pick; draw(); const r2 = app.querySelector(`tr[data-k="${k}"]`); if (r2) r2.style.outline = '3px solid #fff'; return; }
+          if (swapK === k) { swapK = null; draw(); return; }
+          const L = depth(pos).slice(); [L[swapK], L[k]] = [L[k], L[swapK]]; swapK = null;
+          L.forEach((x, j) => x.ds = j); pick = +tr.dataset.x; draw();
+          await act('depth', { pos, order: L.map(x => x.name) }); return;
+        }
+        pick = +tr.dataset.x; sessionStorage.ropick = pick; draw(); });
       const so = $('#so'); if (so) so.onchange = () => { sessionStorage.rosort = sort = so.value; draw(); };
       const rs = $('#rSet'); if (rs) rs.onclick = async () => { await act('depth', { pos, order: [R[pick].name] }); t.detail[pos.toLowerCase()] = R[pick].name; t.detail[pos.toLowerCase() + 'Set'] = true; draw(); };
       const ra = $('#rAuto'); if (ra) ra.onclick = async () => { await act('depth', { pos, auto: true }); t.detail[pos.toLowerCase() + 'Set'] = false; draw(); };
