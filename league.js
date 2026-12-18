@@ -189,7 +189,8 @@ function delegateOps(L) {
     if (d.plan && t.planManual == null) { const r = require('./roster').ratings(t.roster);
       t.oplan = r.qb >= r.rb + 4 ? 'Air It Out' : r.rb >= r.qb + 4 ? 'Ground and Pound' : 'Balanced';
       t.dplan = r.db >= r.dl + 4 ? 'Lock Down' : r.dl >= r.db + 4 ? 'Bring the Heat' : 'Balanced'; }
-    if (d.depth) { for (const pl of t.roster) delete pl.ds; delete t.kr; delete t.pr; }
+    // delegated depth: staff set positions the AD hasn't touched; AD's own order sticks (owner Dec 18)
+    if (d.depth) { const setPos = new Set(t.roster.filter(pl => pl.ds != null).map(pl => pl.pos)); for (const pl of t.roster) if (!setPos.has(pl.pos)) delete pl.ds; if (!t.krSet) delete t.kr; if (!t.prSet) delete t.pr; }
     if (d.recruit && L.recruits) { const rc = t.staff.RC ? t.staff.RC.recruit : 55;
       const pool = L.recruits.filter(x => !x.committed && x.div === t.division);
       pool.sort((a, b) => (b.stars * 20 + b.ovr + (b.state === t.state ? 8 : 0)) - (a.stars * 20 + a.ovr + (a.state === t.state ? 8 : 0)));
