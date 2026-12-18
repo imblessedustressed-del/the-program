@@ -1156,6 +1156,8 @@ const pages = {
     const fetchAll = async () => { const out = []; for (let from = 0; ; from += 1000) { let q = sb.from('recruits').select('id,pos,name,stars,state,ovr,top,committed,ht,wt,town').eq('season', LEAGUE.season).is('committed', null).order('id').range(from, from + 999);
       if (pos) q = q.eq('pos', pos); if (st) q = q.eq('stars', +st);
       const { data } = await q; out.push(...(data || [])); if (!data || data.length < 1000) break; } return out; };
+    try { const { data: acts } = await sb.from('actions').select('payload').eq('team', t.id).eq('kind', 'recruit').order('id', { ascending: false }).limit(1);
+      if (acts && acts[0] && acts[0].payload && acts[0].payload.list && acts[0].payload.list.length > board.length) { board.length = 0; board.push(...acts[0].payload.list); } } catch (e) {}
     const [list, { data: mine }, { data: signed }] = await Promise.all([fetchAll(),
       board.length ? sb.from('recruits').select('*').eq('season', LEAGUE.season).in('id', board.map(b => b.id)) : { data: [] },
       sb.from('recruits').select('*').eq('season', LEAGUE.season).eq('committed', t.id)]);
