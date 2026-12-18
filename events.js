@@ -31,7 +31,7 @@ function apply(L, t, a) {
       t.cash += d.amount; t.lockO = { plan: d.plan, s: S + 1 }; return 'accepted'; }
     case 'keep': { const d = (t.draft || []).find(p => p.name === a.name && !p.kept); if (!d) return 'not on the list'; if (t.cash < d.cost) return 'not enough cash to keep him'; t.cash -= d.cost; d.kept = 1; return 'he stays'; }
     case 'discipline': { if (!t.incident) return 'no incident'; t.incident.play = !!a.play; return a.play ? 'he plays' : 'suspended'; }
-    case 'redshirt': { const p = find(a.name); if (!p || p.yr !== 'FR') return 'freshmen only'; if (a.on && p.ss && (p.ss.gp || 0) > 4) return 'he has played too many games to redshirt';
+    case 'redshirt': { const p = find(a.name); if (!p || !['FR','SO'].includes(p.yr) || p.redshirted) return 'not eligible (freshman/sophomore, never redshirted)'; if (a.on && p.ss && (p.ss.gp || 0) > 5) return 'he has played more than 5 games — no longer eligible';
       if (a.on) { const healthy = t.roster.filter(q => q.pos === p.pos && !q.inj && !q.rs).length, need = (require('./roster').POS[p.pos] || [0, 1])[1]; if (healthy - 1 < need + 1) return 'not enough depth'; }
       p.rs = a.on ? 1 : 0; return a.on ? 'redshirted' : 'back on the field'; }
     case 'extend': { const c = t.staff[a.role]; if (!c || c.interim) return 'no coach'; if (c.ext === S) return 'already renewed';
