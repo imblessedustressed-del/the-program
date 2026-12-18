@@ -595,7 +595,7 @@ const pages = {
       app.querySelectorAll('[data-awdiv]').forEach(b => b.onclick = () => { sessionStorage.awdiv = b.dataset.awdiv; pages.awards(); });
       { const hv = $('#hvote'); if (hv) hv.onclick = async () => { const ballot = [0,1,2].map(i => $('#hv' + i).value);
           if (new Set(ballot).size < 3) { $('#hvmsg').textContent = 'Rank all three — no repeats.'; return; }
-          await act('sched', { heisVote: ballot }); localStorage.setItem('heisVoted'+LEAGUE.season,'1'); location.hash='#home'; }; }
+          await act('sched', { heisVote: ballot }); localStorage.setItem('heisVoted'+LEAGUE.season,'1'); pages.awards(); }; }
       return;
     }
     const H = a.heisman, seen = sessionStorage['awr' + a.season];
