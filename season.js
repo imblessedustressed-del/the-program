@@ -24,7 +24,7 @@ function setup(schools) {
   });
 }
 
-// ---------- schedule: 3 non-conference games, then 9 conference games (fewer in small leagues) ----------
+// ---------- schedule: 4 non-conference games, then 8 conference games max (owner, Dec 17, 2026) (fewer in small leagues) ----------
 function schedule(T, byes) {
   const rounds = [], met = new Set(), key = (a, b) => a < b ? a + '|' + b : b + '|' + a;
   const greedy = (list, ok) => { const g = [], left = shuffle(list.slice()); let bad = 0;
@@ -42,11 +42,11 @@ function schedule(T, byes) {
   const CIR = {};
   for (let r = 0; r < 12; r++) {
     let games = [], spare = [];
-    if (r < 3) { // non-conference: mostly your own division, FBS sometimes buys an FCS game
+    if (r < 4) { // non-conference: mostly your own division, FBS sometimes buys an FCS game
       for (const d of ['FBS', 'FCS']) { const res = pairUp(T.filter(t => t.division === d), (a, b) => a.conference !== b.conference); games.push(...res.g); spare.push(...res.bye); }
     } else for (const c in conf) { const ind = conf[c][0].conference === 'Independent';
       if (ind) { spare.push(...conf[c]); continue; }
-      const rr = CIR[c] || (CIR[c] = circle(conf[c])), slot = rr[r - 3];
+      const rr = CIR[c] || (CIR[c] = circle(conf[c])), slot = rr[r - 4];
       if (!slot) { spare.push(...conf[c]); continue; }   // small league: played everyone, fill with a non-conference game
       const ok = slot && slot.g.every(([a, b]) => !met.has(key(a.i, b.i)));
       const res = ok ? (slot.g.forEach(([a, b]) => met.add(key(a.i, b.i))), { g: slot.g.map(([a, b]) => R() < .5 ? [a, b] : [b, a]), bye: slot.bye }) : pairUp(conf[c], () => true);
