@@ -1360,13 +1360,20 @@ ${db && kf ? (() => { const byName = new Map(db.picks.map(x => [x.name + x.schoo
         
         <div class="bwrap">${col(L1.map(j => r1[7 - j]), 'r1')}${col(L1.map(j => r16[j]), 'r16')}${col([qf[0], qf[3]], 'qf')}${col([sf[0]], 'sf')}<div class="bcol fin"><div class="lab" style="color:#f5d57a">${div === 'FBS' ? 'National' : 'FCS'} title</div>${box(fin)}${champ ? `<div class="champ">🏆 ${esc(T(champ).name).toUpperCase()}</div>` : ''}</div>${col([sf[1]], 'sf')}${col([qf[1], qf[2]], 'qf')}${col(R1.map(j => r16[j]), 'r16')}${col(R1.map(j => r1[7 - j]), 'r1')}</div>
         ${out.length ? `<div class="bout"><div class="hd2">FIRST ${out.length} OUT</div><div class="row2">${out.map((id, k) => row(id, null, null).replace('<span class="sd"></span>', '<span class="sd">' + (25 + k) + '</span>')).join('')}</div></div>` : ''}</div>`;
+    } else if (tab === 'all') {
+      const div = sessionStorage.atdiv || 'FBS', list = ((LEAGUE.stats || {}).allTime || {})[div] || [];
+      body = `<div class="row">${['FBS', 'FCS'].map(d => `<button class="${d === div ? '' : 'ghost'} atd" data-d="${d}">${d}</button>`).join('')}</div>
+      <p class="mute">All-time ${div} Top 25 — real history through 2025 plus everything won in this league. National titles count most, then conference titles, bowl wins, win percentage and total wins. Updates every game day, so history can still be rewritten.</p>
+      <div class="scroll"><table><tr><th></th><th>Program</th><th class="r">Nat. titles</th><th class="r">Conf. titles</th><th class="r">Bowl wins</th><th class="r">All-time record</th><th class="r">Win %</th><th class="r">Score</th></tr>
+      ${list.map((x, i) => `<tr${TEAM && x.t === TEAM.id ? ' style="background:#2a2a10"' : ''}><td class="r"><b>${i + 1}</b></td><td><span class="dot" style="background:${esc(T(x.t).colors[0])}"></span>${tname(x.t)}</td><td class="r">${x.nc}</td><td class="r">${x.cc}</td><td class="r">${x.bw}</td><td class="r">${x.w}-${x.l}</td><td class="r">${x.pct}%</td><td class="r"><b>${x.score}</b></td></tr>`).join('') || '<tr><td>Updates after the next game day run.</td></tr>'}</table></div>`;
     } else {
       const div = tab === 'fcs' ? 'FCS' : 'FBS', list = TEAMS.filter(t => t.division === div && t.rank).sort((a, b) => a.rank - b.rank).slice(0, 40);
       body = `<p class="mute">${div === 'FCS' ? 'FCS Computer Top 40 — the top 25 are ranked on their program pages, just like FBS. Seeds the FCS playoff.' : 'Computer ranking: record, margin and strength of schedule.'}</p><table>${list.map((t, i) => `<tr><td class="r" style="width:2.5em">${i + 1}</td><td><span class="dot" style="background:${esc(t.colors[0])}"></span>${tname(t.id)}${t.manager ? '<span class="pill">human AD</span>' : ''}</td><td class="mute">${esc(t.conference)}</td><td class="r">${t.w}-${t.l} (${t.cw}-${t.cl})</td></tr>`).join('')}</table>`;
     }
-    app.innerHTML = `<div class="card"><h2>Rankings</h2><div class="row">${[['ap', 'AP Top 25'], ['coaches', 'Coaches Poll'], ['cfp', 'Playoff Committee'], ['fbs', 'Computer FBS'], ['po', 'Playoff'], ['rec', 'Recruiting'], ['fcs', 'FCS']].map(([k, v]) => `<button class="${k === tab ? '' : 'ghost'}" data-k="${k}">${v}</button>`).join('')}</div>${body}</div>`;
+    app.innerHTML = `<div class="card"><h2>Rankings</h2><div class="row">${[['ap', 'AP Top 25'], ['coaches', 'Coaches Poll'], ['cfp', 'Playoff Committee'], ['fbs', 'Computer FBS'], ['po', 'Playoff'], ['rec', 'Recruiting'], ['fcs', 'FCS'], ['all', '🏆 All-Time Top 25']].map(([k, v]) => `<button class="${k === tab ? '' : 'ghost'}" data-k="${k}">${v}</button>`).join('')}</div>${body}</div>`;
     app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { sessionStorage.rtabk = b.dataset.k; pages.rank(); });
     app.querySelectorAll('.rcd').forEach(b => b.onclick = () => { sessionStorage.rcdiv = b.dataset.d; pages.rank(); });
+    app.querySelectorAll('.atd').forEach(b => b.onclick = () => { sessionStorage.atdiv = b.dataset.d; pages.rank(); });
     app.querySelectorAll('.pod').forEach(b => b.onclick = () => { sessionStorage.podiv = b.dataset.d; pages.rank(); });
   },
   async league() {

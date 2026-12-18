@@ -85,6 +85,12 @@ function stats(L) {
     return { t: t.i, d: t.division, n: s.length, s5: s.filter(r => r.stars === 5).length, s4: s.filter(r => r.stars === 4).length, s3: s.filter(r => r.stars === 3).length, avg: +(s.reduce((a, r) => a + r.stars, 0) / s.length).toFixed(2), pts: Math.round(s.reduce((a, r, i) => a + (RP[r.stars] + r.ovr / 10) * Math.pow(.97, i), 0)) }; }).sort((a, b) => b.pts - a.pts);
   const recClass = { FBS: rc.filter(x => x.d === 'FBS').slice(0, 50), FCS: rc.filter(x => x.d === 'FCS').slice(0, 25), all: Object.fromEntries(['FBS', 'FCS'].flatMap(d => rc.filter(x => x.d === d).map((x, i) => [x.t, i + 1]))) };
   return { season: L.season, nr: L.schedule.length, challenges: (L.challenges || []).slice(-30), bugs: (L.bugs || []).slice(-100), lastSeen: L.lastSeen || {}, series: (L.series || []).filter(x => x.season >= L.season), next, bracket, recClass, lead, teams, coaches, watch: require('../awards').watch(L), heisBallot: L.round >= 10 && L.phase === 'regular' ? { finalists: require('../awards').watch(L).slice(0, 3), votes: Object.keys(L.heisVotes || {}).length } : null, watchFcs: require('../awards').watchFcs(L), preFcs, draftBoard: L.draftBoard || null, kiperFinal: L.kiperFinal || null,
+    allTime: (() => { const calc = div => L.teams.filter(t => t.division === div).map(t => { const R = REAL[t.name] || {}, H = t.history || [];
+      const nc = (div === 'FCS' ? (R.fcs || 0) : (R.nc || 0)) + H.filter(x => x.nc).length, cc = (R.cc || 0) + H.filter(x => x.cc).length;
+      const bw = (R.bw || 0) + H.filter(x => x.bowl && x.bw).length, w = (R.w || 0) + H.reduce((a, x) => a + x.w, 0) + t.w, l = (R.l || 0) + H.reduce((a, x) => a + x.l, 0) + t.l;
+      const pct = w + l ? w / (w + l) : 0, score = nc * 100 + cc * 12 + bw * 6 + pct * 220 + Math.min(60, w / 18);
+      return { t: t.i, name: t.name, nc, cc, bw, w, l, pct: Math.round(pct * 1000) / 10, score: Math.round(score) }; }).sort((a, b) => b.score - a.score).slice(0, 25);
+      return { FBS: calc('FBS'), FCS: calc('FCS') }; })(),
     kiper: (L.round >= 8 || L.phase !== 'regular') ? (() => { const PV = { QB: 6, DE: 4, CB: 4, WR: 3, OL: 3, DT: 2, LB: 2, S: 1, RB: 1, TE: 1, K: -8, P: -8 }; const pool = [];
       for (const t of L.teams) for (const p of t.roster) if (p.yr === 'SR' || (p.yr === 'JR' && p.ovr >= 84)) {
         const ss = p.ss || {}, stat = Math.min(6, ((ss.passY||0)/900) + ((ss.passTD||0)/8) + ((ss.rushY||0)/350) + ((ss.recY||0)/350) + ((ss.sacks||0)/3) + ((ss.int||0)/2.5) + ((ss.tkl||0)/35) + ((ss.td||0)/6));
