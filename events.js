@@ -24,8 +24,8 @@ function apply(L, t, a) {
   const S = L.season, find = n => t.roster.find(p => p.name === n);
   switch (a.kind) {
     case 'stadium': { const seats = Math.round(clamp(+a.seats || 0, 0, 15000) / 500) * 500; if (!seats) return 'no seats';
-      const per = P4.includes(t.conference) ? 9000 : t.division === 'FCS' ? 5000 : 6500, cost = seats * per; if (t.build) return 'already building'; if (t.cash < cost) return 'not enough cash to build that';
-      t.cash -= cost; t.build = { seats, done: S + 1, cost }; return `building ${seats} seats for ${(cost / 1e6).toFixed(1)}M`; }
+      const per = P4.includes(t.conference) ? 9000 : t.division === 'FCS' ? 5000 : 6500, cost = seats * per; if (t.build && t.build.seats + seats > 15000) return '15,000 seats a year max'; if (t.cash < cost) return 'not enough cash to build that';
+      t.cash -= cost; t.build = { seats: (t.build ? t.build.seats : 0) + seats, done: S + 1, cost: (t.build ? t.build.cost : 0) + cost }; return `building ${t.build.seats} seats total`; }
     case 'conf': { const inv = t.invite; if (!inv || inv.s !== S) return 'no invite'; if (a.accept) { t.joining = inv; } t.invite = null; return a.accept ? 'accepted' : 'declined'; }
     case 'donor': { const d = t.donor; if (!d || d.s !== S) return 'no offer'; t.donor = null; if (!a.accept) return 'declined';
       t.cash += d.amount; t.lockO = { plan: d.plan, s: S + 1 }; return 'accepted'; }
