@@ -82,7 +82,7 @@ function recPrices(p, fill0) {
 }
 function gameAttendance(p, rec, opp, noise = true) {
   const games = rec.w + rec.l, pct = games ? rec.w / games : .5;
-  let fill = .42 + p.hype / 200               // last year's buzz and the program's name
+  let fill = ({6:.97,5:.93,4:.85,3:.72,2:.58,1:.45}[p.stars]||.6) + (p.hype - 50) / 400               // last year's buzz and the program's name
     + (pct - .5) * .55 * Math.min(1, games / 3) // this season: win and more people come
     + (rec.l === 0 && games >= 3 ? .06 : 0)   // still unbeaten
     + (opp ? (opp.stars - 3) * .03 + (opp.hype - 50) / 1000 : 0); // big-name visitor
