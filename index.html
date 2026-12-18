@@ -857,9 +857,6 @@ const pages = {
         <p style="margin:6px 0"><span class="mute">Streak:</span> <b>${streak > 0 ? 'W' + streak + ' 🔥' : streak < 0 ? 'L' + (-streak) : '—'}</b> · <span class="mute">Scheme:</span> ${esc(d.off || '')} / ${esc(d.def || '')}</p>
         ${bar('Hype', d.hype || 0)}${bar('Prestige', d.prestige || 0)}${bar('Facilities', d.facilities || 0)}
         <p class="mute" style="margin-top:8px">TV exposure ${d.tvExp || 0} pts${d.tvLast ? ' · last: ' + esc(d.tvLast) : ''} · Signed class: ${(d.signed || []).length} commits</p>`; })()}</div>
-      <div class="card"><h2>🏥 Injury report</h2>${(() => { const hurt = (d.roster || []).filter(p => p[5] > 0).sort((a, b) => b[4] - a[4]);
-        return hurt.length ? `<table>${hurt.map(p => `<tr><td><b>${p[1]}</b></td><td>${PL(t.id, p[0])}</td><td class="r">${p[4]} ovr</td><td class="r" style="color:#ff8a7a;white-space:normal;text-align:right">${INJSTAT(p[0], p[5])}</td></tr>`).join('')}</table>`
-          : '<p>✅ Nobody injured. Full squad available.</p>'; })()}</div>
     </div>`;
     drawStadium();
   },
