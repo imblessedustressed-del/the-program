@@ -585,7 +585,7 @@ const pages = {
     if (!a) {
       const preseason = !(W && W.length);
       app.innerHTML = css + (preseason ? `<div class="stage"><div class="sub">Season ${LEAGUE.season} · preseason</div><p><a href="#awardshow"><button>🎬 Watch Awards Night presentation</button></a></p><h1>PRESEASON THEISMANN</h1><div style="margin:8px auto">${TROPHY}</div><div style="color:#f5d57a;font-weight:700;margin:4px 0">Awarded to college football's best player, in honor of Joe Theismann</div><p class="mute">The favorites before a snap is played. The race starts with game day 1.</p></div>${preHTML}` : `<div class="stage"><div class="sub">Season ${LEAGUE.season} <button class="${sessionStorage.awdiv === 'FCS' ? 'ghost' : ''}" data-awdiv="FBS" style="margin-left:10px">FBS</button> <button class="${sessionStorage.awdiv === 'FCS' ? '' : 'ghost'}" data-awdiv="FCS">FCS</button></div><p><a href="#awardshow"><button>🎬 Watch Awards Night presentation</button></a></p><h1>THEISMANN WATCH</h1><div style="margin:8px auto">${TROPHY}</div><div style="color:#f5d57a;font-weight:700;margin:4px 0">Awarded to college football's best player, in honor of Joe Theismann</div><p class="mute">870 computer voters decide it, like real life — and after game day 10, ADs get a ballot too. The top three are invited to New York.</p>
-        ${(() => { const B = LEAGUE.stats && LEAGUE.stats.heisBallot; if (!B) return '<p class="mute">🗳️ AD ballots open after game day 10, when the top three finalists are invited to New York.</p>';
+        ${(() => { const B = LEAGUE.stats && LEAGUE.stats.heisBallot; if (localStorage.getItem('heisVoted'+LEAGUE.season)) return '<p class="mute">🗳️ Ballot cast — it counts at the Awards Night vote.</p>'; if (!B) return '<p class="mute">🗳️ AD ballots open after game day 10, when the top three finalists are invited to New York.</p>';
           return `<div class="card" style="text-align:left;margin-top:14px"><h2>🗳️ AD ballot — Theismann Trophy</h2>
           <p class="mute">The top three are invited to New York. Rank them 1-2-3. Your ballot counts as 25 of the 870 voters — a real say. ${B.votes} AD ballot${B.votes === 1 ? '' : 's'} in so far.</p>
           ${[0,1,2].map(i => `<p><b>#${i+1}</b> <select id="hv${i}">${B.finalists.map((h, j) => `<option value="${esc(h.n)}" ${j === i ? 'selected' : ''}>${esc(h.n)} · ${h.pos} · ${esc(T(h.t).name)}</option>`).join('')}</select></p>`).join('')}
@@ -595,7 +595,7 @@ const pages = {
       app.querySelectorAll('[data-awdiv]').forEach(b => b.onclick = () => { sessionStorage.awdiv = b.dataset.awdiv; pages.awards(); });
       { const hv = $('#hvote'); if (hv) hv.onclick = async () => { const ballot = [0,1,2].map(i => $('#hv' + i).value);
           if (new Set(ballot).size < 3) { $('#hvmsg').textContent = 'Rank all three — no repeats.'; return; }
-          await act('sched', { heisVote: ballot }); $('#hvmsg').textContent = 'Ballot cast. It counts at the Awards Night vote.'; }; }
+          await act('sched', { heisVote: ballot }); localStorage.setItem('heisVoted'+LEAGUE.season,'1'); location.hash='#home'; }; }
       return;
     }
     const H = a.heisman, seen = sessionStorage['awr' + a.season];
