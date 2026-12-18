@@ -93,7 +93,7 @@ function stats(L) {
       return { FBS: calc('FBS'), FCS: calc('FCS') }; })(),
     kiper: (L.round >= 8 || L.phase !== 'regular') ? (() => { const PV = { QB: 6, DE: 4, CB: 4, WR: 3, OL: 3, DT: 2, LB: 2, S: 1, RB: 1, TE: 1, K: -8, P: -8 }; const pool = [];
       for (const t of L.teams) for (const p of t.roster) if (p.yr === 'SR' || (p.yr === 'JR' && p.ovr >= 84)) {
-        const ss = p.ss || {}, stat = Math.min(6, ((ss.passY||0)/900) + ((ss.passTD||0)/8) + ((ss.rushY||0)/350) + ((ss.recY||0)/350) + ((ss.sacks||0)/3) + ((ss.int||0)/2.5) + ((ss.tkl||0)/35) + ((ss.td||0)/6));
+        const ss = p.ss || {}, stat = Math.min(6, ((ss.py||0)/900) + ((ss.ptd||0)/8) + ((ss.ry||0)/350) + ((ss.recy||0)/350) + ((ss.sk||0)/3) + ((ss.defint||0)/2.5) + ((ss.tk||0)/35) + (((ss.rtd||0)+(ss.rectd||0))/6));
         pool.push({ name: p.name, pos: p.pos, ovr: p.ovr, yr: p.yr, t: t.i, school: t.name, ss, g: p.ovr + (PV[p.pos] || 0) + stat }); // Kiper moves weekly: overall + position value + season production
       }
       return pool.sort((a, b) => b.g - a.g).slice(0, 20); })() : null, pre: pre || (L.preAwards && L.preAwards.season === L.season ? L.preAwards.data : null) };
