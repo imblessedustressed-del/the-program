@@ -49,7 +49,7 @@ const OPLANS = {
   'Play-Action Heavy':{ run: 1.1, deep: 1.35, tempo: 1,  go: 0, risk: 1.1 },
   'Dink and Dunk':   { run: .85,  deep: .45,  tempo: -2, go: 0, risk: .7 },
   'Deep Shots':      { run: .8,   deep: 1.9,  tempo: 0,  go: 1, risk: 1.45 },
-  'QB Run Heavy':    { run: 1.2,  deep: .8,   tempo: 0,  go: 0, risk: .9, ypc: .2 },
+  'QB Run Heavy':    { run: 1.15, deep: 1.1,   tempo: 0,  go: 0, risk: .9, ypc: .2 },
   'Smashmouth':      { run: 1.45, deep: .7,   tempo: 4,  go: 1, risk: .65, ypc: .5 },
   'Trick Plays':     { run: .95,  deep: 1.3,  tempo: 0,  go: 1, risk: 1.6 },
 };
