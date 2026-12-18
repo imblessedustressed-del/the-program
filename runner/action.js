@@ -29,7 +29,7 @@ const edge = async q => { const r = await fetch(`${URL0}/functions/v1/runner${q}
   const r = await RUNNER.run(db, { auto: !force });
   console.log('step', JSON.stringify(r).slice(0, 300));
   if (!saved) return console.log('nothing to play');
-  const S = JSON.parse(saved); S.pendingGames = games; await rpc('runner_store', { k: K, body: JSON.stringify(S) });
+  const S = JSON.parse(saved); S.pendingGames = games; for(let i=0;;i++){try{await rpc('runner_store',{k:K,body:JSON.stringify(S)});break}catch(e){if(i>=4)throw e;console.log('store retry',i+1,e.message);await new Promise(r=>setTimeout(r,15000*(i+1)))}}
   if (mgrOps.length) console.log('managers updates', await rpc('runner_mgr_apply', { k: K, ops: mgrOps.map(o => ({ p: o.p, uid: o.uid, clearOffers: !!o.clearOffers })) }));
   await edge('?publish=1');
 })().catch(e => { console.error(e); process.exit(1); });
