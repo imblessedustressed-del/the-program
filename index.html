@@ -793,7 +793,7 @@ const pages = {
     </div>`;
   },
   async team(id) {
-    const [{ data: t }, { data: g }, { data: m }, { data: sig }] = await Promise.all([sb.from('teams').select('*').eq('id', id).maybeSingle(), sb.from('games').select('id,round,home,away,hs,aws,post').or(`home.eq.${id},away.eq.${id}`).eq('season', LEAGUE.season).order('round'), sb.from('managers').select('name,rep').eq('team', id), sb.from('recruits').select('id,name,pos,stars,ovr,state,committed,top').eq('season', LEAGUE.season).or(`committed.eq.${id},top.cs.[[${id}]]`).order('ovr', { ascending: false }).limit(12)]);
+    const [{ data: t }, { data: g }, { data: m }, { data: sig }] = await Promise.all([sb.from('teams').select('*').eq('id', id).maybeSingle(), sb.from('games').select('id,round,home,away,hs,aws,post').or(`home.eq.${id},away.eq.${id}`).eq('season', LEAGUE.season).order('round'), sb.from('managers').select('name,rep').eq('team', id), sb.from('recruits').select('id,name,pos,stars,ovr,state,committed,top').eq('season', LEAGUE.season).eq('committed', id).order('ovr', { ascending: false }).limit(30)]);
     if (!t) { app.innerHTML = '<div class="card">Team not found.</div>'; return; }
     const d = t.detail || {}, c = t.colors, H = (d.hist || []).filter(x => x.s), ap = new Map(((LEAGUE.polls || {}).ap || []).map((r, i) => [r.t, i + 1]));
     const RL = d.real || {}, all = H.reduce((a, x) => [a[0] + x.w, a[1] + x.l], [0, 0]), aw = all[0] + t.w + (RL.w || 0), al = all[1] + t.l + (RL.l || 0), at = RL.t || 0;
