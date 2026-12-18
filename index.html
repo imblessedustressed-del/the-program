@@ -1145,6 +1145,13 @@ const pages = {
       const ds = $('#dSave'); if (ds) ds.onclick = async () => { const order = edit.list.map(x => x.name); await act('depth', { pos, order }); edit.list.forEach((x, k) => x.ds = k); edit = null; draw(); };
       app.querySelectorAll('[data-up]').forEach(b => b.onclick = e => { e.stopPropagation(); const k = +b.dataset.up, L = edit.list; [L[k - 1], L[k]] = [L[k], L[k - 1]]; draw(); });
       app.querySelectorAll('[data-dn]').forEach(b => b.onclick = e => { e.stopPropagation(); const k = +b.dataset.dn, L = edit.list; [L[k + 1], L[k]] = [L[k], L[k + 1]]; draw(); });
+      let dragK = null;
+      app.querySelectorAll('tr[draggable]').forEach(tr => {
+        tr.ondragstart = e => { dragK = +tr.dataset.k; e.dataTransfer.effectAllowed = 'move'; };
+        tr.ondragover = e => { e.preventDefault(); tr.style.outline = '2px solid #f5d57a'; };
+        tr.ondragleave = () => { tr.style.outline = ''; };
+        tr.ondrop = e => { e.preventDefault(); const to = +tr.dataset.k; if (dragK == null || dragK === to) return; const L = edit.list, [m] = L.splice(dragK, 1); L.splice(to, 0, m); dragK = null; draw(); };
+      });
     };
     draw();
   },
