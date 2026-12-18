@@ -89,7 +89,7 @@ function stats(L) {
       const nc = (div === 'FCS' ? (R.fcs || 0) : (R.nc || 0)) + H.filter(x => x.nc).length, cc = (R.cc || 0) + H.filter(x => x.cc).length;
       const bw = (R.bw || 0) + H.filter(x => x.bowl && x.bw).length, w = (R.w || 0) + H.reduce((a, x) => a + x.w, 0) + t.w, l = (R.l || 0) + H.reduce((a, x) => a + x.l, 0) + t.l;
       const pct = w + l ? w / (w + l) : 0, score = nc * 100 + cc * 12 + bw * 6 + pct * 220 + Math.min(60, w / 18);
-      return { t: t.i, name: t.name, nc, cc, bw, w, l, pct: Math.round(pct * 1000) / 10, score: Math.round(score) }; }).sort((a, b) => b.score - a.score).slice(0, 25);
+      return { t: t.i, name: t.name, nc, cc, bw, w, l, pct: Math.round(pct * 1000) / 10, score: Math.round(score) }; }).sort((a, b) => b.score - a.score).slice(0, 35);
       return { FBS: calc('FBS'), FCS: calc('FCS') }; })(),
     kiper: (L.round >= 8 || L.phase !== 'regular') ? (() => { const PV = { QB: 6, DE: 4, CB: 4, WR: 3, OL: 3, DT: 2, LB: 2, S: 1, RB: 1, TE: 1, K: -8, P: -8 }; const pool = [];
       for (const t of L.teams) for (const p of t.roster) if (p.yr === 'SR' || (p.yr === 'JR' && p.ovr >= 84)) {
