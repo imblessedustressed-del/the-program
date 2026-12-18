@@ -155,6 +155,19 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     }
     await db.from('actions').update({ status: 'done', result: r }).eq('id', a.id);
   }
+  // policy (Bobby, Dec 18): no team picked in 48h = account removed; team AD inactive 48h = auto-delegated to staff
+  L.firstSeen = L.firstSeen || {};
+  for (const m of [...(mgrs || [])]) {
+    if (m.name === 'Bobby W') continue;
+    if (!L.firstSeen[m.user_id]) L.firstSeen[m.user_id] = new Date().toISOString();
+    const seen = L.lastSeen && L.lastSeen[m.user_id] ? Date.parse(L.lastSeen[m.user_id]) : Date.parse(L.firstSeen[m.user_id]);
+    if (m.team == null && Date.now() - Date.parse(L.firstSeen[m.user_id]) > 48 * 3600e3) {
+      await db.from('managers').delete().eq('user_id', m.user_id);
+      const i = mgrs.indexOf(m); if (i >= 0) mgrs.splice(i, 1);
+    } else if (m.team != null && L.teams[m.team] && Date.now() - seen > 48 * 3600e3) {
+      L.teams[m.team].delegate = { recruit: 1, plan: 1, prices: 1, depth: 1 };
+    }
+  }
   // last-active heartbeat (owner, Dec 16, 2026): the site sends one a day per AD
   L.lastSeen = L.lastSeen || {};
   for (const a of (acts || []).filter(a => a.payload && a.payload.seen)) {
