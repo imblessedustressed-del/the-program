@@ -68,7 +68,7 @@ const DPLANS = {
   'Nickel and Dime':   { blitz: .9,  man: 1.1, runD: -.07, passD: .09,  take: 1.1,  big: .92 },
 };
 const PLANS = OPLANS;
-const planOf = t => OPLANS[t.oplan || t.plan] || OPLANS.Balanced;
+const planOf = t => { const base = OPLANS[t.oplan || t.plan] || OPLANS.Balanced; const td = { 'Up-tempo (no huddle, defense cannot rest)': -8, Fast: -4, 'Traditional huddle': 0, 'Slow (eat the clock)': 7 }[t.tempo] || 0; return { ...base, tempo: (base.tempo || 0) + td }; };
 const dplanOf = t => DPLANS[t.dplan] || DPLANS.Balanced;
 function callPlay(g, off, def) {
   const s = OFF[off.off], d = g.down, togo = g.togo, lead = g.score[g.pos] - g.score[1 - g.pos], q = g.q, sec = g.clock;
