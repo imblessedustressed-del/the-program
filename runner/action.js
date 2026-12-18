@@ -8,13 +8,14 @@ const edge = async q => { const r = await fetch(`${URL0}/functions/v1/runner${q}
 (async () => {
   const force = process.argv.includes('--force');
   const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' })), wd = now.getDay();
-  // Game days are 8:00 AM and 8:00 PM Central. GitHub's scheduler often delivers runs hours
-  // late, so a scheduled (non-force) run landing outside a window must not play, or a run
-  // meant for one slot plays in the wrong part of the day. Manual --force runs are exempt.
-  const mins = now.getHours() * 60 + now.getMinutes();
-  const inWindow = (mins >= 7 * 60 + 55 && mins <= 11 * 60 + 30) || (mins >= 19 * 60 + 55 && mins <= 23 * 60 + 30);
-  if (!force && !inWindow)
-    return console.log('outside game windows (8:00 AM / 8:00 PM Central); not playing. Chicago time:', now.toLocaleTimeString('en-US'));
+  // Game slots: 8:00 AM and 8:00 PM Central (core.js shifts the clock back 8 hours, so 8 AM-7:59 PM = 'am', 8 PM-7:59 AM = 'pm').
+  // The workflow is called every 10 minutes because GitHub delays scheduled runs; a cheap check skips runs whose slot already played.
+  if (!force) {
+    const sh = new Date(now.getTime() - 8 * 3600e3), day = sh.getFullYear() + '-' + String(sh.getMonth() + 1).padStart(2, '0') + '-' + String(sh.getDate()).padStart(2, '0'), slot = sh.getHours() < 12 ? 'am' : 'pm';
+    const st = await rpc('runner_slot', { k: K }) || {}, n = st.night || {};
+    if (slot === 'am' && st.phase !== 'regular') return console.log('postseason/offseason: evening slot only');
+    if (n.d === day && n[slot]) return console.log('slot', day, slot, 'already played');
+  }
   await edge('?publish=1');
   const state = await rpc('runner_fetch', { k: K });
   const peek = JSON.parse(state);

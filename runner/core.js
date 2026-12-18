@@ -208,12 +208,15 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
   if (!init && !publish) {
     const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' })), mon = new Date(now); mon.setDate(now.getDate() - ((now.getDay() + 6) % 7)); const wk = mon.toISOString().slice(0, 10);
     // one game day per call (more runs out of memory); on auto nights several cron calls run until tonight's target is met
-    const day = now.toISOString().slice(0, 10); let play = true;
+    // game slots run on a clock shifted back 8 hours: 8:00 AM-7:59 PM = that day's 'am' slot, 8:00 PM-7:59 AM = that day's 'pm' slot,
+    // so a run that GitHub delivers late still lands in the right slot and nothing plays before 8:00 (owner, Dec 18, 2026)
+    const sh = new Date(now.getTime() - 8 * 3600e3);
+    const day = sh.getFullYear() + '-' + String(sh.getMonth() + 1).padStart(2, '0') + '-' + String(sh.getDate()).padStart(2, '0'); let play = true;
     if (L.phase === 'regular' && L.wkKey !== wk) { L.wkKey = wk; L.wkN = 0; }
     // Two game days a day in the regular season (8 AM and 8 PM Central). Postseason and
     // offseason still run once a day in the evening, so the playoffs take their five days
     // and everything offseason completes in that stretch.
-    const slot = now.getHours() < 12 ? 'am' : 'pm';
+    const slot = sh.getHours() < 12 ? 'am' : 'pm';
     if (auto) {
       if (!L.night || L.night.d !== day) L.night = { d: day, am: 0, pm: 0 };
       if (L.night.done >= 1 && L.night.pm == null) L.night.pm = 1;   // old one-a-night record
