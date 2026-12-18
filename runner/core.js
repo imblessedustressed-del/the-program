@@ -224,9 +224,10 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
   if (phaseBefore === 'post' && L.phase === 'off') for (const m of mgrs || []) {
     const t = m.team != null && L.teams[m.team]; if (!t || !t.history || !t.history.length) continue;
     const ad = { rep: m.rep, heat: m.heat, seasons: (m.history || []).length, history: m.history || [], school: t };
-    const fired = AD.adSeason(ad);
+    const inactive = m.name !== 'Bobby W' && Date.now() - (L.lastSeen && L.lastSeen[m.user_id] ? Date.parse(L.lastSeen[m.user_id]) : Date.parse((L.firstSeen||{})[m.user_id] || 0)) > 7 * 24 * 3600e3;
+    const fired = inactive || AD.adSeason(ad);
     await db.from('managers').update({ rep: Math.round(ad.rep), heat: Math.round(ad.heat), history: ad.history, team: fired ? null : m.team }).eq('user_id', m.user_id);
-    if (fired) { await db.from('teams').update({ manager: null }).eq('id', t.i); t.human = 0; L.news.push({ s: L.season, txt: `${m.name} is fired as athletic director at ${t.name}` }); }
+    if (fired) { await db.from('teams').update({ manager: null }).eq('id', t.i); t.human = 0; L.news.push({ s: L.season, txt: `${m.name} is ${inactive ? 'replaced as athletic director at' : 'fired as athletic director at'} ${t.name}${inactive ? ' after going inactive' : ''}` }); }
     const of = AD.offers(ad, L.teams, fired ? null : t); await db.from('managers').update({ offers: of.length ? of : null }).eq('user_id', m.user_id);
   }
   if (phaseBefore === 'off' && L.phase === 'regular') await db.from('managers').update({ offers: null }).not('offers', 'is', null);
