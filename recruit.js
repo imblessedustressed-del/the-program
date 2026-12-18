@@ -88,6 +88,11 @@ function recruitDay(T, cls, day, human, log) {
       const acts = (t.recruitActs || []).filter(a => cls[a.id] && !cls[a.id].committed);
       for (const a of acts) spend(t, cls[a.id], points(t) / Math.max(1, acts.length) * 1.1, a.how);
       for (const a of t.recruitActs || []) if (a.how === 'visit') a.how = 'offer'; // a visit happens once
+      if (day >= 5 && (t.signed||[]).length < 15) { // staff helps an inactive AD: fair field, nobody empty
+        if (!t.board || t.board.filter(r => !r.committed).length < 10) t.board = aiBoard(t, cls, day);
+        const live2 = t.board.filter(r => !r.committed).slice(0, 20);
+        for (const r of live2) spend(t, r, points(t) / Math.max(1,live2.length) * .8, 'offer');
+      }
       continue;
     }
     if (human && t === human.team) {
@@ -113,7 +118,7 @@ function recruitDay(T, cls, day, human, log) {
     if (r.committed) continue;
     const top = [...r.interest].sort((a, b) => b[1] - a[1]); if (!top.length) continue;
     const [t, v] = top[0], second = top[1] ? top[1][1] : 0;
-    if (v > (70 + r.stars * 28) * wave * (t.division === 'FCS' ? .55 : 1) && v > second * (day <= 2 || day >= 9 ? 1.12 : 1.22) && t.signed.filter(p => p.pos === r.pos).length < slots(t)[r.pos] && classRoom(t, r)) commit(r, t, log);
+    if (v > (70 + r.stars * 28) * wave * (t.division === 'FCS' ? .55 : 1) * ((t.signed||[]).length < 5 ? .45 : (t.signed||[]).length < 10 ? .65 : (t.signed||[]).length < 15 ? .85 : 1) && v > second * (day <= 2 || day >= 9 ? 1.12 : 1.22) && t.signed.filter(p => p.pos === r.pos).length < slots(t)[r.pos] && classRoom(t, r)) commit(r, t, log);
   }
 }
 // No program stockpiles five-stars past real life: 5 was the best 2025 haul, 7 is the modern
