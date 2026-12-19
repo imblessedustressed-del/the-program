@@ -207,6 +207,15 @@ function delegateOps(L) {
   }
 }
 
+// Awards show (owner Dec 19, 2026): decided/published on the game-12 morning run, before playoff night 1. Idempotent.
+function decideAwards(L) {
+  if ((L.awards || []).some(a => a.season === L.season)) return null;
+  const aw = AW.award(L);
+  L.awards = (L.awards || []).filter(a => a.season !== L.season).concat([aw]).slice(-30);
+  if (aw.heisman[0]) L.news.push({ s: L.season, txt: `🏆 Awards show: ${aw.heisman[0].n} (${L.teams[aw.heisman[0].t].name} ${aw.heisman[0].pos}) wins the Theismann Trophy` });
+  return aw;
+}
+
 // ---------- one step ----------
 function step(L) {
   delegateOps(L);
@@ -252,7 +261,7 @@ function step(L) {
     RC.recruitDay(T, L.cls, L.round, null, []);
     L.round++; L.day++;
     if (L.round >= L.schedule.length) L.phase = 'post';
-    rankAll(L); PO.update(L); if (L.phase === 'post') seedPost(L);
+    rankAll(L); PO.update(L); if (L.phase === 'post') { seedPost(L); decideAwards(L); }   // game 12 done: awards show this morning, playoffs tonight
   } else if (L.phase === 'post') {
     // postseason over 5 days: 1 first round + portal fills, 2 round of 16 + bowls + portal recruiting, 3 quarterfinals + portal signing, 4 semifinals + HS signing day, 5 title games + the books
     const log = L.post = L.post && L.pday ? L.post : [], d = (L.pday || 0) + 1;
@@ -263,8 +272,7 @@ function step(L) {
       results.push({ ...gameRow(L, r, a, b, false), round: L.schedule.length + d, post: round, div }); return w; };
     if (d === 1) {
       const all = rankAll(L), fcs = all.filter(t => t.division === 'FCS' && !t.banNow);
-      const aw = AW.award(L); L.awards = (L.awards || []).filter(a => a.season !== L.season).concat([aw]).slice(-30);   // awards on the regular season, before the playoff
-      if (aw.heisman[0]) L.news.push({ s: L.season, txt: `${aw.heisman[0].n} (${T[aw.heisman[0].t].name} ${aw.heisman[0].pos}) wins the Theismann Trophy` });
+      decideAwards(L);   // fallback only (season already in postseason when rule landed); normally decided game-12 morning, never re-decided
       seedPost(L);
       { for (const t of T) t.portalBids = []; const n = RC.portalEnter(T, []); L.portalSeason = L.season; L.news.push({ s: L.season, txt: `🚪 Portal day 1: ${n} players entered the transfer portal. Recruit them tomorrow; they sign day 3. Playoff players keep playing for their team; bowl players sit out.` }); }   // owner Dec 19: day 1 portal fills
       for (const div of ['FBS', 'FCS']) { const S = B[div].seeds.map(tm), r1 = []; for (let s2 = 9; s2 <= 16; s2++) r1.push(game(div, S[s2 - 1], S[32 - s2], 'First round', false)); B[div].r1 = r1.map(t => t.i); }
