@@ -861,7 +861,6 @@ const pages = {
         <div style="background:#1a1a1a;border-radius:6px;height:14px;margin:8px 0 4px"><div style="width:${fill}%;height:14px;border-radius:6px;background:${adv[1]}"></div></div>
         <div class="mute" style="font-size:13px">${att ? att.toLocaleString() + ' avg fans' : 'No home games yet'} · ${(t.seats || 0).toLocaleString()} seats · <b>${fill}% full</b>${mood ? ' · Fan mood: ' + esc(mood.txt) + ' (' + mood.score + '/100)' : ''}</div>
         <p class="mute" style="margin-top:6px">${adv[2]}</p>`; })()}</div></div>
-      </div>
       <div class="card"><h2>Top players</h2><table>${top.map(p => `<tr><td><b>${p[1]}</b></td><td>${PL(t.id, p[0])} <span class="mute">${p[2]} · ${'★'.repeat(p[3])}</span></td><td class="r">${p[4]}</td></tr>`).join('')}</table></div>
       <div class="card"><h2>📊 Season leaders</h2>${(() => { const R = (d.roster || []).filter(p => p[11]);
         const lead = (label, key, fmt) => { const b = R.slice().sort((a, b2) => ((b2[11][key] || 0) - (a[11][key] || 0)))[0];
