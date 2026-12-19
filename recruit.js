@@ -151,6 +151,11 @@ function signingDay(T, cls, log) {
     let t = null; for (const s2 of T) if (room(s2, r.pos) && classRoom(s2, r) && (!t || Math.abs(s2.stars - r.stars) < Math.abs(t.stars - r.stars))) t = s2;
     if (t) sign(r, t, null);
   }
+  for (const t of T) { // audit Dec 19: every class fills to at least 20 (walk-on/late signees), cap 25
+    if (t.signed.length >= 20) continue;
+    const left = cls.filter(r => !r.committed && classRoom(t, r)).sort((a,b)=>Math.abs(a.stars-t.stars)-Math.abs(b.stars-t.stars)||b.ovr-a.ovr);
+    for (const r of left) { if (t.signed.length >= 20) break; sign(r, t, null); }
+  }
 }
 const toPlayer = r => ({ name: r.name, pos: r.pos, yr: 'FR', stars: r.stars, ovr: r.ovr, run: r.pos === 'QB' ? Math.round(r.ovr - 15 + R() * 25) : undefined, inj: 0 });
 function classRank(T) { // 247-style points: the best 20 commits

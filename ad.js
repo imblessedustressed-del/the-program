@@ -40,7 +40,7 @@ function aiOffseason(t, pool, log, carouselDone) {
   const reserve = t.books.spend * .25, spare = t.cash - reserve;
   if (spare > 0) {
     const fac = Math.min(spare * .4, (100 - t.facilities) * 1.2e6); t.facilities = clamp(t.facilities + fac / 1.2e6, 0, 100); t.cash -= fac;
-    t.nil = clamp(t.nil * .5 + (spare - fac) * .35, 0, 30e6);
+    t.nil = clamp(t.nil * .5 + (spare - fac) * .35, 0, P.nilMax(t, t.seasonNum || 1));
   } else t.nil = Math.max(0, t.nil * .6);
   t.facilities = Math.max(0, t.facilities - 2); // buildings age
   learnPlans(t);

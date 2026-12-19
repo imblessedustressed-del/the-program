@@ -530,6 +530,11 @@ const pages = {
         const w = H[0];
         scenes.push(card('Theismann Trophy · Season ' + a.season, 'AND THE WINNER IS…', `<div style="font:700 clamp(34px,7vw,64px) Oswald;color:#f5d57a">${PL(w.t, w.n)}</div><p style="color:#cdb67a">${w.pos}, ${tname(w.t)} (${w.rec})</p><p>${statLine(w.pos, w.s)}</p><p style="color:#bba36a">${(w.pts || 0).toLocaleString()} pts · ${w.first || 0} first-place votes</p>`, '🏆'));
       }
+      { const aaHtml=o=>o?`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;text-align:left">${Object.entries(o).flatMap(([pos,L2])=>L2.map(x=>`<div style="background:#0009;border:1px solid #5a4614;border-radius:10px;padding:8px"><span style="color:#bba36a">${pos}</span><b style="display:block;color:#fff">${PL(x.t,x.n)}</b><span style="color:#cdb67a;font-size:13px">${tname(x.t)} · ${x.yr}</span></div>`)).join('')}</div>`:'';
+        if(a.aa)scenes.push(card('All-America','FIRST TEAM',aaHtml(a.aa)));
+        if(a.aa2)scenes.push(card('All-America','SECOND TEAM',aaHtml(a.aa2)));
+        if(a.aafr)scenes.push(card('All-America','FRESHMAN TEAM',aaHtml(a.aafr)));
+        if(a.fcs&&a.fcs.aa)scenes.push(card('FCS All-America','FCS FIRST TEAM',aaHtml(a.fcs.aa))); }
       scenes.push(card('The Program', 'GOOD NIGHT', '<p style="color:#cdb67a">Full results on the Awards page. See you at signing day.</p>'));
     }
     { const keep = sc => DIV === 'FCS' ? /FCS|Payton|Buchanan|Rice|Robinson|LITTLE|AWARDS NIGHT|GOOD NIGHT|SEE YOU/.test(sc.sub + sc.title) : !/FCS|Payton|Buchanan|Rice|Robinson|LITTLE/.test(sc.sub + sc.title);
@@ -1568,7 +1573,7 @@ async function route() {
   if (h === 'recruit' && route._last !== 'recruit') sessionStorage.rtab = 'board'; route._last = h;
   document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + h));
   app.innerHTML = '<p class="mute">Loading…</p>';
-  try { clearInterval(pages._chat); if (h.startsWith('dm-')) await pages.dm(h.slice(3)); else if (h.startsWith('coach-')) { const m = h.match(/^coach-(\d+)-(HC|OC|DC|RC|SC)$/); await pages.coach(+m[1], m[2]); } else if (h.startsWith('team-')) await pages.team(+h.slice(5)); else if (h.startsWith('player-')) { const m = h.match(/^player-(\d+)-(.*)$/); await pages.player(+m[1], decodeURIComponent(m[2])); } else if (h.startsWith('game-')) await pages.game(+h.slice(5)); else if (h.startsWith('prospect-')) await pages.prospect(+h.slice(9)); else if (h.startsWith('class-')) await pages.class(+h.slice(6)); else await (pages[h] || pages.home)(); window.scrollTo(0, 0); }
+  try { clearInterval(pages._chat); if (h.startsWith('dm-')) await pages.dm(h.slice(3)); else if (h.startsWith('coach-')) { const m = h.match(/^coach-(\d+)-(HC|OC|DC|RC|SC|ST)$/); await pages.coach(+m[1], m[2]); } else if (h.startsWith('team-')) await pages.team(+h.slice(5)); else if (h.startsWith('player-')) { const m = h.match(/^player-(\d+)-(.*)$/); await pages.player(+m[1], decodeURIComponent(m[2])); } else if (h.startsWith('game-')) await pages.game(+h.slice(5)); else if (h.startsWith('prospect-')) await pages.prospect(+h.slice(9)); else if (h.startsWith('class-')) await pages.class(+h.slice(6)); else await (pages[h] || pages.home)(); window.scrollTo(0, 0); }
   catch (e) { app.innerHTML = `<div class="msg err">Something went wrong: ${esc(e.message)}</div>`; }
 }
 
