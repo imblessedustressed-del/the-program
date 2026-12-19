@@ -3,7 +3,7 @@ const { R, setSeed } = (() => { let s = 1; const R = () => (s = (s * 16807) % 21
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const FIRST = ['Mike','Steve','Dan','Bill','Mark','Kirk','Brian','Jim','Ron','Kevin','Gary','Tom','Lane','Ryan','Matt','Chris','Jeff','Scott','Greg','Pat','Rich','Butch','Dabo','Kalen','Curt','Shane','Jamey','Sonny','Willie','Deion','Brent','Hugh','Les','Gus','Jerry','Bobby','Frank','Rick','Joe','Tony'];
 const LAST = ['Haskins','Pruett','Lockhart','Callahan','McGraw','Whitaker','Bannister','Corley','Hollis','Stanfield','Rourke','Grissom','Talbot','Fennell','Kessler','Dorsey','Ingram','Lyle','Montero','Brantley','Ashford','Beckett','Crowder','Dempsey','Ellison','Fairchild','Gentry','Hammond','Jarrett','Kincaid','Langford','Merritt','Nance','Overton','Prather','Quarles','Radford','Sheppard','Tillman','Underwood'];
-const OFFS = ['Air Raid','Spread RPO','Pro Style','West Coast','Pistol Power','Run and Shoot','Wing-T','Triple Option'];
+const OFFS = ['Air Raid','Spread RPO','Pro Style','West Coast','Pistol Power','Run and Shoot','Wing-T','Triple Option','Shotgun Spread Option'];
 const DEFS = ['4-3','3-4','4-2-5','3-3-5','Tampa 2','3-2-6','Cover 3','Multiple'];
 const pick = a => a[Math.floor(R() * a.length)];
 const ROLES = { HC: 'Head Coach', OC: 'Offensive Coordinator', DC: 'Defensive Coordinator', RC: 'Recruiting Coordinator', SC: 'Strength Coach', ST: 'Special Teams Coach' };

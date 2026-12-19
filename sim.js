@@ -10,6 +10,7 @@ const RS = require('./roster');
 const OFF = {
   'Air Raid':      { run: .38, deep: .20, short: .55, tempo: 24, qbrun: .04, pa: .08, screen: .14, rpo: .05 },
   'Spread RPO':    { run: .50, deep: .16, short: .50, tempo: 23, qbrun: .14, pa: .12, screen: .10, rpo: .22 },
+  'Shotgun Spread Option': { run: .52, deep: .18, short: .48, tempo: 22, qbrun: .22, pa: .14, screen: .08, rpo: .18 },
   'Pro Style':     { run: .54, deep: .16, short: .42, tempo: 31, qbrun: .03, pa: .22, screen: .06, rpo: .04 },
   'West Coast':    { run: .48, deep: .11, short: .62, tempo: 28, qbrun: .04, pa: .16, screen: .10, rpo: .06 },
   'Pistol Power':  { run: .58, deep: .14, short: .44, tempo: 29, qbrun: .10, pa: .20, screen: .06, rpo: .10 },
