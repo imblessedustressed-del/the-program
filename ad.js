@@ -92,24 +92,43 @@ function adSeason(ad) {
   const gain = over * 40 + (last.po ? 6 : 0) + (last.pw || 0) * 3 + (last.net > 0 ? 2 : -3) + (t.stars - (t.startStars || t.stars)) * 0;
   ad.rep = clamp(ad.rep + gain + (t.division === 'FBS' ? 1 : 0), 0, 100);
   ad.heat = clamp(ad.heat * .5 + (over < -.15 ? 35 : over < 0 ? 12 : -10) + (last.net < 0 ? 15 : 0) + (t.cash < 0 ? 20 : 0), 0, 100);
-  const fired = ad.seasons > 3 && ad.heat >= 60; // immunity first 3 years (Bobby Dec 18)
-  ad.history.push({ school: t.name, w: last.w, l: last.l, rep: Math.round(ad.rep), heat: Math.round(ad.heat), fired });
+  let tenure = 1; for (let i = ad.history.length - 1; i >= 0 && ad.history[i].school === t.name; i--) tenure++;
+  const fired = tenure > 3 && ad.heat >= 60; // immunity first 3 years at a school (Bobby Dec 18)
+  ad.history.push({ school: t.name, w: last.w, l: last.l, nc: last.nc ? 1 : 0, rep: Math.round(ad.rep), heat: Math.round(ad.heat), fired });
   if (fired) { t.human = 0; ad.school = null; ad.rep = Math.max(0, ad.rep - 15); }
   return fired;
 }
 // job offers after the season (like the console college football game's coaching carousel): better reputation, better schools
 function offers(ad, T, cur) {
   const last = cur && cur.history && cur.history[cur.history.length - 1];
-  const wins = last ? last.w : 0, champ = !!(last && (last.cc || last.nc)), undef = !!(last && last.l === 0 && last.w >= 10);
-  // 5+ wins earns a step up; blue bloods (5-6 star) need a resume: title or undefeated season
-  const maxStars = !cur ? 3 : wins >= 5 ? Math.min(6, cur.stars + 1 + (champ || undef ? 1 : 0)) : cur.stars;
-  const ok = T.filter(t => !t.human && t !== cur && (t.division === 'FCS' || (ad.rep >= JOB_REP[t.stars] && t.stars <= maxStars && (t.stars < 5 || champ || undef || ad.rep >= 80))));
+  // blue-blood resume: a national title or an undefeated season, this year or earlier in his career
+  const resume = (ad.history || []).some(h => h.nc || (h.l === 0 && h.w >= 10)) || !!(last && (last.nc || (last.l === 0 && last.w >= 10)));
+  const out = [], take = (list, why) => { list = list.filter(t => !out.some(o => o.t === t)); if (list.length) out.push({ t: list[Math.floor(R() * list.length)], why }); };
+  const done = () => out.map(o => ({ team: o.t.i, name: o.t.name, stars: o.t.stars, div: o.t.division, conf: o.t.conference, why: o.why }));
+  if (!cur) {   // fired / job hunting: a fresh start a step down, never a blue blood
+    const ok = T.filter(t => !t.human && (t.division === 'FCS' || t.stars <= 3));
+    take(ok.filter(t => t.division === 'FBS' && t.stars === 3), 'A fresh start: prove it again');
+    take(ok.filter(t => t.division === 'FBS'), 'A fresh start: prove it again');
+    take(ok.filter(t => t.division === 'FCS'), 'A fresh start: prove it again');
+    return done();
+  }
+  // worthy season (Bobby Dec 18-19): 5+ wins and at/above what his program expects earns a step up.
+  // One star up, two with a title/undefeated resume; 5-6 star blue bloods only with that resume.
+  // A losing or under-expectation season earns no offers; an FBS AD is never offered an FCS downgrade.
+  const wins = last ? last.w : 0;
+  if (!last || wins < 5 || pct(last) < EXPECT[cur.stars]) return [];
+  const level = cur.division === 'FCS' ? 2 : cur.stars;
+  let maxStars = Math.min(6, level + 1 + (resume ? 1 : 0));
+  if (maxStars >= 5 && !resume) maxStars = 4;
+  if (maxStars < level) return [];   // already at a blue blood without the resume: nowhere to step up to
+  const ok = T.filter(t => !t.human && t !== cur && ((t.division === 'FBS' && t.stars <= maxStars && t.stars >= Math.min(level, maxStars)) || (cur.division === 'FCS' && t.division === 'FCS' && t.stars > cur.stars)));
   if (!ok.length) return [];
-  const top = Math.max(...ok.map(t => t.division === 'FBS' ? t.stars : 0)), out = [], take = (list, why) => { list = list.filter(t => !out.some(o => o.t === t)); if (list.length) out.push({ t: list[Math.floor(R() * list.length)], why }); };
-  take(ok.filter(t => t.division === 'FBS' && t.stars === top), 'Dream job: the best program that will talk to you');
-  take(ok.filter(t => t.division === 'FBS' && cur && t.stars >= cur.stars), 'A lateral move or a step up');
-  take(ok.filter(t => (t.division === 'FBS' ? t.stars : 1) >= top - 2), 'They like what you have built');
-  return out.map(o => ({ team: o.t.i, name: o.t.name, stars: o.t.stars, div: o.t.division, conf: o.t.conference, why: o.why }));
+  const top = Math.max(...ok.map(t => t.division === 'FBS' ? t.stars : 0));
+  take(ok.filter(t => t.division === 'FBS' && t.stars === top), top > level ? 'A step up: you earned a bigger program' : 'A lateral move at your level');
+  take(ok.filter(t => t.division === 'FBS' && t.stars === top), top > level ? 'A step up: you earned a bigger program' : 'A lateral move at your level');
+  take(ok.filter(t => t.division === 'FBS' && t.stars === top - 1), 'They like what you have built');
+  take(ok.filter(t => t.division === 'FCS'), 'A bigger FCS program wants you');
+  return done();
 }
 // in-season computer AD (owner, Dec 16, 2026): strategically trying to get better and beat the humans
 function aiGameDay(t) {
