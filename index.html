@@ -901,10 +901,29 @@ const pages = {
           : fill >= 60 ? ['📣 DECENT', '#f5d57a', 'A solid crowd, but empty seats don\'t make noise. Cheaper tickets or a win streak fills this place.']
           : fill >= 40 ? ['😐 QUIET', '#f5d57a', 'Half-empty. Visiting teams settle in like it\'s a neutral site. Drop prices or start winning — fans follow both.']
           : ['🦗 LIBRARY', 'var(--loss)', 'You can hear the popcorn. No home edge at all until fans show up. Price cut, winning, or both — fast.'];
+        const homeGames = (g || []).filter(x => x.home === t.id && x.hs != null);
+        const hw = homeGames.filter(x => x.hs > x.aws).length, hl = homeGames.length - hw;
+        const hpf = homeGames.reduce((a, x) => a + x.hs, 0), hpa = homeGames.reduce((a, x) => a + x.aws, 0);
+        let hstreak = 0; for (let i = homeGames.length - 1; i >= 0; i--) { const won = homeGames[i].hs > homeGames[i].aws; if (i === homeGames.length - 1) hstreak = won ? 1 : -1; else if ((hstreak > 0) === won) hstreak += won ? 1 : -1; else break; }
+        const loud = hg.slice().sort((a, b) => b.att - a.att)[0];
+        const sellouts = t.seats ? hg.filter(x => x.att >= t.seats * 0.98).length : 0;
+        const pm2 = postMatch(t);
+        const nextHome = pm2 && pm2.home && pm2.opp != null ? pm2.opp : ((d.schedule || []).find(([rd, o, hm]) => hm && o != null && rd > LEAGUE.round) || [])[1];
+        const fortress = homeGames.length ? `<div style="border-top:1px dashed #333;margin-top:10px;padding-top:10px">
+          <h4 style="margin:0 0 8px">🏰 Fortress report</h4>
+          <table>
+            <tr><td>🏠 Home record</td><td class="r"><b>${hw}-${hl}</b>${hstreak ? ' <span class="mute">(' + (hstreak > 0 ? 'W' + hstreak + ' at home 🔥' : 'L' + (-hstreak) + ' at home') + ')</span>' : ''}</td></tr>
+            <tr><td>📊 Home scoring</td><td class="r"><b>${(hpf / homeGames.length).toFixed(1)} for · ${(hpa / homeGames.length).toFixed(1)} against</b></td></tr>
+            <tr><td>🎟️ Sellouts</td><td class="r"><b>${sellouts}</b> <span class="mute">of ${hg.length} home dates</span></td></tr>
+            ${loud ? `<tr><td>🔊 Loudest crowd</td><td class="r"><b>${loud.att.toLocaleString()}</b> <span class="mute">vs ${esc(T(loud.away).name)} · ${loud.hs > loud.aws ? 'W' : 'L'} ${loud.hs}-${loud.aws}</span></td></tr>` : ''}
+            ${nextHome != null ? `<tr><td>📅 Next home game</td><td class="r"><b>vs ${tname(nextHome)}</b> <span class="mute">(${T(nextHome).w}-${T(nextHome).l})</span></td></tr>` : ''}
+          </table>
+          <p class="mute" style="margin-top:8px">${hl === 0 && hw >= 3 ? 'Nobody leaves here with a win. Protect this house and recruits will notice.' : hw > hl ? 'Tough place to visit — the crowd is worth points before kickoff.' : 'The house needs defending. Win at home and this crowd turns into a weapon.'}</p>
+        </div>` : '';
         return `<div class="row" style="justify-content:space-between"><b>${esc(t.stadium || t.name + ' Stadium')}</b><b style="color:${adv[1]}">${adv[0]}</b></div>
         <div style="background:#1a1a1a;border-radius:6px;height:14px;margin:8px 0 4px"><div style="width:${fill}%;height:14px;border-radius:6px;background:${adv[1]}"></div></div>
         <div class="mute" style="font-size:13px">${att ? att.toLocaleString() + ' avg fans' : 'No home games yet'} · ${(t.seats || 0).toLocaleString()} seats · <b>${fill}% full</b>${mood ? ' · Fan mood: ' + esc(mood.txt) + ' (' + mood.score + '/100)' : ''}</div>
-        <p class="mute" style="margin-top:6px">${adv[2]}</p>`; })()}</div></div>
+        <p class="mute" style="margin-top:6px">${adv[2]}</p>${fortress}`; })()}</div></div>
       <div class="card"><h2>Top players</h2><table>${top.map(p => `<tr><td><b>${p[1]}</b></td><td>${PL(t.id, p[0])} <span class="mute">${p[2]} · ${'★'.repeat(p[3])}</span></td><td class="r">${p[4]}</td></tr>`).join('')}</table></div>
       <div class="card"><h2>📊 Season leaders</h2>${(() => { const R = (d.roster || []).filter(p => p[11]);
         const lead = (label, key, fmt) => { const b = R.slice().sort((a, b2) => ((b2[11][key] || 0) - (a[11][key] || 0)))[0];
