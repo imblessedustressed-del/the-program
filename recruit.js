@@ -157,28 +157,50 @@ function classRank(T) { // 247-style points: the best 20 commits
   return T.map(t => ({ t, pts: t.signed.map(r => r.ovr + r.stars * 10).sort((a, b) => b - a).slice(0, 20).reduce((a, b) => a + b, 0) })).sort((a, b) => b.pts - a.pts);
 }
 
-// ---------- transfer portal (2-day window after the season) ----------
-// Players who aren't starting and are good enough to start elsewhere may leave; schools with open spots and NIL money win them.
-function portal(T, log) {
-  const pool = [];
+// ---------- transfer portal (owner Dec 19, 2026) ----------
+// Opens when the regular season ends, 2 days of bidding (postseason nights 1-2). Players enter
+// immediately but stay on their roster and keep playing for their team (playoffs included);
+// they only move once their team's season is over, and can't play for the new school that postseason.
+function portalEnter(T, log) {
+  let n = 0;
   for (const t of T) {
     const d = RS.depth(t.roster);
     for (const pos in d) d[pos].forEach((p, i) => {
-      if (p.yr === 'SR' || i < RS.POS[pos][1]) return;                       // starters and seniors stay
-      const chance = .06 + (p.stars > t.stars ? .1 : 0) + (i >= RS.POS[pos][1] + 2 ? .06 : 0) + (t.churn || 0) * .04 + (t.w < t.l ? .03 : 0);   // coaching churn and losing push players out
-      if (R() < chance) { t.roster.splice(t.roster.indexOf(p), 1); p.from = t.name; pool.push(p); }
+      if (p.yr === 'SR' || i < RS.POS[pos][1] || p.portal) return;            // starters and seniors stay
+      const chance = .06 + (p.stars > t.stars ? .1 : 0) + (i >= RS.POS[pos][1] + 2 ? .06 : 0) + (t.churn || 0) * .04 + (t.w < t.l ? .03 : 0);
+      if (R() < chance) { p.portal = 1; p.from = t.name; p.fromI = t.i; if (!t.inPlayoff) p.noPost = 1; n++; }   // bowl teams: he sits out the bowl; playoff teams: still eligible
     });
   }
   for (const t of T) t.churn = 0;
+  return n;
+}
+function portalBid(T, log, final) {   // schools recruit portal players; night 1 = leader, night 2 = signed
+  const pool = [];
+  for (const t of T) for (const p of t.roster) if (p.portal && p.portalTo == null) pool.push(p);
   pool.sort((a, b) => b.ovr - a.ovr);
-  // per team and position: how many he carries and the weakest starter, updated only when that team signs someone
-  const info = new Map(), calc = t => { const d = RS.depth(t.roster), m = {}; for (const pos in RS.POS) { const n = RS.POS[pos][1]; m[pos] = { len: d[pos].length, weak: d[pos].length < n ? -1 : d[pos][n - 1].ovr }; } info.set(t, m); };
+  const info = new Map(), calc = t => { const d = RS.depth(t.roster), m = {}; for (const pos in RS.POS) { const n = RS.POS[pos][1]; m[pos] = { len: t.roster.filter(p => p.pos === pos && !p.portal).length, weak: d[pos].length < n ? -1 : d[pos][n - 1].ovr }; } info.set(t, m); };
   for (const t of T) calc(t);
+  for (const t of T) for (const p of t.roster) if (p.portalTo != null && T[p.portalTo]) info.get(T[p.portalTo])[p.pos].len++;   // pending arrivals hold a spot
   for (const p of pool) {
     let best = null, bv = -1;
-    for (const t of T) { const m = info.get(t)[p.pos]; if (m.len < RS.POS[p.pos][0] + 1 && m.weak < p.ovr) { const v = t.stars + Math.min(2, t.nil / 10e6) + R(); if (v > bv) { bv = v; best = t; } } }
-    if (best) { best.roster.push(p); calc(best); if (log && p.ovr >= 80) log.push(`Portal: ${p.pos} ${p.name} (${p.ovr}) ${p.from} -> ${best.name}`); }
+    for (const t of T) { if (t.i === p.fromI) continue; const m = info.get(t)[p.pos]; if (m.len < RS.POS[p.pos][0] + 1 && m.weak < p.ovr) { const v = t.stars + Math.min(2, t.nil / 10e6) + R() + (p.portalLead === t.i ? .5 : 0); if (v > bv) { bv = v; best = t; } } }
+    if (best && final) { p.portalTo = best.i; info.get(best)[p.pos].len++; if (log && p.ovr >= 80) log.push(`Portal: ${p.pos} ${p.name} (${p.ovr}) ${p.from} -> ${best.name}`); }
+    else if (best) p.portalLead = best.i;
+    else if (final) { p.portal = 0; delete p.from; delete p.fromI; delete p.portalLead; }   // no takers: he stays
   }
   return pool.length;
 }
-module.exports = { pipe, setSeed: v => { x = v % 2147483646 + 1; }, makeClass, recruitDay, signingDay, toPlayer, classRank, portal, likes, points };
+function portalMove(T, log, force) {   // move only once his team's season is over (or forced at the end)
+  let n = 0;
+  for (const t of T) for (const p of [...t.roster]) {
+    if (!p.portal || p.portalTo == null) continue;
+    const alive = (t.inPlayoff && !t.out) || t.bowl === 'pending';
+    if (!force && alive) continue;                                            // still playing: he stays and plays
+    t.roster.splice(t.roster.indexOf(p), 1);
+    const dest = T[p.portalTo]; p.portal = 0; p.noPost = 1; delete p.portalTo; delete p.portalLead; delete p.fromI;
+    if (dest) { dest.roster.push(p); n++; }
+  }
+  return n;
+}
+function portal(T, log) { portalEnter(T, log); portalBid(T, log, true); return portalMove(T, log, true); }   // legacy one-shot (offseason fallback)
+module.exports = { pipe, setSeed: v => { x = v % 2147483646 + 1; }, makeClass, recruitDay, signingDay, toPlayer, classRank, portal, portalEnter, portalBid, portalMove, likes, points };
