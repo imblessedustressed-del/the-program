@@ -831,15 +831,17 @@ const pages = {
     const RL = d.real || {}, all = H.reduce((a, x) => [a[0] + x.w, a[1] + x.l], [0, 0]), aw = all[0] + t.w + (RL.w || 0), al = all[1] + t.l + (RL.l || 0), at = RL.t || 0;
     const cc = H.filter(x => x.cc), nc = H.filter(x => x.nc), po = H.filter(x => x.po), bw = H.filter(x => x.bowl);
     // this year's conference champ counts right away (postseason, before Day 5 writes it to history)
-    const ccNow = LEAGUE.phase === 'post' && t.conference && t.conference !== 'Independent' && !H.some(x => x.s === LEAGUE.season)
-      && TEAMS.filter(x => x.conference === t.conference).sort((a, b) => { const pc = (w, l) => w + l ? w / (w + l) : 0; return pc(b.cw, b.cl) - pc(a.cw, a.cl) || b.cw - a.cw || pc(b.w, b.l) - pc(a.w, a.l) || (a.rank || 999) - (b.rank || 999); })[0]?.id === t.id ? 1 : 0;
+    const ccChamp = (LEAGUE.phase === 'post' || LEAGUE.phase === 'off') && t.conference && t.conference !== 'Independent'
+      && (H.some(x => x.s === LEAGUE.season && x.cc) || (!H.some(x => x.s === LEAGUE.season)
+      && TEAMS.filter(x => x.conference === t.conference).sort((a, b) => { const pc = (w, l) => w + l ? w / (w + l) : 0; return pc(b.cw, b.cl) - pc(a.cw, a.cl) || b.cw - a.cw || pc(b.w, b.l) - pc(a.w, a.l) || (a.rank || 999) - (b.rank || 999); })[0]?.id === t.id));
+    const ccNow = ccChamp && !H.some(x => x.s === LEAGUE.season) ? 1 : 0;
     const ccTotal = (RL.cc || 0) + cc.length + ccNow;
     const byR = new Map((g || []).map(x => [x.round, x])), top = (d.roster || []).slice().sort((a, b) => b[4] - a[4]).slice(0, 12), S = d.staff || {};
     const box = (k, v) => `<div style="background:#000a;border:2px solid #fff5;border-radius:12px;padding:8px 12px;text-align:center;min-width:64px"><div style="font:700 13px Oswald;opacity:.8;letter-spacing:2px">${k}</div><div style="font:700 clamp(26px,4vw,40px)/1 Oswald">${v}</div></div>`;
     app.innerHTML = `<div class="hero" style="background:linear-gradient(120deg,${esc(c[0])} 60%,${esc(c[1])})">
       ${d.rt ? `<div style="float:right;display:flex;gap:10px;margin-left:12px">${box('OVR', GR(d.rt.ovr))}${box('OFF', GR(d.rt.off))}${box('DEF', GR(d.rt.def))}</div>` : ''}
       <div style="color:#fff;opacity:.85">${esc(t.nickname)} · ${esc(t.conference)} · ${esc(t.division)}</div><h1>${ap.get(t.id) ? '#' + ap.get(t.id) + ' ' : ''}${esc(t.name)}</h1>
-      ${ccTotal > 0 ? `<div style="margin:6px 0"><span title="Conference champion" style="background:linear-gradient(180deg,#2a2110,#171207);border:1px solid #f5d57a88;border-radius:999px;padding:6px 12px;font-weight:700">👑 Conference champion <span style="color:#f5d57a">×${ccTotal}</span>${ccNow ? ' · won this year!' : ''}</span></div>` : ''}
+      ${ccChamp ? `<div style="margin:6px 0"><span title="Conference champion" style="background:linear-gradient(180deg,#2a2110,#171207);border:1px solid #f5d57a88;border-radius:999px;padding:6px 12px;font-weight:700">👑 Conference champion <span style="color:#f5d57a">×${ccTotal}</span> · won this year!</span></div>` : ''}
       <div class="rec">${t.w}-${t.l} <span class="crec">(${t.cw}-${t.cl})</span></div>
       ${(() => { const P = LEAGUE.polls || {}, rk = a => { const i = (a || []).findIndex(r => r.t === t.id); return i >= 0 ? '#' + (i + 1) : 'NR'; };
         const fcsRank = t.division === 'FCS' && t.rank ? TEAMS.filter(x => x.division === 'FCS' && x.rank && x.rank < t.rank).length + 1 : null;
