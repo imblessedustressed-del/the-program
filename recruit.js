@@ -158,7 +158,7 @@ function classRank(T) { // 247-style points: the best 20 commits
 }
 
 // ---------- transfer portal (owner Dec 19, 2026) ----------
-// Postseason: night 1 portal fills, night 2 recruiting/bidding, night 3 signed; HS signing night 4. Players enter
+// Postseason: night 1 portal fills, nights 2-3 recruiting/bidding, night 4 signed with HS signing. Players enter
 // immediately but stay on their roster and keep playing for their team (playoffs included);
 // they only move once their team's season is over, and can't play for the new school that postseason.
 function portalEnter(T, log) {
@@ -174,7 +174,7 @@ function portalEnter(T, log) {
   for (const t of T) t.churn = 0;
   return n;
 }
-function portalBid(T, log, final) {   // schools recruit portal players; night 2 = leader, night 3 = signed
+function portalBid(T, log, final) {   // schools recruit portal players; nights 2-3 = leader, night 4 = signed
   const pool = [];
   for (const t of T) for (const p of t.roster) if (p.portal && p.portalTo == null) pool.push(p);
   pool.sort((a, b) => b.ovr - a.ovr);

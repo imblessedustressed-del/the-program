@@ -938,8 +938,8 @@ const pages = {
         const days = [
           ['Portal fills', 'see who entered and <a href="#recruit">Pursue your targets</a> (Recruiting → Transfer Portal); playoff first round tonight'],
           ['Portal recruiting', 'bidding/leaders set, Pursue still counts; round of 16 + all bowls'],
-          ['Portal signed', 'all transfer recruits sign; quarterfinals'],
-          ['High-school signing day', 'all HS classes sign; semifinals'],
+          ['Portal recruiting', 'last day to Pursue transfers — they sign tomorrow; quarterfinals'],
+          ['Signing day', 'all transfer + high-school recruits sign; semifinals'],
           ['Title games + job offers', 'champions crowned, books close, AD offers arrive'],
           ['New season setup', 'carousel settles, portal moves land, rosters age, new schedule + recruiting class']];
         const schedPick = (d.sched && d.sched.next) || localStorage.getItem('schedPick' + LEAGUE.season);
@@ -1288,7 +1288,7 @@ const pages = {
         ${tab === 'list' ? `<select id="fp"><option value="">All positions</option>${Object.keys(MAX).map(p => `<option ${p === pos ? 'selected' : ''}>${p}</option>`).join('')}</select><select id="fs"><option value="">All stars</option>${[5, 4, 3, 2, 1].map(x => `<option value="${x}" ${String(x) === st ? 'selected' : ''}>${x} star</option>`).join('')}</select>` : ''}</div>
       <div class="needs"><div style="grid-column:1/-1;text-align:left;font:600 12px Barlow;opacity:.8">TEAM NEEDS · targets / open spots</div>${Object.keys(MAX).map(p => `<div class="${need(p) ? 'hot' : ''}">${tgt(p)}/${need(p)}<span>${p}</span></div>`).join('')}</div>
       ${tab === 'portal' ? (() => { const pl = (LEAGUE.stats && LEAGUE.stats.portal) || [], mine2 = JSON.parse(localStorage.getItem('portalBids' + LEAGUE.season) || '[]');
-        return `<div class="card"><h2>🚪 Transfer portal</h2><p class="mute" style="font-size:13px">Day 1 the portal fills, day 2 you recruit them, day 3 they sign. Playoff players keep playing for their team; bowl players sit out. Pursue a player and your staff goes after him at the next run.</p>
+        return `<div class="card"><h2>🚪 Transfer portal</h2><p class="mute" style="font-size:13px">Day 1 the portal fills, days 2-3 you recruit them, day 4 they sign with the high school kids. Playoff players keep playing for their team; bowl players sit out. Pursue a player and your staff goes after him at the next run.</p>
         <div class="tbl"><table><tr><th>Pos</th><th>Name</th><th>Yr</th><th>Rating</th><th>From</th><th>Leader</th><th class="r">Ovr</th><th></th></tr>
         ${pl.map(x => { const k = x.from + '|' + x.n; return `<tr><td><b>${x.pos}</b></td><td class="nm">${esc(x.n)}</td><td>${x.yr}</td><td class="st">${'★'.repeat(x.stars)}<span class="off">${'★'.repeat(5 - x.stars)}</span></td><td>${tname(x.from)}</td><td>${x.to != null ? 'Signed: ' + tname(x.to) : x.lead != null ? tname(x.lead) : '—'}</td><td class="r">${x.ovr}</td><td>${x.from === t.id ? '<span class="mute">Yours</span>' : x.to != null ? '' : mine2.includes(k) ? '<b>Pursuing</b>' : `<button data-portal="${esc(k)}">Pursue</button>`}</td></tr>`; }).join('') || '<tr><td colspan="8" class="mute" style="padding:16px">Portal is closed. It opens when the regular season ends.</td></tr>'}
         </table></div></div>`; })() : `
