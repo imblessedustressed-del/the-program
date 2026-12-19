@@ -1612,7 +1612,7 @@ async function ticker() {
       + (up ? `<span class="g" style="color:#ffd24a">NEXT UP</span>` + up : '');
     if (s) return show(s);
   }
-  const want = (h, a) => T(h).division !== 'FCS' && T(a).division !== 'FCS' && (ap.get(h) <= 25 || ap.get(a) <= 25 || BIG.has(T(h).conference) || BIG.has(T(a).conference)));
+  const want = (h, a) => T(h).division !== 'FCS' && T(a).division !== 'FCS' && (ap.get(h) <= 25 || ap.get(a) <= 25 || BIG.has(T(h).conference) || BIG.has(T(a).conference));
   const { data: g } = await sb.from('games').select('round,home,away,hs,aws,ot').eq('season', LEAGUE.season).order('round', { ascending: false }).limit(300);
   const lr = g && g[0] ? g[0].round : null, fin = (g || []).filter(x => x.round === lr && want(x.home, x.away));
   const nx = ((LEAGUE.stats || {}).next || []).filter(([h, a]) => want(h, a));
