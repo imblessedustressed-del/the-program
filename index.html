@@ -862,7 +862,7 @@ const pages = {
         <div class="mute" style="font-size:13px">${att ? att.toLocaleString() + ' avg fans' : 'No home games yet'} · ${(t.seats || 0).toLocaleString()} seats · <b>${fill}% full</b>${mood ? ' · Fan mood: ' + esc(mood.txt) + ' (' + mood.score + '/100)' : ''}</div>
         <p class="mute" style="margin-top:6px">${adv[2]}</p>`; })()}</div></div>
       </div>
-      <div class="card"><h2>Top players</h2><table>${top.map(p => `<tr><td><b>${p[1]}</b></td><td>${PL(t.id, p[0])} <span class="mute">${p[2]} · ${'★'.repeat(p[3])}</span></td><td class="r">${p[4]}</td></tr>`).join('')}</table></div>`).join(''); })()}</div></div>
+      <div class="card"><h2>Top players</h2><table>${top.map(p => `<tr><td><b>${p[1]}</b></td><td>${PL(t.id, p[0])} <span class="mute">${p[2]} · ${'★'.repeat(p[3])}</span></td><td class="r">${p[4]}</td></tr>`).join('')}</table></div>
       <div class="card"><h2>📊 Season leaders</h2>${(() => { const R = (d.roster || []).filter(p => p[11]);
         const lead = (label, key, fmt) => { const b = R.slice().sort((a, b2) => ((b2[11][key] || 0) - (a[11][key] || 0)))[0];
           return b && b[11][key] ? `<p style="margin:6px 0"><span class="mute">${label}:</span> <b>${PL(t.id, b[0])}</b> <span class="mute">${b[1]}</span> — ${fmt(b[11])}</p>` : ''; };
