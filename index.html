@@ -53,7 +53,7 @@ const CL = (t, role, n) => `<a class="tl" href="#coach-${t}-${role}">${esc(n)}</
 const BOWL_NAMES = ['Rosewood','Sugarcane','Tangerine','Cotton Gin','Peachtree','Sombrero','Orange Grove','Swamp','Riverwalk','Mistletoe','Sunburst','Freedom Bell','Neon Jackpot','Honky Tonk','Big Apple','Lone Star','Mayo Jar','Stars and Stripes','Iron City','Bayou Bash','Anchors Aweigh','Magnolia','Seashell','Green Chile','Aloha','Spud','Prairie Dog','Hollywood','Boardwalk','Hope','Gridiron Grits','Bluegrass','Desert Mirage','Snowcap','Crab Pot','Pinstripe Pines','Motor City','Cactus Flower','Liberty Bell','Independence Day','Gaslight','Birmingham Steel','Camellia Bloom','Bison Stampede','Sooner Schooner','Bayou Lantern','High Plains','Golden Grain'];
 function postMatch(t) {
   if (!LEAGUE || LEAGUE.phase !== 'post' || LEAGUE.pday) return (t.detail && t.detail.postNext) || null;
-  if (t.detail && t.detail.postNext) return t.detail.postNext;
+  if (t.detail && t.detail.postNext && t.detail.postNext.opp !== t.id) return t.detail.postNext;   // opp===self was the off-by-one pairing bug; recompute
   const B = (LEAGUE.stats || {}).bracket, P = LEAGUE.polls || {};
   let seeds = B && B[t.division];
   if (!seeds) {
@@ -67,7 +67,7 @@ function postMatch(t) {
   }
   const seed = seeds.indexOf(t.id) + 1;
   if (seed >= 1 && seed <= 24) { if (seed <= 8) return { label: 'Playoff · first-round bye', seed, opp: null, home: 1 };
-    return { label: 'Playoff first round', seed, opp: seeds[32 - seed - 1], home: seed <= 16 ? 1 : 0 }; }
+    return { label: 'Playoff first round', seed, opp: seeds[32 - seed], home: seed <= 16 ? 1 : 0 }; }
   if (t.division === 'FBS') { const po = new Set(seeds.slice(0, 24));
     let bt = B && B.bowls;
     if (!bt) { const fbs = TEAMS.filter(x => x.division === 'FBS' && !po.has(x.id)).sort((a, b) => (b.w - a.w) || ((a.rank || 999) - (b.rank || 999)));
@@ -941,7 +941,7 @@ const pages = {
         const us = home ? g.hs : g.aws, them = home ? g.aws : g.hs;
         return `<tr><td>${rd}</td><td>${home ? 'vs' : 'at'} <span class="dot" style="background:${esc(T(o).colors[0])}"></span>${tname(o)}${conf ? '<span class="pill">conf</span>' : ''}</td><td class="r ${us > them ? 'W' : 'L'}"><a href="#game-${g.id}" style="color:inherit;text-decoration:underline" title="Box score"><b>${us > them ? 'W' : 'L'}</b> ${us}-${them} Box</a></td><td class="r mute">${home ? g.att.toLocaleString() : ''}</td></tr>`; }); const extra = (games || []).filter(x => !used.has(x.id)).map(x => { const o = x.home === t.id ? x.away : x.home, us = x.home === t.id ? x.hs : x.aws, them = x.home === t.id ? x.aws : x.hs;
         return `<tr><td class="mute">${esc(x.post || '')}</td><td>${x.home === t.id ? 'vs' : 'at'} <span class="dot" style="background:${esc(T(o).colors[0])}"></span>${tname(o)}</td><td class="r ${us > them ? 'W' : 'L'}"><a href="#game-${x.id}" style="color:inherit;text-decoration:underline" title="Box score"><b>${us > them ? 'W' : 'L'}</b> ${us}-${them} Box</a></td><td class="r mute">${x.home === t.id ? x.att.toLocaleString() : ''}</td></tr>`; });
-        return rows.concat(extra).join(''); })()}</table>` : '<p class="mute">The schedule shows after the next game day.</p>'}</div>
+        const pm = postMatch(t); const prow = pm ? [`<tr><td class="mute">${esc(pm.label)}${pm.seed ? ' · #' + pm.seed + ' seed' : ''}</td><td>${pm.opp != null ? (pm.home ? 'vs ' : 'at ') + '<span class="dot" style="background:' + esc(T(pm.opp).colors[0]) + '"></span>' + tname(pm.opp) : '<span class="mute">awaiting first-round winner</span>'}</td><td class="r mute">next</td><td></td></tr>`] : []; return rows.concat(extra, prow).join(''); })()}</table>` : '<p class="mute">The schedule shows after the next game day.</p>'}</div>
       ${(LEAGUE.phase === 'post' || LEAGUE.phase === 'off') && !(d.sched && d.sched.next) && !localStorage.getItem('schedPick'+LEAGUE.season) ? `<div id="schm" style="position:fixed;inset:0;background:#000c;z-index:50;display:flex;align-items:center;justify-content:center;padding:16px"><div class="card" style="max-width:560px;border:2px solid #f5d57a"><h2>Pick next season's non-conference schedule</h2>${(() => { const s = d.sched || { hist: [], ok: ['hard', 'easy', 'cupcake'] }, nm = { hard: 'Hard', easy: 'Easy', cupcake: 'Cupcake (FCS)' }, ds = { hard: 'Three 4-6 star FBS programs. Big money, big risk, big reputation.', easy: 'Three 1-2 star FBS programs.', cupcake: 'Three FCS schools. Easy wins, small crowds.' };
       return `<p class="mute">Pick for next season (it's set when the new season's schedule is made). You can't pick Easy or Cupcake twice in a row, and every third season has to be Hard.${s.mustHard ? ' <b style="color:#ffb4a0">Next season must be Hard.</b>' : ''}</p>
       ${['hard', 'easy', 'cupcake'].map(k => `<button class="schb" data-k="${k}" ${s.ok.includes(k) ? '' : 'disabled style="opacity:.35"'} style="margin:4px;${s.next === k ? 'outline:3px solid #f5d57a' : ''}">${nm[k]}</button>`).join('')}

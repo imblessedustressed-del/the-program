@@ -21,7 +21,8 @@ function postNext(t, L) {
   const div = t.division, S = B[div] && B[div].seeds;
   if (S && S.includes(t.i)) { const seed = S.indexOf(t.i) + 1;
     if (seed <= 8) return { label: 'Playoff · first-round bye', seed, opp: null, home: 1 };
-    const oppSeed = seed <= 16 ? 32 - seed : 32 - seed; return { label: 'Playoff first round', seed, opp: S[oppSeed - 1], home: seed <= 16 ? 1 : 0 }; }
+    const oppSeed = 33 - seed;   // 24-team field: 9v24 ... 16v17
+    return { label: 'Playoff first round', seed, opp: S[oppSeed - 1], home: seed <= 16 ? 1 : 0 }; }
   if (div === 'FBS' && B.bowlTeams) { const bt = B.bowlTeams.slice(0, require('../season').BOWLS.length * 2), i = bt.indexOf(t.i);
     if (i >= 0) return { label: require('../season').BOWLS[Math.floor(i / 2)] + ' Bowl', opp: bt[i % 2 ? i - 1 : i + 1], home: i % 2 ? 0 : 1 }; }
   return null;
