@@ -74,12 +74,12 @@ function committee(L) {
       if (c >= 2) common += d / c; }
     const recent = t.games.slice(-3).reduce((a, g) => a + (g.us > g.them ? 1 : -1), 0);
     const hurt = (t.roster || []).filter(p => p.inj > 0 && p.ovr >= 78).length;
-    const tier = ['SEC','Big Ten','ACC','Big 12'].includes(t.conference) ? 3.2 : t.conference === 'Independent' ? 2.4 : 0; // committee respects the weekly grind: P4 schedules earn benefit of the doubt, G6 must prove it with quality wins
-    feat.set(t, { resume: t.w * 2.2 - t.l * 3.4, eye: (t.power - 75) * 1.15, sos: n ? sos / n : 0, qw, bl, recent, brand: t.stars, h2h, common, hurt, tier });
+    const tier = ['SEC','Big Ten','ACC','Big 12'].includes(t.conference) ? 2.0 : t.conference === 'Independent' ? 1.5 : 0; // committee respects the weekly grind: P4 schedules earn benefit of the doubt, G6 must prove it with quality wins
+    feat.set(t, { resume: t.w * 2.2 - t.l * 5.2, eye: (t.power - 75) * .75, sos: n ? sos / n : 0, qw, bl, recent, brand: t.stars, h2h, common, hurt, tier });
   }
   // each member's ballot: his style weights the same facts differently, plus a little human noise
   const ballots = MEMBERS.map(m => T.map(t => { const f = feat.get(t);
-    return [t, f.resume * m[1] + f.eye * m[2] + f.sos * 2.3 * m[3] + f.tier + f.qw * 1.5 * m[4] - f.bl * 2.2 * m[5] + f.recent * .8 * m[6] + f.brand * .5 * m[7] + f.h2h * 1.2 + f.common * .5 - f.hurt * .7 + gauss() * .55];
+    return [t, f.resume * m[1] + f.eye * m[2] + f.sos * 2.3 * m[3] + f.tier + f.qw * 1.5 * m[4] - f.bl * 2.2 * m[5] + f.recent * .8 * m[6] + f.brand * .35 * m[7] + f.h2h * 1.2 + f.common * .5 - f.hurt * .7 + gauss() * .55];
   }).sort((a, b) => b[1] - a[1]).map(x => x[0]));
   // seven rounds: list a pool of six, rank it, place the top group, carry the rest over
   const placed = [], left = new Set(T);
