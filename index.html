@@ -877,16 +877,7 @@ const pages = {
           const needs = posAll.map(pos => { const sr = R.filter(x => x[1] === pos && x[2] === 'SR').length, ret = R.filter(x => x[1] === pos && x[2] !== 'SR').length, got = C.filter(r => r.pos === pos).length;
             return { pos, sr, ret, got, gap: sr - got }; }).filter(x => x.gap > 0 || x.ret <= 1).sort((a, b) => b.gap - a.gap || a.ret - b.ret).slice(0, 3);
           const chip = x => `<span style="background:#111;border:1px solid #333;border-radius:999px;padding:4px 10px;font-weight:700">${x}</span>`;
-          return `<div style="border-top:1px dashed #333;margin-top:12px;padding-top:10px"><h3 style="margin:4px 0">🧬 Class blueprint</h3>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">${stars.map(([n, c]) => chip('★'.repeat(n) + ' ×' + c)).join('')}${chip('Avg ' + avg + ' ovr')}</div>
-          <table>
-            <tr><td>⚖️ Split</td><td class="r"><b>${off} offense · ${def} defense${C.length - off - def ? ' · ' + (C.length - off - def) + ' specialists' : ''}</b></td></tr>
-            <tr><td>🧱 By position</td><td class="r"><b>${cnt(C, r => r.pos).map(([k, c]) => k + ' ' + c).join(' · ')}</b></td></tr>
-            <tr><td>🗺️ Pipeline</td><td class="r"><b>${states.map(([k, c]) => esc(k) + ' ' + c).join(' · ') || '—'}</b></td></tr>
-            <tr><td>🏠 In-state</td><td class="r"><b>${home} of ${C.length} from ${esc(t.state || 'home')}</b></td></tr>
-          </table>
-          ${needs.length ? `<p style="margin:8px 0 4px"><b>⚠️ Still needs:</b> ${needs.map(x => `<b>${x.pos}</b> <span class="mute">(${x.sr} senior${x.sr === 1 ? '' : 's'} leaving, ${x.got} committed)</span>`).join(' · ')}</p>` : '<p style="margin:8px 0 4px">✅ <b>Every senior hole has a commit behind it.</b></p>'}
-          <p class="mute" style="margin:4px 0">${home >= C.length / 2 ? 'Locking down the home state — that is how a pipeline is built.' : states[0] && states[0][1] >= 3 ? 'Raiding ' + esc(states[0][0]) + ' hard this cycle.' : off > def + 3 ? 'Offense-heavy class — defense may need portal help.' : def > off + 3 ? 'Defense-heavy class — built to stop somebody.' : 'Balanced class, a little of everything.'}</p></div>`; })()}`; })()}</div>
+          return `<div style="border-top:1px dashed #333;margin-top:8px;padding-top:6px;font-size:13px;line-height:1.5"><b>🧬 Class blueprint:</b> ${stars.map(([n, c]) => '★'.repeat(n) + ' ×' + c).join(' · ')} · avg ${avg} ovr · ${off} off / ${def} def<br><span class="mute">🗺️ ${states.map(([k, c]) => esc(k) + ' ' + c).join(' · ') || '—'} · 🏠 ${home} in-state${needs.length ? ' · ⚠️ needs ' + needs.map(x => x.pos).join(', ') : ' · ✅ holes covered'}</span></div>`; })()}`; })()}</div>
 </div>
       <div class="card"><h2>Season ${LEAGUE.season} schedule</h2><table>${(() => { const used = new Set(); const rows = (d.schedule || []).map(([r, o, hm]) => {
         // match the played game by opponent and home/away, not just round: round numbers can
