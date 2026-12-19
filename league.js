@@ -253,7 +253,7 @@ function step(L) {
     if (L.round >= L.schedule.length) L.phase = 'post';
     rankAll(L); PO.update(L);
   } else if (L.phase === 'post') {
-    // postseason over 5 days: 1 first round, 2 round of 16 + bowls, 3 quarterfinals, 4 semifinals, 5 title games + the books; signing day + portal open night 1
+    // postseason over 5 days: 1 first round + portal fills, 2 round of 16 + bowls + portal recruiting, 3 quarterfinals + portal signing, 4 semifinals + HS signing day, 5 title games + the books
     const log = L.post = L.post && L.pday ? L.post : [], d = (L.pday || 0) + 1;
     const B = L.bracket = d === 1 ? {} : L.bracket, tm = i => T[i];
     const SITES = ['Rosewood Bowl', 'Sugarcane Bowl', 'Cotton Gin Bowl', 'Orange Grove Bowl', 'Peachtree Bowl', 'Sombrero Bowl']; let siteI = (L.season - 1) % 6;
@@ -273,16 +273,17 @@ function step(L) {
       for (const [div, list] of [['FBS', fbs], ['FCS', fcs]]) { const seeds = list.slice(0, 24); seeds.forEach((t, i) => { t.seed = i + 1; t.inPlayoff = 1; t.playoffWins = 0; t.buzz = (t.buzz || 0) + .12; }); B[div] = { seeds: seeds.map(t => t.i) }; }
       for (const t of T) { t.out = 0; if (t.bowl === 'pending') t.bowl = 0; }
       B.bowlTeams = fbs.filter(t => !t.inPlayoff && t.w >= 6).concat(fbs.filter(t => !t.inPlayoff && t.w === 5)).map(t => t.i); B.bowlTeams.slice(0, SE.BOWLS.length * 2).forEach(i => { T[i].bowl = 'pending'; T[i].buzz = (T[i].buzz || 0) + .06; });
-      { const sl = []; RC.signingDay(T, L.cls, sl); L.news.push({ s: L.season, txt: '✍️ Signing day: recruiting classes are signed' }, ...sl.slice(0, 15).map(txt => ({ s: L.season, txt }))); }   // owner Dec 19: recruiting done when regular season ends
-      { for (const t of T) t.portalBids = []; const n = RC.portalEnter(T, []); L.portalSeason = L.season; RC.portalBid(T, [], false); L.news.push({ s: L.season, txt: `🚪 The transfer portal is open: ${n} players entered, 2 days to pick a new school. Playoff players keep playing for their team; bowl players sit out.` }); }
+      { for (const t of T) t.portalBids = []; const n = RC.portalEnter(T, []); L.portalSeason = L.season; L.news.push({ s: L.season, txt: `🚪 Portal day 1: ${n} players entered the transfer portal. Recruit them tomorrow; they sign day 3. Playoff players keep playing for their team; bowl players sit out.` }); }   // owner Dec 19: day 1 portal fills
       for (const div of ['FBS', 'FCS']) { const S = B[div].seeds.map(tm), r1 = []; for (let s2 = 9; s2 <= 16; s2++) r1.push(game(div, S[s2 - 1], S[32 - s2], 'First round', false)); B[div].r1 = r1.map(t => t.i); }
     } else if (d === 2) {
-      { const pl = []; RC.portalBid(T, pl, true); L.news.push({ s: L.season, txt: '🚪 Portal day 2: transfers pick their new schools' }, ...pl.slice(0, 25).map(txt => ({ s: L.season, txt }))); }
+      { RC.portalBid(T, [], false); L.news.push({ s: L.season, txt: '🚪 Portal day 2: transfer recruiting — leaders set, everybody signs tomorrow' }); }   // owner Dec 19: day 2 recruiting/bidding, Pursue counts
       for (const div of ['FBS', 'FCS']) { const S = B[div].seeds.map(tm), r1 = B[div].r1.map(tm), r16 = []; for (let s2 = 1; s2 <= 8; s2++) r16.push(game(div, S[s2 - 1], r1[8 - s2], 'Round of 16', false)); B[div].r16 = r16.map(t => t.i); }
       const bt = B.bowlTeams.map(tm); for (let i = 0; i + 1 < bt.length && i / 2 < SE.BOWLS.length; i += 2) { const a = bt[i], b2 = bt[i + 1]; a.bowl = b2.bowl = 1; const r = SE.play(a, b2, { neutral: 1 }); (r.score[0] > r.score[1] ? a : b2).buzz = ((r.score[0] > r.score[1] ? a : b2).buzz || 0) + .06; a.bowlWin = r.score[0] > r.score[1] ? 1 : 0; b2.bowlWin = r.score[1] > r.score[0] ? 1 : 0; log.push(`${SE.BOWLS[i / 2]} Bowl: ${a.name} ${r.score[0]}, ${b2.name} ${r.score[1]}`); results.push({ ...gameRow(L, r, a, b2, false), round: L.schedule.length + d, post: SE.BOWLS[i / 2] + ' Bowl', div: 'FBS' }); }
     } else if (d === 3) {
+      { const pl = []; RC.portalBid(T, pl, true); L.news.push({ s: L.season, txt: '🚪 Portal day 3: all transfers signed with their new schools' }, ...pl.slice(0, 25).map(txt => ({ s: L.season, txt }))); }   // owner Dec 19: days 3-4 everybody signs
       for (const div of ['FBS', 'FCS']) { const r = B[div].r16.map(tm), qf = []; for (let i = 0; i < 4; i++) qf.push(game(div, r[i], r[7 - i], 'Quarterfinal', true)); B[div].qf = qf.map(t => t.i); }
     } else if (d === 4) {
+      { const sl = []; RC.signingDay(T, L.cls, sl); L.news.push({ s: L.season, txt: '✍️ Signing day: all high school recruiting classes are signed' }, ...sl.slice(0, 15).map(txt => ({ s: L.season, txt }))); }   // owner Dec 19: HS signed by day 4
       for (const div of ['FBS', 'FCS']) { const q = B[div].qf.map(tm); B[div].sf = [game(div, q[0], q[3], 'Semifinal', true), game(div, q[1], q[2], 'Semifinal', true)].map(t => t.i); }
     } else {
       const champ = game('FBS', tm(B.FBS.sf[0]), tm(B.FBS.sf[1]), 'NATIONAL CHAMPIONSHIP', true), fcsChamp = game('FCS', tm(B.FCS.sf[0]), tm(B.FCS.sf[1]), 'FCS CHAMPIONSHIP', true);
