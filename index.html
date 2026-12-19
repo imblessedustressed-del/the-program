@@ -1480,7 +1480,8 @@ ${db && kf ? (() => { const byName = new Map(db.picks.map(x => [x.name + x.schoo
       const po = new Set(((P.cfp||[]).slice(0,24)).map(r=>r.t));
       const fbs = TEAMS.filter(t=>t.division==='FBS'&&!po.has(t.id)).sort((a,b)=>(b.w-a.w)||((a.rank||999)-(b.rank||999)));
       const elig = fbs.filter(t=>t.w>=6).concat(fbs.filter(t=>t.w===5));
-      const pairs=[]; for(let i=0;i+1<elig.length&&i/2<BOWLS.length;i+=2) pairs.push([BOWLS[i/2],elig[i],elig[i+1]]);
+      const pool=elig.slice(0,BOWLS.length*2), pairs=[];
+      while(pool.length>1){ const a=pool.shift(); let bi=pool.findIndex(b=>b.conference!==a.conference); if(bi<0)bi=0; pairs.push([BOWLS[pairs.length],a,pool.splice(bi,1)[0]]); }   // no same-conference bowls if avoidable
       const my = TEAM ? pairs.find(x=>x[1].id===TEAM.id||x[2].id===TEAM.id) : null;
       const left = fbs.filter(t=>t.w<5||elig.indexOf(t)>=BOWLS.length*2);
       body = (LEAGUE.round||0) < 8 ? `<p class="mute">🎳 Bowl projections start after game day 8, same as the Playoff Committee. Check back then.</p>` : `<p class="mute">🎳 Bowl projections if the season ended today — top 24 go to the playoff, 6+ wins go bowling, 5-7 teams fill the last spots. All ${BOWLS.length} bowls, best matchups first. Updates every game day.</p>

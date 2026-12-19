@@ -154,8 +154,29 @@ function playoff(ranked, label, log) {
   return win(sf[0], sf[1], 7, 'NATIONAL CHAMPIONSHIP', true);
 }
 const BOWLS = ['Rosewood', 'Sugarcane', 'Tangerine', 'Cotton Gin', 'Peachtree', 'Sombrero', 'Orange Grove', 'Swamp', 'Riverwalk', 'Mistletoe', 'Sunburst', 'Freedom Bell', 'Neon Jackpot', 'Honky Tonk', 'Big Apple', 'Lone Star', 'Mayo Jar', 'Stars and Stripes', 'Iron City', 'Bayou Bash', 'Anchors Aweigh', 'Magnolia', 'Seashell', 'Green Chile', 'Aloha', 'Spud', 'Prairie Dog', 'Hollywood', 'Boardwalk', 'Hope', 'Gridiron Grits', 'Bluegrass', 'Desert Mirage', 'Snowcap', 'Crab Pot', 'Pinstripe Pines', 'Motor City', 'Cactus Flower', 'Liberty Bell', 'Independence Day', 'Gaslight', 'Birmingham Steel', 'Camellia Bloom', 'Bison Stampede', 'Sooner Schooner', 'Bayou Lantern', 'High Plains', 'Golden Grain'];
+// Bowl pairing (owner Dec 19): avoid same-conference matchups and rematches as much as possible,
+// keep matchups close in rank. Greedy + swap repair; penalty dominates rank distance.
+function pairBowls(eligIn) {
+  const elig = eligIn.slice(0, BOWLS.length * 2 - (eligIn.length % 2));
+  const played = t => new Set((t.games || []).map(g => g.opp && (g.opp.i != null ? g.opp.i : g.opp.id)));
+  const seen = new Map(elig.map(t => [t, played(t)]));
+  const pen = (a, b) => (a.conference && a.conference === b.conference ? 1000 : 0) + (seen.get(a).has(b.i != null ? b.i : b.id) ? 1000 : 0);
+  const pool = elig.slice(), pairs = [];
+  while (pool.length > 1) { const a = pool.shift(); let bi = 0, bc = 1e18;
+    pool.forEach((b, i) => { const c = pen(a, b) + i; if (c < bc) { bc = c; bi = i; } });
+    pairs.push([a, pool.splice(bi, 1)[0]]); }
+  for (let pass = 0; pass < 3; pass++) { let better = false;
+    for (let i = 0; i < pairs.length; i++) for (let j = i + 1; j < pairs.length; j++) {
+      const cur = pen(pairs[i][0], pairs[i][1]) + pen(pairs[j][0], pairs[j][1]); if (!cur) continue;
+      for (const swap of [[pairs[i][0], pairs[j][0]], [pairs[i][1], pairs[j][1]]]) {
+        const alt = pen(swap[0], pairs[j][1]) + pen(swap[1], pairs[i][1]);
+        const alt2 = pen(pairs[i][0], pairs[j][1]) + pen(pairs[j][0], pairs[i][1]);
+        if (Math.min(alt, alt2) < cur) { const x = pairs[i][1]; pairs[i][1] = pairs[j][1]; pairs[j][1] = x; better = true; break; } } }
+    if (!better) break; }
+  return pairs.flat();
+}
 function bowls(ranked, log) {
-  const elig = ranked.filter(t => !t.inPlayoff && t.w >= 6).concat(ranked.filter(t => !t.inPlayoff && t.w === 5));
+  const elig = pairBowls(ranked.filter(t => !t.inPlayoff && t.w >= 6).concat(ranked.filter(t => !t.inPlayoff && t.w === 5)));
   for (let i = 0; i + 1 < elig.length && i / 2 < BOWLS.length; i += 2) { const a = elig[i], b = elig[i + 1]; a.bowl = b.bowl = 1; const r = play(a, b, { neutral: 1 }); log.push(`${BOWLS[i / 2]} Bowl: ${a.name} ${r.score[0]}, ${b.name} ${r.score[1]}`); }
 }
 
@@ -196,4 +217,4 @@ function offseason(T, skipPortal) {
     for (const pos in RS.POS) while (t.roster.filter(p => p.pos === pos).length < RS.POS[pos][0]) { const f = RS.makeRoster(R, 1).find(p => p.pos === pos); f.yr = 'FR'; f.walkon = 1; t.roster.push(f); } // walk-ons fill any hole
   }
 }
-module.exports = { BOWLS, play, playoff, bowls, offseason, setup, schedule, runSeason, rank, seed };
+module.exports = { BOWLS, play, playoff, bowls, pairBowls, offseason, setup, schedule, runSeason, rank, seed };
