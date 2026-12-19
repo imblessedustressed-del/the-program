@@ -798,7 +798,7 @@ const pages = {
     const d = t.detail || {}, c = t.colors, H = (d.hist || []).filter(x => x.s), ap = new Map(((LEAGUE.polls || {}).ap || []).map((r, i) => [r.t, i + 1]));
     const RL = d.real || {}, all = H.reduce((a, x) => [a[0] + x.w, a[1] + x.l], [0, 0]), aw = all[0] + t.w + (RL.w || 0), al = all[1] + t.l + (RL.l || 0), at = RL.t || 0;
     const cc = H.filter(x => x.cc), nc = H.filter(x => x.nc), po = H.filter(x => x.po), bw = H.filter(x => x.bowl);
-    const byR = new Map((g || []).map(x => [x.round, x])), top = (d.roster || []).slice().sort((a, b) => b[4] - a[4]).slice(0, 18), S = d.staff || {};
+    const byR = new Map((g || []).map(x => [x.round, x])), top = (d.roster || []).slice().sort((a, b) => b[4] - a[4]).slice(0, 12), S = d.staff || {};
     const box = (k, v) => `<div style="background:#000a;border:2px solid #fff5;border-radius:12px;padding:8px 12px;text-align:center;min-width:64px"><div style="font:700 13px Oswald;opacity:.8;letter-spacing:2px">${k}</div><div style="font:700 clamp(26px,4vw,40px)/1 Oswald">${v}</div></div>`;
     app.innerHTML = `<div class="hero" style="background:linear-gradient(120deg,${esc(c[0])} 60%,${esc(c[1])})">
       ${d.rt ? `<div style="float:right;display:flex;gap:10px;margin-left:12px">${box('OVR', GR(d.rt.ovr))}${box('OFF', GR(d.rt.off))}${box('DEF', GR(d.rt.def))}</div>` : ''}
@@ -862,10 +862,7 @@ const pages = {
         <div class="mute" style="font-size:13px">${att ? att.toLocaleString() + ' avg fans' : 'No home games yet'} · ${(t.seats || 0).toLocaleString()} seats · <b>${fill}% full</b>${mood ? ' · Fan mood: ' + esc(mood.txt) + ' (' + mood.score + '/100)' : ''}</div>
         <p class="mute" style="margin-top:6px">${adv[2]}</p>`; })()}</div></div>
       </div>
-      <div class="card"><h2>Top players</h2><table>${top.map(p => `<tr><td><b>${p[1]}</b></td><td>${PL(t.id, p[0])} <span class="mute">${p[2]} · ${'★'.repeat(p[3])}${p[5] ? ' · <span class="L">out ' + p[5] + ' wk</span>' : ''}</span></td><td class="r">${p[4]}</td></tr>`).join('')}</table>
-        <div style="border-top:1px solid #333;margin-top:12px;padding-top:10px"><h3 style="margin:4px 0">🧱 Unit strength</h3>${(() => { const R = d.roster || [];
-          const avg = ps => { const a = R.filter(x => ps.includes(x[1]) && !x[5]).sort((x, y) => y[4] - x[4]).slice(0, ps.includes('OL') ? 5 : 3); return a.length ? Math.round(a.reduce((s2, x) => s2 + x[4], 0) / a.length) : 0; };
-          return [['QB room', avg(['QB'])], ['Backfield', avg(['RB'])], ['Receivers', avg(['WR', 'TE'])], ['Offensive line', avg(['OL'])], ['Defensive line', avg(['DE', 'DT'])], ['Linebackers', avg(['LB'])], ['Secondary', avg(['CB', 'S'])]].map(([k, v]) => `<p style="margin:6px 0">${k} <b>${v}</b></p><div style="background:#222;border-radius:6px;height:10px"><div style="width:${v}%;height:10px;border-radius:6px;background:${v >= 78 ? '#2ecc71' : v >= 70 ? '#f5d57a' : '#e74c3c'}"></div></div>`).join(''); })()}</div></div>
+      <div class="card"><h2>Top players</h2><table>${top.map(p => `<tr><td><b>${p[1]}</b></td><td>${PL(t.id, p[0])} <span class="mute">${p[2]} · ${'★'.repeat(p[3])}</span></td><td class="r">${p[4]}</td></tr>`).join('')}</table></div>`).join(''); })()}</div></div>
       <div class="card"><h2>📊 Season leaders</h2>${(() => { const R = (d.roster || []).filter(p => p[11]);
         const lead = (label, key, fmt) => { const b = R.slice().sort((a, b2) => ((b2[11][key] || 0) - (a[11][key] || 0)))[0];
           return b && b[11][key] ? `<p style="margin:6px 0"><span class="mute">${label}:</span> <b>${PL(t.id, b[0])}</b> <span class="mute">${b[1]}</span> — ${fmt(b[11])}</p>` : ''; };
@@ -875,12 +872,6 @@ const pages = {
           + lead('Tackles', 'tk', s2 => s2.tk + ' tackles · ' + (s2.tfl || 0) + ' TFL')
           + lead('Sacks', 'sk', s2 => s2.sk + ' sacks')
           + lead('Interceptions', 'defint', s2 => s2.defint + ' INT')
-          + lead('Passing TDs', 'ptd', s2 => s2.ptd + ' TD')
-          + lead('Rushing TDs', 'rtd', s2 => s2.rtd + ' TD')
-          + lead('Receptions', 'rec', s2 => s2.rec + ' catches')
-          + lead('Receiving TDs', 'rectd', s2 => s2.rectd + ' TD')
-          + lead('Tackles for loss', 'tfl', s2 => s2.tfl + ' TFL')
-          + lead('Pass breakups', 'pbu', s2 => s2.pbu + ' PBU')
           + lead('Kicking', 'fgm', s2 => s2.fgm + '/' + (s2.fga || 0) + ' FG')
           || '<p class="mute">No stats yet this season.</p>'; })()}
         <p class="mute" style="margin-top:8px"><a href="#stats">Full league stats →</a></p></div>
@@ -893,12 +884,8 @@ const pages = {
         return `<p style="margin:6px 0"><span class="mute">Points:</span> <b>${pf} for · ${pa} against</b>${played.length ? ` <span class="mute">(${(pf / played.length).toFixed(1)} scored, ${(pa / played.length).toFixed(1)} allowed per game)</span>` : ''}</p>
         <p style="margin:6px 0"><span class="mute">Streak:</span> <b>${streak > 0 ? 'W' + streak + ' 🔥' : streak < 0 ? 'L' + (-streak) : '—'}</b> · <span class="mute">Scheme:</span> ${esc(d.off || '')} / ${esc(d.def || '')}</p>
         ${bar('Hype', d.hype || 0)}${bar('Prestige', d.prestige || 0)}${bar('Facilities', d.facilities || 0)}
-        <p class="mute" style="margin-top:8px">TV exposure ${d.tvExp || 0} pts${d.tvLast ? ' · last: ' + esc(d.tvLast) : ''} · Signed class: ${(d.signed || []).length} commits</p>
-        <div style="border-top:1px solid #333;margin-top:12px;padding-top:10px"><h3 style="margin:4px 0">🌡️ Where they stand</h3>
-        ${bar('Offense rating', d.rt ? d.rt.off : 0)}${bar('Defense rating', d.rt ? d.rt.def : 0)}${bar('Overall rating', d.rt ? d.rt.ovr : 0)}
-        <p style="margin:10px 0 6px"><span class="mute">Home:</span> <b>${played.filter(x => x.home === t.id && x.hs > x.aws).length}-${played.filter(x => x.home === t.id && x.hs < x.aws).length}</b> · <span class="mute">Road:</span> <b>${played.filter(x => x.away === t.id && x.aws > x.hs).length}-${played.filter(x => x.away === t.id && x.aws < x.hs).length}</b></p>
-        <p class="mute">${streak >= 3 ? '🔥 Riding a hot streak — confidence is real and recruiting feels it.' : streak <= -3 ? '🥶 Cold streak. The locker room needs a win before doubt sets in.' : '⚖️ Up and down so far. One big Saturday changes the whole mood.'}</p></div>`; })()}</div>
-      <div class="card" style="grid-column:1/-1"><h2>🏥 Injury report</h2>${(() => { const hurt = (d.roster || []).filter(p => p[5] > 0).sort((a, b) => b[4] - a[4]);
+        <p class="mute" style="margin-top:8px">TV exposure ${d.tvExp || 0} pts${d.tvLast ? ' · last: ' + esc(d.tvLast) : ''} · Signed class: ${(d.signed || []).length} commits</p>`; })()}</div>
+      <div class="card"><h2>🏥 Injury report</h2>${(() => { const hurt = (d.roster || []).filter(p => p[5] > 0).sort((a, b) => b[4] - a[4]);
         return hurt.length ? `<table>${hurt.map(p => `<tr><td><b>${p[1]}</b></td><td>${PL(t.id, p[0])}</td><td class="r">${p[4]} ovr</td><td class="r" style="color:#ff8a7a;white-space:normal;text-align:right">${INJSTAT(p[0], p[5])}</td></tr>`).join('')}</table>`
           : '<p>✅ <b>Nobody injured.</b> Full squad available.</p>'; })()}</div>
     </div>`;
