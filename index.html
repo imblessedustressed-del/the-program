@@ -1232,7 +1232,7 @@ const pages = {
       <div class="pcg"><div><span>Position</span>${r.pos}</div><div><span>National rank</span>#${r.id + 1}</div><div><span>Position rank</span><b id="prk" data-pos="${r.pos}" data-id="${r.id}">${r.pos} …</b></div><div><span>Height / weight</span>${r.ht ? `${Math.floor(r.ht / 12)}'${r.ht % 12}" · ${r.wt} lbs` : '–'}</div><div><span>Hometown</span>${esc(r.town || r.state)}</div><div><span>Overall</span>${r.ovr}</div><div><span>Home state</span>${esc(r.state)}${r.state === t.state ? ' · in state' : ''}</div><div><span>NIL pitch</span>◆ $${(nilCost(r.stars) / 1000).toFixed(0)}K</div><div><span>Stage</span>${stage(r)}</div></div>
       <div class="lead"><span>Top 5 schools (share of his interest)</span>${(r.top || []).map(([tid, p]) => `<div class="lb"><i style="width:${p}%;background:${esc(T(tid).colors[0])}"></i><em>${tname(tid)}</em><b>${p}%</b></div>`).join('') || '<p class="mute">No school is in on him yet.</p>'}</div>
       ${measHtml(r)}
-      </div></div>`; };
+      </div><div class="card"><h2>Status</h2>${r.committed != null ? `<p>Committed to <b>${tname(r.committed)}</b>.</p>` : on ? `<div class="row"><select id="cHow">${Object.entries(HOW).map(([k, v]) => `<option value="${k}" ${on.how === k ? 'selected' : ''}>${v}</option>`).join('')}</select><button class="ghost" id="cRem">Remove</button></div>` : `<button id="cAdd">Add to board</button>`}</div>`; };
     let shown = 300;
     const draw = () => {
       const allRows = tab === 'board' ? board.map(b => find(b.id)).filter(Boolean).sort((a, b) => b.stars - a.stars || b.ovr - a.ovr) : tab === 'signed' ? signed || [] : list || [];
