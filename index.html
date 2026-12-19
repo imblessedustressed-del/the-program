@@ -1586,7 +1586,7 @@ async function ticker() {
   const show = s => { if (!s) return; el.hidden = false; $('#tk').innerHTML = s + s; };
   // Day 6 / season setup (and until the first game is played): preseason Top 25
   if (LEAGUE.phase === 'off' || (LEAGUE.phase === 'regular' && !LEAGUE.round)) {
-    const top = ((LEAGUE.polls || {}).ap || []).slice(0, 25);
+    const top = ((LEAGUE.polls || {}).ap || []).filter(r => T(r.t).division !== 'FCS').slice(0, 25);   // owner Dec 19: no FCS on ticker
     if (top.length) return show(`<span class="g" style="color:#ffd24a">PRESEASON TOP 25</span>` + top.map((r, i) => `<span class="g"><b>${i + 1}</b> ${nm(r.t)}</span>`).join(''));
   }
   // Postseason: playoff + bowl matchups and results, no regular-season scores
@@ -1596,7 +1596,7 @@ async function ticker() {
     const win = (a, b, div) => { const g = games.find(x => (x.div || 'FBS') === div && ((x.home === a && x.away === b) || (x.home === b && x.away === a))); return g ? (g.hs > g.aws ? g.home : g.away) : null; };
     const pair = (a, b, label) => a != null && b != null ? `<span class="g"><span style="color:#9ab">${esc(label)}</span> ${nm(a)} &nbsp;VS&nbsp; ${nm(b)}</span>` : '';
     let bowlUp = '', playoffUp = '';
-    for (const div of ['FBS', 'FCS']) { const S = B[div] || []; if (S.length < 24) continue;
+    for (const div of ['FBS']) { const S = B[div] || [];   if (S.length < 24) continue;   // owner Dec 19: no FCS on ticker
       const r1 = [...Array(8)].map((_, k) => [S[8 + k], S[23 - k]]), w1 = r1.map(([a, b]) => win(a, b, div));
       const r16 = [...Array(8)].map((_, j) => [S[j], w1[7 - j]]), w16 = r16.map(([a, b]) => win(a, b, div));
       const qf = [0, 1, 2, 3].map(i => [w16[i], w16[7 - i]]), wq = qf.map(([a, b]) => win(a, b, div));
@@ -1605,14 +1605,14 @@ async function ticker() {
       const [pairs, label] = rounds[Math.min(d, 4)] || [[], ''];
       playoffUp += pairs.map(([a, b]) => pair(a, b, (div === 'FCS' ? 'FCS ' : '') + label)).join(''); }
     if (d <= 1 && B.bowls) for (let i = 0; i + 1 < B.bowls.length; i += 2) bowlUp += pair(B.bowls[i], B.bowls[i + 1], (BOWL_NAMES[i / 2] || 'Bowl') + ' BOWL');
-    if (!bowlUp && !playoffUp && !d) { const seen = new Set(); for (const t of TEAMS) { const m = postMatch(t); if (!m || m.opp == null || seen.has(t.id)) continue; seen.add(t.id); seen.add(m.opp); const html = pair(m.home ? m.opp : t.id, m.home ? t.id : m.opp, m.label.toUpperCase()); if (/bowl/i.test(m.label)) bowlUp += html; else playoffUp += html; } }
+    if (!bowlUp && !playoffUp && !d) { const seen = new Set(); for (const t of TEAMS) { if (t.division === 'FCS') continue; const m = postMatch(t); if (!m || m.opp == null || seen.has(t.id)) continue; seen.add(t.id); seen.add(m.opp); const html = pair(m.home ? m.opp : t.id, m.home ? t.id : m.opp, m.label.toUpperCase()); if (/bowl/i.test(m.label)) bowlUp += html; else playoffUp += html; } }
     const up = bowlUp + playoffUp;   // owner Dec 19: all bowls first, then all playoff, never mixed
-    const lr = games[0] ? games[0].round : null, fin = games.filter(x => x.round === lr).sort((a, b) => (/bowl/i.test(b.post || '') ? 1 : 0) - (/bowl/i.test(a.post || '') ? 1 : 0));
+    const lr = games[0] ? games[0].round : null, fin = games.filter(x => x.round === lr && (x.div || 'FBS') !== 'FCS').sort((a, b) => (/bowl/i.test(b.post || '') ? 1 : 0) - (/bowl/i.test(a.post || '') ? 1 : 0));
     const s = (fin.length ? `<span class="g" style="color:#c8102e">FINAL</span>` + fin.map(x => `<span class="g"><span style="color:#9ab">${esc((x.post || '').toUpperCase())}</span> ${nm(x.away)} ${sc(x.aws, x.hs)} &nbsp;@&nbsp; ${nm(x.home)} ${sc(x.hs, x.aws)}${x.ot ? ' (OT)' : ''}</span>`).join('') : '')
       + (up ? `<span class="g" style="color:#ffd24a">NEXT UP</span>` + up : '');
     if (s) return show(s);
   }
-  const want = (h, a) => ap.get(h) <= 25 || ap.get(a) <= 25 || BIG.has(T(h).conference) || BIG.has(T(a).conference);
+  const want = (h, a) => T(h).division !== 'FCS' && T(a).division !== 'FCS' && (ap.get(h) <= 25 || ap.get(a) <= 25 || BIG.has(T(h).conference) || BIG.has(T(a).conference)));
   const { data: g } = await sb.from('games').select('round,home,away,hs,aws,ot').eq('season', LEAGUE.season).order('round', { ascending: false }).limit(300);
   const lr = g && g[0] ? g[0].round : null, fin = (g || []).filter(x => x.round === lr && want(x.home, x.away));
   const nx = ((LEAGUE.stats || {}).next || []).filter(([h, a]) => want(h, a));
