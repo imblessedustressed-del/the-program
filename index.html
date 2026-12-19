@@ -1212,7 +1212,7 @@ const pages = {
     const keep = {}; for (const p of t.detail.roster) if (p[2] !== 'SR') keep[p[1]] = (keep[p[1]] || 0) + 1;
     const got = {}; for (const r of signed || []) got[r.pos] = (got[r.pos] || 0) + 1;
     const need = p => Math.max(0, MAX[p] - (keep[p] || 0) - (got[p] || 0)), tgt = p => board.filter(b => { const r = find(b.id); return r && r.pos === p; }).length;
-    const all = () => [...(mine || []), ...(list || [])], find = id => all().find(r => r.id === id);
+    const all = () => [...(mine || []), ...(list || []), ...(signed || [])], find = id => all().find(r => r.id === id);
     const nilCost = s => 25000 * s * s, HOW = { offer: 'Offer', visit: 'Visit', nil: 'NIL pitch' };
     const ours = r => { const i = (r.top || []).findIndex(x => x[0] === t.id); return i < 0 ? null : { rank: i + 1, pct: r.top[i][1] }; };
     const stage = r => r.committed != null ? (r.committed === t.id ? 'Committed' : 'Gone') : ours(r) ? (ours(r).rank === 1 ? 'Leader' : 'Top ' + ours(r).rank) : (r.top || []).length ? 'Open' : 'Open';
