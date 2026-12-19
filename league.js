@@ -141,7 +141,7 @@ function apply(L, acts) {
     else if (a.portalBid) { t.portalBids = t.portalBids || []; const k = a.portalBid.from + '|' + a.portalBid.name; if (!t.portalBids.includes(k)) t.portalBids.push(k); }
     else if (a.kind === 'sched' && !a.challenge && !a.challengeReply) { if (!SCHED_LEVELS.includes(a.level) || !schedRule(t).ok(a.level)) { out.push([a.id, 'not allowed']); continue; } t.schedNext = a.level; }
     else if (a.kind === 'prices') { const f = P.FAIR(t), pr = {}; for (const k of ['ticket', 'merch', 'conc', 'park']) { const v = +a[k]; if (v > 0) pr[k] = Math.max(f[k] * .3, Math.min(f[k] * 3, v)); } t.prices = { ...(t.prices || {}), ...pr }; }
-    else if (a.kind === 'nil') { const old = t.nil || 0; t.nil = Math.max(0, Math.min(P.nilMax(t, L.season), +a.amount || 0)); if (t.nilLeft != null && t.nil > (t.nilHi || old)) { t.nilLeft += (t.nil - Math.max(old, t.nilHi || old)) * .5; t.nilHi = t.nil; } }
+    else if (a.kind === 'nil') { const old = t.nil || 0; t.nil = Math.max(0, Math.min(40e6, +a.amount || 0)); if (t.nilLeft != null && t.nil > (t.nilHi || old)) { t.nilLeft += (t.nil - Math.max(old, t.nilHi || old)) * .5; t.nilHi = t.nil; } }
     else if (a.kind === 'facilities') { const amt = Math.max(0, Math.min(t.cash, +a.amount || 0, Math.max(0, 100 - t.facilities) * 1.2e6)); t.cash -= amt; t.facilities = Math.min(100, t.facilities + amt / 1.2e6); }
     else if (a.kind === 'depth' && (a.pos === 'KR' || a.pos === 'PR')) { const k = a.pos.toLowerCase(); if (a.auto) delete t[k]; else t[k] = (a.order || [])[0]; }
     else if (a.kind === 'depth') {   // the AD sets his own depth chart at a position, or hands it back to the staff
@@ -293,8 +293,12 @@ function step(L) {
       L.news.push(...CA.night(L, 5)); RC.portalMove(T, [], true);   // last transfers move after the title games
       const ccs = new Set(); { const by = {}; for (const t of T) if (t.conference && t.conference !== 'Independent') (by[t.conference] = by[t.conference] || []).push(t);
         const pc = (w, l) => w + l ? w / (w + l) : 0; for (const ts of Object.values(by)) { const c = ts.slice().sort((a, b) => pc(b.cw, b.cl) - pc(a.cw, a.cl) || b.cw - a.cw || pc(b.w, b.l) - pc(a.w, a.l) || (a.rank || 999) - (b.rank || 999))[0]; if (c) ccs.add(c); } }
-      for (const t of T) { const s = { home: t.att.length, att: t.att, wins: t.w, losses: t.l, inPlayoff: t.inPlayoff, playoffWins: t.playoffWins, bowl: t.bowl, season: L.season, cw: t.cw, cl: t.cl, cc: ccs.has(t) ? 1 : 0, nc: t === champ || t === fcsChamp ? 1 : 0, rank: t.rank || null, conf: t.conference,
-          ticketRev: t.ticketRev, concRev: t.concRev, merchRev: t.merchRev, nilSpend: t.nilSpend, salarySpend: t.salarySpend, opsSpend: t.opsSpend }; t.books = P.seasonBooks(t, s); t.growth = P.endSeason(t, s, t.books); }
+      { const taxed = [];
+        for (const t of T) { const s = { home: t.att.length, att: t.att, wins: t.w, losses: t.l, inPlayoff: t.inPlayoff, playoffWins: t.playoffWins, bowl: t.bowl, season: L.season, cw: t.cw, cl: t.cl, cc: ccs.has(t) ? 1 : 0, nc: t === champ || t === fcsChamp ? 1 : 0, rank: t.rank || null, conf: t.conference,
+            ticketRev: t.ticketRev, concRev: t.concRev, merchRev: t.merchRev, nilSpend: t.nilSpend, salarySpend: t.salarySpend, opsSpend: t.opsSpend }; t.books = P.seasonBooks(t, s); t.growth = P.endSeason(t, s, t.books); if (t.books.tax > 0) taxed.push(t); }
+        taxed.sort((a, b) => b.books.tax - a.books.tax);
+        for (const t of taxed.slice(0, 10)) L.news.push({ s: L.season, txt: `💸 ${t.name} went over the player-pay cap and paid a $${(t.books.tax / 1e6).toFixed(1)}M luxury tax` });
+        if (taxed.length > 10) L.news.push({ s: L.season, txt: `💸 ${taxed.length - 10} more programs paid the over-cap luxury tax` }); }
       { // conference TV deals (owner, Dec 16, 2026): ranked teams at year's end lift next year's deal for everybody
         const byConf = {}; for (const t of T) if (t.conference) (byConf[t.conference] = byConf[t.conference] || []).push(t);
         for (const [conf, ts] of Object.entries(byConf)) {

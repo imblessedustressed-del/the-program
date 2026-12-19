@@ -112,8 +112,10 @@ function seasonBooks(p, s) {
   const ops = s.opsSpend != null ? s.opsSpend : 3e6 + p.stars * 2.5e6 + p.facilities * 0.8e5;           // travel, support staff, scholarships, upkeep
   const share = P4.has(p.conference) ? 20.5e6 : 0;                   // revenue sharing paid straight to players (House settlement)
   const nil = s.nilSpend != null ? s.nilSpend : p.nil;
-  const spend = salaries + ops + share + nil;
-  return { fill, tickets, conc, spons, school, tv: p.tv * (p.tvMul || 1), boost, merch, post, income, salaries, ops, share, nil, spend, net: income - spend };
+  const cap = payCap(p, s.season || 1);
+  const tax = Math.max(0, share + nil - cap);   // owner Dec 19: over the player-pay cap costs money, dollar-for-dollar luxury tax at settlement
+  const spend = salaries + ops + share + nil + tax;
+  return { fill, tickets, conc, spons, school, tv: p.tv * (p.tvMul || 1), boost, merch, post, income, salaries, ops, share, nil, cap, tax, spend, net: income - spend };
 }
 // after the season: hype, boosters and program stars move with results.
 // Momentum: two straight good years grow booster money and ticket prices for real, so a 2-3 star school can climb.
