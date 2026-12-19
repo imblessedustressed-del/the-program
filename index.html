@@ -831,19 +831,20 @@ const pages = {
         const extra = (g || []).filter(x => !used.has(x.id)).map(x => { const o = x.home === t.id ? x.away : x.home, us = x.home === t.id ? x.hs : x.aws, th = x.home === t.id ? x.aws : x.hs;
           return `<tr><td class="r mute">${esc(x.post || '')}</td><td>${x.home === t.id ? 'vs' : 'at'} <span class="dot" style="background:${esc(T(o).colors[0])}"></span>${tname(o)}</td><td class="r"><a href="#game-${x.id}" title="Box score"><b style="color:${us > th ? '#7CFC9A' : '#ff8a7a'}">${us > th ? 'W' : 'L'} ${us}-${th}</b> Box</a></td></tr>`; });
         return rows.concat(extra).join(''); })()}</table>
-        <div style="border-top:1px solid #333;margin-top:12px;padding-top:10px"><h3 style="margin:4px 0">📖 Season story so far</h3>${(() => { const played = (g || []).filter(x => x.hs != null);
-          const rec = list => list.reduce((a, x) => { const won = x.home === t.id ? x.hs > x.aws : x.aws > x.hs; return [a[0] + (won ? 1 : 0), a[1] + (won ? 0 : 1)]; }, [0, 0]);
-          const home = rec(played.filter(x => x.home === t.id)), away = rec(played.filter(x => x.away === t.id));
-          const margin = x => (x.home === t.id ? x.hs - x.aws : x.aws - x.hs);
-          const best = played.slice().sort((a, b) => margin(b) - margin(a))[0], worst = played.slice().sort((a, b) => margin(a) - margin(b))[0];
-          const opp = x => x.home === t.id ? x.away : x.home, score = x => x.home === t.id ? x.hs + '-' + x.aws : x.aws + '-' + x.hs;
-          const nx = (d.schedule || []).find(([r, o]) => o != null && r > LEAGUE.round);
-          return played.length ? `<table>
-            <tr><td>🏠 At home</td><td class="r"><b>${home[0]}-${home[1]}</b></td><td>✈️ On the road</td><td class="r"><b>${away[0]}-${away[1]}</b></td></tr>
-            ${best && margin(best) > 0 ? `<tr><td>💪 Best win</td><td colspan="3" class="r"><b>${score(best)}</b> ${best.home === t.id ? 'vs' : 'at'} ${tname(opp(best))}</td></tr>` : ''}
-            ${worst && margin(worst) < 0 ? `<tr><td>😖 Toughest loss</td><td colspan="3" class="r"><b>${score(worst)}</b> ${worst.home === t.id ? 'vs' : 'at'} ${tname(opp(worst))}</td></tr>` : ''}
-            ${nx ? `<tr><td>👀 Next up</td><td colspan="3" class="r"><b>${nx[2] ? 'vs' : 'at'} ${tname(nx[1])}</b> <span class="mute">game day ${nx[0]}</span></td></tr>` : ''}
-          </table>` : '<p class="mute">No games played yet — the story starts soon.</p>'; })()}</div></div>
+        <div style="border-top:1px solid #333;margin-top:12px;padding-top:10px"><h3 style="margin:4px 0">🎭 Program identity</h3>${(() => { const R = d.roster || [];
+          const avg = ps => { const a = R.filter(x => ps.includes(x[1]) && !x[5]).sort((x, y) => y[4] - x[4]).slice(0, ps.includes('OL') ? 5 : 3); return a.length ? Math.round(a.reduce((s2, x) => s2 + x[4], 0) / a.length) : 0; };
+          const units = [['Passing game', avg(['QB', 'WR', 'TE'])], ['Running game', avg(['RB', 'OL'])], ['Pass rush', avg(['DE', 'DT'])], ['Coverage', avg(['CB', 'S'])], ['Run defense', avg(['LB', 'DT'])]];
+          const best = units.slice().sort((a, b) => b[1] - a[1])[0], worst = units.slice().sort((a, b) => a[1] - b[1])[0];
+          const star = R.slice().sort((a, b) => b[4] - a[4])[0];
+          const vibe = (d.hype || 0) >= 75 ? '🔥 National buzz' : (d.hype || 0) >= 55 ? '📣 Making noise' : (d.hype || 0) >= 35 ? '👀 Quietly building' : '🤫 Flying under the radar';
+          return `<p style="margin:6px 0"><b>${vibe}</b> <span class="mute">· ${esc(d.off || '')} offense · ${esc(d.def || '')} defense</span></p>
+          <table>
+            <tr><td>💪 Their edge</td><td class="r"><b>${best[0]} (${best[1]})</b></td></tr>
+            <tr><td>🎯 Attack this</td><td class="r"><b>${worst[0]} (${worst[1]})</b></td></tr>
+            ${star ? `<tr><td>⭐ Face of the program</td><td class="r"><b>${PL(t.id, star[0])}</b> <span class="mute">${star[1]} · ${star[4]} ovr</span></td></tr>` : ''}
+            <tr><td>🏟️ Tough place to play?</td><td class="r"><b>${t.seats >= 70000 ? 'Yes — huge crowd' : t.seats >= 45000 ? 'It can get loud' : 'Small but scrappy'}</b></td></tr>
+          </table>
+          <p class="mute" style="margin-top:8px">Scouting them? Take away the edge, go after the soft spot, and don't let their star beat you.</p>`; })()}</div></div>
       <div class="card"><h2>Coaching staff</h2>${['HC', 'OC', 'DC', 'RC', 'SC', 'ST'].map(k => S[k] ? `<p style="margin:5px 0"><span class="mute">${k}</span> <b>${CL(t.id, k, S[k].name)}</b> <span class="mute">${S[k].ovr} ovr${S[k].off ? ' · ' + esc(S[k].off) : ''}${S[k].def ? ' · ' + esc(S[k].def) : ''}</span></p>` : '').join('')}
         ${d.hc ? `<p class="mute">Head coach ${esc(d.hc.n)}: this season ${d.hc.sw || 0}-${d.hc.sl || 0} · career ${d.hc.cw}-${d.hc.cl} (${d.hc.cw + d.hc.cl ? Math.round(100 * d.hc.cw / (d.hc.cw + d.hc.cl)) : 0}% wins) · ${d.hc.ti || 0} national title${d.hc.ti === 1 ? '' : 's'} · ${d.hc.cc || 0} conference title${d.hc.cc === 1 ? '' : 's'}</p>` : ''}
         <div style="text-align:center;margin-top:10px"><canvas id="stad3d" width="340" height="190" style="max-width:100%" data-seats="${t.seats || t.capacity || 20000}" data-fill="${Math.min(98, 45 + t.stars * 8 + (t.w || 0) * 2)}" data-state="${esc(t.state || '')}" data-color="${esc((t.colors || [])[0] || '#6d28a8')}" data-name="${esc(t.name || '')}"></canvas>
