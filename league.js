@@ -172,7 +172,7 @@ function apply(L, acts) {
     }
     else if (a.kind === 'hire') {
       const c = L.pool.find(c => c.id === a.coach && !c.taken); if (!c) { out.push([a.id, 'coach not available']); continue; }
-      const old = t.staff[c.role]; if (old) old.taken = 0; c.taken = 1; c.hired = L.season; P.hire(t, c);   // just hired: carousel can't poach him this postseason
+      const old = t.staff[c.role]; if (old) { old.taken = 0; old.firedFrom = t.name; old.firedSeason = L.season; } c.taken = 1; delete c.firedFrom; delete c.firedSeason; c.hired = L.season; P.hire(t, c);   // just hired: carousel can't poach him this postseason
       t.install = t.install || {};
       if (c.role === 'OC') { if (t.off !== c.off) t.install.off = 8; t.off = c.off; } if (c.role === 'DC') { if (t.def !== c.def) t.install.def = 8; t.def = c.def; }
       if (c.role === 'HC') { t.churn = (t.churn || 0) + 1; }   // head coach churn unsettles the roster

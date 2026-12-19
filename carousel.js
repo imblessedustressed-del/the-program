@@ -21,7 +21,7 @@ function interim(t, role, old) {   // a staff member steps up for now
 }
 function move(c, to, role) {   // a coach changes jobs (maybe a promotion: OC/DC -> HC)
   if (c.role !== role) { if (role === 'HC') { c.off = c.off || to.off; c.def = c.def || to.def; } c.role = role; }
-  c.ask = Math.round(P.askingSalary(c) * 1.1); c.taken = 1; P.hire(to, c, 5);
+  c.ask = Math.round(P.askingSalary(c) * 1.1); c.taken = 1; delete c.firedFrom; delete c.firedSeason; P.hire(to, c, 5);
   to.install = to.install || {};
   if (role === 'OC' || role === 'HC') { if (c.off && to.off !== c.off && role === 'OC') { to.install.off = 8; to.off = c.off; } }
   if (role === 'DC') { if (to.def !== c.def) to.install.def = 8; to.def = c.def; }
@@ -35,10 +35,10 @@ function night(L, n) {
     if (t.human || busy(t, n)) continue;   // still playing (playoff/bowl): Black Monday waits
     const exp = AD.EXPECT[t.stars], h = t.history || [], prev = h[h.length - 1], yrs = t.hcSeasons || 0;
     const missed = pct(t) < exp - .15 && prev && prev.wins / Math.max(1, prev.wins + prev.losses) < exp - .15;
-    if (((yrs >= 1 && missed) || pct(t) < exp - .35) && R() < (yrs >= 1 ? .85 : .5)) { const old = t.staff.HC; old.taken = 0; if (old.years > 1) t.cash -= Math.round(old.salary * (old.years - 1) * .5);
+    if (((yrs >= 1 && missed) || pct(t) < exp - .35) && R() < (yrs >= 1 ? .85 : .5)) { const old = t.staff.HC; old.taken = 0; old.firedFrom = t.name; old.firedSeason = L.season; if (old.years > 1) t.cash -= Math.round(old.salary * (old.years - 1) * .5);
       interim(t, 'HC', old); t.hcSeasons = 0; t.carousel = L.season; say(`🔥 ${t.name} fires head coach ${old.name} after a ${t.w}-${t.l} season`); continue; }
     const g = t.games.length || 1, pf = t.games.reduce((a, x) => a + x.us, 0) / g, pa = t.games.reduce((a, x) => a + x.them, 0) / g;
-    for (const [role, bad] of [['OC', pf < 21], ['DC', pa > 32]]) if (bad && pct(t) < exp - .1 && R() < .3) { const old = t.staff[role]; old.taken = 0; interim(t, role, old); t.carousel = L.season; say(`${t.name} parts ways with ${NAME[role]} ${old.name}`); }
+    for (const [role, bad] of [['OC', pf < 21], ['DC', pa > 32]]) if (bad && pct(t) < exp - .1 && R() < .3) { const old = t.staff[role]; old.taken = 0; old.firedFrom = t.name; old.firedSeason = L.season; interim(t, role, old); t.carousel = L.season; say(`${t.name} parts ways with ${NAME[role]} ${old.name}`); }
   }
   // 2. The NFL comes calling (a few a night, best and winning coaches; nights 1-5 ~ 4-7 head coaches, ~10 coordinators a year)
   for (const t of T) { if (!free(t) || t.division !== 'FBS') continue;

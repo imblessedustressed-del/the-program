@@ -157,6 +157,12 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
       L.news.push({ s: L.season, txt: `🤝 ${m.name} takes the athletic director job at ${L.teams[to].name}` }); r = 'hired'; }
     await db.from('actions').update({ status: 'done', result: r }).eq('id', a.id);
   }
+  for (const a of (acts || []).filter(a => a.payload && a.payload.jobDecline != null)) {
+    const m = (mgrs || []).find(x => x.user_id === a.user_id); let r = 'no offers';
+    if (m && m.offers) { m.offers = a.payload.jobDecline === 'all' ? null : m.offers.filter(o => o.team !== a.payload.jobDecline); if (m.offers && !m.offers.length) m.offers = null;
+      await db.from('managers').update({ offers: m.offers }).eq('user_id', m.user_id); r = 'declined'; }
+    await db.from('actions').update({ status: 'done', result: r }).eq('id', a.id);
+  }
   // commissioner move (owner, Dec 16, 2026): Bobby can reassign an AD to another school
   for (const a of (acts || []).filter(a => a.kind === 'commishMove' || (a.payload && a.payload.commishMove))) { a.payload = a.payload.commishMove || a.payload;
     const me = (mgrs || []).find(x => x.user_id === a.user_id), target = (mgrs || []).find(x => x.name === (a.payload && a.payload.name));
@@ -219,7 +225,7 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     if (me && Array.isArray(a.payload.heisVote)) L.heisVotes[a.user_id] = a.payload.heisVote.slice(0, 3).map(String);
     await db.from('actions').update({ status: 'done', result: 'voted' }).eq('id', a.id);
   }
-  const res = LG.apply(L, (acts || []).filter(a => a.kind !== 'job' && a.kind !== 'commishMove' && !(a.payload && a.payload.commishMove) && !(a.payload && a.payload.seen) && !(a.payload && a.payload.bug) && !(a.payload && a.payload.bugDone) && !(a.payload && a.payload.heisVote) && !(a.payload && a.payload.commishRemove)).map(a => ({ id: a.id, team: a.team, kind: a.kind, ...a.payload, user: a.user_id })).filter(a => byTeam.get(a.team) && byTeam.get(a.team).user_id === a.user));
+  const res = LG.apply(L, (acts || []).filter(a => a.kind !== 'job' && a.kind !== 'commishMove' && !(a.payload && a.payload.commishMove) && !(a.payload && a.payload.seen) && !(a.payload && a.payload.bug) && !(a.payload && a.payload.bugDone) && !(a.payload && a.payload.heisVote) && !(a.payload && a.payload.commishRemove) && !(a.payload && a.payload.jobDecline != null)).map(a => ({ id: a.id, team: a.team, kind: a.kind, ...a.payload, user: a.user_id })).filter(a => byTeam.get(a.team) && byTeam.get(a.team).user_id === a.user));
   for (const [id, r] of res) await db.from('actions').update({ status: 'done', result: r }).eq('id', id);
   const phaseBefore = L.phase, seasonBefore = L.season;
   // four regular-season game days every week (Mon-Sun, Central): Saturday's run plays as many as it takes to make four
@@ -278,7 +284,7 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     return { ht, wt, town: town.split(', ')[0] + ', ' + r.state, season: L.season, id: r.id, name: r.name, pos: r.pos, stars: r.stars, ovr: r.ovr, state: r.state, committed: r.committed ? r.committed.i : null, top: top.map(([t, v]) => [t.i, Math.round(100 * v / sum)]) };
   }), 1000);
   await db.from('coaches').delete().gte('id', 0);
-  await chunked(db, 'coaches', L.pool.map(c => ({ id: c.id, taken: !!c.taken, data: { name: c.name, role: c.role, ovr: c.ovr, age: c.age, recruit: c.recruit, develop: c.develop, calls: c.calls, off: c.off, def: c.def, ask: c.ask } })), 1000);
+  await chunked(db, 'coaches', L.pool.map(c => ({ id: c.id, taken: !!c.taken, data: { name: c.name, role: c.role, ovr: c.ovr, age: c.age, recruit: c.recruit, develop: c.develop, calls: c.calls, off: c.off, def: c.def, ask: c.ask, pers: c.pers, firedFrom: c.firedFrom || null, firedSeason: c.firedSeason || null } })), 1000);
   const fresh = L.news.slice(n0);
   if (fresh.length) await db.from('news').insert(fresh.map(n => ({ season: n.s, txt: n.txt })));
   return { ok: true, phase: L.phase, season: L.season, round: L.round, games: games.length, actions: res.length, ms: Date.now() - t0, note };
