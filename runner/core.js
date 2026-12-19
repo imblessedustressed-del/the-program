@@ -17,13 +17,17 @@ function bio(name, pos, homeState) {
 
 // next postseason matchup (playoff first round / bowl), set at regular-season end so ADs can scout
 function postNext(t, L) {
-  const B = L.bracket; if (!B || L.phase !== 'post' || L.pday) return null;
-  const div = t.division, S = B[div] && B[div].seeds;
-  if (S && S.includes(t.i)) { const seed = S.indexOf(t.i) + 1;
-    if (seed <= 8) return { label: 'Playoff · first-round bye', seed, opp: null, home: 1 };
-    const oppSeed = 33 - seed;   // 24-team field: 9v24 ... 16v17
-    return { label: 'Playoff first round', seed, opp: S[oppSeed - 1], home: seed <= 16 ? 1 : 0 }; }
-  if (div === 'FBS' && B.bowlTeams) { const bt = B.bowlTeams.slice(0, require('../season').BOWLS.length * 2), i = bt.indexOf(t.i);
+  const B = L.bracket; if (!B || L.phase !== 'post') return null;
+  const div = t.division, D = B[div] || {}, S = D.seeds, d = L.pday || 0;
+  if (S && S.includes(t.i) && !t.out) { const seed = S.indexOf(t.i) + 1;
+    if (!d) { if (seed <= 8) return { label: 'Playoff · first-round bye', seed, opp: null, home: 1 };
+      return { label: 'Playoff first round', seed, opp: S[32 - seed], home: seed <= 16 ? 1 : 0 }; }   // 9v24 ... 16v17
+    if (d === 1 && D.r1) { if (seed <= 8) return { label: 'Playoff round of 16', seed, opp: D.r1[8 - seed], home: 1 };
+      const k = D.r1.indexOf(t.i); if (k >= 0) return { label: 'Playoff round of 16', seed, opp: S[7 - k], home: 0 }; }
+    const rounds = [[2, 'r16', 'Playoff quarterfinal', (r, k) => r[7 - k]], [3, 'qf', 'Playoff semifinal', (r, k) => r[k < 2 ? 3 - k : 5 - k]], [4, 'sf', div === 'FCS' ? 'FCS CHAMPIONSHIP' : 'NATIONAL CHAMPIONSHIP', (r, k) => r[1 - k]]];
+    for (const [pd, key, label, oppOf] of rounds) if (d === pd && D[key]) { const k = D[key].indexOf(t.i); if (k >= 0) return { label, seed, opp: oppOf(D[key], k), home: 0 }; }
+    return null; }
+  if (div === 'FBS' && d <= 1 && B.bowlTeams) { const bt = B.bowlTeams.slice(0, require('../season').BOWLS.length * 2), i = bt.indexOf(t.i);
     if (i >= 0) return { label: require('../season').BOWLS[Math.floor(i / 2)] + ' Bowl', opp: bt[i % 2 ? i - 1 : i + 1], home: i % 2 ? 0 : 1 }; }
   return null;
 }
@@ -99,7 +103,7 @@ function stats(L) {
   const recClass = { FBS: rc.filter(x => x.d === 'FBS').slice(0, 50), FCS: rc.filter(x => x.d === 'FCS').slice(0, 25), all: Object.fromEntries(['FBS', 'FCS'].flatMap(d => rc.filter(x => x.d === d).map((x, i) => [x.t, i + 1]))) };
   const portal = []; for (const t of L.teams) for (const p of t.roster) if (p.portal) portal.push({ n: p.name, pos: p.pos, yr: p.yr, stars: p.stars, ovr: p.ovr, from: t.i, lead: p.portalLead ?? null, to: p.portalTo ?? null });
   portal.sort((a, b) => b.ovr - a.ovr);
-  return { season: L.season, nr: L.schedule.length, portal: portal.slice(0, 400), challenges: (L.challenges || []).slice(-30), bugs: (L.bugs || []).slice(-100), lastSeen: L.lastSeen || {}, series: (L.series || []).filter(x => x.season >= L.season), next, bracket, recClass, lead, teams, coaches, watch: require('../awards').watch(L), heisBallot: L.round >= 10 && L.phase === 'regular' ? { finalists: require('../awards').watch(L).slice(0, 3), votes: Object.keys(L.heisVotes || {}).length } : null, watchFcs: require('../awards').watchFcs(L), preFcs, draftBoard: L.draftBoard || null, kiperFinal: L.kiperFinal || null,
+  return { season: L.season, pday: L.pday || 0, nr: L.schedule.length, portal: portal.slice(0, 400), challenges: (L.challenges || []).slice(-30), bugs: (L.bugs || []).slice(-100), lastSeen: L.lastSeen || {}, series: (L.series || []).filter(x => x.season >= L.season), next, bracket, recClass, lead, teams, coaches, watch: require('../awards').watch(L), heisBallot: L.round >= 10 && L.phase === 'regular' ? { finalists: require('../awards').watch(L).slice(0, 3), votes: Object.keys(L.heisVotes || {}).length } : null, watchFcs: require('../awards').watchFcs(L), preFcs, draftBoard: L.draftBoard || null, kiperFinal: L.kiperFinal || null,
     allTime: (() => { const calc = div => L.teams.filter(t => t.division === div).map(t => { const R = REAL[t.name] || {}, H = t.history || [];
       const nc = (div === 'FCS' ? (R.fcs || 0) : (R.nc || 0)) + H.filter(x => x.nc).length, cc = (R.cc || 0) + H.filter(x => x.cc).length;
       const bw = (R.bw || 0) + H.filter(x => x.bowl && x.bw).length, w = (R.w || 0) + H.reduce((a, x) => a + x.w, 0) + t.w, l = (R.l || 0) + H.reduce((a, x) => a + x.l, 0) + t.l;

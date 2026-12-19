@@ -32,7 +32,7 @@ function night(L, n) {
   const free = t => !busy(t, n);
   // 1. Black Monday: computer ADs fire head coaches who missed (two years running, or a disaster), and weak coordinators
   if (n === 1) for (const t of T) {
-    if (t.human) continue; const exp = AD.EXPECT[t.stars], h = t.history || [], prev = h[h.length - 1], yrs = t.hcSeasons || 0;
+    if (t.human || busy(t, n)) continue;   // still playing (playoff/bowl): Black Monday waits const exp = AD.EXPECT[t.stars], h = t.history || [], prev = h[h.length - 1], yrs = t.hcSeasons || 0;
     const missed = pct(t) < exp - .15 && prev && prev.wins / Math.max(1, prev.wins + prev.losses) < exp - .15;
     if (((yrs >= 1 && missed) || pct(t) < exp - .35) && R() < (yrs >= 1 ? .85 : .5)) { const old = t.staff.HC; old.taken = 0; if (old.years > 1) t.cash -= Math.round(old.salary * (old.years - 1) * .5);
       interim(t, 'HC', old); t.hcSeasons = 0; t.carousel = L.season; say(`🔥 ${t.name} fires head coach ${old.name} after a ${t.w}-${t.l} season`); continue; }

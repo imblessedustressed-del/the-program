@@ -71,6 +71,7 @@ function load(S) {
   for (const t of T) if (!t.revFix2) { t.revFix2 = 1; const frac = Math.min(1, (S.round || 0) / Math.max(1, schedule.length));
     if (frac > 0 && (t.paidSpend || 0) > 0) { const credit = P.otherIncome(t, t.w || 0) * frac - (t.otherRev || 0);
       if (credit > 0) { t.otherRev = (t.otherRev || 0) + credit; t.paidRev = (t.paidRev || 0) + credit; t.cash = (t.cash || 0) + credit; } } }
+  { const ok = T.find(t => t.name === 'Oklahoma'); if (ok && !ok.rsFixDec19) { ok.rsFixDec19 = 1; for (const nm of ['Jalen Harris', 'Kobe Jenkins']) { const p = ok.roster.find(q => q.name === nm); if (p && !p.redshirted && ((p.ss && p.ss.gp) || 0) <= 5) p.rs = 1; } } }   // owner Dec 18: retroactive redshirts that missed, if eligible
   const L = { ...S, pool, teams: T, cls, schedule }; if (L.phase === 'post' && !L.pday) seedPost(L); return L;
 }
 
@@ -171,7 +172,7 @@ function apply(L, acts) {
     }
     else if (a.kind === 'hire') {
       const c = L.pool.find(c => c.id === a.coach && !c.taken); if (!c) { out.push([a.id, 'coach not available']); continue; }
-      const old = t.staff[c.role]; if (old) old.taken = 0; c.taken = 1; P.hire(t, c);
+      const old = t.staff[c.role]; if (old) old.taken = 0; c.taken = 1; c.hired = L.season; P.hire(t, c);   // just hired: carousel can't poach him this postseason
       t.install = t.install || {};
       if (c.role === 'OC') { if (t.off !== c.off) t.install.off = 8; t.off = c.off; } if (c.role === 'DC') { if (t.def !== c.def) t.install.def = 8; t.def = c.def; }
       if (c.role === 'HC') { t.churn = (t.churn || 0) + 1; }   // head coach churn unsettles the roster

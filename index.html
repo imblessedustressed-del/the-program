@@ -134,7 +134,7 @@ async function loadCore() {
     sb.from('league').select('*').eq('id', 1).maybeSingle(),
     sb.from('teams').select('id,name,nickname,division,conference,stars,colors,city,state,stadium,seats,w,l,cw,cl,rank,manager'),
     sb.from('managers').select('*').eq('user_id', ME.id).maybeSingle()]);
-  LEAGUE = L; TEAMS = teams || []; MGR = m; ticker(); sb.rpc('ad_touch').then(() => {}, () => {}); { const k = 'seen' + new Date().toISOString().slice(0, 10); if (MGR && !localStorage[k]) { localStorage[k] = 1; sb.from('actions').insert({ team: MGR.team, kind: 'sched', payload: { seen: 1 } }).then(() => {}, () => {}); } }   // one program per person: network check (hashed)
+  LEAGUE = L; if (L && L.stats && L.pday == null) L.pday = L.stats.pday || 0; TEAMS = teams || []; MGR = m; ticker(); sb.rpc('ad_touch').then(() => {}, () => {}); { const k = 'seen' + new Date().toISOString().slice(0, 10); if (MGR && !localStorage[k]) { localStorage[k] = 1; sb.from('actions').insert({ team: MGR.team, kind: 'sched', payload: { seen: 1 } }).then(() => {}, () => {}); } }   // one program per person: network check (hashed)
   window.unreadBadge = () => sb.from('dms').select('id', { count: 'exact', head: true }).eq('recipient', ME.id).eq('read', false).then(({ count }) => { const l = document.querySelector('nav a[href="#league"]'); if (!l) return;
     l.innerHTML = 'AD Chat' + (count ? ` <span class="pill" style="background:#fff;color:#c8102e;margin-left:4px;font-weight:800">${count}</span>` : '');
     l.classList.toggle('mail', !!count); });

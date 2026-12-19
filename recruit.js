@@ -124,7 +124,7 @@ function recruitDay(T, cls, day, human, log) {
 }
 // No program stockpiles five-stars past real life: 5 was the best 2025 haul, 7 is the modern
 // record, and 25 blue-chips was the best class. Caps also stop the current inflated class.
-const classRoom = (t, r) => (r.stars < 5 || t.signed.filter(p => p.stars >= 5).length < 6) && (r.stars < 4 || t.signed.filter(p => p.stars >= 4).length < 26);
+const classRoom = (t, r) => t.signed.length < 25 && (r.stars < 5 || t.signed.filter(p => p.stars >= 5).length < 6) && (r.stars < 4 || t.signed.filter(p => p.stars >= 4).length < 26);
 function commit(r, t, log) { r.committed = t; t.signed.push(r); if (log && r.stars >= 5) log.push(`5★ ${r.pos} ${r.name} commits to ${t.name}`); }
 // signing day: the rest pick the best school that still has room; leftover spots are walk-ons
 function signingDay(T, cls, log) {
