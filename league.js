@@ -359,6 +359,15 @@ function seedPost(L) {
 }
 // projected strength before anyone has played: the roster's starters, the staff, the program
 function projected(t) { const r = RS.ratings(t.roster), b = P.staffBonus(t.staff); return (r.qb * 1.5 + r.rb * .7 + r.wr + r.ol * 1.3 + r.dl * 1.2 + r.lb * .8 + r.db * 1.2) / 7.7 + (b.off + b.def) / 2 + t.stars * .6; }
+function fcsScore(t) {
+  let sos = 0, qw = 0, bl = 0, margin = 0;
+  for (const g of t.games) { const o = g.opp; if (!o) continue;
+    sos += o.w - o.l; margin += Math.max(-21, Math.min(21, g.us - g.them));
+    if (g.us > g.them && (o.division === 'FBS' || o.w - o.l >= 4)) qw += o.division === 'FBS' ? 1.5 : 1;
+    if (g.us < g.them && o.division === 'FCS' && o.w < o.l) bl++; }
+  const n = t.games.length || 1;
+  return t.w * 3 - t.l * 6 + ((t.cw || 0) - (t.cl || 0)) * 1.2 + (sos / n) * .35 + qw * .8 - bl * 1.5 + (margin / n) * .06 + (t.stars || 0) * .15;
+}
 function rankAll(L) {
   if (L.teams.every(t => !t.games.length)) {   // preseason: rank on paper
     const all = L.teams.slice().sort((a, b) => (b.division === 'FBS') - (a.division === 'FBS') || projected(b) - projected(a));
@@ -370,6 +379,12 @@ function rankAll(L) {
   SE.rank(L.teams);   // results-based power; early in the year blend in the on-paper view so teams without games don't sink
   const pr = L.teams.map(t => projected(t)), avg = pr.reduce((a, b) => a + b, 0) / pr.length;
   L.teams.forEach((t, i) => { const g = t.games.length, prior = (pr[i] - avg) * 1.2 - (t.division === 'FCS' ? 8 : 0); t.power = (g * t.power + 3 * prior) / (g + 3); });
+  // FCS computer/seeding (owner Dec 19: a 7-5, 4-3 team was the #2 seed): resume first, like the
+  // FBS committee fix. Wins/losses and conference record dominate; SOS, quality wins and margin
+  // only separate similar records; old power (eye test/brand/prestige) is a capped tiebreak.
+  const fcs = L.teams.filter(t => t.division === 'FCS');
+  if (fcs.length) { const med = fcs.map(t => t.power).sort((a, b) => a - b)[fcs.length >> 1];
+    for (const t of fcs) t.power = med + fcsScore(t) + Math.max(-2, Math.min(2, (t.power - med) * .15)); }
   const all = L.teams.slice().sort((a, b) => b.power - a.power); all.forEach((t, i) => t.rank = i + 1); return all;
 }
 function gameRow(L, r, h, a, conf) {
@@ -382,4 +397,4 @@ function gameRow(L, r, h, a, conf) {
   return { season: L.season, round: L.round + 1, home: h.i, away: a.i, hs: r.score[0], as: r.score[1], att: r.att, conf, ot: g.ot,
     box: { st: g.st, players: [top(0), top(1)], injuries: g.injuries } };
 }
-module.exports = { schedRule, setNonConf, create, save, load, step, apply, rankAll };
+module.exports = { schedRule, setNonConf, create, save, load, step, apply, rankAll, fcsScore };
