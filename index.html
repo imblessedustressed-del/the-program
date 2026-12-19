@@ -1182,6 +1182,7 @@ const pages = {
     const [list, { data: mine }, { data: signed }] = await Promise.all([fetchAll(),
       board.length ? sb.from('recruits').select('*').eq('season', LEAGUE.season).in('id', board.map(b => b.id)) : { data: [] },
       sb.from('recruits').select('*').eq('season', LEAGUE.season).eq('committed', t.id)]);
+    { const gone = new Set((mine || []).filter(r => r.committed != null).map(r => r.id)); if (gone.size) { for (let i = board.length - 1; i >= 0; i--) if (gone.has(board[i].id)) board.splice(i, 1); TEAM.detail.board = board.slice(); try { localStorage.setItem('board-' + t.id + '-' + LEAGUE.season, JSON.stringify({ round: LEAGUE.round || 0, list: board })); } catch (e) {} act('recruit', { list: board }); } }
     const keep = {}; for (const p of t.detail.roster) if (p[2] !== 'SR') keep[p[1]] = (keep[p[1]] || 0) + 1;
     const got = {}; for (const r of signed || []) got[r.pos] = (got[r.pos] || 0) + 1;
     const need = p => Math.max(0, MAX[p] - (keep[p] || 0) - (got[p] || 0)), tgt = p => board.filter(b => { const r = find(b.id); return r && r.pos === p; }).length;
