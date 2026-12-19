@@ -1579,7 +1579,7 @@ async function route() {
 
 async function ticker() {
   const el = $('#tick'); if (!LEAGUE || !TEAMS.length) return;
-  const ap = new Map(((LEAGUE.polls || {}).ap || []).map((r, i) => [r.t, i + 1])), BIG = new Set(['Big Ten', 'ACC']);
+  const P0 = LEAGUE.polls || {}, ap = new Map(((P0.cfp && P0.cfp.length ? P0.cfp : P0.ap) || []).map((r, i) => [r.t, i + 1])), BIG = new Set(['Big Ten', 'ACC']);   // owner Dec 19: ticker ranks = committee once first poll out, AP before
   const nm = id => { const t = T(id), r = ap.get(id); return `<span class="dot" style="background:${esc(t.colors[0])}"></span>${r ? `<b>${r}</b> ` : ''}<a class="tl" href="#team-${id}">${esc(t.name).toUpperCase()}</a> <span style="color:#9ab">${t.w}-${t.l}</span>`; };
   const sc = (v, o) => `<b style="color:${v > o ? '#2ecc71' : '#e74c3c'}">${v}</b>`;
   const show = s => { if (!s) return; el.hidden = false; $('#tk').innerHTML = s + s; };
