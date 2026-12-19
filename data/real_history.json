@@ -10,7 +10,9 @@
   "bt": 0,
   "heis": 7,
   "awd": 6,
-  "aa": 99
+  "aa": 99,
+  "cclast": 2020,
+  "nclast": 2024
  },
  "Alabama": {
   "w": 985,
@@ -23,7 +25,9 @@
   "bt": 3,
   "heis": 4,
   "awd": 11,
-  "aa": 87
+  "aa": 87,
+  "cclast": 2023,
+  "nclast": 2020
  },
  "Notre Dame": {
   "w": 972,
@@ -36,7 +40,8 @@
   "bt": 0,
   "heis": 7,
   "awd": 5,
-  "aa": 113
+  "aa": 113,
+  "nclast": 1988
  },
  "Michigan": {
   "w": 1021,
@@ -49,7 +54,9 @@
   "bt": 0,
   "heis": 3,
   "awd": 4,
-  "aa": 89
+  "aa": 89,
+  "cclast": 2023,
+  "nclast": 2023
  },
  "Boise State": {
   "w": 511,
@@ -62,7 +69,8 @@
   "bt": 0,
   "heis": 0,
   "awd": 1,
-  "aa": 4
+  "aa": 4,
+  "cclast": 2025
  },
  "Oklahoma": {
   "w": 960,
@@ -75,7 +83,9 @@
   "bt": 1,
   "heis": 7,
   "awd": 10,
-  "aa": 83
+  "aa": 83,
+  "cclast": 2020,
+  "nclast": 2000
  },
  "Texas": {
   "w": 972,
@@ -88,7 +98,9 @@
   "bt": 2,
   "heis": 2,
   "awd": 10,
-  "aa": 65
+  "aa": 65,
+  "cclast": 2023,
+  "nclast": 2005
  },
  "USC": {
   "w": 886,
@@ -101,7 +113,9 @@
   "bt": 0,
   "heis": 8,
   "awd": 4,
-  "aa": 86
+  "aa": 86,
+  "cclast": 2017,
+  "nclast": 2004
  },
  "Penn State": {
   "w": 946,
@@ -114,7 +128,9 @@
   "bt": 2,
   "heis": 1,
   "awd": 5,
-  "aa": 45
+  "aa": 45,
+  "cclast": 2016,
+  "nclast": 1986
  },
  "Nebraska": {
   "w": 927,
@@ -127,7 +143,9 @@
   "bt": 0,
   "heis": 3,
   "awd": 2,
-  "aa": 54
+  "aa": 54,
+  "cclast": 1999,
+  "nclast": 1997
  },
  "Tennessee": {
   "w": 877,
@@ -140,7 +158,9 @@
   "bt": 0,
   "heis": 0,
   "awd": 2,
-  "aa": 41
+  "aa": 41,
+  "cclast": 1998,
+  "nclast": 1998
  },
  "Georgia": {
   "w": 895,
@@ -153,7 +173,9 @@
   "bt": 3,
   "heis": 2,
   "awd": 4,
-  "aa": 42
+  "aa": 42,
+  "cclast": 2025,
+  "nclast": 2022
  },
  "Florida State": {
   "w": 585,
@@ -166,7 +188,9 @@
   "bt": 2,
   "heis": 3,
   "awd": 4,
-  "aa": 46
+  "aa": 46,
+  "cclast": 2023,
+  "nclast": 2013
  },
  "Appalachian State": {
   "w": 671,
@@ -179,7 +203,8 @@
   "bt": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "cclast": 2019
  },
  "LSU": {
   "w": 818,
@@ -192,7 +217,9 @@
   "bt": 1,
   "heis": 3,
   "awd": 5,
-  "aa": 43
+  "aa": 43,
+  "cclast": 2019,
+  "nclast": 2019
  },
  "Coastal Carolina": {
   "w": 173,
@@ -205,7 +232,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 1
+  "aa": 1,
+  "cclast": 2020
  },
  "Kennesaw State": {
   "w": 74,
@@ -218,7 +246,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "cclast": 2025
  },
  "Miami": {
   "w": 676,
@@ -231,7 +260,9 @@
   "bt": 0,
   "heis": 2,
   "awd": 6,
-  "aa": 40
+  "aa": 40,
+  "cclast": 2003,
+  "nclast": 2001
  },
  "James Madison": {
   "w": 379,
@@ -244,7 +275,8 @@
   "bt": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "cclast": 2025
  },
  "Florida": {
   "w": 767,
@@ -257,7 +289,9 @@
   "bt": 0,
   "heis": 3,
   "awd": 5,
-  "aa": 34
+  "aa": 34,
+  "cclast": 2008,
+  "nclast": 2008
  },
  "Clemson": {
   "w": 809,
@@ -270,7 +304,9 @@
   "bt": 0,
   "heis": 0,
   "awd": 4,
-  "aa": 31
+  "aa": 31,
+  "cclast": 2024,
+  "nclast": 2018
  },
  "Auburn": {
   "w": 807,
@@ -283,7 +319,9 @@
   "bt": 2,
   "heis": 3,
   "awd": 1,
-  "aa": 31
+  "aa": 31,
+  "cclast": 2010,
+  "nclast": 2010
  },
  "Georgia Southern": {
   "w": 427,
@@ -296,7 +334,8 @@
   "bt": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "cclast": 2014
  },
  "Washington": {
   "w": 783,
@@ -309,7 +348,9 @@
   "bt": 1,
   "heis": 0,
   "awd": 2,
-  "aa": 24
+  "aa": 24,
+  "cclast": 2023,
+  "nclast": 1991
  },
  "Texas A&M": {
   "w": 789,
@@ -322,7 +363,9 @@
   "bt": 0,
   "heis": 2,
   "awd": 1,
-  "aa": 36
+  "aa": 36,
+  "cclast": 1998,
+  "nclast": 1939
  },
  "Delaware": {
   "w": 741,
@@ -335,7 +378,8 @@
   "bt": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "cclast": 2020
  },
  "Virginia Tech": {
   "w": 778,
@@ -348,7 +392,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 1,
-  "aa": 8
+  "aa": 8,
+  "cclast": 2010
  },
  "Arizona State": {
   "w": 641,
@@ -361,7 +406,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 1,
-  "aa": 18
+  "aa": 18,
+  "cclast": 2024
  },
  "Michigan State": {
   "w": 738,
@@ -374,7 +420,9 @@
   "bt": 0,
   "heis": 0,
   "awd": 2,
-  "aa": 33
+  "aa": 33,
+  "cclast": 2015,
+  "nclast": 1966
  },
  "Utah": {
   "w": 727,
@@ -387,7 +435,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 13
+  "aa": 13,
+  "cclast": 2022
  },
  "Miami (OH)": {
   "w": 733,
@@ -400,7 +449,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 1
+  "aa": 1,
+  "cclast": 2023
  },
  "West Virginia": {
   "w": 789,
@@ -413,7 +463,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 14
+  "aa": 14,
+  "cclast": 2011
  },
  "Jacksonville State": {
   "w": 622,
@@ -426,7 +477,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "cclast": 2024
  },
  "Western Kentucky": {
   "w": 625,
@@ -439,7 +491,8 @@
   "bt": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 1
+  "aa": 1,
+  "cclast": 2016
  },
  "Fresno State": {
   "w": 654,
@@ -452,7 +505,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 1
+  "aa": 1,
+  "cclast": 2022
  },
  "Wisconsin": {
   "w": 749,
@@ -465,7 +519,8 @@
   "nc": 0,
   "heis": 2,
   "awd": 5,
-  "aa": 32
+  "aa": 32,
+  "cclast": 2012
  },
  "BYU": {
   "w": 629,
@@ -478,7 +533,9 @@
   "bt": 1,
   "heis": 1,
   "awd": 5,
-  "aa": 14
+  "aa": 14,
+  "cclast": 2007,
+  "nclast": 1984
  },
  "Central Michigan": {
   "w": 652,
@@ -491,7 +548,8 @@
   "bt": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "cclast": 2009
  },
  "UCLA": {
   "w": 642,
@@ -504,7 +562,9 @@
   "bt": 1,
   "heis": 1,
   "awd": 2,
-  "aa": 42
+  "aa": 42,
+  "cclast": 1998,
+  "nclast": 1954
  },
  "Oregon": {
   "w": 721,
@@ -517,7 +577,8 @@
   "nc": 0,
   "heis": 1,
   "awd": 2,
-  "aa": 11
+  "aa": 11,
+  "cclast": 2024
  },
  "Georgia Tech": {
   "w": 766,
@@ -530,7 +591,9 @@
   "bt": 0,
   "heis": 0,
   "awd": 2,
-  "aa": 22
+  "aa": 22,
+  "cclast": 2009,
+  "nclast": 1990
  },
  "Arkansas": {
   "w": 749,
@@ -543,7 +606,9 @@
   "bt": 3,
   "heis": 0,
   "awd": 4,
-  "aa": 25
+  "aa": 25,
+  "cclast": 1989,
+  "nclast": 1964
  },
  "Pittsburgh": {
   "w": 770,
@@ -556,7 +621,9 @@
   "bt": 0,
   "heis": 1,
   "awd": 4,
-  "aa": 55
+  "aa": 55,
+  "cclast": 2021,
+  "nclast": 1976
  },
  "Minnesota": {
   "w": 743,
@@ -569,7 +636,9 @@
   "bt": 0,
   "heis": 1,
   "awd": 1,
-  "aa": 34
+  "aa": 34,
+  "cclast": 1967,
+  "nclast": 1960
  },
  "Army": {
   "w": 740,
@@ -582,7 +651,9 @@
   "bt": 0,
   "heis": 3,
   "awd": 0,
-  "aa": 37
+  "aa": 37,
+  "cclast": 2024,
+  "nclast": 1946
  },
  "Colorado": {
   "w": 733,
@@ -595,7 +666,9 @@
   "bt": 0,
   "heis": 2,
   "awd": 3,
-  "aa": 33
+  "aa": 33,
+  "cclast": 2001,
+  "nclast": 1990
  },
  "Stanford": {
   "w": 674,
@@ -608,7 +681,9 @@
   "bt": 1,
   "heis": 1,
   "awd": 3,
-  "aa": 37
+  "aa": 37,
+  "cclast": 2015,
+  "nclast": 1940
  },
  "Boston College": {
   "w": 702,
@@ -621,7 +696,9 @@
   "bt": 0,
   "heis": 1,
   "awd": 3,
-  "aa": 14
+  "aa": 14,
+  "cclast": 2004,
+  "nclast": 1940
  },
  "Troy": {
   "w": 580,
@@ -634,7 +711,8 @@
   "bt": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "cclast": 2023
  },
  "Bowling Green": {
   "w": 571,
@@ -647,7 +725,8 @@
   "bt": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 1
+  "aa": 1,
+  "cclast": 2015
  },
  "Southern Miss": {
   "w": 616,
@@ -660,7 +739,8 @@
   "bt": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "cclast": 2011
  },
  "San Diego State": {
   "w": 596,
@@ -673,7 +753,8 @@
   "bt": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 5
+  "aa": 5,
+  "cclast": 2016
  },
  "Syracuse": {
   "w": 755,
@@ -686,7 +767,9 @@
   "bt": 1,
   "heis": 1,
   "awd": 1,
-  "aa": 20
+  "aa": 20,
+  "cclast": 2012,
+  "nclast": 1959
  },
  "Toledo": {
   "w": 590,
@@ -699,7 +782,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 2
+  "aa": 2,
+  "cclast": 2022
  },
  "Middle Tennessee": {
   "w": 611,
@@ -712,7 +796,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "cclast": 2006
  },
  "Louisiana Tech": {
   "w": 647,
@@ -725,7 +810,8 @@
   "bt": 1,
   "heis": 0,
   "awd": 1,
-  "aa": 3
+  "aa": 3,
+  "cclast": 2011
  },
  "North Carolina": {
   "w": 737,
@@ -738,7 +824,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 15
+  "aa": 15,
+  "cclast": 1980
  },
  "Arizona": {
   "w": 640,
@@ -751,7 +838,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 2,
-  "aa": 17
+  "aa": 17,
+  "cclast": 1993
  },
  "Air Force": {
   "w": 439,
@@ -764,7 +852,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 5
+  "aa": 5,
+  "cclast": 1998
  },
  "Ole Miss": {
   "w": 688,
@@ -777,7 +866,9 @@
   "bt": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 14
+  "aa": 14,
+  "cclast": 1963,
+  "nclast": 1962
  },
  "Texas Tech": {
   "w": 608,
@@ -790,7 +881,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 5,
-  "aa": 14
+  "aa": 14,
+  "cclast": 2025
  },
  "UCF": {
   "w": 299,
@@ -803,7 +895,9 @@
   "bt": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 1
+  "aa": 1,
+  "cclast": 2018,
+  "nclast": 2017
  },
  "Navy": {
   "w": 751,
@@ -816,7 +910,8 @@
   "bt": 1,
   "heis": 2,
   "awd": 0,
-  "aa": 23
+  "aa": 23,
+  "nclast": 1926
  },
  "Western Michigan": {
   "w": 603,
@@ -829,7 +924,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 2
+  "aa": 2,
+  "cclast": 2025
  },
  "Missouri": {
   "w": 724,
@@ -842,7 +938,9 @@
   "bt": 0,
   "heis": 0,
   "awd": 1,
-  "aa": 16
+  "aa": 16,
+  "cclast": 1969,
+  "nclast": 1960
  },
  "California": {
   "w": 701,
@@ -855,7 +953,9 @@
   "bt": 1,
   "heis": 0,
   "awd": 0,
-  "aa": 31
+  "aa": 31,
+  "cclast": 2006,
+  "nclast": 1937
  },
  "Iowa": {
   "w": 703,
@@ -868,7 +968,9 @@
   "bt": 1,
   "heis": 1,
   "awd": 5,
-  "aa": 37
+  "aa": 37,
+  "cclast": 2004,
+  "nclast": 1958
  },
  "TCU": {
   "w": 696,
@@ -881,7 +983,9 @@
   "bt": 1,
   "heis": 1,
   "awd": 2,
-  "aa": 19
+  "aa": 19,
+  "cclast": 2014,
+  "nclast": 1938
  },
  "Tulsa": {
   "w": 651,
@@ -894,7 +998,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 1,
-  "aa": 3
+  "aa": 3,
+  "cclast": 2012
  },
  "Houston": {
   "w": 479,
@@ -907,7 +1012,8 @@
   "nc": 0,
   "heis": 1,
   "awd": 1,
-  "aa": 10
+  "aa": 10,
+  "cclast": 2015
  },
  "Liberty": {
   "w": 308,
@@ -920,7 +1026,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "cclast": 2023
  },
  "Hawaii": {
   "w": 591,
@@ -933,7 +1040,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 1
+  "aa": 1,
+  "cclast": 2010
  },
  "Sam Houston": {
   "w": 581,
@@ -946,7 +1054,8 @@
   "bt": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "cclast": 2021
  },
  "NIU": {
   "w": 620,
@@ -959,7 +1068,8 @@
   "bt": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 2
+  "aa": 2,
+  "cclast": 2021
  },
  "Old Dominion": {
   "w": 99,
@@ -985,7 +1095,8 @@
   "nc": 0,
   "heis": 1,
   "awd": 1,
-  "aa": 3
+  "aa": 3,
+  "cclast": 2004
  },
  "UTSA": {
   "w": 92,
@@ -998,7 +1109,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "cclast": 2022
  },
  "Marshall": {
   "w": 639,
@@ -1011,7 +1123,8 @@
   "bt": 0,
   "heis": 0,
   "awd": 1,
-  "aa": 1
+  "aa": 1,
+  "cclast": 2024
  },
  "South Florida": {
   "w": 177,
@@ -1037,7 +1150,9 @@
   "bt": 0,
   "heis": 1,
   "awd": 4,
-  "aa": 21
+  "aa": 21,
+  "cclast": 2011,
+  "nclast": 1945
  },
  "Nevada": {
   "w": 581,
@@ -1050,7 +1165,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "cclast": 2010
  },
  "Cincinnati": {
   "w": 666,
@@ -1063,7 +1179,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 5
+  "aa": 5,
+  "cclast": 2021
  },
  "Maryland": {
   "w": 684,
@@ -1076,7 +1193,9 @@
   "bt": 2,
   "heis": 0,
   "awd": 0,
-  "aa": 12
+  "aa": 12,
+  "cclast": 2001,
+  "nclast": 1953
  },
  "Texas State": {
   "w": 543,
@@ -1089,7 +1208,8 @@
   "bt": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "cclast": 2008
  },
  "NC State": {
   "w": 647,
@@ -1102,7 +1222,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 1,
-  "aa": 12
+  "aa": 12,
+  "cclast": 1979
  },
  "Virginia": {
   "w": 690,
@@ -1115,7 +1236,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 1,
-  "aa": 11
+  "aa": 11,
+  "cclast": 1995
  },
  "Purdue": {
   "w": 644,
@@ -1128,7 +1250,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 1,
-  "aa": 22
+  "aa": 22,
+  "cclast": 2000
  },
  "South Carolina": {
   "w": 646,
@@ -1141,7 +1264,8 @@
   "nc": 0,
   "heis": 1,
   "awd": 1,
-  "aa": 5
+  "aa": 5,
+  "cclast": 1969
  },
  "Baylor": {
   "w": 635,
@@ -1154,7 +1278,8 @@
   "nc": 0,
   "heis": 1,
   "awd": 4,
-  "aa": 18
+  "aa": 18,
+  "cclast": 2021
  },
  "Ohio": {
   "w": 615,
@@ -1167,7 +1292,8 @@
   "bt": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "cclast": 2024
  },
  "Ball State": {
   "w": 480,
@@ -1180,7 +1306,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 2
+  "aa": 2,
+  "cclast": 2020
  },
  "Illinois": {
   "w": 645,
@@ -1193,7 +1320,9 @@
   "bt": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 27
+  "aa": 27,
+  "cclast": 2001,
+  "nclast": 1951
  },
  "East Carolina": {
   "w": 470,
@@ -1206,7 +1335,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 3
+  "aa": 3,
+  "cclast": 2009
  },
  "Memphis": {
   "w": 547,
@@ -1219,7 +1349,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 4
+  "aa": 4,
+  "cclast": 2019
  },
  "North Texas": {
   "w": 551,
@@ -1232,7 +1363,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 1
+  "aa": 1,
+  "cclast": 2004
  },
  "Utah State": {
   "w": 579,
@@ -1245,7 +1377,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 3
+  "aa": 3,
+  "cclast": 2021
  },
  "Kentucky": {
   "w": 649,
@@ -1258,7 +1391,9 @@
   "bt": 0,
   "heis": 0,
   "awd": 1,
-  "aa": 14
+  "aa": 14,
+  "cclast": 1976,
+  "nclast": 1950
  },
  "Washington State": {
   "w": 582,
@@ -1271,7 +1406,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 8
+  "aa": 8,
+  "cclast": 2002
  },
  "Louisiana": {
   "w": 607,
@@ -1284,7 +1420,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 1
+  "aa": 1,
+  "cclast": 2021
  },
  "Duke": {
   "w": 548,
@@ -1297,7 +1434,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 6
+  "aa": 6,
+  "cclast": 2025
  },
  "Rutgers": {
   "w": 681,
@@ -1310,7 +1448,9 @@
   "bt": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 4
+  "aa": 4,
+  "cclast": 2012,
+  "nclast": 1869
  },
  "SMU": {
   "w": 546,
@@ -1323,7 +1463,9 @@
   "bt": 1,
   "heis": 1,
   "awd": 0,
-  "aa": 16
+  "aa": 16,
+  "cclast": 2023,
+  "nclast": 1982
  },
  "San Jose State": {
   "w": 524,
@@ -1336,7 +1478,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 1
+  "aa": 1,
+  "cclast": 2020
  },
  "Mississippi State": {
   "w": 591,
@@ -1349,7 +1492,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 3
+  "aa": 3,
+  "cclast": 1941
  },
  "Arkansas State": {
   "w": 505,
@@ -1362,7 +1506,8 @@
   "bt": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "cclast": 2016
  },
  "Vanderbilt": {
   "w": 628,
@@ -1375,7 +1520,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 1,
-  "aa": 8
+  "aa": 8,
+  "cclast": 1923
  },
  "Wyoming": {
   "w": 570,
@@ -1388,7 +1534,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 1,
-  "aa": 4
+  "aa": 4,
+  "cclast": 1993
  },
  "Missouri State": {
   "w": 502,
@@ -1401,7 +1548,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "cclast": 2020
  },
  "South Alabama": {
   "w": 91,
@@ -1427,7 +1575,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "cclast": 2020
  },
  "UMass": {
   "w": 582,
@@ -1440,7 +1589,8 @@
   "bt": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 1
+  "aa": 1,
+  "cclast": 2007
  },
  "Kansas": {
   "w": 618,
@@ -1453,7 +1603,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 5
+  "aa": 5,
+  "cclast": 1968
  },
  "Oregon State": {
   "w": 569,
@@ -1466,7 +1617,8 @@
   "nc": 0,
   "heis": 1,
   "awd": 2,
-  "aa": 8
+  "aa": 8,
+  "cclast": 2000
  },
  "Colorado State": {
   "w": 548,
@@ -1479,7 +1631,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 1,
-  "aa": 5
+  "aa": 5,
+  "cclast": 2002
  },
  "Akron": {
   "w": 529,
@@ -1492,7 +1645,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 1
+  "aa": 1,
+  "cclast": 2005
  },
  "UConn": {
   "w": 531,
@@ -1505,7 +1659,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 1
+  "aa": 1,
+  "cclast": 2010
  },
  "Kansas State": {
   "w": 580,
@@ -1518,7 +1673,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 1,
-  "aa": 15
+  "aa": 15,
+  "cclast": 2022
  },
  "Iowa State": {
   "w": 581,
@@ -1531,7 +1687,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 6
+  "aa": 6,
+  "cclast": 1912
  },
  "Tulane": {
   "w": 577,
@@ -1544,7 +1701,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 5
+  "aa": 5,
+  "cclast": 2025
  },
  "Northwestern": {
   "w": 571,
@@ -1557,7 +1715,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 2,
-  "aa": 15
+  "aa": 15,
+  "cclast": 2000
  },
  "Temple": {
   "w": 499,
@@ -1570,7 +1729,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 1,
-  "aa": 3
+  "aa": 3,
+  "cclast": 2016
  },
  "Eastern Michigan": {
   "w": 495,
@@ -1583,7 +1743,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "cclast": 1987
  },
  "New Mexico": {
   "w": 506,
@@ -1596,7 +1757,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 3
+  "aa": 3,
+  "cclast": 1964
  },
  "Rice": {
   "w": 498,
@@ -1609,7 +1771,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 1,
-  "aa": 6
+  "aa": 6,
+  "cclast": 2013
  },
  "Florida Atlantic": {
   "w": 126,
@@ -1622,7 +1785,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 1,
-  "aa": 1
+  "aa": 1,
+  "cclast": 2019
  },
  "Buffalo": {
   "w": 419,
@@ -1635,7 +1799,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 1
+  "aa": 1,
+  "cclast": 2008
  },
  "Indiana": {
   "w": 521,
@@ -1648,7 +1813,9 @@
   "bt": 0,
   "heis": 1,
   "awd": 1,
-  "aa": 9
+  "aa": 9,
+  "cclast": 2025,
+  "nclast": 2025
  },
  "Wake Forest": {
   "w": 513,
@@ -1661,7 +1828,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 4
+  "aa": 4,
+  "cclast": 2006
  },
  "Louisiana-Monroe": {
   "w": 331,
@@ -1674,7 +1842,8 @@
   "bt": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "cclast": 2005
  },
  "UNLV": {
   "w": 266,
@@ -1687,7 +1856,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 1
+  "aa": 1,
+  "cclast": 1994
  },
  "New Mexico State": {
   "w": 460,
@@ -1700,7 +1870,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "cclast": 1978
  },
  "UTEP": {
   "w": 414,
@@ -1713,7 +1884,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 1
+  "aa": 1,
+  "cclast": 2000
  },
  "Kent State": {
   "w": 367,
@@ -1726,7 +1898,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 1
+  "aa": 1,
+  "cclast": 1972
  },
  "Georgia State": {
   "w": 65,
@@ -1765,7 +1938,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "cclast": 2010
  },
  "North Dakota State": {
   "w": 799,
@@ -1780,7 +1954,9 @@
   "low": 5,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "cclast": 2025,
+  "fcslast": 2024
  },
  "Sacramento State": {
   "w": 330,
@@ -1793,7 +1969,8 @@
   "nc": 0,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "cclast": 2022
  },
  "Yale": {
   "w": 952,
@@ -1858,7 +2035,8 @@
   "fcs": 1,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "fcslast": 1978
  },
  "Penn": {
   "w": 888,
@@ -1939,7 +2117,8 @@
   "fcs": 2,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "fcslast": 1982
  },
  "Central Arkansas": {
   "w": 614,
@@ -1972,7 +2151,8 @@
   "fcs": 4,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "fcslast": 1997
  },
  "South Dakota State": {
   "w": 678,
@@ -1981,7 +2161,8 @@
   "fcs": 2,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "fcslast": 2023
  },
  "Albany": {
   "w": 312,
@@ -1999,7 +2180,9 @@
   "fcs": 1,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "cclast": 2018,
+  "fcslast": 2010
  },
  "Villanova": {
   "w": 661,
@@ -2008,7 +2191,8 @@
   "fcs": 1,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "fcslast": 2009
  },
  "Hampton": {
   "w": 585,
@@ -2041,7 +2225,8 @@
   "fcs": 1,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "fcslast": 1988
  },
  "Alcorn State": {
   "w": 495,
@@ -2075,7 +2260,9 @@
   "fcs": 2,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "cclast": 2023,
+  "fcslast": 2001
  },
  "East Texas A&M": {
   "w": 560,
@@ -2124,7 +2311,8 @@
   "cc": 14,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "cclast": 2022
  },
  "North Carolina Central": {
   "w": 497,
@@ -2206,7 +2394,9 @@
   "fcs": 2,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "cclast": 2025,
+  "fcslast": 2025
  },
  "Towson": {
   "w": 314,
@@ -2295,7 +2485,8 @@
   "cc": 13,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "cclast": 2018
  },
  "Stetson": {
   "w": 203,
@@ -2504,7 +2695,8 @@
   "fcs": 1,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "fcslast": 1983
  },
  "Richmond": {
   "w": 584,
@@ -2513,7 +2705,8 @@
   "fcs": 1,
   "heis": 0,
   "awd": 0,
-  "aa": 2
+  "aa": 2,
+  "fcslast": 2008
  },
  "The Citadel": {
   "w": 524,
@@ -2546,7 +2739,8 @@
   "cc": 3,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "cclast": 2023
  },
  "Idaho State": {
   "w": 493,
@@ -2555,7 +2749,8 @@
   "fcs": 1,
   "heis": 0,
   "awd": 0,
-  "aa": 0
+  "aa": 0,
+  "fcslast": 1981
  },
  "Sacred Heart": {
   "w": 173,
@@ -2652,7 +2847,8 @@
   "cc": 8,
   "heis": 0,
   "awd": 0,
-  "aa": 1
+  "aa": 1,
+  "cclast": 1998
  },
  "Arkansas-Pine Bluff": {
   "w": 368,
