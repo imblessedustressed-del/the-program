@@ -835,6 +835,7 @@ const pages = {
     app.innerHTML = `<div class="hero" style="background:linear-gradient(120deg,${esc(c[0])} 60%,${esc(c[1])})">
       ${d.rt ? `<div style="float:right;display:flex;gap:10px;margin-left:12px">${box('OVR', GR(d.rt.ovr))}${box('OFF', GR(d.rt.off))}${box('DEF', GR(d.rt.def))}</div>` : ''}
       <div style="color:#fff;opacity:.85">${esc(t.nickname)} · ${esc(t.conference)} · ${esc(t.division)}</div><h1>${ap.get(t.id) ? '#' + ap.get(t.id) + ' ' : ''}${esc(t.name)}</h1>
+      ${((RL.cc || 0) + cc.length) > 0 ? `<div style="margin:6px 0"><span title="Conference champion" style="background:linear-gradient(180deg,#2a2110,#171207);border:1px solid #f5d57a88;border-radius:999px;padding:6px 12px;font-weight:700">👑 Conference champion <span style="color:#f5d57a">×${(RL.cc || 0) + cc.length}</span></span></div>` : ''}
       <div class="rec">${t.w}-${t.l} <span class="crec">(${t.cw}-${t.cl})</span></div>
       ${(() => { const P = LEAGUE.polls || {}, rk = a => { const i = (a || []).findIndex(r => r.t === t.id); return i >= 0 ? '#' + (i + 1) : 'NR'; };
         const fcsRank = t.division === 'FCS' && t.rank ? TEAMS.filter(x => x.division === 'FCS' && x.rank && x.rank < t.rank).length + 1 : null;
