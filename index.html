@@ -1066,7 +1066,7 @@ const pages = {
         </details></div>
       </div>`;
     drawStadium();
-    $('#sp').onclick = () => act('plans', { oplan: $('#op').value, dplan: $('#dp').value, tempo: $('#tp').value });
+    $('#sp').onclick = () => { localStorage.setItem('planPick', JSON.stringify({o:$('#op').value,d:$('#dp').value,t:$('#tp').value,r:LEAGUE.round})); act('plans', { oplan: $('#op').value, dplan: $('#dp').value, tempo: $('#tp').value }); }; try{const pp=JSON.parse(localStorage.getItem('planPick')||'null'); if(pp&&pp.r===LEAGUE.round){$('#op').value=pp.o;$('#dp').value=pp.d;$('#tp').value=pp.t;}}catch(e){}
     const prev = () => { const n = +$('#nil').value * 1e6, f = +$('#fac').value * 1e6;
       $('#mprev').innerHTML = `NIL ${M(n)}/yr gives you ${M(n / 2)} for recruit pitches (about ${Math.floor(n / 2 / 4e5)} 4-star pitch days)${n > SUGG * 1.5 ? ' · <span class="L">well above the usual for your size</span>' : ''}. ${f ? `Facilities +${Math.floor(f / 1.2e6)} points, cash left ${M(d.cash - f)}${d.cash - f < 0 ? ' <span class="L">(not enough cash)</span>' : ''}.` : ''}`; };
     $('#nil').oninput = prev; $('#fac').oninput = prev; prev();
