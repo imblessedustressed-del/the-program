@@ -1,0 +1,34 @@
+name: game day clock
+# Keeps time itself instead of trusting GitHub's late scheduler: sleeps until the next 8:00 AM / 8:00 PM Central,
+# plays the game day, then starts the next copy of itself (GITHUB_TOKEN may start workflow_dispatch runs). Jobs can
+# run 6 hours, so it hops in pieces of at most 5 hours. gameday.yml's 10-minute schedule stays as a backup.
+on:
+  workflow_dispatch:
+permissions: { actions: write, contents: read }
+concurrency: { group: keeper, cancel-in-progress: false }
+jobs:
+  clock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: wait for 8:00
+        id: w
+        run: |
+          now=$(date +%s)
+          t1=$(TZ=America/Chicago date -d "today 08:00:30" +%s); t2=$(TZ=America/Chicago date -d "today 20:00:30" +%s); t3=$(TZ=America/Chicago date -d "tomorrow 08:00:30" +%s)
+          for t in $t1 $t2 $t3; do if [ $t -gt $now ]; then next=$t; break; fi; done
+          wait=$((next - now))
+          if [ $wait -le 18000 ]; then echo "sleeping $wait s until game time"; sleep $wait; echo "play=1" >> $GITHUB_OUTPUT
+          else echo "next game in $wait s; hopping 5 hours"; sleep 17400; echo "play=0" >> $GITHUB_OUTPUT; fi
+      - name: play game day
+        if: steps.w.outputs.play == '1'
+        continue-on-error: true
+        run: for i in 1 2 3; do node runner/action.js && break; sleep 60; done
+        env: { RUNNER_KEY: '${{ secrets.RUNNER_KEY }}' }
+      - name: start the next clock
+        if: always()
+        run: gh workflow run keeper.yml -R ${{ github.repository }}
+        env: { GH_TOKEN: '${{ github.token }}' }
