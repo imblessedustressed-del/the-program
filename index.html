@@ -841,7 +841,7 @@ const pages = {
     const ccLast = ccTotal ? ly(RL.cclast ?? (LAST[t.name] || [])[0], cc, ccNow) : null;
     const ncLast = ly(RL.nclast ?? (LAST[t.name] || [])[1], t.division === 'FCS' ? [] : nc, 0);
     const fcsLast = ly(RL.fcslast ?? (LAST[t.name] || [])[2], t.division === 'FCS' ? nc : [], 0);
-    const lastTag = y => y ? ` <span style="font:600 13px Barlow">(last: ${y})</span>` : '';
+    const lastTag = y => y ? ` <span style="font:600 13px Barlow">(${y})</span>` : '';
     const byR = new Map((g || []).map(x => [x.round, x])), top = (d.roster || []).slice().sort((a, b) => b[4] - a[4]).slice(0, 12), S = d.staff || {};
     const box = (k, v) => `<div style="background:#000a;border:2px solid #fff5;border-radius:12px;padding:8px 12px;text-align:center;min-width:64px"><div style="font:700 13px Oswald;opacity:.8;letter-spacing:2px">${k}</div><div style="font:700 clamp(26px,4vw,40px)/1 Oswald">${v}</div></div>`;
     app.innerHTML = `<div class="hero" style="background:linear-gradient(120deg,${esc(c[0])} 60%,${esc(c[1])})">
@@ -859,7 +859,7 @@ const pages = {
     <div class="grid teamgrid">
       <div class="card"><h2>Program history</h2><div style="display:flex;gap:10px;flex-wrap:wrap">${[['All-time record', aw + '-' + al + (at ? '-' + at : '')], ['Conference titles', RL.cc == null && !cc.length && !ccNow ? '—' : ccTotal + lastTag(ccLast)], [t.division === 'FCS' ? 'FCS national titles' : 'National titles', (() => { const f = (RL.fcs || 0) + (t.division === 'FCS' ? nc.length : 0);
         if (t.division === 'FCS') return f + (f ? lastTag(fcsLast) : '') + (RL.low ? ` <span style="font:600 13px Barlow">(D-II/small college ${RL.low})</span>` : '');
-        const top = (RL.nc || 0) + nc.length, x = [f ? 'FCS ' + f + (fcsLast ? ' · last: ' + fcsLast : '') : '', RL.low ? 'D-II/small college ' + RL.low : ''].filter(Boolean).join(' · ');
+        const top = (RL.nc || 0) + nc.length, x = [f ? 'FCS ' + f + (fcsLast ? ' · ' + fcsLast : '') : '', RL.low ? 'D-II/small college ' + RL.low : ''].filter(Boolean).join(' · ');
         return top + (top ? lastTag(ncLast) : '') + (x ? ` <span style="font:600 13px Barlow">(${x})</span>` : ''); })()], ['Bowl record', RL.bw != null ? RL.bw + '-' + RL.bl + (RL.bt ? '-' + RL.bt : '') : '—'], ['Playoff trips (league)', po.length], ['League seasons', H.length + 1]].map(([k, v]) => `<div style="background:#111;border:1px solid #333;border-radius:10px;padding:8px 12px"><div class="mute" style="font-size:12px">${k}</div><b style="font:700 22px Oswald">${v}</b></div>`).join('')}</div>
         ${(() => { const AW = LEAGUE.awards || [];
           const cntAA = o => Object.values(o || {}).flat().filter(p => p && p.t === t.id).length;
