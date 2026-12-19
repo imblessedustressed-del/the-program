@@ -36,14 +36,45 @@ function aiOffseason(t, pool, log, carouselDone) {
   if (!carouselDone && pa > 31 && pct(last) < exp) replace(t, 'DC', pool, log, `${t.name} replaces DC ${t.staff.DC.name}`);
   if (t.staff.SC && t.staff.SC.ovr < 50 + t.stars * 6 && R() < .5) replace(t, 'SC', pool, log, `${t.name} hires a new strength coach`);
   if (t.staff.RC.ovr < 50 + t.stars * 6 && R() < .5) replace(t, 'RC', pool, log, `${t.name} hires a new recruiting coordinator`);
-  // money: keep a reserve of a quarter-season's spending, then split the rest between facilities and the NIL collective
-  const reserve = t.books.spend * .25, spare = t.cash - reserve;
-  if (spare > 0) {
-    const fac = Math.min(spare * .4, (100 - t.facilities) * 1.2e6); t.facilities = clamp(t.facilities + fac / 1.2e6, 0, 100); t.cash -= fac;
-    t.nil = clamp(t.nil * .5 + (spare - fac) * .35, 0, P.nilMax(t, t.seasonNum || 1));
-  } else t.nil = Math.max(0, t.nil * .6);
+  invest(t, log);
   t.facilities = Math.max(0, t.facilities - 2); // buildings age
   learnPlans(t);
+}
+
+// Wise capital spending (Bobby Dec 19): keep a real reserve first, then stadium only
+// when crowds justify it, facilities toward a level the program can sustain, NIL
+// only what the books can carry under the cap. Never spend the reserve.
+function invest(t, log) {
+  const b = t.books || { income: 0, spend: 0, fill: 0, nil: t.nil || 0, tax: 0 };
+  const reserve = Math.max(b.spend * .35, b.income * .15, t.division === 'FCS' ? 1.5e6 : 4e6);
+  let spare = t.cash - reserve;
+  // NIL: funded from annual headroom, not by raiding cash; stay under cap (no luxury tax)
+  const headroom = b.income - (b.spend - (b.nil || 0) - (b.tax || 0));
+  const nilTarget = Math.min(P.nilMax(t, t.seasonNum || 1), Math.max(0, headroom * .85));
+  t.nil = clamp(nilTarget < t.nil * .7 ? nilTarget : t.nil * .4 + nilTarget * .6, 0, P.nilMax(t, t.seasonNum || 1));
+  if (spare <= 0) return;
+  // Stadium: expand only on sustained sellouts, sized to demand, capped 130k / 15k a year,
+  // and only when ticket+concession payback is sane. At most 55% of spare in one year.
+  const fill = b.fill || 0;
+  if (fill >= .92 && !t.build && t.seats < 130000) {
+    const per = ['SEC','Big Ten','ACC','Big 12'].includes(t.conference) ? 9000 : t.division === 'FCS' ? 5000 : 6500;
+    const pr = P.PR(t), annual = (pr.ticket + pr.conc + pr.park) * 6 * .9;   // per new seat per year
+    let seats = Math.round(Math.min(15000, 130000 - t.seats, t.seats * (fill - .87)) / 500) * 500;
+    seats = Math.min(seats, Math.floor(spare * .55 / per / 500) * 500);
+    if (seats >= 1000 && per / Math.max(1, annual) < 25) {
+      const cost = seats * per; t.cash -= cost; spare -= cost;
+      t.build = { seats, done: (t.seasonNum || 1) + 1, cost };
+      if (log) log.push(`🏟️ ${t.name} building ${seats.toLocaleString()} seats ($${(cost/1e6).toFixed(0)}M, ${(fill*100).toFixed(0)}% full)`);
+    }
+  }
+  // Facilities: toward a sustainable target for the program's level, capped per year.
+  const target = 45 + t.stars * 8;
+  if (t.facilities < target && spare > 0) {
+    const spend = Math.min(spare * .35, (target - t.facilities) * 1.2e6, Math.max(2e6, b.income * .08));
+    t.facilities = clamp(t.facilities + spend / 1.2e6, 0, 100); t.cash -= spend; spare -= spend;
+  }
+  // Academics with a little of what's left, if behind.
+  if ((t.acad ?? 70) < 75 && spare > 2e6) { const amt = Math.min(spare * .05, (75 - (t.acad ?? 70)) * 1e5); t.cash -= amt; t.acad = clamp((t.acad ?? 70) + amt / 1e5, 0, 100); }
 }
 // hire the best coach he can afford: up to ~8% of income for a HC, ~2% for a coordinator
 function replace(t, role, pool, log, why) {
@@ -135,7 +166,6 @@ function aiGameDay(t) {
   learnPlans(t);   // game plans adapt to what's working
   const g = t.w + t.l, fill0 = .42 + t.hype / 200 + (g ? (t.w / g - .5) * .55 * Math.min(1, g / 3) : 0);
   t.prices = P.recPrices(t, Math.min(1.2, fill0)).rec;   // prices chase the money-making point
-  if (t.cash > 8e6 && t.nil < P.nilMax(t, 1)) t.nil = Math.min(P.nilMax(t, 1), t.nil + t.cash * .02);   // rich ADs feed NIL up to the cap
-  if (t.cash > 15e6 && t.facilities < 95) { const spend = Math.min(t.cash * .03, (100 - t.facilities) * 1.2e6); t.facilities += spend / 1.2e6; t.cash -= spend; }
+  // capital/NIL decisions happen once in the offseason (invest), not dripped every game day
 }
 module.exports = { aiGameDay, offers, setSeed: v => { x = v % 2147483646 + 1; }, aiOffseason, agePool, newAD, jobOpenings, takeJob, adSeason, EXPECT, JOB_REP };
