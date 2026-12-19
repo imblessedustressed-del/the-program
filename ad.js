@@ -91,7 +91,7 @@ function adSeason(ad) {
   ad.seasons++;
   const gain = over * 40 + (last.po ? 6 : 0) + (last.pw || 0) * 3 + (last.net > 0 ? 2 : -3) + (t.stars - (t.startStars || t.stars)) * 0;
   ad.rep = clamp(ad.rep + gain + (t.division === 'FBS' ? 1 : 0), 0, 100);
-  ad.heat = clamp(ad.heat * .5 + (over < -.15 ? 35 : over < 0 ? 12 : -10) + (last.net < 0 ? 15 : 0) + (t.cash < 0 ? 20 : 0), 0, 100);
+  ad.heat = clamp(ad.heat * .5 + (over < -.15 ? 35 : over < 0 ? 12 : -10) + (last.net < 0 ? 15 : 0) + (t.cash < 0 ? 20 : 0) + ((last.taxRate || 1) > 1 ? (last.taxRate - 1) * 20 : 0), 0, 100);   // repeat over-cap heats the seat
   let tenure = 1; for (let i = ad.history.length - 1; i >= 0 && ad.history[i].school === t.name; i--) tenure++;
   const fired = tenure > 3 && ad.heat >= 60; // immunity first 3 years at a school (Bobby Dec 18)
   ad.history.push({ school: t.name, w: last.w, l: last.l, nc: last.nc ? 1 : 0, rep: Math.round(ad.rep), heat: Math.round(ad.heat), fired });

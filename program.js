@@ -113,15 +113,17 @@ function seasonBooks(p, s) {
   const share = P4.has(p.conference) ? 20.5e6 : 0;                   // revenue sharing paid straight to players (House settlement)
   const nil = s.nilSpend != null ? s.nilSpend : p.nil;
   const cap = payCap(p, s.season || 1);
-  const tax = Math.max(0, share + nil - cap);   // owner Dec 19: over the player-pay cap costs money, dollar-for-dollar luxury tax at settlement
+  const capOver = Math.max(0, share + nil - cap);
+  const taxRate = 1 + Math.min(3, p.capStreak || 0) * .5;   // owner Dec 19: repeat over-cap seasons escalate 1x, 1.5x, 2x, 2.5x
+  const tax = capOver * taxRate;
   const spend = salaries + ops + share + nil + tax;
-  return { fill, tickets, conc, spons, school, tv: p.tv * (p.tvMul || 1), boost, merch, post, income, salaries, ops, share, nil, cap, tax, spend, net: income - spend };
+  return { fill, tickets, conc, spons, school, tv: p.tv * (p.tvMul || 1), boost, merch, post, income, salaries, ops, share, nil, cap, capOver, taxRate, tax, spend, net: income - spend };
 }
 // after the season: hype, boosters and program stars move with results.
 // Momentum: two straight good years grow booster money and ticket prices for real, so a 2-3 star school can climb.
 function endSeason(p, s, books) {
   const pct = s.wins / (s.wins + s.losses), good = pct >= .75 || s.inPlayoff;
-  p.history.push({ w: s.wins, l: s.losses, po: s.inPlayoff, pw: s.playoffWins, net: books.net, s: s.season, cw: s.cw, cl: s.cl, cc: s.cc, nc: s.nc, bowl: s.bowl, rank: s.rank, conf: s.conf });
+  p.history.push({ w: s.wins, l: s.losses, po: s.inPlayoff, pw: s.playoffWins, net: books.net, tax: books.tax || 0, taxRate: books.taxRate || 1, s: s.season, cw: s.cw, cl: s.cl, cc: s.cc, nc: s.nc, bowl: s.bowl, rank: s.rank, conf: s.conf });
   p.hype = clamp(p.hype * .55 + (pct * 100) * .45 + (s.inPlayoff ? 8 : 0) + s.playoffWins * 3, 5, 100);
   const streak = (() => { let n = 0; for (let i = p.history.length - 1; i >= 0; i--) { const h = p.history[i]; if (h.w / (h.w + h.l) >= .75 || h.po) n++; else break; } return n; })();
   const grow = good ? .18 + .12 * Math.min(streak - 1, 3) : pct < .4 ? -.08 : 0;  // 12% after one good year, 22% after two, up to 42%
@@ -130,6 +132,9 @@ function endSeason(p, s, books) {
   p.ticket = clamp(p.ticket * (1 + grow * .4), 10, 140);
   { const m = fanMood(p, s.wins, s.losses); p.lastMood = m; if (m.anger > 5) { const hit = Math.min(15, m.anger / 4); p.hype = clamp(p.hype - hit, 5, 100); p.boostBase *= 1 - Math.min(.12, m.anger / 400); p.merchBase *= 1 - Math.min(.15, m.anger / 300); } }
   p.cash += books.net - ((p.paidRev || 0) - (p.paidSpend || 0));   // gate/merch already paid in during the season is not paid twice
+  if (books.tax > 0) { const rep = p.capStreak || 0;   // repeat offender: it reflects on the program
+    if (rep >= 1) { p.prestige = clamp(p.prestige - 2 * rep, 5, 100); p.hype = clamp(p.hype - 3 * rep, 5, 100); p.boostBase *= 1 - Math.min(.15, .05 * rep); }
+    p.capStreak = rep + 1; } else p.capStreak = 0;
   if (p.cash < 0) {   // in the red: the bank charges interest, boosters lose faith, fans notice
     const interest = -p.cash * .08; p.cash -= interest; p.debtYears = (p.debtYears || 0) + 1;
     p.boostBase *= .9; p.hype = Math.max(5, p.hype - 4 * p.debtYears);

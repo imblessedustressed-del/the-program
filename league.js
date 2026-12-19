@@ -297,7 +297,7 @@ function step(L) {
         for (const t of T) { const s = { home: t.att.length, att: t.att, wins: t.w, losses: t.l, inPlayoff: t.inPlayoff, playoffWins: t.playoffWins, bowl: t.bowl, season: L.season, cw: t.cw, cl: t.cl, cc: ccs.has(t) ? 1 : 0, nc: t === champ || t === fcsChamp ? 1 : 0, rank: t.rank || null, conf: t.conference,
             ticketRev: t.ticketRev, concRev: t.concRev, merchRev: t.merchRev, nilSpend: t.nilSpend, salarySpend: t.salarySpend, opsSpend: t.opsSpend }; t.books = P.seasonBooks(t, s); t.growth = P.endSeason(t, s, t.books); if (t.books.tax > 0) taxed.push(t); }
         taxed.sort((a, b) => b.books.tax - a.books.tax);
-        for (const t of taxed.slice(0, 10)) L.news.push({ s: L.season, txt: `💸 ${t.name} went over the player-pay cap and paid a $${(t.books.tax / 1e6).toFixed(1)}M luxury tax` });
+        for (const t of taxed.slice(0, 10)) L.news.push({ s: L.season, txt: `💸 ${t.name} went over the player-pay cap${t.capStreak > 1 ? ` for the ${t.capStreak}${t.capStreak === 2 ? 'nd' : t.capStreak === 3 ? 'rd' : 'th'} straight year` : ''} and paid a $${(t.books.tax / 1e6).toFixed(1)}M luxury tax${t.books.taxRate > 1 ? ` (${t.books.taxRate}x repeat rate, prestige and hype take a hit)` : ''}` });
         if (taxed.length > 10) L.news.push({ s: L.season, txt: `💸 ${taxed.length - 10} more programs paid the over-cap luxury tax` }); }
       { // conference TV deals (owner, Dec 16, 2026): ranked teams at year's end lift next year's deal for everybody
         const byConf = {}; for (const t of T) if (t.conference) (byConf[t.conference] = byConf[t.conference] || []).push(t);
