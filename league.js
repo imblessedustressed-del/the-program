@@ -136,6 +136,7 @@ function apply(L, acts) {
     if (a.kind === 'plans') { if (a.oplan && !(t.lockO && t.lockO.s === L.season)) t.oplan = a.oplan; if (a.dplan) t.dplan = a.dplan; if (a.tempo) t.tempo = a.tempo; t.planManual = L.round; }
     else if (a.kind === 'recruit') t.recruitActs = (a.list || []).slice(0, 25).filter(x => ['offer', 'visit', 'nil'].includes(x.how));
     else if (a.delegate) { t.delegate = { recruit: !!(a.delegate.recruit), plan: !!(a.delegate.plan), prices: !!(a.delegate.prices), depth: !!(a.delegate.depth) }; }
+    else if (a.portalBid) { t.portalBids = t.portalBids || []; const k = a.portalBid.from + '|' + a.portalBid.name; if (!t.portalBids.includes(k)) t.portalBids.push(k); }
     else if (a.kind === 'sched' && !a.challenge && !a.challengeReply) { if (!SCHED_LEVELS.includes(a.level) || !schedRule(t).ok(a.level)) { out.push([a.id, 'not allowed']); continue; } t.schedNext = a.level; }
     else if (a.kind === 'prices') { const f = P.FAIR(t), pr = {}; for (const k of ['ticket', 'merch', 'conc', 'park']) { const v = +a[k]; if (v > 0) pr[k] = Math.max(f[k] * .3, Math.min(f[k] * 3, v)); } t.prices = { ...(t.prices || {}), ...pr }; }
     else if (a.kind === 'nil') { const old = t.nil || 0; t.nil = Math.max(0, Math.min(P.nilMax(t, L.season), +a.amount || 0)); if (t.nilLeft != null) t.nilLeft = Math.max(0, t.nilLeft + (t.nil - old) * .5); }
@@ -273,7 +274,7 @@ function step(L) {
       for (const t of T) { t.out = 0; if (t.bowl === 'pending') t.bowl = 0; }
       B.bowlTeams = fbs.filter(t => !t.inPlayoff && t.w >= 6).concat(fbs.filter(t => !t.inPlayoff && t.w === 5)).map(t => t.i); B.bowlTeams.slice(0, SE.BOWLS.length * 2).forEach(i => { T[i].bowl = 'pending'; T[i].buzz = (T[i].buzz || 0) + .06; });
       { const sl = []; RC.signingDay(T, L.cls, sl); L.news.push({ s: L.season, txt: '✍️ Signing day: recruiting classes are signed' }, ...sl.slice(0, 15).map(txt => ({ s: L.season, txt }))); }   // owner Dec 19: recruiting done when regular season ends
-      { const n = RC.portalEnter(T, []); L.portalSeason = L.season; RC.portalBid(T, [], false); L.news.push({ s: L.season, txt: `🚪 The transfer portal is open: ${n} players entered, 2 days to pick a new school. Playoff players keep playing for their team; bowl players sit out.` }); }
+      { for (const t of T) t.portalBids = []; const n = RC.portalEnter(T, []); L.portalSeason = L.season; RC.portalBid(T, [], false); L.news.push({ s: L.season, txt: `🚪 The transfer portal is open: ${n} players entered, 2 days to pick a new school. Playoff players keep playing for their team; bowl players sit out.` }); }
       for (const div of ['FBS', 'FCS']) { const S = B[div].seeds.map(tm), r1 = []; for (let s2 = 9; s2 <= 16; s2++) r1.push(game(div, S[s2 - 1], S[32 - s2], 'First round', false)); B[div].r1 = r1.map(t => t.i); }
     } else if (d === 2) {
       { const pl = []; RC.portalBid(T, pl, true); L.news.push({ s: L.season, txt: '🚪 Portal day 2: transfers pick their new schools' }, ...pl.slice(0, 25).map(txt => ({ s: L.season, txt }))); }
