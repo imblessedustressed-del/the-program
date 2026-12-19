@@ -1594,7 +1594,7 @@ async function ticker() {
     const games = G || [], B = (LEAGUE.stats || {}).bracket || {}, d = LEAGUE.pday || 0;
     const win = (a, b, div) => { const g = games.find(x => (x.div || 'FBS') === div && ((x.home === a && x.away === b) || (x.home === b && x.away === a))); return g ? (g.hs > g.aws ? g.home : g.away) : null; };
     const pair = (a, b, label) => a != null && b != null ? `<span class="g"><span style="color:#9ab">${esc(label)}</span> ${nm(a)} &nbsp;VS&nbsp; ${nm(b)}</span>` : '';
-    let up = '';
+    let bowlUp = '', playoffUp = '';
     for (const div of ['FBS', 'FCS']) { const S = B[div] || []; if (S.length < 24) continue;
       const r1 = [...Array(8)].map((_, k) => [S[8 + k], S[23 - k]]), w1 = r1.map(([a, b]) => win(a, b, div));
       const r16 = [...Array(8)].map((_, j) => [S[j], w1[7 - j]]), w16 = r16.map(([a, b]) => win(a, b, div));
@@ -1602,10 +1602,11 @@ async function ticker() {
       const sf = [[wq[0], wq[3]], [wq[1], wq[2]]], ws = sf.map(([a, b]) => win(a, b, div));
       const rounds = [[r1, 'PLAYOFF FIRST ROUND'], [r16, 'PLAYOFF ROUND OF 16'], [qf, 'PLAYOFF QUARTERFINAL'], [sf, 'PLAYOFF SEMIFINAL'], [[[ws[0], ws[1]]], div === 'FCS' ? 'FCS CHAMPIONSHIP' : 'NATIONAL CHAMPIONSHIP']];
       const [pairs, label] = rounds[Math.min(d, 4)] || [[], ''];
-      up += pairs.map(([a, b]) => pair(a, b, (div === 'FCS' ? 'FCS ' : '') + label)).join(''); }
-    if (d <= 1 && B.bowls) for (let i = 0; i + 1 < B.bowls.length; i += 2) up += pair(B.bowls[i], B.bowls[i + 1], (BOWL_NAMES[i / 2] || 'Bowl') + ' BOWL');
-    if (!up && !d) { const seen = new Set(); for (const t of TEAMS) { const m = postMatch(t); if (!m || m.opp == null || seen.has(t.id)) continue; seen.add(t.id); seen.add(m.opp); up += pair(m.home ? m.opp : t.id, m.home ? t.id : m.opp, m.label.toUpperCase()); } }
-    const lr = games[0] ? games[0].round : null, fin = games.filter(x => x.round === lr);
+      playoffUp += pairs.map(([a, b]) => pair(a, b, (div === 'FCS' ? 'FCS ' : '') + label)).join(''); }
+    if (d <= 1 && B.bowls) for (let i = 0; i + 1 < B.bowls.length; i += 2) bowlUp += pair(B.bowls[i], B.bowls[i + 1], (BOWL_NAMES[i / 2] || 'Bowl') + ' BOWL');
+    if (!bowlUp && !playoffUp && !d) { const seen = new Set(); for (const t of TEAMS) { const m = postMatch(t); if (!m || m.opp == null || seen.has(t.id)) continue; seen.add(t.id); seen.add(m.opp); const html = pair(m.home ? m.opp : t.id, m.home ? t.id : m.opp, m.label.toUpperCase()); if (/bowl/i.test(m.label)) bowlUp += html; else playoffUp += html; } }
+    const up = bowlUp + playoffUp;   // owner Dec 19: all bowls first, then all playoff, never mixed
+    const lr = games[0] ? games[0].round : null, fin = games.filter(x => x.round === lr).sort((a, b) => (/bowl/i.test(b.post || '') ? 1 : 0) - (/bowl/i.test(a.post || '') ? 1 : 0));
     const s = (fin.length ? `<span class="g" style="color:#c8102e">FINAL</span>` + fin.map(x => `<span class="g"><span style="color:#9ab">${esc((x.post || '').toUpperCase())}</span> ${nm(x.away)} ${sc(x.aws, x.hs)} &nbsp;@&nbsp; ${nm(x.home)} ${sc(x.hs, x.aws)}${x.ot ? ' (OT)' : ''}</span>`).join('') : '')
       + (up ? `<span class="g" style="color:#ffd24a">NEXT UP</span>` + up : '');
     if (s) return show(s);
