@@ -14,6 +14,18 @@ function bio(name, pos, homeState) {
   const st = homeState && r() < .55 ? homeState : STATES[Math.floor(r() * STATES.length)], cs = CITIES[st] || ['Springfield'];
   return [ht, wt, cs[Math.floor(r() * cs.length)] + ', ' + st];
 }
+
+// next postseason matchup (playoff first round / bowl), set at regular-season end so ADs can scout
+function postNext(t, L) {
+  const B = L.bracket; if (!B || L.phase !== 'post' || L.pday) return null;
+  const div = t.division, S = B[div] && B[div].seeds;
+  if (S && S.includes(t.i)) { const seed = S.indexOf(t.i) + 1;
+    if (seed <= 8) return { label: 'Playoff · first-round bye', seed, opp: null, home: 1 };
+    const oppSeed = seed <= 16 ? 32 - seed : 32 - seed; return { label: 'Playoff first round', seed, opp: S[oppSeed - 1], home: seed <= 16 ? 1 : 0 }; }
+  if (div === 'FBS' && B.bowlTeams) { const bt = B.bowlTeams.slice(0, require('../season').BOWLS.length * 2), i = bt.indexOf(t.i);
+    if (i >= 0) return { label: require('../season').BOWLS[Math.floor(i / 2)] + ' Bowl', opp: bt[i % 2 ? i - 1 : i + 1], home: i % 2 ? 0 : 1 }; }
+  return null;
+}
 const teamRow = (t, L) => ({
   id: t.i, name: t.name, nickname: t.nickname, division: t.division, conference: t.conference, stars: t.stars, colors: t.colors,
   city: t.city, state: t.state, stadium: t.stadium, seats: t.seats, w: t.w, l: t.l, cw: t.cw || 0, cl: t.cl || 0, rank: t.rank || null,
@@ -39,7 +51,7 @@ const teamRow = (t, L) => ({
     schedule: (L.schedule || []).map((r, i) => { const g = r.find(([h, a]) => h === t || a === t); return g ? [i + 1, (g[0] === t ? g[1] : g[0]).i, g[0] === t ? 1 : 0] : [i + 1, null, 0]; }),
     books: t.books ? Object.fromEntries(Object.entries(t.books).map(([k, v]) => [k, typeof v === 'number' ? Math.round(v) : v])) : null,
     history: t.history, signed: (t.signed || []).map(r => r.id), board: t.human ? t.recruitActs || [] : undefined,
-    seed: t.seed || null, inPlayoff: t.inPlayoff || 0, playoffWins: t.playoffWins || 0, bowl: t.bowl || 0, att: t.att,
+    postNext: postNext(t, L), seed: t.seed || null, inPlayoff: t.inPlayoff || 0, playoffWins: t.playoffWins || 0, bowl: t.bowl || 0, att: t.att,
   },
 });
 
@@ -79,8 +91,8 @@ function stats(L) {
     const top = (P, f) => { const c = P.filter(f).sort((a, b) => b.sc - a.sc)[0]; return c ? line(c) : null; };
     const conf = {}; for (const [cn, P] of Object.entries(by)) { const u = new Set(); conf[cn] = { opoy: top(P, c => ['QB', 'RB', 'WR', 'TE'].includes(c.p.pos)), dpoy: top(P, c => ['DE', 'DT', 'LB', 'CB', 'S'].includes(c.p.pos)), foy: top(P, c => c.p.yr === 'FR'), team: pick(P, undefined, u), team2: pick(P, undefined, u), teamfr: pick(P, q => q.yr === 'FR') }; }
     return { payton: C.slice().sort((a, b) => b.sc - a.sc).slice(0, 5).map(line), aa, aa2, aafr, conf }; })();
-  const next = L.phase === 'regular' && L.schedule[L.round] ? L.schedule[L.round].map(([h, a]) => [h.i, a.i]) : [];
-  const bracket = L.bracket && L.bracket.FBS ? { FBS: L.bracket.FBS.seeds, FCS: L.bracket.FCS && L.bracket.FCS.seeds } : null;
+  const next = L.phase === 'regular' && L.schedule[L.round] ? L.schedule[L.round].map(([h, a]) => [h.i, a.i]) : L.phase === 'post' && !L.pday && L.bracket ? L.teams.flatMap(t => { const x = postNext(t, L); return x && x.opp != null && x.home ? [[t.i, x.opp]] : []; }) : [];
+  const bracket = L.bracket && L.bracket.FBS ? { FBS: L.bracket.FBS.seeds, FCS: L.bracket.FCS && L.bracket.FCS.seeds, bowls: (L.bracket.bowlTeams || []).slice(0, require('../season').BOWLS.length * 2) } : null;
   const RP = { 5: 100, 4: 60, 3: 30, 2: 12, 1: 4 }, rc = L.teams.filter(t => t.signed && t.signed.length).map(t => { const s = t.signed.slice().sort((a, b) => b.ovr - a.ovr);
     return { t: t.i, d: t.division, n: s.length, s5: s.filter(r => r.stars === 5).length, s4: s.filter(r => r.stars === 4).length, s3: s.filter(r => r.stars === 3).length, avg: +(s.reduce((a, r) => a + r.stars, 0) / s.length).toFixed(2), pts: Math.round(s.reduce((a, r, i) => a + (RP[r.stars] + r.ovr / 10) * Math.pow(.97, i), 0)) }; }).sort((a, b) => b.pts - a.pts);
   const recClass = { FBS: rc.filter(x => x.d === 'FBS').slice(0, 50), FCS: rc.filter(x => x.d === 'FCS').slice(0, 25), all: Object.fromEntries(['FBS', 'FCS'].flatMap(d => rc.filter(x => x.d === d).map((x, i) => [x.t, i + 1]))) };

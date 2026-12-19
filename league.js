@@ -71,7 +71,7 @@ function load(S) {
   for (const t of T) if (!t.revFix2) { t.revFix2 = 1; const frac = Math.min(1, (S.round || 0) / Math.max(1, schedule.length));
     if (frac > 0 && (t.paidSpend || 0) > 0) { const credit = P.otherIncome(t, t.w || 0) * frac - (t.otherRev || 0);
       if (credit > 0) { t.otherRev = (t.otherRev || 0) + credit; t.paidRev = (t.paidRev || 0) + credit; t.cash = (t.cash || 0) + credit; } } }
-  return { ...S, pool, teams: T, cls, schedule };
+  const L = { ...S, pool, teams: T, cls, schedule }; if (L.phase === 'post' && !L.pday) seedPost(L); return L;
 }
 
 // ---------- new league ----------
@@ -251,11 +251,11 @@ function step(L) {
     RC.recruitDay(T, L.cls, L.round, null, []);
     L.round++; L.day++;
     if (L.round >= L.schedule.length) L.phase = 'post';
-    rankAll(L); PO.update(L);
+    rankAll(L); PO.update(L); if (L.phase === 'post') seedPost(L);
   } else if (L.phase === 'post') {
     // postseason over 5 days: 1 first round + portal fills, 2 round of 16 + bowls + portal recruiting, 3 quarterfinals + portal signing, 4 semifinals + HS signing day, 5 title games + the books
     const log = L.post = L.post && L.pday ? L.post : [], d = (L.pday || 0) + 1;
-    const B = L.bracket = d === 1 ? {} : L.bracket, tm = i => T[i];
+    const B = L.bracket = L.bracket || {}, tm = i => T[i];
     const SITES = ['Rosewood Bowl', 'Sugarcane Bowl', 'Cotton Gin Bowl', 'Orange Grove Bowl', 'Peachtree Bowl', 'Sombrero Bowl']; let siteI = (L.season - 1) % 6;
     const game = (div, a, b, round, neutral) => { const r = SE.play(a, b, { neutral }); if (neutral && div === 'FBS' && round !== 'NATIONAL CHAMPIONSHIP') round = round + ' — ' + SITES[siteI++ % 6]; const w = r.score[0] > r.score[1] ? a : b, lo = w === a ? b : a; w.playoffWins++; w.buzz = (w.buzz || 0) + (round.includes('CHAMPIONSHIP') ? .2 : .08); lo.out = 1;
       log.push(`${div} ${round}: #${a.seed} ${a.name} ${r.score[0]}, #${b.seed} ${b.name} ${r.score[1]}${neutral ? '' : ` (${r.att.toLocaleString()} at ${a.stadium})`}`);
@@ -264,15 +264,7 @@ function step(L) {
       const all = rankAll(L), fcs = all.filter(t => t.division === 'FCS' && !t.banNow);
       const aw = AW.award(L); L.awards = (L.awards || []).filter(a => a.season !== L.season).concat([aw]).slice(-30);   // awards on the regular season, before the playoff
       if (aw.heisman[0]) L.news.push({ s: L.season, txt: `${aw.heisman[0].n} (${T[aw.heisman[0].t].name} ${aw.heisman[0].pos}) wins the Theismann Trophy` });
-      const fbs = PO.committee(L).order.filter(t => !t.banNow);                                // the committee seeds the FBS playoff
-      { const G6 = new Set(['American', 'Sun Belt', 'MAC', 'CUSA', 'Mountain West', 'Pac-12']), pc = (w, l) => w + l ? w / (w + l) : 0, best = {};   // the highest-ranked Group of Six conference champion always gets in (seed 24 if needed)
-        for (const t of fbs) if (G6.has(t.conference)) { const b = best[t.conference]; if (!b || pc(t.cw, t.cl) > pc(b.cw, b.cl) || (pc(t.cw, t.cl) === pc(b.cw, b.cl) && t.cw > b.cw)) best[t.conference] = t; }
-        const g6top = fbs.slice(0, 25).filter(t => G6.has(t.conference));
-        if (g6top.length >= 2) { for (const t of g6top.slice(0, 2)) if (fbs.indexOf(t) >= 24) { fbs.splice(fbs.indexOf(t), 1); fbs.splice(23, 0, t); L.news.push({ s: L.season, txt: `${t.name} is locked into the playoff as one of two ranked Group of Six teams` }); } }   // two ranked G6 teams: both locked in
-        else { const champs = Object.values(best), top = fbs.find(t => champs.includes(t)); if (top && fbs.indexOf(top) >= 24) { fbs.splice(fbs.indexOf(top), 1); fbs.splice(23, 0, top); L.news.push({ s: L.season, txt: `${top.name} gets the Group of Six bid as the highest-ranked conference champion` }); } } }
-      for (const [div, list] of [['FBS', fbs], ['FCS', fcs]]) { const seeds = list.slice(0, 24); seeds.forEach((t, i) => { t.seed = i + 1; t.inPlayoff = 1; t.playoffWins = 0; t.buzz = (t.buzz || 0) + .12; }); B[div] = { seeds: seeds.map(t => t.i) }; }
-      for (const t of T) { t.out = 0; if (t.bowl === 'pending') t.bowl = 0; }
-      B.bowlTeams = fbs.filter(t => !t.inPlayoff && t.w >= 6).concat(fbs.filter(t => !t.inPlayoff && t.w === 5)).map(t => t.i); B.bowlTeams.slice(0, SE.BOWLS.length * 2).forEach(i => { T[i].bowl = 'pending'; T[i].buzz = (T[i].buzz || 0) + .06; });
+      seedPost(L);
       { for (const t of T) t.portalBids = []; const n = RC.portalEnter(T, []); L.portalSeason = L.season; L.news.push({ s: L.season, txt: `🚪 Portal day 1: ${n} players entered the transfer portal. Recruit them tomorrow; they sign day 3. Playoff players keep playing for their team; bowl players sit out.` }); }   // owner Dec 19: day 1 portal fills
       for (const div of ['FBS', 'FCS']) { const S = B[div].seeds.map(tm), r1 = []; for (let s2 = 9; s2 <= 16; s2++) r1.push(game(div, S[s2 - 1], S[32 - s2], 'First round', false)); B[div].r1 = r1.map(t => t.i); }
     } else if (d === 2) {
@@ -336,6 +328,25 @@ function step(L) {
   }
   L.last = new Date().toISOString();
   return results;
+}
+
+// Set playoff seeds + bowl field as soon as regular season ends (owner Dec 19: scout opponent before night 1).
+// Uses saved committee order so published ranking is the seeding (no re-vote noise).
+function seedPost(L) {
+  if (L.bracket && L.bracket.FBS) return L.bracket;
+  const T = L.teams, B = L.bracket = {};
+  const all = rankAll(L), fcs = all.filter(t => t.division === 'FCS' && !t.banNow);
+  const fbs = (L.cfpOrder && L.cfpOrder.length ? L.cfpOrder.map(i => T[i]) : PO.committee(L).order).filter(t => t && !t.banNow);
+  { const G6 = new Set(['American', 'Sun Belt', 'MAC', 'CUSA', 'Mountain West', 'Pac-12']), pc = (w, l) => w + l ? w / (w + l) : 0, best = {};
+    for (const t of fbs) if (G6.has(t.conference)) { const b = best[t.conference]; if (!b || pc(t.cw, t.cl) > pc(b.cw, b.cl) || (pc(t.cw, t.cl) === pc(b.cw, b.cl) && t.cw > b.cw)) best[t.conference] = t; }
+    const g6top = fbs.slice(0, 25).filter(t => G6.has(t.conference));
+    if (g6top.length >= 2) { for (const t of g6top.slice(0, 2)) if (fbs.indexOf(t) >= 24) { fbs.splice(fbs.indexOf(t), 1); fbs.splice(23, 0, t); L.news.push({ s: L.season, txt: `${t.name} is locked into the playoff as one of two ranked Group of Six teams` }); } }
+    else { const champs = Object.values(best), top = fbs.find(t => champs.includes(t)); if (top && fbs.indexOf(top) >= 24) { fbs.splice(fbs.indexOf(top), 1); fbs.splice(23, 0, top); L.news.push({ s: L.season, txt: `${top.name} gets the Group of Six bid as the highest-ranked conference champion` }); } } }
+  for (const [div, list] of [['FBS', fbs], ['FCS', fcs]]) { const seeds = list.slice(0, 24); seeds.forEach((t, i) => { t.seed = i + 1; t.inPlayoff = 1; t.playoffWins = 0; t.buzz = (t.buzz || 0) + .12; }); B[div] = { seeds: seeds.map(t => t.i) }; }
+  for (const t of T) { t.out = 0; if (t.bowl === 'pending') t.bowl = 0; }
+  B.bowlTeams = fbs.filter(t => !t.inPlayoff && t.w >= 6).concat(fbs.filter(t => !t.inPlayoff && t.w === 5)).map(t => t.i);
+  B.bowlTeams.slice(0, SE.BOWLS.length * 2).forEach(i => { T[i].bowl = 'pending'; T[i].buzz = (T[i].buzz || 0) + .06; });
+  return B;
 }
 // projected strength before anyone has played: the roster's starters, the staff, the program
 function projected(t) { const r = RS.ratings(t.roster), b = P.staffBonus(t.staff); return (r.qb * 1.5 + r.rb * .7 + r.wr + r.ol * 1.3 + r.dl * 1.2 + r.lb * .8 + r.db * 1.2) / 7.7 + (b.off + b.def) / 2 + t.stars * .6; }

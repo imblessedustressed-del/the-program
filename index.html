@@ -48,6 +48,33 @@ const GR = v => [[84,'A+'],[82,'A'],[80,'A-'],[78,'B+'],[76,'B'],[74,'B-'],[72,'
 const T = id => TEAMS.find(t => t.id === id) || { name: '?', colors: ['#888', '#888'] };
 const PL = (t, n) => `<a class="tl" href="#player-${t}-${encodeURIComponent(n)}">${esc(n)}</a>`;
 const CL = (t, role, n) => `<a class="tl" href="#coach-${t}-${role}">${esc(n)}</a>`;
+
+// Postseason matchup before night 1 (owner Dec 19): from published committee order / bracket, so schedule + film scout tonight's opponent
+const BOWL_NAMES = ['Rosewood','Sugarcane','Tangerine','Cotton Gin','Peachtree','Sombrero','Orange Grove','Swamp','Riverwalk','Mistletoe','Sunburst','Freedom Bell','Neon Jackpot','Honky Tonk','Big Apple','Lone Star','Mayo Jar','Stars and Stripes','Iron City','Bayou Bash','Anchors Aweigh','Magnolia','Seashell','Green Chile','Aloha','Spud','Prairie Dog','Hollywood','Boardwalk','Hope','Gridiron Grits','Bluegrass','Desert Mirage','Snowcap','Crab Pot','Pinstripe Pines','Motor City','Cactus Flower','Liberty Bell','Independence Day','Gaslight','Birmingham Steel','Camellia Bloom','Bison Stampede','Sooner Schooner','Bayou Lantern','High Plains','Golden Grain'];
+function postMatch(t) {
+  if (!LEAGUE || LEAGUE.phase !== 'post' || LEAGUE.pday) return (t.detail && t.detail.postNext) || null;
+  if (t.detail && t.detail.postNext) return t.detail.postNext;
+  const B = (LEAGUE.stats || {}).bracket, P = LEAGUE.polls || {};
+  let seeds = B && B[t.division];
+  if (!seeds) {
+    if (t.division === 'FCS') seeds = TEAMS.filter(x => x.division === 'FCS' && x.rank).sort((a, b) => a.rank - b.rank).map(x => x.id);
+    else { let order = [...new Set([...(P.cfp || []).map(r => r.t), ...(P.ap || []).map(r => r.t), ...TEAMS.filter(x => x.division === 'FBS' && x.rank).sort((a, b) => a.rank - b.rank).map(x => x.id)])];
+      const G6 = ['American','Sun Belt','MAC','CUSA','Mountain West','Pac-12'], pc = x => x.cw + x.cl ? x.cw / (x.cw + x.cl) : 0, best = {};
+      for (const id of order) { const x = T(id); if (G6.includes(x.conference)) { const b = best[x.conference]; if (!b || pc(x) > pc(b) || (pc(x) === pc(b) && x.cw > b.cw)) best[x.conference] = x; } }
+      const g6top = order.slice(0, 25).filter(id => G6.includes(T(id).conference)), mv = id => { if (order.indexOf(id) >= 24) { order.splice(order.indexOf(id), 1); order.splice(23, 0, id); } };
+      if (g6top.length >= 2) g6top.slice(0, 2).forEach(mv); else { const ch = Object.values(best).map(x => x.id), topc = order.find(id => ch.includes(id)); if (topc != null) mv(topc); }
+      seeds = order; }
+  }
+  const seed = seeds.indexOf(t.id) + 1;
+  if (seed >= 1 && seed <= 24) { if (seed <= 8) return { label: 'Playoff · first-round bye', seed, opp: null, home: 1 };
+    return { label: 'Playoff first round', seed, opp: seeds[32 - seed - 1], home: seed <= 16 ? 1 : 0 }; }
+  if (t.division === 'FBS') { const po = new Set(seeds.slice(0, 24));
+    let bt = B && B.bowls;
+    if (!bt) { const fbs = TEAMS.filter(x => x.division === 'FBS' && !po.has(x.id)).sort((a, b) => (b.w - a.w) || ((a.rank || 999) - (b.rank || 999)));
+      bt = fbs.filter(x => x.w >= 6).concat(fbs.filter(x => x.w === 5)).slice(0, BOWL_NAMES.length * 2).map(x => x.id); }
+    const i = bt.indexOf(t.id); if (i >= 0) return { label: BOWL_NAMES[Math.floor(i / 2)] + ' Bowl', opp: bt[i % 2 ? i - 1 : i + 1], home: i % 2 ? 0 : 1 }; }
+  return null;
+}
 const tname = id => `<a class="tl" href="#team-${id}">${esc(T(id).name)}</a>`;
 const say = (txt, bad) => { document.querySelectorAll('.msg').forEach(x => x.remove()); const d = document.createElement('div'); d.className = 'msg' + (bad ? ' err' : ''); d.textContent = (bad ? '⚠️ ' : '✅ ') + txt; document.body.append(d); setTimeout(() => d.remove(), 6000); };
 const phaseTxt = L => !L ? '' : L.phase === 'regular' ? `Season ${L.season}, game day ${L.round + 1} of ${(L.stats && L.stats.nr) || 12} is next` : L.phase === 'post' ? `Season ${L.season}: postseason night ${(L.pday || 0) + 1} of 5 is next` : `Season ${L.season}: offseason (portal and signing) is next`;
@@ -830,7 +857,7 @@ const pages = {
         return `<tr><td class="r">${r}</td><td>${o == null ? '<span class="mute">bye</span>' : `${hm ? 'vs' : 'at'} <span class="dot" style="background:${esc(T(o).colors[0])}"></span>${tname(o)}`}</td><td class="r">${gm ? `<a href="#game-${gm.id}" title="Box score"><b style="color:${us > th ? '#7CFC9A' : '#ff8a7a'}">${us > th ? 'W' : 'L'} ${us}-${th}</b> Box</a>` : ''}</td></tr>`; });
         const extra = (g || []).filter(x => !used.has(x.id)).map(x => { const o = x.home === t.id ? x.away : x.home, us = x.home === t.id ? x.hs : x.aws, th = x.home === t.id ? x.aws : x.hs;
           return `<tr><td class="r mute">${esc(x.post || '')}</td><td>${x.home === t.id ? 'vs' : 'at'} <span class="dot" style="background:${esc(T(o).colors[0])}"></span>${tname(o)}</td><td class="r"><a href="#game-${x.id}" title="Box score"><b style="color:${us > th ? '#7CFC9A' : '#ff8a7a'}">${us > th ? 'W' : 'L'} ${us}-${th}</b> Box</a></td></tr>`; });
-        return rows.concat(extra).join(''); })()}</table>
+        const pm = postMatch(t); const prow = pm ? [`<tr><td class="mute">${esc(pm.label)}${pm.seed ? ' · #' + pm.seed + ' seed' : ''}</td><td>${pm.opp != null ? (pm.home ? 'vs ' : 'at ') + '<span class="dot" style="background:' + esc(T(pm.opp).colors[0]) + '"></span>' + tname(pm.opp) : '<span class="mute">awaiting first-round winner</span>'}</td><td class="r mute">next</td><td></td></tr>`] : []; return rows.concat(extra, prow).join(''); })()}</table>
         <div style="border-top:1px solid #333;margin-top:12px;padding-top:10px"><h3 style="margin:4px 0">🎭 Program identity</h3>${(() => { const R = d.roster || [];
           const avg = ps => { const a = R.filter(x => ps.includes(x[1]) && !x[5]).sort((x, y) => y[4] - x[4]).slice(0, ps.includes('OL') ? 5 : 3); return a.length ? Math.round(a.reduce((s2, x) => s2 + x[4], 0) / a.length) : 0; };
           const units = [['Passing game', avg(['QB', 'WR', 'TE'])], ['Running game', avg(['RB', 'OL'])], ['Pass rush', avg(['DE', 'DT'])], ['Coverage', avg(['CB', 'S'])], ['Run defense', avg(['LB', 'DT'])]];
@@ -974,11 +1001,11 @@ const pages = {
         const avg = ps => { const a = R.filter(x => ps.includes(x[1]) && !x[5]).sort((x, y) => y[4] - x[4]).slice(0, ps.includes('OL') ? 5 : 3); return a.length ? Math.round(a.reduce((s2, x) => s2 + x[4], 0) / a.length) : 0; };
         const units = [['Passing game', avg(['QB', 'WR', 'TE'])], ['Running game', avg(['RB', 'OL'])], ['Pass rush', avg(['DE', 'DT'])], ['Coverage', avg(['CB', 'S'])], ['Run defense', avg(['LB', 'DT'])]];
         const best = units.slice().sort((a, b) => b[1] - a[1])[0], worst = units.slice().sort((a, b) => a[1] - b[1])[0];
-        const nx = (d.schedule || []).find(([rd, o]) => o != null && rd === LEAGUE.round + 1) || (d.schedule || []).find(([rd, o]) => o != null && rd > LEAGUE.round);
+        const pm = postMatch(t); const nx = pm && pm.opp != null ? [0, pm.opp, pm.home] : (d.schedule || []).find(([rd, o]) => o != null && rd === LEAGUE.round + 1) || (d.schedule || []).find(([rd, o]) => o != null && rd > LEAGUE.round);
         const opp = nx ? T(nx[1]) : null;
         const plan = best[0] === 'Passing game' ? 'Air It Out' : best[0] === 'Running game' ? 'Ground and Pound' : 'Balanced';
         const dplan = worst[0] === 'Coverage' ? 'Bend Don\'t Break' : best[0] === 'Pass rush' ? 'Bring the Heat' : worst[0] === 'Run defense' ? 'Stop the Run' : 'Balanced';
-        return `${opp ? `<p>Next up: <b>${nx[2] ? 'vs' : 'at'} ${tname(opp.id)}</b> <span class="mute">(${opp.w}-${opp.l}, ${'★'.repeat(opp.stars)} program${opp.rank ? ', computer #' + opp.rank : ''})</span></p>` : '<p class="mute">No next opponent on the schedule.</p>'}
+        return `${opp ? `<p>Next up${pm ? ' · ' + esc(pm.label) : ''}: <b>${nx[2] ? 'vs' : 'at'} ${tname(opp.id)}</b> <span class="mute">(${opp.w}-${opp.l}, ${'★'.repeat(opp.stars)} program${opp.rank ? ', computer #' + opp.rank : ''})</span></p>` : '<p class="mute">No next opponent on the schedule.</p>'}
         <table>${units.map(([nm, v]) => `<tr><td>${nm}</td><td><div style="background:#1a1a1a;border-radius:6px;height:10px;width:110px"><div style="width:${v}%;height:10px;border-radius:6px;background:${v >= 78 ? 'var(--win)' : v >= 70 ? '#f5d57a' : 'var(--loss)'}"></div></div></td><td class="r"><b>${v}</b></td></tr>`).join('')}</table>
         <p style="margin-top:10px">💪 <b>Your edge:</b> ${best[0]} (${best[1]}). Lean on it.<br>⚠️ <b>Watch out:</b> ${worst[0]} (${worst[1]}) is your soft spot — scheme around it.</p>
         <p>📋 <b>Staff suggestion:</b> offense <b>${plan}</b>, defense <b>${dplan}</b>. <span class="mute">Set it in Game plans above — or delegate and let your coordinators call it.</span></p>
