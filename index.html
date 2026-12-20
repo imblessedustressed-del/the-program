@@ -799,6 +799,7 @@ const pages = {
     const sumUp = rows => rows.reduce((a, r) => { for (const k in r) if (typeof r[k] === 'number' && k !== 's' && k !== 't') a[k] = (a[k] || 0) + r[k]; return a; }, {});
     const cols = { QB: [['gp','G'],['cmp','Cmp'],['att','Att'],['py','Pass yds'],['ptd','TD'],['int','INT'],['ry','Rush yds'],['rtd','Rush TD']], RB: [['gp','G'],['car','Car'],['ry','Yds'],['rtd','TD'],['rec','Rec'],['recy','Rec yds'],['rectd','Rec TD']], WR: [['gp','G'],['rec','Rec'],['recy','Yds'],['rectd','TD']], TE: [['gp','G'],['rec','Rec'],['recy','Yds'],['rectd','TD']], OL: [['gp','G'],['pan','Pancakes'],['ska','Sacks allowed']], K: [['gp','G'],['fgm','FG made'],['fga','FG att'],['fgLong','Long'],['xpm','XP made'],['xpa','XP att']], P: [['gp','G'],['punts','Punts'],['puntY','Punt yards'],['in20','Inside 20']] }[pos] || [['gp','G'],['tk','Tackles'],['solo','Solo'],['tfl','TFL'],['sk','Sacks'],['defint','INT'],['pbu','Batted/PBU']];
     const line = r => cols.map(([k]) => `<td class="r">${r && r[k] != null ? Math.round(r[k] * 10) / 10 : 0}</td>`).join('');
+    const scols = cols.filter(([k]) => k !== 'gp'), sline = r => scols.map(([k]) => `<td class="r">${r && r[k] != null ? Math.round(r[k] * 10) / 10 : 0}</td>`).join('');
     const rows = [...(car || []), ...(ss ? [{ s: LEAGUE.season, t: tid, ...ss, cur: 1 }] : [])], tot = sumUp(rows);
     const group = roster.filter(r => r[1] === pos).sort((a, b) => ((a[7] ?? 1000) - (b[7] ?? 1000)) || b[4] - a[4]);
     const spot = group.findIndex(r => r[0] === nm) + 1, teamRank = roster.slice().sort((a, b) => b[4] - a[4]).findIndex(r => r[0] === nm) + 1;
@@ -855,8 +856,8 @@ const pages = {
       <p><b>${verdict}</b></p><p class="mute">Best key trait: <b>${AN[keyVals[0][0]]}</b> (${keyVals[0][1]}). Weakest: <b>${AN[keyVals[keyVals.length - 1][0]]}</b> (${keyVals[keyVals.length - 1][1]}) — that is what opponents attack and coaches drill.</p>
       <details><summary class="mute">All 19 ratings</summary>${A.map((k, i) => [k, at[i]]).sort((a, b) => b[1] - a[1]).map(([k, v]) => bar(AN[k] + ' (' + k + ')', v, key.includes(k) ? null : '#777')).join('')}</details></div>
       <div class="card"><h2>📊 Season ${LEAGUE.season}</h2>${ss ? `<p style="font-size:18px"><b>${statLine(pos, ss)}</b></p>
-      <div style="display:flex;gap:10px;flex-wrap:wrap">${box('Games', ss.gp || 0)}${eff.map(([k, v]) => box(k, v)).join('')}</div>
-      <div class="scroll" style="margin-top:10px"><table><tr>${cols.map(([, l]) => `<th class="r">${l}</th>`).join('')}</tr><tr>${line(ss)}</tr></table></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">${eff.map(([k, v]) => box(k, v)).join('')}</div>
+      <div class="scroll" style="margin-top:10px"><table><tr>${scols.map(([, l]) => `<th class="r">${l}</th>`).join('')}</tr><tr>${sline(ss)}</tr></table></div>
       ${ranks.length ? `<p style="margin-top:10px">🇺🇸 <b>National ranks:</b> ${ranks.map(([k, i]) => k + ' <b>#' + i + '</b>').join(' · ')}</p>` : '<p class="mute">Not on a national leaderboard yet — a couple of big Saturdays changes that.</p>'}` : '<p class="mute">No stats yet this season — his year starts with game day 1.</p>'}
       ${best ? `<p>🌟 <b>Best game:</b> vs ${tname(best.side ? best.g.home : best.g.away)} — ${logLine(best.me)}.</p>` : ''}</div>
       <div class="card"><h2>🏆 Honors & awards</h2>
