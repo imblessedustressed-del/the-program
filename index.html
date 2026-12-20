@@ -1775,7 +1775,9 @@ function confirmBox(txt) { return new Promise(res => { const d = document.create
 
 async function route() {
   const h = location.hash.slice(1) || 'main';
-  if (h === 'recruit' && route._last !== 'recruit') sessionStorage.rtab = 'board'; route._last = h;
+  // Entering Recruiting fresh lands on the Board, but coming back from a player/prospect
+  // profile (e.g. a Transfer Portal name) returns to the tab you left (owner Dec 19).
+  if (h === 'recruit' && route._last !== 'recruit' && !/^(player|prospect)-/.test(route._last || '')) sessionStorage.rtab = 'board'; route._last = h;
   document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + h));
   app.innerHTML = '<p class="mute">Loading…</p>';
   try { clearInterval(pages._chat); if (h.startsWith('dm-')) await pages.dm(h.slice(3)); else if (h.startsWith('coach-')) { const m = h.match(/^coach-(\d+)-(HC|OC|DC|RC|SC|ST)$/); await pages.coach(+m[1], m[2]); } else if (h.startsWith('team-')) await pages.team(+h.slice(5)); else if (h.startsWith('player-')) { const m = h.match(/^player-(\d+)-(.*)$/); await pages.player(+m[1], decodeURIComponent(m[2])); } else if (h.startsWith('game-')) await pages.game(+h.slice(5)); else if (h.startsWith('prospect-')) await pages.prospect(+h.slice(9)); else if (h.startsWith('class-')) await pages.class(+h.slice(6)); else await (pages[h] || pages.home)(); window.scrollTo(0, 0); }
