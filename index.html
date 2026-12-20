@@ -816,7 +816,7 @@ const pages = {
     const draftMeter = clamp(Math.round((draftGrade - 62) * 2.6), 3, 98);
     // awards scan
     const honors = [];
-    if (heis) honors.push(['🏆', 'Theismann Trophy winner', '×' + heis]);
+    if (heis && !(LEAGUE.awards||[]).some(a=>a.heisman&&a.heisman[0]&&a.heisman[0].t===tid&&a.heisman[0].n===nm)) honors.push(['🏆', 'Theismann Trophy winner', '×' + heis]);
     for (const a of (LEAGUE.awards || [])) {
       const mine = w => w && w.t === tid && w.n === nm;
       if (a.heisman && a.heisman[0] && mine(a.heisman[0])) honors.push(['🏆', 'Theismann Trophy', 'Season ' + a.season]);
