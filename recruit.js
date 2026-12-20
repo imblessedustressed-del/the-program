@@ -188,7 +188,7 @@ function portalBid(T, log, final) {   // schools recruit portal players; nights 
   for (const t of T) for (const p of t.roster) if (p.portalTo != null && T[p.portalTo]) info.get(T[p.portalTo])[p.pos].len++;   // pending arrivals hold a spot
   for (const p of pool) {
     let best = null, bv = -1;
-    for (const t of T) { if (t.i === p.fromI) continue; const m = info.get(t)[p.pos]; if (m.len < RS.POS[p.pos][0] + 1 && m.weak < p.ovr) { const v = t.stars + Math.min(2, t.nil / 10e6) + R() + (p.portalLead === t.i ? .5 : 0) + ((t.portalBids || []).includes(p.fromI + '|' + p.name) ? 2.5 : 0); if (v > bv) { bv = v; best = t; } } }
+    for (const t of T) { if (t.i === p.fromI) continue; const m = info.get(t)[p.pos]; if (m.len < RS.POS[p.pos][0] + 1 && m.weak < p.ovr) { const v = t.stars + Math.min(2, t.nil / 10e6) + R() + (p.portalLead === t.i ? .5 : 0) + (((t.portalBids || []).includes(p.fromI + '|' + p.name + '|' + p.pos) || (t.portalBids || []).includes(p.fromI + '|' + p.name)) ? 2.5 : 0); if (v > bv) { bv = v; best = t; } } }
     if (best && final) { p.portalTo = best.i; info.get(best)[p.pos].len++; if (log && p.ovr >= 80) log.push(`Portal: ${p.pos} ${p.name} (${p.ovr}) ${p.from} -> ${best.name}`); }
     else if (best) p.portalLead = best.i;
     else if (final) { p.portal = 0; delete p.from; delete p.fromI; delete p.portalLead; }   // no takers: he stays
