@@ -806,22 +806,66 @@ const pages = {
   },
   async coach(id, role) {
     const { data: t } = await sb.from('teams').select('*').eq('id', id).maybeSingle();
-    const c = t && t.detail && t.detail.staff && t.detail.staff[role];
+    const d = (t && t.detail) || {}, staff = d.staff || {}, c = staff[role];
     if (!c) { app.innerHTML = '<div class="card">Coach not found.</div>'; return; }
     const RN = { HC: 'Head coach', OC: 'Offensive coordinator', DC: 'Defensive coordinator', RC: 'Recruiting coordinator', SC: 'Strength coach', ST: 'Special teams coach' };
-    const bar = (k, v) => `<div class="row" style="gap:8px;margin:6px 0;flex-wrap:nowrap"><span style="width:8em;flex:none">${k}</span><div style="flex:1;background:#1a1a1a;border-radius:6px;height:12px"><div style="width:${v}%;height:12px;border-radius:6px;background:#f5d57a"></div></div><b style="width:2.5em;text-align:right">${v}</b></div>`;
+    const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+    const bar = (k, v, col) => `<div class="row" style="gap:8px;margin:6px 0;flex-wrap:nowrap"><span style="width:8em;flex:none">${k}</span><div style="flex:1;background:#1a1a1a;border-radius:6px;height:12px"><div style="width:${clamp(v,0,100)}%;height:12px;border-radius:6px;background:${col || (v >= 85 ? '#4caf50' : v >= 70 ? '#f5d57a' : '#e08a5a')}"></div></div><b style="width:2.5em;text-align:right">${v}</b></div>`;
+    const chip = (e, k, v) => `<span style="background:#000a;border:1px solid #f5d57a88;border-radius:999px;padding:6px 12px;font-weight:700">${e} ${k} <span style="color:#f5d57a">${v}</span></span>`;
+    const box = (k, v) => `<div style="background:#111;border:1px solid #333;border-radius:10px;padding:8px 12px"><div class="mute" style="font-size:12px">${k}</div><b style="font:700 22px Oswald">${v}</b></div>`;
+    const sw = c.sw || 0, sl = c.sl || 0, cw = c.cw || 0, cl = c.cl || 0, gp = t.w + t.l;
+    const winPct = cw + cl ? Math.round(100 * cw / (cw + cl)) : 0;
+    const expW = ({ 6: 10, 5: 9, 4: 8, 3: 6, 2: 5, 1: 4 }[t.stars] || 6) * Math.max(gp, 1) / 12;
+    const heat = gp ? clamp(Math.round(48 + (expW - t.w) * 13 - (c.years || 0) * 4 + (c.interim ? 22 : 0) - (c.titles || 0) * 6 - (c.ccTitles || 0) * 3), 2, 98) : 18;
+    const heatTxt = heat >= 80 ? '🔥🔥 Inferno — win or else' : heat >= 62 ? '🔥 Hot seat' : heat >= 45 ? '🌡️ Warming up' : heat >= 28 ? '😌 Comfortable' : '🧊 Ice cold — untouchable';
+    const pers = c.pers || 'Ambitious';
+    const poach = clamp(Math.round((pers.startsWith('Lane') || pers === 'Jumper' ? 82 : pers === 'Money talks' ? 68 : pers === 'Ambitious' ? 55 : pers === 'Program builder' ? 32 : pers === 'Homebody' ? 24 : pers === 'Loyal' ? 16 : 8) + ((c.years || 0) <= 1 ? 14 : 0) + (c.ovr >= 88 ? 8 : 0) - (c.years >= 4 ? 12 : 0)), 2, 97);
+    const poachTxt = poach >= 75 ? 'Suitcase packed — renew him or lose him' : poach >= 55 ? 'Other ADs are circling' : poach >= 35 ? 'Might listen to a big offer' : 'Not going anywhere';
+    const SCH = { 'Air Raid': 'Throw it all over the yard — tempo, spacing, and a QB who deals.', 'Triple Option': 'Death by a thousand cuts — dive, keep, pitch, and the clock bleeds.', 'Shotgun Spread Option': 'Spread them out, QB runs it, pick your poison.', 'Air Coryell': 'Vertical shots and timing routes — stretch the whole field.', 'Flexbone': 'Option football with a fullback hammer and play-action bombs.', 'Wishbone': 'Old-school three-back option — power, pitches, and patience.', 'Wing-T': 'Misdirection and trap blocking — where did the ball go?', 'Run and Shoot': 'Four wide, choice routes, QB and receivers reading it together.', 'West Coast': 'Short passing as a running game — rhythm, timing, yards after catch.', 'Pro Style': 'Balanced, under center, play-action off a real run game.', 'Spread RPO': 'Run-pass options — the defense is wrong whatever it picks.', 'RPO Spread': 'Run-pass options — the defense is wrong whatever it picks.', 'Power Gap': 'Down blocks, pulling guards, and moving people against their will.', 'Wide Zone': 'Stretch it sideways, cut it back — one cut and go.', 'Veer and Shoot': 'Inside runs and deep shots at warp speed.', 'Pistol Power': 'Downhill power from the pistol with play-action teeth.' };
+    const scheme = c.off || c.def || (role === 'OC' ? d.off : role === 'DC' ? d.def : null);
+    const peers = role === 'HC' ? ((LEAGUE.stats || {}).coaches || []).filter(x => x.d === t.division) : [];
+    const peerRank = peers.length ? peers.slice().sort((a, b) => b.ovr - a.ovr).findIndex(x => x.t === t.id) + 1 : 0;
+    const winsRank = peers.length ? peers.slice().sort((a, b) => b.cw - a.cw).findIndex(x => x.t === t.id) + 1 : 0;
+    const ratings = [['Play calls', c.calls], ['Recruiting', c.recruit], ['Development', c.develop]].sort((a, b) => b[1] - a[1]);
+    const hist = (d.hist || []).filter(x => x.s).slice().reverse();
+    const others = Object.entries(staff).filter(([k, x]) => x && k !== role);
+    const next = d.postNext && d.postNext.opp != null && d.postNext.opp !== t.id ? d.postNext : null;
+    const verdict = c.ovr >= 90 ? 'Elite. The kind of coach programs are built around.' : c.ovr >= 84 ? 'Big-time coach — worth every penny if the wins follow.' : c.ovr >= 76 ? 'Solid, proven hand. The floor is high.' : c.ovr >= 68 ? 'Capable, with something to prove.' : 'A gamble — development and recruiting have to carry him.';
     app.innerHTML = `<div class="hero" style="background:linear-gradient(120deg,${esc(t.colors[0])} 60%,${esc(t.colors[1])})">
-      <div style="color:#fff;opacity:.85">${RN[role]} · ${tname(t.id)}</div><h1>${esc(c.name)}</h1>
-      <div style="opacity:.95">${c.ovr} overall · age ${c.age}${c.pers ? ' · ' + esc(c.pers) : ''}${c.off ? ' · Offense: ' + esc(c.off) : ''}${c.def ? ' · Defense: ' + esc(c.def) : ''}</div></div>
+      <div style="float:right;display:flex;gap:10px;margin-left:12px"><div style="background:#000a;border:2px solid #fff5;border-radius:12px;padding:8px 12px;text-align:center;min-width:64px"><div style="font:700 13px Oswald;opacity:.8;letter-spacing:2px">OVR</div><div style="font:700 clamp(26px,4vw,40px)/1 Oswald">${c.ovr}</div><div style="font:700 13px Oswald;color:#f5d57a">${G100(c.ovr)}</div></div></div>
+      <div style="color:#fff;opacity:.85">${RN[role]} · ${tname(t.id)} · ${esc(t.conference)} · ${esc(t.division)}</div><h1>${esc(c.name)}</h1>
+      <div style="opacity:.95">Age ${c.age} · ${esc(pers)}${scheme ? ' · ' + esc(scheme) : ''}${c.interim ? ' · <b>INTERIM</b>' : ''}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">${chip('📋', 'This season', sw + '-' + sl)}${chip('🏆', 'National titles', c.titles || 0)}${chip('👑', 'Conference titles', c.ccTitles || 0)}${chip('💰', 'Salary', M(c.salary))}${chip('📝', 'Years left', c.years || 0)}${chip('🔥', 'Hot seat', heat + '/100')}</div></div>
     <div class="grid">
-      <div class="card"><h2>Coaching ratings</h2>${bar('Play calls', c.calls)}${bar('Recruiting', c.recruit)}${bar('Development', c.develop)}
-      <p class="mute">Personality decides the carousel: loyal coaches stay, jumpers jump, Money talks listens to the biggest raise. Renew him before the offseason and nobody can poach him.</p></div>
-      <div class="card"><h2>Record & contract</h2>
-      <p>This season <b>${c.sw || 0}-${c.sl || 0}</b> · Career <b>${c.cw || 0}-${c.cl || 0}</b> (${(c.cw || 0) + (c.cl || 0) ? Math.round(100 * (c.cw || 0) / ((c.cw || 0) + (c.cl || 0))) : 0}% wins)</p>
-      <p>${c.titles || 0} national title${c.titles === 1 ? '' : 's'} · ${c.ccTitles || 0} conference title${c.ccTitles === 1 ? '' : 's'}</p>
-      <p>Salary <b>${M(c.salary)}</b> · <b>${c.years || 0} year${c.years === 1 ? '' : 's'}</b> left on his deal${c.interim ? ' · <span class="L">interim</span>' : ''}</p>
-      <p class="mute">Scouting him to poach one day? Watch his personality and his years left — an expiring deal and a Jumper streak is your opening.</p>
+      <div class="card"><h2>🎯 Coaching ratings</h2>${ratings.map(([k, v]) => bar(k, v)).join('')}
+      <p><b>${verdict}</b></p><p class="mute">Strongest: <b>${ratings[0][0]}</b> (${ratings[0][1]}). Weakest: <b>${ratings[2][0]}</b> (${ratings[2][1]}) — that is where a good staff around him earns its money.</p>
+      ${peerRank ? `<p>Ranked <b>#${peerRank}</b> of ${peers.length} ${t.division} head coaches by overall · <b>#${winsRank}</b> in career wins.</p>` : ''}</div>
+      <div class="card"><h2>📋 Record & contract</h2>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">${box('This season', sw + '-' + sl)}${box('Career', cw + '-' + cl)}${box('Win %', winPct + '%')}${box('Team now', t.w + '-' + t.l + ' (' + (t.cw || 0) + '-' + (t.cl || 0) + ')')}</div>
+      <p style="margin-top:10px">Salary <b>${M(c.salary)}</b> · <b>${c.years || 0} year${c.years === 1 ? '' : 's'}</b> left${cw ? ' · about <b>' + M(c.salary / Math.max(1, sw)) + '</b> per win this season' : ''}${c.interim ? ' · <span class="L">interim tag — win and the job is his</span>' : ''}</p>
+      <p class="mute">Expectation at a ${t.stars}★ program: about <b>${expW.toFixed(1)} wins</b> by now. He has <b>${t.w}</b> — ${t.w >= expW ? 'ahead of schedule ✅' : 'behind the bar ⚠️'}.</p>
       <p><a href="#team-${t.id}">← ${esc(t.name)} program page</a></p></div>
+      <div class="card"><h2>🔥 Hot seat</h2>${bar('Heat', heat, heat >= 62 ? '#e04a3a' : heat >= 45 ? '#e08a3a' : '#4caf50')}
+      <p><b>${heatTxt}</b></p><p class="mute">${gp ? 'Based on wins vs what a ' + t.stars + '★ program expects, years left on his deal, and hardware already won.' : 'Season has not kicked off — everybody is safe in August.'}</p>
+      <h3 style="margin:10px 0 4px">🧳 Poach risk</h3>${bar('Flight risk', poach, poach >= 55 ? '#e04a3a' : '#f5d57a')}
+      <p><b>${poachTxt}</b></p><p class="mute">Personality decides the carousel: loyal coaches stay, jumpers jump, Money talks listens to the biggest raise. Renew him before the offseason and nobody can poach him.</p></div>
+      <div class="card"><h2>🏆 Trophy case</h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">${chip('🏆', 'National champion', '×' + (c.titles || 0))}${chip('👑', 'Conference champion', '×' + (c.ccTitles || 0))}${d.inPlayoff ? chip('🎟️', 'In the playoff', d.seed ? '#' + d.seed + ' seed' : 'alive') : ''}${d.playoffWins ? chip('⚔️', 'Playoff wins', d.playoffWins) : ''}${d.bowl ? chip('🎳', 'Bowl bound', 'yes') : ''}</div>
+      <p style="margin-top:10px">${(c.titles || 0) ? 'Has won the whole thing. That ring talks in every living room he recruits in.' : (c.ccTitles || 0) ? 'Conference hardware on the shelf — the national title is the mountain left.' : 'No titles yet. The trophy case is the recruiting pitch he is still chasing.'}</p>
+      ${next ? `<p>⏭️ <b>Next up:</b> ${esc(next.label || 'Next game')} vs <b>${tname(next.opp)}</b>${next.home ? ' at home' : ' on the road'} — the biggest game of his season so far.</p>` : ''}</div>
+      <div class="card"><h2>🧬 Scheme & identity</h2>
+      <p style="font-size:18px"><b>${esc(scheme || '—')}</b>${c.off && c.def ? ' offense · <b>' + esc(c.def) + '</b> defense' : ''}</p>
+      <p class="mute">${esc(SCH[scheme] || 'His system, his guys — identity matters more than the label.')}</p>
+      <p>Team identity: <b>${esc(d.off || '—')}</b> offense · <b>${esc(d.def || '—')}</b> defense · tempo <b>${esc(d.tempo || 'Traditional huddle')}</b></p>
+      <p class="mute">Game plan: ${esc(d.oplan || 'Balanced')} on offense, ${esc(d.dplan || 'Balanced')} on defense.${d.rt ? ' Unit grades: offense <b>' + GR(d.rt.off) + '</b>, defense <b>' + GR(d.rt.def) + '</b>.' : ''}</p></div>
+      <div class="card"><h2>🌳 ${role === 'HC' ? 'His staff — the tree' : 'Staff around him'}</h2>
+      ${others.length ? `<div class="scroll"><table><tr><th>Role</th><th>Coach</th><th class="r">Ovr</th><th>Scheme</th></tr>${others.map(([k, x]) => `<tr><td class="mute">${k}</td><td><b>${CL(t.id, k, x.name)}</b> <span class="mute">age ${x.age}</span></td><td class="r"><b>${x.ovr}</b></td><td class="mute">${esc(x.off || x.def || '')}</td></tr>`).join('')}</table></div>` : '<p class="mute">No staff listed.</p>'}
+      <p class="mute">${role === 'HC' ? 'Great head coaches grow coordinators other programs want to hire. Watch this tree every carousel season.' : 'Working for ' + (staff.HC ? esc(staff.HC.name) : 'the head coach') + ' — a big season here is how coordinators become head coaches.'}</p></div>
+      <div class="card"><h2>🏟️ The job right now</h2>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">${box('Record', t.w + '-' + t.l)}${box('Conference', (t.cw || 0) + '-' + (t.cl || 0))}${t.rank ? box('Computer', '#' + t.rank) : ''}${box('Program', t.stars + '★')}${d.hype != null ? box('Hype', d.hype) : ''}${d.prestige != null ? box('Prestige', d.prestige) : ''}</div>
+      <p style="margin-top:10px">${esc(t.stadium)} · ${t.seats.toLocaleString()} seats · ${esc(t.city)}, ${esc(t.state)}${d.facilities != null ? ' · facilities ' + d.facilities + '/100' : ''}${(d.signed || []).length ? ' · ' + d.signed.length + ' recruits committed' : ''}</p>
+      <p class="mute">Season ${LEAGUE.season} · ${LEAGUE.phase === 'post' ? 'postseason — every game is a resume game now' : LEAGUE.phase === 'off' ? 'offseason — recruiting and the carousel decide his future' : 'regular season — stack wins, stay off the hot seat'}.</p></div>
+      ${hist.length ? `<div class="card"><h2>📜 Recent program seasons</h2><div class="scroll"><table><tr><th>Season</th><th class="r">Record</th><th class="r">Conf</th><th>Postseason</th></tr>${hist.slice(0, 8).map(x => `<tr><td>${x.s}</td><td class="r">${x.w}-${x.l}</td><td class="r">${x.cw ?? ''}-${x.cl ?? ''}${x.cc ? ' 👑' : ''}</td><td>${x.nc ? '<b style="color:#f5d57a">NATIONAL CHAMPIONS</b>' : x.po ? 'Playoff, ' + (x.pw || 0) + ' win' + (x.pw === 1 ? '' : 's') : x.bowl ? 'Bowl' : '—'}</td></tr>`).join('')}</table></div><p class="mute">Program history in the league — the standard he is measured against.</p></div>` : ''}
     </div>`;
   },
   async team(id) {
