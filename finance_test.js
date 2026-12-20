@@ -32,7 +32,7 @@ for (const n of ['Alabama', 'Iowa', 'North Dakota State', 'Kent State', 'Fordham
   assert.strictEqual(EV.apply(L, p, { kind: 'neutral', round: 0 }), 'moved to a neutral site');
   assert.match(EV.apply(L, p, { kind: 'neutral', round: 0 }), /already/);
   p.roster = [{ name: 'Kid', pos: 'QB', yr: 'FR', ss: { gp: 9 } }];
-  assert.match(EV.apply(L, p, { kind: 'redshirt', name: 'Kid', on: true }), /too many games/);
+  assert.match(EV.apply(L, p, { kind: 'redshirt', name: 'Kid', on: true }), /more than 5 games/);
 }
 
 // save/load keeps neutral-site games, portal season, champions and classes
@@ -44,6 +44,23 @@ for (const n of ['Alabama', 'Iowa', 'North Dakota State', 'Kent State', 'Fordham
   LG.step(back); const t = back.teams.find(x => x.att.length);
   assert.ok(t.ticketRev > 0 && t.concRev > 0, 'gate money banked');
   assert.ok(back.teams.every(x => x.nilSpend > 0 && x.salarySpend > 0 && x.opsSpend > 0), 'season costs accrued');
+}
+
+// home playoff game = extra home game: gate + concessions/parking bank AND pay into cash that night, all hosts
+{ const L = LG.create(schools, 4242);
+  L.teams.forEach((t, i) => { t.w = 12 - (i % 9); t.l = i % 9; t.cw = 6 - (i % 5); t.cl = i % 5;
+    t.ticketRev = 1e6; t.concRev = 2e5; t.merchRev = 3e5; t.otherRev = 4e5;
+    t.nilSpend = t.salarySpend = t.opsSpend = 1e5; t.paidRev = 1.9e6; t.paidSpend = 3e5; });
+  L.phase = 'post'; L.round = L.schedule.length; L.pday = 0; L.bracket = null; L.post = []; L.awards = [{ season: 1 }];
+  const before = L.teams.map(t => ({ cash: t.cash, gate: t.ticketRev, conc: t.concRev, att: t.att.length }));
+  LG.step(L);   // postseason day 1: seeds 9-16 host in FBS and FCS
+  for (const div of ['FBS', 'FCS']) { const S = L.bracket[div].seeds;
+    for (let sd = 9; sd <= 16; sd++) { const i = S[sd - 1], t = L.teams[i], b = before[i];
+      const dg = t.ticketRev - b.gate, dc = t.concRev - b.conc;
+      assert.ok(dg > 0 && dc > 0 && t.att.length === b.att + 1, div + ' host #' + sd + ' banks extra home gate');
+      assert.ok(Math.abs((t.cash - b.cash) - (dg + dc)) < 1, div + ' host #' + sd + ' cash paid that night, no double count'); }
+    for (let sd = 17; sd <= 24; sd++) { const i = S[sd - 1];
+      assert.strictEqual(L.teams[i].ticketRev, before[i].gate, div + ' away #' + sd + ' banks no home gate'); } }
 }
 
 console.log('finance_test: all checks passed');

@@ -526,7 +526,7 @@ const pages = {
       }
       const H = a.heisman || [];
       if (H.length) {
-        scenes.push(card('Theismann Trophy · finalists', 'THE FINAL FOUR', finHtml(H)));
+        scenes.push(card('Theismann Trophy · finalists', 'THE FINAL THREE', finHtml(H)));
         const w = H[0];
         scenes.push(card('Theismann Trophy · Season ' + a.season, 'AND THE WINNER IS…', `<div style="font:700 clamp(34px,7vw,64px) Oswald;color:#f5d57a">${PL(w.t, w.n)}</div><p style="color:#cdb67a">${w.pos}, ${tname(w.t)} (${w.rec})</p><p>${statLine(w.pos, w.s)}</p><p style="color:#bba36a">${(w.pts || 0).toLocaleString()} pts · ${w.first || 0} first-place votes</p>`, '🏆'));
       }

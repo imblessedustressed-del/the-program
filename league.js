@@ -266,7 +266,7 @@ function step(L) {
   } else if (L.phase === 'post') {
     // postseason over 5 days: 1 first round + portal fills, 2 round of 16 + bowls + portal recruiting, 3 quarterfinals + portal recruiting, 4 semifinals + portal + HS signing day, 5 title games + the books
     const log = L.post = L.post && L.pday ? L.post : [], d = (L.pday || 0) + 1;
-    const B = L.bracket = L.bracket || {}, tm = i => T[i];
+    let B = L.bracket = L.bracket || {}; const tm = i => T[i];
     const SITES = ['Rosewood Bowl', 'Sugarcane Bowl', 'Cotton Gin Bowl', 'Orange Grove Bowl', 'Peachtree Bowl', 'Sombrero Bowl']; let siteI = (L.season - 1) % 6;
     const game = (div, a, b, round, neutral) => { const r = SE.play(a, b, { neutral }); if (neutral && div === 'FBS' && round !== 'NATIONAL CHAMPIONSHIP') round = round + ' — ' + SITES[siteI++ % 6]; const w = r.score[0] > r.score[1] ? a : b, lo = w === a ? b : a; w.playoffWins++; w.buzz = (w.buzz || 0) + (round.includes('CHAMPIONSHIP') ? .2 : .08); lo.out = 1;
       log.push(`${div} ${round}: #${a.seed} ${a.name} ${r.score[0]}, #${b.seed} ${b.name} ${r.score[1]}${neutral ? '' : ` (${r.att.toLocaleString()} at ${a.stadium})`}`);
@@ -274,7 +274,7 @@ function step(L) {
     if (d === 1) {
       const all = rankAll(L), fcs = all.filter(t => t.division === 'FCS' && !t.banNow);
       decideAwards(L);   // fallback only (season already in postseason when rule landed); normally decided game-12 morning, never re-decided
-      seedPost(L);
+      seedPost(L); B = L.bracket;
       { for (const t of T) t.portalBids = []; const n = RC.portalEnter(T, []); L.portalSeason = L.season; L.news.push({ s: L.season, txt: `🚪 Portal day 1: ${n} players entered the transfer portal. Recruit them days 2-3; they sign day 4 with the high school kids. Playoff players keep playing for their team; bowl players sit out.` }); }   // owner Dec 19: day 1 portal fills
       for (const div of ['FBS', 'FCS']) { const S = B[div].seeds.map(tm), r1 = []; for (let s2 = 9; s2 <= 16; s2++) r1.push(game(div, S[s2 - 1], S[32 - s2], 'First round', false)); B[div].r1 = r1.map(t => t.i); }
     } else if (d === 2) {
@@ -293,6 +293,7 @@ function step(L) {
       L.news.push(...CA.night(L, 5)); RC.portalMove(T, [], true);   // last transfers move after the title games
       const ccs = new Set(); { const by = {}; for (const t of T) if (t.conference && t.conference !== 'Independent') (by[t.conference] = by[t.conference] || []).push(t);
         const pc = (w, l) => w + l ? w / (w + l) : 0; for (const ts of Object.values(by)) { const c = ts.slice().sort((a, b) => pc(b.cw, b.cl) - pc(a.cw, a.cl) || b.cw - a.cw || pc(b.w, b.l) - pc(a.w, a.l) || (a.rank || 999) - (b.rank || 999))[0]; if (c) ccs.add(c); } }
+      for (const t of T) P.settleCash(t);   // owner Dec 19: extra home playoff gate/concessions pay into cash now; books below subtract paidRev so it is not paid twice
       { const taxed = [];
         for (const t of T) { const s = { home: t.att.length, att: t.att, wins: t.w, losses: t.l, inPlayoff: t.inPlayoff, playoffWins: t.playoffWins, bowl: t.bowl, bowlWin: t.bowlWin || 0, season: L.season, cw: t.cw, cl: t.cl, cc: ccs.has(t) ? 1 : 0, nc: t === champ || t === fcsChamp ? 1 : 0, rank: t.rank || null, conf: t.conference,
             ticketRev: t.ticketRev, concRev: t.concRev, merchRev: t.merchRev, nilSpend: t.nilSpend, salarySpend: t.salarySpend, opsSpend: t.opsSpend }; t.books = P.seasonBooks(t, s); t.growth = P.endSeason(t, s, t.books); if (t.books.tax > 0) taxed.push(t); }
@@ -325,6 +326,7 @@ function step(L) {
       L.champ = champ.i; L.fcsChamp = fcsChamp.i; L.classes = RC.classRank(T).slice(0, 25).map(c => c.t.i);
       L.phase = 'off'; L.pday = 0; L.day++; L.last = new Date().toISOString(); return results;
     }
+    for (const t of T) P.settleCash(t);   // owner Dec 19: home playoff games are an extra home game — gate/concessions/parking hit cash that night, all teams (also catches any backlog)
     RC.portalMove(T, [], false);   // transfers move once their team's season ends
     L.news.push(...CA.night(L, d));
     L.pday = d; L.day++;
