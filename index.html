@@ -783,25 +783,109 @@ const pages = {
     const st = $('#sts'); if (st) st.onchange = () => { sessionStorage.stts = st.value; pages.stats(); };
   },
   async player(tid, name) {
-    const { data: t } = await sb.from('teams').select('id,name,nickname,division,conference,colors,w,l,detail').eq('id', tid).maybeSingle();
-    const p = t && (t.detail.roster || []).find(r => r[0] === name);
+    const [{ data: t }, { data: games }] = await Promise.all([
+      sb.from('teams').select('id,name,nickname,division,conference,colors,w,l,cw,cl,stars,detail').eq('id', tid).maybeSingle(),
+      sb.from('games').select('id,round,home,away,hs,aws,post,box').eq('season', LEAGUE.season).or(`home.eq.${tid},away.eq.${tid}`).order('round')]);
+    const roster = (t && t.detail.roster) || [], p = roster.find(r => r[0] === name);
     if (!p) { app.innerHTML = `<div class="card">That player isn't on ${t ? esc(t.name) : 'this team'}'s roster now (he may have graduated or transferred).</div>`; return; }
-    const [nm, pos, yr, st, ovr, inj, at, , ht, wt, town, ss, car, heis] = p, c = t.colors, A = ['SPD','STR','AGI','ACC','AWR','THP','THA','CAR','CTH','RTE','BTK','RBK','PBK','TAK','PRS','COV','HIT','KPW','KAC'];
+    const [nm, pos, yr, st, ovr, inj, at, ds, ht, wt, town, ss, car, heis] = p, c = t.colors, d = t.detail || {};
+    const A = ['SPD','STR','AGI','ACC','AWR','THP','THA','CAR','CTH','RTE','BTK','RBK','PBK','TAK','PRS','COV','HIT','KPW','KAC'];
+    const AN = { SPD:'Speed', STR:'Strength', AGI:'Agility', ACC:'Acceleration', AWR:'Awareness', THP:'Throw power', THA:'Throw accuracy', CAR:'Carrying', CTH:'Catching', RTE:'Route running', BTK:'Break tackle', RBK:'Run blocking', PBK:'Pass blocking', TAK:'Tackling', PRS:'Pass rush', COV:'Coverage', HIT:'Hit power', KPW:'Kick power', KAC:'Kick accuracy' };
     const key = { QB: ['THP','THA','AWR','SPD','CAR'], RB: ['SPD','ACC','CAR','BTK','AGI'], WR: ['SPD','CTH','RTE','ACC','AGI'], TE: ['CTH','RBK','STR','RTE','SPD'], OL: ['RBK','PBK','STR','AWR','AGI'], DE: ['PRS','STR','SPD','TAK','ACC'], DT: ['STR','PRS','TAK','HIT','AWR'], LB: ['TAK','HIT','SPD','COV','AWR'], CB: ['COV','SPD','AGI','ACC','AWR'], S: ['COV','HIT','SPD','TAK','AWR'], K: ['KPW','KAC','AWR'], P: ['KPW','KAC','AWR'] }[pos] || [];
+    const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+    const bar = (k, v, col) => `<div class="row" style="gap:8px;margin:5px 0;flex-wrap:nowrap"><span style="width:9.5em;flex:none">${k}</span><div style="flex:1;background:#1a1a1a;border-radius:6px;height:12px"><div style="width:${clamp(v,0,100)}%;height:12px;border-radius:6px;background:${col || (v >= 85 ? '#4caf50' : v >= 70 ? '#f5d57a' : '#e08a5a')}"></div></div><b style="width:2.5em;text-align:right">${v}</b></div>`;
+    const chip = (e, k, v) => `<span style="background:#000a;border:1px solid #f5d57a88;border-radius:999px;padding:6px 12px;font-weight:700">${e} ${k} <span style="color:#f5d57a">${v}</span></span>`;
+    const box = (k, v) => `<div style="background:#111;border:1px solid #333;border-radius:10px;padding:8px 12px"><div class="mute" style="font-size:12px">${k}</div><b style="font:700 22px Oswald">${v}</b></div>`;
     const sumUp = rows => rows.reduce((a, r) => { for (const k in r) if (typeof r[k] === 'number' && k !== 's' && k !== 't') a[k] = (a[k] || 0) + r[k]; return a; }, {});
     const cols = { QB: [['gp','G'],['cmp','Cmp'],['att','Att'],['py','Pass yds'],['ptd','TD'],['int','INT'],['ry','Rush yds'],['rtd','Rush TD']], RB: [['gp','G'],['car','Car'],['ry','Yds'],['rtd','TD'],['rec','Rec'],['recy','Rec yds'],['rectd','Rec TD']], WR: [['gp','G'],['rec','Rec'],['recy','Yds'],['rectd','TD']], TE: [['gp','G'],['rec','Rec'],['recy','Yds'],['rectd','TD']], OL: [['gp','G'],['pan','Pancakes'],['ska','Sacks allowed']], K: [['gp','G'],['fgm','FG made'],['fga','FG att'],['fgLong','Long'],['xpm','XP made'],['xpa','XP att']], P: [['gp','G'],['punts','Punts'],['puntY','Punt yards'],['in20','Inside 20']] }[pos] || [['gp','G'],['tk','Tackles'],['solo','Solo'],['tfl','TFL'],['sk','Sacks'],['defint','INT'],['pbu','Batted/PBU']];
-    const line = r => cols.map(([k]) => `<td class="r">${r && r[k] != null ? r[k] : 0}</td>`).join('');
+    const line = r => cols.map(([k]) => `<td class="r">${r && r[k] != null ? Math.round(r[k] * 10) / 10 : 0}</td>`).join('');
     const rows = [...(car || []), ...(ss ? [{ s: LEAGUE.season, t: tid, ...ss, cur: 1 }] : [])], tot = sumUp(rows);
+    const group = roster.filter(r => r[1] === pos).sort((a, b) => ((a[7] ?? 1000) - (b[7] ?? 1000)) || b[4] - a[4]);
+    const spot = group.findIndex(r => r[0] === nm) + 1, teamRank = roster.slice().sort((a, b) => b[4] - a[4]).findIndex(r => r[0] === nm) + 1;
+    const keyVals = key.map(k => [k, at[A.indexOf(k)]]).sort((a, b) => b[1] - a[1]);
+    const fr = ((d.ev || {}).fr || []).find(r => r[0] === nm), redshirt = fr && fr[3];
+    const yrsLeft = { FR: 4, SO: 3, JR: 2, SR: 1 }[yr] || 1;
+    const ceiling = Math.min(99, ovr + ({ FR: 9, SO: 7, JR: 4, SR: 2 }[yr] || 3) + (st >= 5 ? 2 : st === 4 ? 1 : 0));
+    const verdict = ovr >= 92 ? 'Superstar. Build the game plan around him.' : ovr >= 87 ? 'All-conference talent, pushing for All-America.' : ovr >= 82 ? 'Quality starter on a good team.' : ovr >= 76 ? 'Solid starter — the kind winning rosters are full of.' : ovr >= 70 ? 'Rotation player with a real role.' : 'Developmental piece. The ceiling matters more than today.';
+    const arch = { QB: at[2] >= 82 ? 'Dual-threat creator' : at[5] >= 88 ? 'Cannon-armed pocket passer' : 'Point-guard distributor', RB: at[0] >= 90 ? 'Home-run hitter' : at[1] >= 82 ? 'Power back' : 'All-purpose back', WR: at[0] >= 92 ? 'Field-stretching burner' : at[1] >= 80 ? 'Big-bodied possession target' : 'Route-running separator', TE: at[11] >= 80 ? 'Extra tackle who can catch' : 'Seam-stretching mismatch', OL: at[11] >= 86 ? 'Road grader' : 'Pass-protection technician', DE: at[0] >= 85 ? 'Speed rusher off the edge' : 'Power end who sets the edge', DT: at[1] >= 90 ? 'Immovable nose' : 'Penetrating three-technique', LB: at[0] >= 86 ? 'Sideline-to-sideline chaser' : 'Downhill thumper', CB: at[0] >= 92 ? 'Mirror-and-run lockdown corner' : 'Physical press corner', S: at[16] >= 86 ? 'Box enforcer' : 'Center-field ball hawk', K: 'Big-legged finisher', P: 'Field-flipping weapon' }[pos] || 'Football player';
+    // draft stock
+    const kp = (LEAGUE.stats || {}).kiper || [], kRank = kp.findIndex(x => x.t === tid && x.name === nm) + 1;
+    const draftGrade = ovr + ({ QB: 6, DE: 4, CB: 4, WR: 3, OL: 3, DT: 2, LB: 2, S: 1, RB: 1, TE: 1, K: -8, P: -8 }[pos] || 0) + (t.division === 'FCS' ? -4 : 0);
+    const draftTxt = kRank ? `Bell Kiper has him <b>#${kRank}</b> on his Top 20 board right now.` : yr === 'FR' || yr === 'SO' ? 'Not draft-eligible yet — scouts are just writing his name down.' : draftGrade >= 95 ? 'First-round buzz. Scouts see a Sunday starter.' : draftGrade >= 90 ? 'Day-two pick if the season finishes strong.' : draftGrade >= 85 ? 'Mid-round grade — a strong postseason moves him up.' : draftGrade >= 80 ? 'Late-round / priority free agent range.' : 'Camp invite range today — production has to change the grade.';
+    const draftMeter = clamp(Math.round((draftGrade - 62) * 2.6), 3, 98);
+    // awards scan
+    const honors = [];
+    if (heis) honors.push(['🏆', 'Theismann Trophy winner', '×' + heis]);
+    for (const a of (LEAGUE.awards || [])) {
+      const mine = w => w && w.t === tid && w.n === nm;
+      if (a.heisman && a.heisman[0] && mine(a.heisman[0])) honors.push(['🏆', 'Theismann Trophy', 'Season ' + a.season]);
+      else if ((a.heisman || []).some(mine)) honors.push(['🏆', 'Theismann finalist', 'Season ' + a.season]);
+      for (const [k, w] of Object.entries(a.awards || {})) if (mine(w)) honors.push(['🥇', k, 'Season ' + a.season]);
+      const aaCnt = o => o ? Object.values(o).flat().filter(mine).length : 0;
+      if (aaCnt(a.aa)) honors.push(['⭐', 'All-America first team', 'Season ' + a.season]);
+      if (aaCnt(a.aa2)) honors.push(['⭐', 'All-America second team', 'Season ' + a.season]);
+      if (aaCnt(a.aafr)) honors.push(['⭐', 'Freshman All-America', 'Season ' + a.season]);
+      if (a.fcs) { for (const [k, w] of [['Payton Award', a.fcs.payton], ['Buchanan Award', a.fcs.buchanan], ['Rice Award', a.fcs.rice]]) if (mine(w)) honors.push(['🥇', k, 'Season ' + a.season]);
+        if (aaCnt(a.fcs.aa)) honors.push(['⭐', 'FCS All-America', 'Season ' + a.season]); }
+      for (const [cn, cv] of Object.entries(a.conf || {})) { for (const [k, w] of [['Offensive Player of the Year', cv.opoy], ['Defensive Player of the Year', cv.dpoy], ['Freshman of the Year', cv.foy]]) if (mine(w)) honors.push(['👑', cn + ' ' + k, 'Season ' + a.season]);
+        if (aaCnt(cv.team)) honors.push(['👑', 'All-' + cn + ' first team', 'Season ' + a.season]); }
+    }
+    const watch = ((LEAGUE.stats || {}).watch || []).findIndex(x => x.t === tid && x.n === nm) + 1;
+    const watchF = ((LEAGUE.stats || {}).watchFcs || []).findIndex(x => x.t === tid && x.n === nm) + 1;
+    // national leader ranks
+    const LN = { pass: 'Passing yards', passTD: 'Passing TD', rate: 'Passer rating', rush: 'Rushing yards', rushTD: 'Rushing TD', rec: 'Receiving yards', recN: 'Receptions', recTD: 'Receiving TD', sack: 'Sacks', int: 'Interceptions', tack: 'Tackles', tfl: 'Tackles for loss', pbu: 'Passes broken up', fg: 'Field goals', punt: 'Punt average', pan: 'Pancakes' };
+    const ranks = Object.entries((LEAGUE.stats || {}).lead || {}).map(([k, L2]) => { const i = (L2 || []).findIndex(x => x.t === tid && x.n === nm); return i >= 0 ? [LN[k] || k, i + 1] : null; }).filter(Boolean).sort((a, b) => a[1] - b[1]);
+    // efficiency
+    const eff = !ss ? [] : pos === 'QB' && ss.att ? [['Completion %', Math.round(100 * ss.cmp / ss.att) + '%'], ['Yards/attempt', (ss.py / ss.att).toFixed(1)], ['TD : INT', ss.ptd + ' : ' + ss.int], ['Passer rating', Math.round((ss.py + 20 * ss.ptd - 45 * ss.int) / ss.att * 10) / 10]] : pos === 'RB' && ss.car ? [['Yards/carry', (ss.ry / ss.car).toFixed(1)], ['Scrimmage yards', (ss.ry || 0) + (ss.recy || 0)], ['Total TD', (ss.rtd || 0) + (ss.rectd || 0)]] : ['WR','TE'].includes(pos) && ss.rec ? [['Yards/catch', (ss.recy / ss.rec).toFixed(1)], ['TD rate', Math.round(100 * ss.rectd / ss.rec) + '% of catches']] : pos === 'K' && ss.fga ? [['FG %', Math.round(100 * ss.fgm / ss.fga) + '%'], ['Long', ss.fgLong || 0], ['Points', ss.fgm * 3 + (ss.xpm || 0)]] : pos === 'P' && ss.punts ? [['Punt average', (ss.puntY / ss.punts).toFixed(1)], ['Inside 20', ss.in20 || 0]] : pos === 'OL' ? [['Pancakes', ss.pan || 0], ['Sacks allowed', ss.ska || 0]] : [['Tackles/game', ss.gp ? ((ss.tk || 0) / ss.gp).toFixed(1) : 0], ['Splash plays', (ss.tfl || 0) + (ss.sk || 0) + (ss.defint || 0) + (ss.pbu || 0)]];
+    // game log from box scores
+    const log = (games || []).map(g => { const side = g.home === tid ? 0 : 1, mine = ((g.box || {}).players || [])[side] || [], me = mine.find(x => x.n === nm);
+      return me ? { g, side, me } : null; }).filter(Boolean);
+    const logLine = x => [x.att ? `${x.cmp}/${x.att} ${x.py} yds ${x.ptd} TD ${x.int} INT` : '', x.car ? `${x.car} car ${x.ry} yds ${x.rtd} TD` : '', x.rec ? `${x.rec} rec ${x.recy} yds ${x.rectd} TD` : '', x.tk ? `${x.tk} tackles` : '', x.tfl ? `${x.tfl} TFL` : '', x.sk ? `${x.sk} sack` : '', x.defint ? `${x.defint} INT` : '', x.pbu ? `${x.pbu} PBU` : '', x.pan ? `${x.pan} pancakes` : '', x.fga ? `${x.fgm}/${x.fga} FG` : '', x.punts ? `${x.punts} punts` : ''].filter(Boolean).join(', ') || 'played';
+    const best = log.slice().sort((a, b) => ((b.me.py || 0) + (b.me.ry || 0) + (b.me.recy || 0) + (b.me.tk || 0) * 12 + (b.me.sk || 0) * 40) - ((a.me.py || 0) + (a.me.ry || 0) + (a.me.recy || 0) + (a.me.tk || 0) * 12 + (a.me.sk || 0) * 40))[0];
+    const next = d.postNext && d.postNext.opp != null && d.postNext.opp !== tid ? d.postNext : null;
+    const portal = ((LEAGUE.stats || {}).portal || []).find(x => x.from === tid && x.n === nm);
     app.innerHTML = `<div class="hero" style="background:linear-gradient(120deg,${esc(c[0])} 60%,${esc(c[1])})">
-      <div style="float:right;background:#000a;border:2px solid #fff5;border-radius:12px;padding:10px 16px;text-align:center"><div style="font:700 13px Oswald;letter-spacing:2px;opacity:.8">OVR</div><div style="font:700 48px/1 Oswald">${ovr}</div></div>
-      <div style="opacity:.85">${pos} · ${yr} · <span class="st">${'★'.repeat(st)}</span>${inj ? ` · <b style="color:#ffb4a0">injured, out ${inj} game day${inj > 1 ? 's' : ''}</b>` : ''}</div><h1>${esc(nm)}</h1>
-      <div><a class="tl" href="#team-${tid}" style="text-decoration:underline">${esc(t.name)} ${esc(t.nickname)}</a> · ${esc(t.conference)}</div>
-      <div style="opacity:.9;margin-top:6px">${ht ? Math.floor(ht / 12) + "'" + (ht % 12) + '"' : ''}${wt ? ' · ' + wt + ' lbs' : ''}${town ? ' · ' + esc(town) : ''}${heis ? ` · <b style="color:#f5d57a">🏆 Theismann Trophy winner${heis > 1 ? ' x' + heis : ''}</b>` : ''}</div></div>
+      <div style="float:right;display:flex;gap:10px;margin-left:12px"><div style="background:#000a;border:2px solid #fff5;border-radius:12px;padding:8px 12px;text-align:center;min-width:64px"><div style="font:700 13px Oswald;opacity:.8;letter-spacing:2px">OVR</div><div style="font:700 clamp(26px,4vw,40px)/1 Oswald">${ovr}</div><div style="font:700 13px Oswald;color:#f5d57a">${G100(ovr)}</div></div></div>
+      <div style="color:#fff;opacity:.85">${pos} · ${yr} · <span class="st">${'★'.repeat(st)}${'☆'.repeat(5 - st)}</span> recruit${inj ? ` · <b style="color:#ffb4a0">injured, out ${inj} game day${inj > 1 ? 's' : ''}</b>` : ''}${redshirt ? ' · <b style="color:#f5d57a">redshirting</b>' : ''}</div><h1>${esc(nm)}</h1>
+      <div><a class="tl" href="#team-${tid}" style="text-decoration:underline">${esc(t.name)} ${esc(t.nickname)}</a> · ${esc(t.conference)} · ${esc(t.division)} · ${t.w}-${t.l}</div>
+      <div style="opacity:.95;margin-top:6px">${ht ? Math.floor(ht / 12) + "'" + (ht % 12) + '"' : ''}${wt ? ' · ' + wt + ' lbs' : ''}${town ? ' · ' + esc(town) : ''} · ${arch}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">${chip('📋', 'Depth chart', pos + spot)}${chip('🏟️', 'On his team', '#' + teamRank + ' overall')}${ss ? chip('📊', 'This season', statLine(pos, ss) || (ss.gp || 0) + ' games') : ''}${kRank ? chip('🏈', 'Kiper board', '#' + kRank) : ''}${honors.length ? chip('🏆', 'Honors', honors.length) : ''}${watch ? chip('👀', 'Theismann watch', '#' + watch) : watchF ? chip('👀', 'Payton watch', '#' + watchF) : ''}</div></div>
     <div class="grid">
-      <div class="card"><h2>Ratings</h2>${A.map((k, i) => [k, at[i]]).sort((a, b) => key.includes(b[0]) - key.includes(a[0])).map(([k, v]) => `<div style="display:flex;align-items:center;gap:8px;margin:3px 0;${key.includes(k) ? '' : 'opacity:.6'}"><b style="width:40px;font:700 13px Oswald">${k}</b><div style="flex:1;background:#222;border-radius:4px;height:12px"><div style="width:${v}%;height:12px;border-radius:4px;background:${v >= 85 ? '#4caf50' : v >= 70 ? esc(c[0]) : '#777'}"></div></div><b style="width:28px;text-align:right">${v}</b></div>`).join('')}<p class="mute" style="font-size:12px">Brighter rows are the keys for his position.</p></div>
-      ${traitsHtml(nm, pos, ovr)}<div class="card"><h2>Measurables</h2>${measurables({ id: nm, name: nm, pos, ovr, wt, attrs: Object.fromEntries(A.map((k, i) => [k, at[i]])) }).map(([k, v]) => `<p style="margin:4px 0;display:flex;justify-content:space-between"><span class="mute">${k}</span><b>${v}</b></p>`).join('')}</div>
-      <div class="card"><h2>Season ${LEAGUE.season}</h2>${ss ? `<p style="font-size:18px">${statLine(pos, ss)}</p><div class="scroll"><table><tr>${cols.map(([, l]) => `<th class="r">${l}</th>`).join('')}</tr><tr>${line(ss)}</tr></table></div>` : '<p class="mute">No stats yet this season.</p>'}</div>
-      <div class="card"><h2>Career</h2>${rows.length ? `<div class="scroll"><table><tr><th>Season</th><th>Team</th>${cols.map(([, l]) => `<th class="r">${l}</th>`).join('')}</tr>${rows.map(r => `<tr><td>${r.s}${r.cur ? ' <span class="mute">(now)</span>' : ''}</td><td>${tname(r.t)}</td>${line(r)}</tr>`).join('')}<tr style="font-weight:700"><td>Career</td><td></td>${line(tot)}</tr></table></div>` : '<p class="mute">His career starts with game day 1.</p>'}</div>
+      <div class="card"><h2>🎯 Ratings</h2>${keyVals.map(([k, v]) => bar(AN[k] + ' (' + k + ')', v)).join('')}
+      <p><b>${verdict}</b></p><p class="mute">Best key trait: <b>${AN[keyVals[0][0]]}</b> (${keyVals[0][1]}). Weakest: <b>${AN[keyVals[keyVals.length - 1][0]]}</b> (${keyVals[keyVals.length - 1][1]}) — that is what opponents attack and coaches drill.</p>
+      <details><summary class="mute">All 19 ratings</summary>${A.map((k, i) => [k, at[i]]).sort((a, b) => b[1] - a[1]).map(([k, v]) => bar(AN[k] + ' (' + k + ')', v, key.includes(k) ? null : '#777')).join('')}</details></div>
+      <div class="card"><h2>📊 Season ${LEAGUE.season}</h2>${ss ? `<p style="font-size:18px"><b>${statLine(pos, ss)}</b></p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">${box('Games', ss.gp || 0)}${eff.map(([k, v]) => box(k, v)).join('')}</div>
+      <div class="scroll" style="margin-top:10px"><table><tr>${cols.map(([, l]) => `<th class="r">${l}</th>`).join('')}</tr><tr>${line(ss)}</tr></table></div>
+      ${ranks.length ? `<p style="margin-top:10px">🇺🇸 <b>National ranks:</b> ${ranks.map(([k, i]) => k + ' <b>#' + i + '</b>').join(' · ')}</p>` : '<p class="mute">Not on a national leaderboard yet — a couple of big Saturdays changes that.</p>'}` : '<p class="mute">No stats yet this season — his year starts with game day 1.</p>'}
+      ${best ? `<p>🌟 <b>Best game:</b> vs ${tname(best.side ? best.g.home : best.g.away)} — ${logLine(best.me)}.</p>` : ''}</div>
+      <div class="card"><h2>🏆 Honors & awards</h2>
+      ${honors.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap">${honors.map(([e, k, v]) => chip(e, k, v)).join('')}</div><p style="margin-top:10px">Hardware talks. Every honor here is a recruiting pitch and a draft-room argument.</p>` : '<p class="mute">No major honors yet. All-conference, All-America and the big trophies are decided after game day 12 — stack Saturdays until then.</p>'}
+      ${watch ? `<p>👀 <b>Theismann watch:</b> #${watch} in the race right now.</p>` : watchF ? `<p>👀 <b>Payton Award watch:</b> #${watchF} among FCS players.</p>` : ''}
+      ${next ? `<p>⏭️ <b>Next up:</b> ${esc(next.label || 'Next game')} vs <b>${tname(next.opp)}</b>${next.home ? ' at home' : ' on the road'} — a resume game.</p>` : ''}</div>
+      <div class="card"><h2>🏈 MFL Draft stock</h2>${bar('Draft grade', draftMeter, draftMeter >= 70 ? '#4caf50' : draftMeter >= 45 ? '#f5d57a' : '#e08a5a')}
+      <p><b>${draftTxt}</b></p><p class="mute">${yr === 'SR' ? 'Senior year — this is the audition, every snap on tape.' : yr === 'JR' ? 'Junior — declare early and chase the money, or come back and chase a title. That decision looms this offseason.' : 'Underclassman — the grade is about trajectory, not today. Development is the whole story.'} Position value counts: quarterbacks and edge rushers rise, specialists wait.</p>
+      <p><a href="#draft">Bell Kiper's board & the MFL Draft →</a></p></div>
+      <div class="card"><h2>📈 Trajectory</h2>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">${box('Now', ovr)}${box('Ceiling', ceiling)}${box('Class', yr)}${box('Years left', yrsLeft)}${box('Recruit stars', '★'.repeat(st))}</div>
+      <p style="margin-top:10px">${yr === 'FR' ? 'Freshman — the biggest jumps come now. A year in the weight room and he is a different player.' : yr === 'SO' ? 'Sophomore leap year. This is when good recruits become starters and starters become stars.' : yr === 'JR' ? 'Junior year is money year — NFL scouts and award voters are watching every snap.' : 'Senior. What he is now is mostly what he is — legacy and draft tape are the stakes.'}${redshirt ? ' Redshirting this season: a year to grow without burning eligibility.' : ''}</p>
+      <p class="mute">Ceiling is a projection, not a promise — coaching, playing time and health decide if he gets there.${portal ? ' <b style="color:#f5d57a">In the transfer portal</b> — his next school is being decided right now.' : ''}</p></div>
+      ${traitsHtml(nm, pos, ovr)}
+      <div class="card"><h2>📏 Measurables</h2>${measurables({ id: nm, name: nm, pos, ovr, wt, attrs: Object.fromEntries(A.map((k, i) => [k, at[i]])) }).map(([k, v]) => `<p style="margin:4px 0;display:flex;justify-content:space-between"><span class="mute">${k}</span><b>${v}</b></p>`).join('')}
+      <p class="mute">${ht ? Math.floor(ht / 12) + "'" + (ht % 12) + '"' : ''}${wt ? ' · ' + wt + ' lbs' : ''} — ${arch.toLowerCase()} build. Combine numbers come off his real ratings, so they move as he develops.</p></div>
+      <div class="card"><h2>🧬 Style & comparisons</h2>
+      <p style="font-size:18px"><b>${arch}</b></p>
+      <p class="mute">Built on ${AN[keyVals[0][0]].toLowerCase()} (${keyVals[0][1]}) and ${AN[keyVals[1][0]].toLowerCase()} (${keyVals[1][1]}). ${keyVals[keyVals.length - 1][1] < 65 ? 'The hole in the game is ' + AN[keyVals[keyVals.length - 1][0]].toLowerCase() + ' (' + keyVals[keyVals.length - 1][1] + ') — scheme has to protect it.' : 'No glaring hole in the key traits — a complete ' + pos + '.'}</p>
+      <p>Scheme fit: <b>${esc(d.off || '—')}</b> offense · <b>${esc(d.def || '—')}</b> defense at ${esc(t.name)}.${d.staff && d.staff.HC ? ' Head coach ' + CL(tid, 'HC', d.staff.HC.name) + ' (' + d.staff.HC.ovr + ' ovr) is in charge of his development.' : ''}</p></div>
+      <div class="card"><h2>📋 Depth chart — ${pos} room</h2>
+      <div class="scroll"><table><tr><th>#</th><th>Player</th><th>Yr</th><th class="r">Ovr</th><th>Season</th></tr>
+      ${group.map((r, i) => `<tr${r[0] === nm ? ' style="background:#f5d57a22;font-weight:700"' : ''}><td>${pos}${i + 1}</td><td>${r[0] === nm ? esc(r[0]) : PL(tid, r[0])}${r[5] ? ' <span class="L">inj</span>' : ''}</td><td>${r[2]}</td><td class="r"><b>${r[4]}</b></td><td class="mute">${r[11] ? statLine(pos, r[11]) : '—'}</td></tr>`).join('')}</table></div>
+      <p class="mute">${spot === 1 ? 'The starter. Everybody behind him is chasing his job.' : 'Chasing ' + esc(group[0][0]) + ' for the starting job — ' + (group[0][4] - ovr) + ' overall points to make up.'}</p></div>
+      ${log.length ? `<div class="card"><h2>🗓️ Game log — Season ${LEAGUE.season}</h2><div class="scroll"><table><tr><th>Game</th><th>Opponent</th><th>Result</th><th>His line</th></tr>
+      ${log.map(({ g, side, me }) => { const opp = side ? g.home : g.away, us = side ? g.aws : g.hs, them = side ? g.hs : g.aws; return `<tr><td>${g.post ? esc(g.post) : 'Day ' + g.round}</td><td>${side ? 'at ' : 'vs '}${tname(opp)}</td><td><b class="${us > them ? 'W' : 'L'}">${us > them ? 'W' : 'L'} ${us}-${them}</b> <a href="#game-${g.id}">Box</a></td><td class="mute">${logLine(me)}</td></tr>`; }).join('')}</table></div></div>` : ''}
+      <div class="card"><h2>📜 Career</h2>${rows.length ? `<div class="scroll"><table><tr><th>Season</th><th>Team</th>${cols.map(([, l]) => `<th class="r">${l}</th>`).join('')}</tr>${rows.map(r => `<tr><td>${r.s}${r.cur ? ' <span class="mute">(now)</span>' : ''}</td><td>${tname(r.t)}</td>${line(r)}</tr>`).join('')}<tr style="font-weight:700"><td>Career</td><td></td>${line(tot)}</tr></table></div>
+      <p class="mute" style="margin-top:8px">Career line: <b>${statLine(pos, tot)}</b> across ${rows.length} season${rows.length === 1 ? '' : 's'}.</p>` : '<p class="mute">His career starts with game day 1.</p>'}
+      <p><a href="#team-${tid}">← ${esc(t.name)} program page</a> · <a href="#stats">League leaders</a> · <a href="#awards">Awards</a></p></div>
     </div>`;
   },
   async coach(id, role) {
