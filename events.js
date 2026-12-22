@@ -98,7 +98,7 @@ function seasonEnd(L, news) {
     else if (good && t.division === 'FBS' && !P4.includes(t.conference)) t.invite = { s: S, conf: P4[Math.floor(R() * P4.length)], div: 'FBS' };
     if (t.invite && t.invite.s === S) news.push(`📨 ${t.name} is invited to join the ${t.invite.conf}`);
     // booster mega-donor with strings attached
-    if (R() < .35) { const plans = ['Air It Out', 'Ground and Pound', 'Hurry-Up', 'Go For It']; t.donor = { s: S, amount: Math.round((3 + t.stars * 2 + R() * 4) * 1e6), plan: plans[Math.floor(R() * plans.length)] };
+    if (R() < .35) { const plans = ['Air It Out', 'Ground and Pound', 'No-Huddle Attack', 'Go For It']; t.donor = { s: S, amount: Math.round((3 + t.stars * 2 + R() * 4) * 1e6), plan: plans[Math.floor(R() * plans.length)] };
       news.push(`💰 A big booster offers ${t.name} $${(t.donor.amount / 1e6).toFixed(0)}M if the team runs ${t.donor.plan} next season`); }
   }
 }

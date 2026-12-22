@@ -1,6 +1,24 @@
-const S=require('./sim');S.setSeed(5);
-const r=v=>({qb:v,qbRun:v-5,rb:v,wr:v,ol:v,dl:v,lb:v,db:v,k:v});
-const O=Object.keys(S.OFF),D=Object.keys(S.DEF);
-const T=(i,op,dp)=>({name:'x',abbr:'x',off:O[i%8],def:D[(i*3)%8],r:r(70),oplan:op,dplan:dp});
-function test(kind,P){console.log(kind+' plans vs every '+kind+' plan (equal teams):');for(const a of P){let w=0,n=0,pts=0,opp=0;for(const b of P){for(let i=0;i<700;i++){const A=kind=='off'?T(i,a,undefined):T(i,undefined,a),B=kind=='off'?T(i+5,b,undefined):T(i+5,undefined,b);const h=i%2,g=h?S.playGame(A,B):S.playGame(B,A),me=h?0:1;if(g.score[me]>g.score[1-me])w++;n++;pts+=g.score[me];opp+=g.score[1-me]}}console.log(' ',a.padEnd(17),'win',(100*w/n).toFixed(1)+'%','for',(pts/n).toFixed(1),'against',(opp/n).toFixed(1))}}
-test('off',Object.keys(S.OPLANS));test('def',Object.keys(S.DPLANS));
+// Game-plan balance check (Dec 22, 2026 audit): each plan vs Balanced, equal teams,
+// rotating through ALL 26 offensive / 8 defensive schemes so scheme fit is averaged in.
+const S = require('./sim');
+const offs = Object.keys(S.OFF), defs = Object.keys(S.DEF);
+const r = v => ({ qb: v, qbRun: v, rb: v, wr: v, ol: v, dl: v, lb: v, db: v, k: v });
+const T = (off, def, oplan, dplan, tempo) => ({ name: 'x', abbr: 'x', off, def, r: r(74), oplan, dplan, tempo: tempo || 'Traditional huddle' });
+function test(kind, names, n = 2600) {
+  console.log(kind + ' plan vs Balanced (equal teams, all schemes):');
+  for (const name of names) {
+    S.setSeed(12345); let w = 0, pf = 0, pa = 0, pl = 0;
+    for (let i = 0; i < n; i++) {
+      const off = offs[i % offs.length], def = defs[i % defs.length];
+      const A = T(off, def, kind === 'off' ? name : 'Balanced', kind === 'def' ? name : 'Balanced', kind === 'tempo' ? name : undefined);
+      const B = T(off, def, 'Balanced', 'Balanced');
+      const g = i % 2 ? S.playGame(B, A, { neutral: 1 }) : S.playGame(A, B, { neutral: 1 }), ai = i % 2 ? 1 : 0;
+      w += g.score[ai] > g.score[1 - ai] ? 1 : g.score[ai] === g.score[1 - ai] ? .5 : 0;
+      pf += g.score[ai]; pa += g.score[1 - ai]; pl += g.st[ai].plays;
+    }
+    console.log(' ', name.padEnd(24), 'win', (100 * w / n).toFixed(1) + '%', 'for', (pf / n).toFixed(1), 'against', (pa / n).toFixed(1), 'plays', (pl / n).toFixed(1));
+  }
+}
+test('off', Object.keys(S.OPLANS));
+test('def', Object.keys(S.DPLANS));
+test('tempo', ['Blistering (no huddle)', 'Fast', 'Traditional huddle', 'Slow (eat the clock)']);

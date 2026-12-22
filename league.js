@@ -193,7 +193,8 @@ function delegateOps(L) {
       t.prices = { ...P.recPrices(t, fill0).rec }; }
     if (d.plan && t.planManual == null) { const r = require('./roster').ratings(t.roster);
       t.oplan = r.qb >= r.rb + 4 ? 'Air It Out' : r.rb >= r.qb + 4 ? 'Ground and Pound' : 'Balanced';
-      t.dplan = r.db >= r.dl + 4 ? 'Lock Down' : r.dl >= r.db + 4 ? 'Bring the Heat' : 'Balanced'; }
+      const stp = (require('./sim').OFF[t.off] || {}).tempo || 27; t.tempo = stp <= 22 ? 'Blistering (no huddle)' : stp <= 24 ? 'Fast' : stp >= 32 ? 'Slow (eat the clock)' : 'Traditional huddle';
+      t.dplan = r.db >= r.dl + 4 ? 'Press Man' : r.dl >= r.db + 4 ? 'Bring the Heat' : 'Balanced'; }
     // delegated depth: staff set positions the AD hasn't touched; AD's own order sticks (owner Dec 18)
     if (d.depth) { const setPos = new Set(t.roster.filter(pl => pl.ds != null).map(pl => pl.pos)); for (const pl of t.roster) if (!setPos.has(pl.pos)) delete pl.ds; if (!t.krSet) delete t.kr; if (!t.prSet) delete t.pr; }
     if (d.recruit && L.recruits) { const rc = t.staff.RC ? t.staff.RC.recruit : 55;

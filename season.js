@@ -19,6 +19,7 @@ function setup(schools) {
     for (const r of ['HC', 'OC', 'DC', 'RC', 'SC', 'ST']) P.hire(p, take(r, lvl));
     p.off = p.staff.OC.off; p.def = p.staff.DC.def;
     p.oplan = R() < .5 ? 'Balanced' : OP[Math.floor(R() * OP.length)]; p.dplan = R() < .5 ? 'Balanced' : DP[Math.floor(R() * DP.length)];
+    const stp = SIM.OFF[p.off].tempo; p.tempo = stp <= 22 ? 'Blistering (no huddle)' : stp <= 24 ? 'Fast' : stp >= 32 ? 'Slow (eat the clock)' : 'Traditional huddle';
     p.roster = RS.makeRoster(R, s.stars); p.abbr = s.school; p.name = s.school;
     return p;
   });

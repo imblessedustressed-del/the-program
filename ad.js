@@ -10,14 +10,30 @@ const pct = h => h.w / (h.w + h.l);
 
 // ---------- game plans learn from results (like the boxing bots' genes) ----------
 function learnPlans(t) {
+  // Dec 22 audit: count each game ONCE (this used to re-add the whole season every
+  // game day), judge plans by margin (raw points just rewards fast tempo), shrink
+  // small samples toward a scheme-fit prior, and explore only occasionally.
   t.planLog = t.planLog || { o: {}, d: {} };
-  for (const g of t.games) {
-    const o = t.planLog.o[g.oplan] = t.planLog.o[g.oplan] || { n: 0, m: 0 }, d = t.planLog.d[g.dplan] = t.planLog.d[g.dplan] || { n: 0, m: 0 };
-    o.n++; o.m += g.us; d.n++; d.m -= g.them;           // offense judged by points scored, defense by points allowed
+  const seen = t.planLog.seen || 0;
+  for (const g of t.games.slice(seen)) {
+    const o = t.planLog.o[SIM.planName(g.oplan)] = t.planLog.o[SIM.planName(g.oplan)] || { n: 0, m: 0 };
+    const d = t.planLog.d[SIM.planName(g.dplan)] = t.planLog.d[SIM.planName(g.dplan)] || { n: 0, m: 0 };
+    o.n++; o.m += g.us - g.them; d.n++; d.m += g.us - g.them;
   }
-  const best = (log, list) => { if (R() < .2) return list[Math.floor(R() * list.length)];   // keep trying new things
-    let b = null, bv = -1e9; for (const k of list) { const e = log[k]; const v = e && e.n >= 4 ? e.m / e.n : (e ? e.m / e.n : 0) + 3; if (v > bv) { bv = v; b = k; } } return b; };
-  t.oplan = best(t.planLog.o, OP); t.dplan = best(t.planLog.d, DP);
+  t.planLog.seen = t.games.length;
+  const best = (log, list, plans, scheme, fitFn) => {
+    if (R() < .08) return list[Math.floor(R() * list.length)];   // keep trying new things, rarely
+    let b = 'Balanced', bv = -1e9;
+    for (const k of list) { const e = log[k] || { n: 0, m: 0 };
+      const prior = (fitFn(plans[k].fit, scheme) - 1) * 4;        // matched plan starts ahead
+      const v = (e.m + prior * 3) / (e.n + 3) + (k === 'Balanced' ? .15 : 0);
+      if (v > bv) { bv = v; b = k; } }
+    return b; };
+  t.oplan = best(t.planLog.o, OP, SIM.OPLANS, SIM.OFF[t.off], SIM.fitOf);
+  t.dplan = best(t.planLog.d, DP, SIM.DPLANS, SIM.DEF[t.def], SIM.dfitOf);
+  // Computer tempo follows the OC's scheme (humans used to be the only ones with a tempo pick)
+  const st = SIM.OFF[t.off] ? SIM.OFF[t.off].tempo : 27;
+  t.tempo = st <= 22 ? 'Blistering (no huddle)' : st <= 24 ? 'Fast' : st >= 32 ? 'Slow (eat the clock)' : 'Traditional huddle';
 }
 
 // ---------- computer AD offseason ----------

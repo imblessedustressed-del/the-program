@@ -58,36 +58,84 @@ const edge = (o, d) => (o - d) / 25;
 // ---------- one play ----------
 // Game plans: one offensive (team.oplan) and one defensive (team.dplan) per game
 const OPLANS = {
-  'Balanced':        { run: 1,    deep: 1,    tempo: 0,  go: 0, risk: 1   },
-  'Ground and Pound':{ run: 1.25, deep: .9,   tempo: 2,  go: 0, risk: .75, ypc: .35 },
-  'Air It Out':      { run: .7,   deep: 1.45, tempo: -2, go: 0, risk: 1.3 },
-  'Ball Control':    { run: 1.15, deep: .65,  tempo: 6,  go: 0, risk: .8  },
-  'Go For It':       { run: 1,    deep: 1.2,  tempo: -3, go: 1, risk: 1.05 },
-  'Hurry-Up':        { run: .9,   deep: 1,    tempo: -8, go: 0, risk: 1.05 },
-  'Play-Action Heavy':{ run: 1.1, deep: 1.35, tempo: 1,  go: 0, risk: 1.1 },
-  'Dink and Dunk':   { run: .85,  deep: .45,  tempo: -2, go: 0, risk: .7 },
-  'Deep Shots':      { run: .8,   deep: 1.9,  tempo: 0,  go: 1, risk: 1.45 },
-  'QB Run Heavy':    { run: 1.05, deep: 1.25, tempo: -4, go: 0, risk: .85, ypc: .3 },
-  'Smashmouth':      { run: 1.45, deep: .7,   tempo: 4,  go: 1, risk: .65, ypc: .5 },
-  'Trick Plays':     { run: .95,  deep: 1.3,  tempo: 0,  go: 1, risk: 1.6 },
+  // Dec 22 full-power audit: a plan is an emphasis inside the OC's scheme, not a second
+  // scheme and not a second tempo control. Pace lives only in the Tempo pick below.
+  // `fit` scales the plan's special sauce by how well it matches the coordinator's
+  // scheme, so Ground and Pound sings in Power Gap and merely survives in Air Raid.
+  'Balanced':        { run: 1,    deep: 1,    risk: 1 },
+  'Ground and Pound':{ run: 1.18, deep: .88,  risk: .82, ypc: .16, fit: 'run' },
+  'Smashmouth':      { run: 1.28, deep: .74,  risk: .84, ypc: .16, go: 1, fit: 'run' },
+  'Air It Out':      { run: .74,  deep: 1.38, short: .9, risk: 1.24, fit: 'pass' },
+  'Deep Shots':      { run: .84,  deep: 1.95, risk: 1.1, fit: 'pass' },
+  'Quick Game':      { run: .88,  deep: .5,   short: 1.45, screen: 1.35, risk: .78, yac: .84, fit: 'quick' },
+  'Play-Action Shots':{ run: 1.06, deep: 1.22, pa: 1.7, risk: 1.08, fit: 'pa' },
+  'Designed QB Runs':{ run: 1.04, deep: 1.18, qbAdd: .11, qbYpc: .28, risk: .92, fum: 1.25, fit: 'qb' },
+  'Ball Control':    { run: 1.1,  deep: .68,  short: 1.22, risk: .82, yac: .97, fit: 'control' },
+  'No-Huddle Attack':{ run: .96,  deep: 1.05, short: 1.08, screen: 1.2, rpo: 1.15, risk: 1.08, fat: .35, fit: 'tempo' },
+  'Go For It':       { run: 1,    deep: 1,    risk: 1.18, go: 2 },
+  'Gadget Plays':    { run: .97,  deep: 1.15, risk: 1.35, trick: .04 },
 };
 const DPLANS = {
-  'Balanced':          { blitz: 1,   man: 1,   runD: 0,   passD: 0,   take: 1,   big: 1   },
-  'Bring the Heat':    { blitz: 1.7, man: 1.2, runD: .02, passD: 0,   take: 1.15, big: 1.12 },
-  'Stop the Run':      { blitz: 1.1, man: 1,   runD: .1,  passD: -.1, take: 1,   big: 1.1 },
-  'Bend Don\'t Break': { blitz: .6,  man: .7,  runD: -.06, passD: .06, take: .9,  big: .82 },
-  'Lock Down':         { blitz: .9,  man: 1.6, runD: -.04, passD: .06, take: 1,  big: 1.1 },
-  'Take It Away':      { blitz: 1.1, man: 1,   runD: -.02, passD: -.02, take: 1.5, big: 1.12 },
-  'Zone Coverage':     { blitz: .7,  man: .45, runD: -.02, passD: .05,  take: 1.1,  big: .9 },
-  'Man Coverage':      { blitz: 1,   man: 1.9, runD: 0,    passD: .03,  take: 1.05, big: 1.15 },
-  'Spy the QB':        { blitz: .8,  man: 1,   runD: .06,  passD: -.02, take: .9,   big: .95 },
-  'Prevent':           { blitz: .35, man: .5,  runD: -.08, passD: .1,   take: .8,   big: .7 },
-  'Goal Line Stand':   { blitz: 1.3, man: 1.2, runD: .14,  passD: -.06, take: 1,    big: 1.05 },
-  'Nickel and Dime':   { blitz: .9,  man: 1.1, runD: -.07, passD: .09,  take: 1.1,  big: .92 },
+  'Balanced':          { blitz: 1,    man: 1,    runD: 0,     passD: 0,     take: 1,    big: 1 },
+  'Bring the Heat':    { blitz: 1.65, man: 1.15, runD: .01,   passD: -.01,  take: 1.12, big: 1.1,  sack: 1.25, fit: 'blitz' },
+  'Stop the Run':      { blitz: 1.05, man: .95,  runD: .04,   passD: -.035, take: .96,  big: 1.06, fit: 'box' },
+  'Stack the Box':     { blitz: 1.25, man: 1.1,  runD: .062,  passD: -.055,  take: .94,  big: 1.08, fit: 'box' },
+  "Bend Don't Break":  { blitz: .65,  man: .7,   runD: -.03,  passD: .022,  take: .94,  big: .88,  rz: .03, fit: 'zone' },
+  'Press Man':         { blitz: .95,  man: 1.65, runD: -.02,  passD: .046,  take: 1.02, big: 1.1, fit: 'man' },
+  'Man-Free':          { blitz: .85,  man: 1.35, runD: -.035, passD: .023,  take: 1.06, big: .94,  fit: 'man' },
+  'Zone Blitz':        { blitz: 1.35, man: .55,  runD: -.01,  passD: .012,  take: 1.14, big: 1.04, sack: 1.12, fit: 'zoneblitz' },
+  'Extra DBs':         { blitz: .9,   man: 1.05, runD: -.04,  passD: .03,   take: 1.06, big: .94,  fit: 'nickel' },
+  'Spy the QB':        { blitz: .8,   man: .95,  runD: .008,  passD: -.02,  take: .94,  big: .96,  spy: .45 },
+  'Take It Away':      { blitz: 1.08, man: 1.05, runD: -.02,  passD: -.018, take: 1.42, big: 1.12, strip: 1.3 },
+  'Shell Coverage':    { blitz: .45,  man: .55,  runD: -.05,  passD: .044,  take: .88,  big: .8,   fit: 'shell' },
+};
+// Saved picks from before the Dec 22 renames keep working.
+const PLAN_ALIASES = { 'Hurry-Up': 'No-Huddle Attack', 'Dink and Dunk': 'Quick Game', 'QB Run Heavy': 'Designed QB Runs',
+  'Play-Action Heavy': 'Play-Action Shots', 'Trick Plays': 'Gadget Plays', 'Goal Line Stand': 'Stack the Box',
+  'Lock Down': 'Press Man', 'Man Coverage': 'Man-Free', 'Zone Coverage': 'Zone Blitz',
+  'Nickel and Dime': 'Extra DBs', 'Prevent': 'Shell Coverage' };
+const planName = n => PLAN_ALIASES[n] || n;
+// Tempo pick: the ONE pace control. Seconds added per snap on top of the OC scheme's
+// own pace, plus the execution/fatigue trade that comes with snapping it fast.
+const TEMPOS = {
+  'Blistering (no huddle)': { sec: -7, risk: 1.06, fat: .3 },
+  'Up-tempo (no huddle, defense cannot rest)': { sec: -7, risk: 1.06, fat: .3 },
+  'Fast': { sec: -3.5, risk: 1.05, fat: .1 },
+  'Traditional huddle': { sec: 0, risk: 1, fat: 0 },
+  'Slow (eat the clock)': { sec: 6, risk: .97, fat: 0 },
+};
+const fitOf = (kind, s) => {
+  if (!kind || !s) return 1;
+  const c = v => clamp(v, 0, 1);
+  return { run: .55 + .75 * c((s.run - .4) / .3), pass: .55 + .75 * c((.58 - s.run) / .22),
+    control: .7 + .45 * c((s.short - .35) / .25), tempo: .55 + .8 * c((29 - s.tempo) / 8),
+    pa: .55 + .8 * c((s.pa - .06) / .24), quick: .55 + .8 * c((s.short + s.screen - .45) / .3),
+    qb: .6 + .7 * c(s.qbrun / .22) }[kind] ?? 1;
+};
+const dfitOf = (kind, s) => {
+  if (!kind || !s) return 1;
+  const c = v => clamp(v, 0, 1);
+  return { blitz: .6 + .7 * c((s.blitz - .14) / .2), box: .65 + .6 * c((s.runD - .92) / .12),
+    zone: .6 + .7 * c((.45 - s.man) / .3), man: .55 + .8 * c((s.man - .15) / .25),
+    zoneblitz: .6 + .7 * c(((s.blitz - .14) / .2 + (.45 - s.man) / .3) / 2),
+    nickel: .55 + .8 * c((s.passD - .98) / .1), shell: .6 + .7 * c((s.passD - .98) / .1) }[kind] ?? 1;
 };
 const PLANS = OPLANS;
-const planOf = t => { const base = OPLANS[t.oplan || t.plan] || OPLANS.Balanced; const td = { 'Up-tempo (no huddle, defense cannot rest)': -8, Fast: -4, 'Traditional huddle': 0, 'Slow (eat the clock)': 7 }[t.tempo] || 0; return { ...base, tempo: (base.tempo || 0) + td }; };
-const dplanOf = t => DPLANS[t.dplan] || DPLANS.Balanced;
+const planOf = t => { const base = OPLANS[planName(t.oplan || t.plan)] || OPLANS.Balanced;
+  const tp = TEMPOS[t.tempo] || TEMPOS['Traditional huddle'], fit = fitOf(base.fit, OFF[t.off]);
+  // A mismatched plan only partly takes: the OC's scheme stays the identity, the
+  // plan is an emphasis inside it. A matched plan takes fully (and a little more).
+  const k = base.fit ? .25 + .6 * fit : 1, sc = v => 1 + ((v || 1) - 1) * k;
+  return { ...base, fit, run: sc(base.run), deep: sc(base.deep), short: sc(base.short), screen: sc(base.screen),
+    rpo: sc(base.rpo), pa: sc(base.pa), tempo: tp.sec,
+    risk: (base.risk || 1) * tp.risk * (fit < .75 && base.fit ? 1.05 : 1),
+    ypc: (base.ypc || 0) * fit, qbYpc: (base.qbYpc || 0) * fit, qbAdd: (base.qbAdd || 0) * (.4 + .6 * fit),
+    fat: (base.fat || 0) * fit + tp.fat, exec: base.fit ? (fit - 1) * .1 : 0 }; };
+const dplanOf = t => { const base = DPLANS[planName(t.dplan)] || DPLANS.Balanced, fit = dfitOf(base.fit, DEF[t.def]), k = .65 + .5 * fit;
+  const sc = v => 1 + ((v || 1) - 1) * (base.fit ? .35 + .55 * fit : 1);
+  return { ...base, fit, blitz: sc(base.blitz), man: sc(base.man), runD: (base.runD || 0) * k, passD: (base.passD || 0) * k,
+    take: 1 + ((base.take || 1) - 1) * k, big: 1 + ((base.big || 1) - 1) * k, sack: 1 + ((base.sack || 1) - 1) * k,
+    exec: base.fit ? (fit - 1) * .015 : 0 }; };
 function callPlay(g, off, def) {
   const s = OFF[off.off], d = g.down, togo = g.togo, lead = g.score[g.pos] - g.score[1 - g.pos], q = g.q, sec = g.clock;
   let run = s.run;
@@ -95,15 +143,18 @@ function callPlay(g, off, def) {
   if (q >= 4 && lead < 0 && sec < 360) run *= .45;           // behind late: throw
   if (q >= 4 && lead > 0 && sec < 420) run *= 1.6;           // ahead late: grind the clock
   if (q === 2 && sec < 120) run *= .5;
-  run = clamp(run * 1.08 * planOf(off).run, .05, .92);
+  const plan = planOf(off);
+  if (plan.trick && R() < plan.trick && d <= 2) return 'gadget';
+  run = clamp(run * 1.08 * plan.run, .05, .92);
   if (R() < run) {
-    if (R() < s.rpo && !(q >= 4 && lead > 0)) return R() < .45 ? 'rpo-pass' : 'rpo-run';
-    return R() < s.qbrun ? 'qb-run' : (R() < .55 ? 'inside-run' : 'outside-run');
+    if (R() < s.rpo * (plan.rpo || 1) && !(q >= 4 && lead > 0)) return R() < .45 ? 'rpo-pass' : 'rpo-run';
+    return R() < clamp(s.qbrun + (plan.qbAdd || 0), 0, .42) ? 'qb-run' : (R() < .55 ? 'inside-run' : 'outside-run');
   }
-  if (R() < s.screen) return 'screen';
-  let deep = s.deep * (togo >= 15 ? 1.6 : 1) * (q >= 4 && lead < -8 ? 1.5 : 1) * planOf(off).deep;
-  if (R() < deep) return R() < s.pa * 1.8 ? 'pa-deep' : 'deep';
-  return R() < s.short ? 'short' : (R() < s.pa ? 'pa-medium' : 'medium');
+  if (R() < s.screen * (plan.screen || 1)) return 'screen';
+  let deep = s.deep * (togo >= 15 ? 1.6 : 1) * (q >= 4 && lead < -8 ? 1.5 : 1) * plan.deep;
+  const pa = clamp(s.pa * (plan.pa || 1), 0, .75);
+  if (R() < deep) return R() < pa * 1.8 ? 'pa-deep' : 'deep';
+  return R() < clamp(s.short * (plan.short || 1), .12, .88) ? 'short' : (R() < pa ? 'pa-medium' : 'medium');
 }
 
 function defCall(g, def) { const s = DEF[def.def]; return { blitz: R() < s.blitz * dplanOf(def).blitz * (g.down === 3 ? 1.4 : 1), man: R() < s.man * dplanOf(def).man }; }
@@ -117,25 +168,28 @@ function runPlay(g, off, def, call) {
     const ed = (call === 'inside-run' ? edge(O.ol * .6 + O.rb * .4, X.dl * .6 + X.lb * .4)
       : call === 'outside-run' ? edge(O.rb * .55 + O.ol * .25 + O.wr * .2, X.lb * .5 + X.db * .3 + X.dl * .2)
       : call === 'qb-run' ? edge(O.qbRun * .6 + O.ol * .4, X.lb * .6 + X.dl * .4)
-      : edge(O.ol * .5 + O.rb * .5, X.dl * .5 + X.lb * .5)) / D.runD - dplanOf(def).runD * 2.5 + (dc.blitz ? -.08 : .05);
+      : edge(O.ol * .5 + O.rb * .5, X.dl * .5 + X.lb * .5)) / D.runD - dplanOf(def).runD * 2.5 + (dc.blitz ? -.08 : .05)
+      - (call === 'qb-run' ? (dplanOf(def).spy || 0) * .22 : 0) + (planOf(off).exec || 0) - (dplanOf(def).exec || 0) * 2.5;   // a spy actually spies; scheme fit executes
     // run yards: lumpy, mostly 0-6, some losses, a long tail
-    let y = 3.0 - (call === 'qb-run' ? Math.max(0, (g.qbCar[g.pos] || 0) - 8) * .12 : 0) + (OFF[off.off].runBonus || 0)   // a QB carrying it 15x tires a little, but stays in + (planOf(off).ypc || 0) + ed * 2.1 + fat * .55 + gauss() * 3.1;   // tired defense gives up more late
+    let y = 3.0 - (call === 'qb-run' ? Math.max(0, (g.qbCar[g.pos] || 0) - 8) * .12 : 0) + (OFF[off.off].runBonus || 0)   // a QB carrying it 15x tires a little, but stays in
+      + (planOf(off).ypc || 0) + (call === 'qb-run' ? (planOf(off).qbYpc || 0) : 0)
+      + ed * 2.1 + fat * (.55 + (planOf(off).fat || 0)) + gauss() * 3.1;   // tired defense gives up more late; no-huddle gases it faster
     if (R() < (.10 + ed * .03) * dplanOf(def).big) y += 8 + R() * 26 * (1 + ed * .5);       // breakaway
     if (R() < .11 - ed * .03) y = -1 - R() * 3;                          // stuffed
     if (g.ball >= 85) y += 2;   // goal line push
     out.yds = Math.round(y);
     out.who = call === 'qb-run' ? 'QB' : 'RB';
-    if (R() < .013 - ed * .003) out.fum = true;
+    if (R() < (.013 - ed * .003) * (planOf(off).fum || 1) * (dplanOf(def).strip || 1)) out.fum = true;
   } else {
     out.pass = true; out.who = 'QB';
-    const depth = /deep/.test(call) ? 'deep' : /medium/.test(call) ? 'med' : call === 'screen' ? 'screen' : 'short';
-    const pa = /^pa/.test(call) ? .04 + (OFF[off.off].paBonus || 0) : 0;
+    const depth = call === 'gadget' ? 'deep' : /deep/.test(call) ? 'deep' : /medium/.test(call) ? 'med' : call === 'screen' ? 'screen' : 'short';
+    const pa = /^pa/.test(call) ? .04 + (OFF[off.off].paBonus || 0) + ((planOf(off).pa || 1) - 1) * .025 * planOf(off).fit : 0;
     const prot = edge(O.ol, X.dl) + (dc.blitz ? -.35 : .05);
-    const cover = edge(O.wr * .6 + O.qb * .4, X.db * .75 + X.lb * .25) / D.passD - dplanOf(def).passD * 2.5 + (dc.man ? (O.wr > X.db ? .07 : -.07) : 0);
-    const sackP = clamp((depth === 'deep' ? .095 : depth === 'screen' ? .012 : .06) - prot * .025 - pa * .2, .005, .16);
+    const cover = edge(O.wr * .6 + O.qb * .4, X.db * .75 + X.lb * .25) / D.passD - dplanOf(def).passD * 2.5 - (g.ball >= 80 ? (dplanOf(def).rz || 0) * 2.5 : 0) + (dc.man ? (O.wr > X.db ? .07 : -.07) : 0) + (planOf(off).exec || 0) - (dplanOf(def).exec || 0) * 2.5;
+    const sackP = clamp(((depth === 'deep' ? .095 : depth === 'screen' ? .012 : .06) - prot * .025 - pa * .2) * (dplanOf(def).sack || 1) * (call === 'gadget' ? 1.5 : 1), .005, .18);
     if (R() < sackP) { out.sack = true; out.yds = -Math.round(5 + R() * 5); if (R() < .1) out.fum = true; return out; }
     if (call === 'rpo-pass' || depth === 'short') out.depth = 'short';
-    const base = { short: .72, med: .57, deep: .37, screen: .82 }[depth] + fat * .018;   // DBs a step slow late
+    const base = (call === 'gadget' ? .46 : { short: .72, med: .57, deep: .37, screen: .82 }[depth]) + fat * (.018 + (planOf(off).fat || 0) * .02);   // DBs a step slow late
     const compP = clamp(base + cover * .14 + edge(O.qb, 70) * .06 + pa + (dc.blitz ? .04 : 0) + (g.ball >= 80 ? .05 : 0), .15, .92);
     const intP = clamp({ short: .013, med: .021, deep: .04, screen: .005 }[depth] - edge(O.qb, X.db) * .012, .003, .08) * planOf(off).risk * dplanOf(def).take;
     if (R() < intP) { out.int = true; out.yds = 0; return out; }
@@ -150,13 +204,13 @@ function runPlay(g, off, def, call) {
       const rbP = { screen: .7 + .25 * elite, short: .06 + .12 * elite, med: .015 + .04 * elite, deep: .002 + .012 * elite }[depth];
       out.who = R() < rbP ? 'RB' : (R() < .32 ? 'TE' : 'WR');
       const air = { short: 2 + R() * 5, med: 7 + R() * 7, deep: 16 + R() * 15, screen: -2 + R() * 3 }[depth];
-      let yac = Math.max(0, 1.2 + edge(O.wr, X.db) * 1.6 + gauss() * 2.4 + (R() < (.05 + (dc.blitz ? .05 : 0)) * dplanOf(def).big ? 10 + R() * 30 : 0));
+      let yac = Math.max(0, (1.2 + edge(O.wr, X.db) * 1.6 + gauss() * 2.4) * (planOf(off).yac || 1) + (R() < (.05 + (dc.blitz ? .05 : 0)) * dplanOf(def).big ? 10 + R() * 30 : 0));
       if (depth === 'screen') yac += 3 + gauss() * 3;
       if (out.who === 'RB') yac *= .9 + .35 * elite;   // checkdowns end quicker; a receiving back makes men miss
       let air2 = air;
       if (g.down >= 3 && depth !== 'screen' && depth !== 'deep' && out.who !== 'RB') air2 = Math.max(air2, g.togo * (.7 + R() * .4)); // throw to the sticks
       out.yds = Math.round(air2 + yac);
-      if (R() < .006) out.fum = true;
+      if (R() < .006 * (dplanOf(def).strip || 1)) out.fum = true;
     } else out.inc = true;
   }
   return out;
@@ -253,7 +307,7 @@ function playGame(home, away, opts = {}) {
     // 4th down
     if (g.down === 4) {
       const dist = 117 - g.ball, late = g.q === 4 && g.clock < 300;
-      const goFor = (g.togo <= 1 && g.ball >= 40) || (g.togo <= 3 && g.ball >= 55 && g.ball <= 70) || (late && lead < 0 && (lead >= -8 || g.clock < 120)) || (g.togo <= 2 && g.ball >= 75) || (g.togo <= 4 && g.ball >= 92) || (planOf(off).go && g.togo <= 3 && g.ball >= 35);
+      const goFor = (g.togo <= 1 && g.ball >= 40) || (g.togo <= 3 && g.ball >= 55 && g.ball <= 70) || (late && lead < 0 && (lead >= -8 || g.clock < 120)) || (g.togo <= 2 && g.ball >= 75) || (g.togo <= 4 && g.ball >= 92) || ((planOf(off).go >= 2 && ((g.togo <= 3 && g.ball >= 35) || (g.togo <= 1 && g.ball >= 25))) || (planOf(off).go === 1 && g.togo <= 3 && g.ball >= 35));
       if (!goFor && dist <= 53 && g.ball >= 58) {
         S.fga++; const ok = R() < fgProb(dist, off.r.k); g.clock -= 5; { const k = D[g.pos] && D[g.pos].K && D[g.pos].K[0]; if (k) { const K = ps(k); K.fga++; if (ok) { K.fgm++; K.fgLong = Math.max(K.fgLong, dist); } } }
         if (ok) { S.fgm++; score(3, `${dist}-yard field goal`); } else { L(`${off.name} misses a ${dist}-yard field goal`); turnover(Math.max(g.ball - 7, 20)); }
@@ -292,7 +346,8 @@ function playGame(home, away, opts = {}) {
     if ((g.q === 2 || g.q === 4) && g.clock < 120 && lead <= 0) run = 14;
     if (g.q === 4 && lead > 0 && g.clock < 360) run = 40;
     if (r.inc || r.int) run = 7;
-    g.clock -= clamp(run, 5, 42); S.top += clamp(run, 5, 42);
+    const runoff = (r.inc || r.int) ? clamp(run, 5, 42) : clamp(run, 16, 40);   // even blistering tempo needs ~16s a snap
+    g.clock -= runoff; S.top += runoff;
     if (r.int) { S.int++; S.passA++; L(`${off.name} INTERCEPTED (${call})`); turnover(clamp(g.ball + 8 + Math.round(R() * 10), 1, 99)); if (R() < .09) { g.ball = 100; score(6, 'pick-six'); } continue; }
     if (r.sack) { S.sacks++; S.yds += r.yds; S.rushA += 0; }
     if (r.pass && !r.sack) { S.passA++; if (r.comp) { S.passC++; S.passY += r.yds; } }
@@ -310,4 +365,4 @@ function playGame(home, away, opts = {}) {
 }
 function fgProb(dist, k) { return clamp(1.02 - Math.max(0, dist - 22) * .0115 - Math.max(0, dist - 45) * .012 + edge(k, 70) * .05, .05, .99); }
 
-module.exports = { PLANS, OPLANS, DPLANS, playGame, OFF, DEF, setSeed };
+module.exports = { PLANS, OPLANS, DPLANS, TEMPOS, PLAN_ALIASES, planName, fitOf, dfitOf, playGame, OFF, DEF, setSeed };
