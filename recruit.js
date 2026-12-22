@@ -45,7 +45,9 @@ function likes(r, t) {
   const pl = Math.min(.3, (pipe(t)[r.state] || 0) / 100 * .3);
   const tvx = Math.min(.22, (t.tvExp || 0) / 60);   // seen on TV lately: national games move kids
   const buzz = Math.min(.35, t.buzz || 0);   // postseason buzz (owner Dec 18): bowl/playoff/champ runs — recruits watch and notice
-  return clamp(fit + home + pl + tvx + buzz + nil + fac + room + t.stars * .12 + ev, .3, 3);
+  const gl = Math.min(5, (t.grit && t.grit.lvl) || 0);   // Boise Blueprint: overlooked kids believe a grit program develops them; 5-stars still chase blue bloods
+  const grit = gl * (r.stars <= 3 ? .04 : r.stars === 4 ? .02 : 0) + (r.state === t.state ? gl * .02 : 0);
+  return clamp(fit + home + pl + tvx + buzz + grit + nil + fac + room + t.stars * .12 + ev, .3, 3);
 }
 const points = t => 60 + t.stars * 15 + (t.staff.RC.recruit - 60) * 1.2;   // per game day
 const slots = t => { const n = {}; for (const pos in RS.POS) n[pos] = Math.max(0, RS.POS[pos][0] - t.roster.filter(p => p.pos === pos && p.yr !== 'SR').length); return n; };
@@ -172,7 +174,7 @@ function portalEnter(T, log) {
     const d = RS.depth(t.roster);
     for (const pos in d) d[pos].forEach((p, i) => {
       if (p.yr === 'SR' || i < RS.POS[pos][1] || p.portal) return;            // starters and seniors stay
-      const chance = .06 + (p.stars > t.stars ? .1 : 0) + (i >= RS.POS[pos][1] + 2 ? .06 : 0) + (t.churn || 0) * .04 + (t.w < t.l ? .03 : 0);
+      const chance = (.06 + (p.stars > t.stars ? .1 : 0) + (i >= RS.POS[pos][1] + 2 ? .06 : 0) + (t.churn || 0) * .04 + (t.w < t.l ? .03 : 0)) * (1 - .07 * Math.min(5, (t.grit && t.grit.lvl) || 0));   // grit culture keeps kids home (max -35%)
       if (R() < chance) { p.portal = 1; p.from = t.name; p.fromI = t.i; if (!t.inPlayoff) p.noPost = 1; n++; }   // bowl teams: he sits out the bowl; playoff teams: still eligible
     });
   }
@@ -188,7 +190,7 @@ function portalBid(T, log, final) {   // schools recruit portal players; nights 
   for (const t of T) for (const p of t.roster) if (p.portalTo != null && T[p.portalTo]) info.get(T[p.portalTo])[p.pos].len++;   // pending arrivals hold a spot
   for (const p of pool) {
     let best = null, bv = -1;
-    for (const t of T) { if (t.i === p.fromI) continue; const m = info.get(t)[p.pos]; if (m.len < RS.POS[p.pos][0] + 1 && m.weak < p.ovr) { const v = t.stars + Math.min(2, t.nil / 10e6) + R() + (p.portalLead === t.i ? .5 : 0) + (((t.portalBids || []).includes(p.fromI + '|' + p.name + '|' + p.pos) || (t.portalBids || []).includes(p.fromI + '|' + p.name)) ? 2.5 : 0); if (v > bv) { bv = v; best = t; } } }
+    for (const t of T) { if (t.i === p.fromI) continue; const m = info.get(t)[p.pos]; if (m.len < RS.POS[p.pos][0] + 1 && m.weak < p.ovr) { const v = t.stars + Math.min(2, t.nil / 10e6) + .15 * Math.min(5, (t.grit && t.grit.lvl) || 0) + R() + (p.portalLead === t.i ? .5 : 0) + (((t.portalBids || []).includes(p.fromI + '|' + p.name + '|' + p.pos) || (t.portalBids || []).includes(p.fromI + '|' + p.name)) ? 2.5 : 0); if (v > bv) { bv = v; best = t; } } }
     if (best && final) { p.portalTo = best.i; info.get(best)[p.pos].len++; if (log && p.ovr >= 80) log.push(`Portal: ${p.pos} ${p.name} (${p.ovr}) ${p.from} -> ${best.name}`); }
     else if (best) p.portalLead = best.i;
     else if (final) { p.portal = 0; delete p.from; delete p.fromI; delete p.portalLead; }   // no takers: he stays

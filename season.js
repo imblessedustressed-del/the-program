@@ -224,6 +224,7 @@ function offseason(T, skipPortal) {
       if (!wasRs) gain += gp >= 8 ? .45 : gp >= 4 ? .2 : gp === 0 ? -.55 : 0;
       // diminishing returns near the top: a 90 ovr junior does not gain like a 65 ovr freshman
       gain *= p.ovr >= 88 ? .6 : p.ovr >= 84 ? .75 : p.ovr >= 80 ? .88 : p.ovr >= 75 ? .95 : p.ovr < 60 ? 1.08 : 1;
+      gain += Math.min(5, (t.grit && t.grit.lvl) || 0) * (p.ovr < 80 ? .12 : .06);   // Boise Blueprint: development program (max +.6/yr, less near the top)
       if (mind === 'Gym rat') gain += .8; else if (mind === 'Raw') gain += .6; else if (mind === 'Polished') gain -= .4;
       else if (mind === 'Inconsistent') gain += (R() - .5) * 2;
       else if (mind === 'Late bloomer') gain += (p.yr === 'JR' || p.yr === 'SR') ? .6 : -.3;

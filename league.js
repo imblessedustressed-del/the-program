@@ -299,6 +299,7 @@ function step(L) {
       { const taxed = [];
         for (const t of T) { const s = { home: t.att.length, att: t.att, wins: t.w, losses: t.l, inPlayoff: t.inPlayoff, playoffWins: t.playoffWins, bowl: t.bowl, bowlWin: t.bowlWin || 0, season: L.season, cw: t.cw, cl: t.cl, cc: ccs.has(t) ? 1 : 0, nc: t === champ || t === fcsChamp ? 1 : 0, rank: t.rank || null, conf: t.conference,
             ticketRev: t.ticketRev, concRev: t.concRev, merchRev: t.merchRev, nilSpend: t.nilSpend, salarySpend: t.salarySpend, opsSpend: t.opsSpend }; t.books = P.seasonBooks(t, s); t.growth = P.endSeason(t, s, t.books); if (t.books.tax > 0) taxed.push(t); }
+        for (const t of T) if (t.growth && t.growth.grit && t.growth.grit.up) L.news.push({ s: L.season, txt: `🧱 ${t.name} has established the ${t.growth.grit.name} — a Group of Six program built through grit, year after year. Overlooked recruits notice, kids develop, and nobody wants to visit.` });
         taxed.sort((a, b) => b.books.tax - a.books.tax);
         for (const t of taxed.slice(0, 10)) L.news.push({ s: L.season, txt: `💸 ${t.name} went over the player-pay cap${t.capStreak > 1 ? ` for the ${t.capStreak}${t.capStreak === 2 ? 'nd' : t.capStreak === 3 ? 'rd' : 'th'} straight year` : ''} and paid a $${(t.books.tax / 1e6).toFixed(1)}M luxury tax${t.books.taxRate > 1 ? ` (${t.books.taxRate}x repeat rate, prestige and hype take a hit)` : ''}` });
         if (taxed.length > 10) L.news.push({ s: L.season, txt: `💸 ${taxed.length - 10} more programs paid the over-cap luxury tax` }); }
@@ -315,7 +316,7 @@ function step(L) {
         for (const t of T) {
           let sc = (t.staff.HC && (t.staff.HC.pers || '').startsWith('Curt Cignetti') ? 2 : 0) + (t.w - 6)   // Cignetti: program improves a little faster, still has to prove it + (t.inPlayoff ? 3 : 0) + (t.playoffWins || 0) * 2 + (ccs.has(t) ? 2 : 0)
             + (t.rank && t.rank <= 10 ? 4 : t.rank && t.rank <= 25 ? 2 : 0) + (t === champ || t === fcsChamp ? 6 : 0)
-            - Math.max(0, t.stars - 3) * 2;   // the bigger you are, the more you must prove to grow
+            + Math.min(2, .5 * P.gritLvl(t)) - Math.max(0, t.stars - 3) * 2;   // grit helps earn the next star; the bigger you are, the more you must prove to grow
           t.starPts = Math.round(((t.starPts || 0) * .6 + sc) * 10) / 10;
           if (t.starPts >= 14 && t.stars < 6) { t.stars++; t.starPts = 0; L.news.push({ s: L.season, txt: `⭐ ${t.name} has earned its ${t.stars}${t.stars === 2 ? 'nd' : t.stars === 3 ? 'rd' : 'th'} star — years of proof, not one good season` }); }
           else if (t.starPts <= -14 && t.stars > 1) { t.stars--; t.starPts = 0; L.news.push({ s: L.season, txt: `⭐ ${t.name} loses a star, down to ${t.stars} — the program has slipped for years` }); }

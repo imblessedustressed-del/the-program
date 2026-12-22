@@ -33,6 +33,35 @@ function staffBonus(st) {
 // Conference TV / media per school per year (approx. real 2025-26 distributions)
 const TV = { 'SEC': 72e6, 'Big Ten': 75e6, 'ACC': 44e6, 'Big 12': 32e6, 'Pac-12': 12e6, 'American': 7e6, 'Mountain West': 6e6, 'Sun Belt': 4e6, 'MAC': 3e6, 'CUSA': 2.5e6, 'Independent': 6e6 };
 const P4 = new Set(['SEC', 'Big Ten', 'ACC', 'Big 12']);
+const G6 = new Set(['American', 'Sun Belt', 'MAC', 'CUSA', 'Mountain West', 'Pac-12']);
+// Boise Blueprint easter egg (owner Dec 22, 2026: "how they built their program through grit...
+// allow our players to establish the Boise State Easter egg if they choose to lead the group of
+// six team year after year"): a human AD who stays at a Group of Six school and keeps winning
+// builds a grit culture, level by level. Years gates (no level before year 2, top level needs
+// 8 human seasons) + points decay mean it cannot be rushed -- no 3-year powerhouse. Effects are
+// capped and aimed at overlooked kids / development / home field / retention, not blue-chips.
+const GRIT_NAMES = ['Not established', 'Gritty', 'Boise Blueprint', 'Giant Killer', 'Blue-Collar Power', 'The Boise Standard'];
+const GRIT_PTS = [0, 6, 14, 24, 36, 50], GRIT_YEARS = [0, 2, 3, 4, 6, 8];
+const gritLvl = p => clamp((p.grit && p.grit.lvl) || 0, 0, 5);
+function updateGrit(p, s) {
+  const g = p.grit = p.grit || { lvl: 0, pts: 0, streak: 0, years: 0 };
+  const before = g.lvl;
+  if (p.division === 'FBS' && G6.has(p.conference) && p.human) {
+    g.years++;
+    g.streak = s.wins >= 8 ? (g.streak || 0) + 1 : 0;
+    let score = s.wins >= 10 ? 3 : s.wins === 9 ? 2.5 : s.wins === 8 ? 2 : s.wins === 7 ? 1 : s.wins === 6 ? .5 : -2;
+    if (s.cc) score += 2;
+    if (s.bowlWin) score += .5;
+    if (s.inPlayoff) score += 2 + Math.min(2, s.playoffWins || 0);
+    if (s.rank && s.rank <= 25) score += 1 + (s.rank <= 10 ? 1 : 0);
+    if (g.streak >= 2) score += Math.min(1.5, .5 * (g.streak - 1));   // year after year is the whole point
+    g.pts = Math.max(0, Math.round(((g.pts || 0) * .92 + score) * 10) / 10);
+  } else {   // culture lingers after the AD leaves / the school moves up, but it fades without him
+    g.streak = 0; g.pts = Math.max(0, Math.round((g.pts || 0) * .85 * 10) / 10);
+  }
+  g.lvl = 0; for (let i = 1; i <= 5; i++) if (g.pts >= GRIT_PTS[i] && g.years >= GRIT_YEARS[i]) g.lvl = i;
+  return { lvl: g.lvl, pts: g.pts, streak: g.streak, years: g.years, up: g.lvl > before ? g.lvl : 0, name: GRIT_NAMES[g.lvl] };
+}
 // starting football budget picture by program stars (real-world ballpark: blue bloods ~$150-200M football revenue, G5 ~$15-30M, FCS ~$3-8M)
 const BASE = { // avg ticket $, booster $/yr, merch $/yr, starting hype 0-100
   6: { ticket: 95, boost: 45e6, merch: 14e6, hype: 85 },
@@ -85,7 +114,7 @@ function gameAttendance(p, rec, opp, noise = true) {
   let fill = ({6:.97,5:.93,4:.85,3:.72,2:.58,1:.45}[p.stars]||.6) + (p.hype - 50) / 400               // last year's buzz and the program's name
     + (pct - .5) * .55 * Math.min(1, games / 3) // this season: win and more people come
     + (rec.l === 0 && games >= 3 ? .06 : 0)   // still unbeaten
-    + (opp ? (opp.stars - 3) * .03 + (opp.hype - 50) / 1000 : 0); // big-name visitor
+    + (opp ? (opp.stars - 3) * .03 + (opp.hype - 50) / 1000 : 0) + gritLvl(p) * .015; // big-name visitor; a grit program's town shows up (max +7.5 pts of fill)
   fill = clamp((fill + (noise ? (R() - .5) * .06 : 0)) * PR(p).tDemand * (1 - Math.min(.25, fanMood(p, rec.w, rec.l).anger / 200)), .15, 1);
   return Math.round(p.seats * fill);
 }
@@ -141,7 +170,9 @@ function endSeason(p, s, books) {
   } else p.debtYears = 0;
   // prestige: rolling, earned on the field; stars follow prestige
   p.brand = (p.brand || p.stars) * .9 + p.stars * .1;   // the name on the jersey changes slowly
-  const X = pct * 45 + (s.inPlayoff ? 12 : 0) + s.playoffWins * 4 + p.facilities * .1 + p.brand * 4;
+  const grit = updateGrit(p, s);
+  if (grit.lvl) p.hype = clamp(p.hype + grit.lvl * .8, 5, 100);   // the town believes a little more every year
+  const X = pct * 45 + (s.inPlayoff ? 12 : 0) + s.playoffWins * 4 + p.facilities * .1 + p.brand * 4 + grit.lvl;
   p.prestige = clamp(p.prestige * .8 + X * .25, 5, 100);
   // stars from prestige: 1-4 come easily, 5 and 6 have to be earned
   const target = p.prestige < 22 ? 1 : p.prestige < 36 ? 2 : p.prestige < 50 ? 3 : p.prestige < 66 ? 4 : p.prestige < 84 ? 5 : 6;
@@ -151,7 +182,7 @@ function endSeason(p, s, books) {
   if (target > p.stars && (p.stars < 4 || (p.stars === 4 && earned5) || (p.stars === 5 && earned6))) p.stars++;
   else if (target < p.stars) { p.slide = (p.slide || 0) + 1; if (p.stars <= 4 || p.slide >= 2) { p.stars--; p.slide = 0; } }   // big programs only drop after two bad years
   else p.slide = 0;
-  return { streak, grow };
+  return { streak, grow, grit };
 }
 function hire(p, coach, years = 4) { coach.salary = coach.ask; coach.years = years; p.staff[coach.role] = coach; }
 // Pay banked game-day money into cash as it happens: home gate + concessions/parking + merch
@@ -178,4 +209,4 @@ const P4SET = new Set(['SEC', 'Big Ten', 'ACC', 'Big 12']);
 function payCap(p, season = 1) { const base = p.division === 'FCS' ? 8e6 : P4SET.has(p.conference) ? 42e6 : 24e6;
   return Math.round(base * Math.pow(1.03, Math.max(0, season - 1))); }
 function nilMax(p, season = 1) { const share = P4SET.has(p.conference) ? 20.5e6 : 0; return Math.max(0, payCap(p, season) - share); }
-module.exports = { payCap, nilMax, settleCash, otherIncome, fanMood, recPrices, FAIR, PR, startNil, startCash, gameAttendance, ROLES, makeCoach, coachPool, askingSalary, staffBonus, newProgram, seasonBooks, endSeason, hire, setSeed, TV };
+module.exports = { payCap, nilMax, settleCash, otherIncome, fanMood, recPrices, FAIR, PR, startNil, startCash, gameAttendance, ROLES, makeCoach, coachPool, askingSalary, staffBonus, newProgram, seasonBooks, endSeason, hire, setSeed, TV, G6, GRIT_NAMES, GRIT_PTS, GRIT_YEARS, gritLvl, updateGrit };
