@@ -88,9 +88,12 @@ function afterDay(L, news) {
 function seasonEnd(L, news) {
   const S = L.season;
   for (const t of L.teams) {
-    // NFL draft early entries: juniors who are ready
-    t.draft = t.roster.filter(p => p.yr === 'JR' && p.pos !== 'K' && p.pos !== 'P' && p.ovr >= (t.division === 'FCS' ? 80 : 84) && R() < .55 + (p.ovr - 84) * .05)
-      .map(p => ({ name: p.name, pos: p.pos, ovr: p.ovr, cost: Math.round((400e3 + Math.max(0, p.ovr - 84) * 150e3) / 1e4) * 1e4 }));
+    // MFL draft early entries (Dec 22 audit): like real life, the sure first-rounders
+    // almost always go, borderline juniors often come back. Declaring is not a guarantee
+    // of being drafted -- undrafted juniors still leave, which is the gamble.
+    t.draft = t.roster.filter(p => p.yr === 'JR' && p.pos !== 'K' && p.pos !== 'P' && p.ovr >= (t.division === 'FCS' ? 79 : 82)
+        && R() < clamp(.16 + (p.ovr - 82) * .1 + (t.division === 'FCS' ? -.05 : 0), .08, .92))
+      .map(p => ({ name: p.name, pos: p.pos, ovr: p.ovr, cost: Math.round((300e3 + Math.max(0, p.ovr - 82) * 175e3) / 1e4) * 1e4 }));
     if (!t.human) continue;
     // conference realignment: two good years and a bigger conference calls
     const h = t.history.slice(-2), good = h.length === 2 && h.every(x => (x.rank && x.rank <= 30) || x.po);
@@ -103,23 +106,81 @@ function seasonEnd(L, news) {
   }
 }
 // ---------- offseason (before aging and the new season) ----------
-const POSVAL = { QB: 6, DE: 4, CB: 4, WR: 3, OL: 3, DT: 2, LB: 2, S: 1, RB: 1, TE: 1, K: -8, P: -8 };
-const grade = p => p.ovr + (POSVAL[p.pos] || 0) + Math.min(4, ((p.ss && (p.ss.ptd || 0)) / 10));
+// MFL Draft audit (owner, Dec 22, 2026: "feel real as possible... I'm going to watch
+// it live, I want them to be impressed"). The old grade read p.ss.ptd with no guard:
+// players with no stat line got NaN, the sort silently did nothing, and the whole
+// draft was filled by the first dozen schools in the array. Now: 32 original MFL
+// franchises with needs and their own boards, a draft order, a few trade-ups for
+// quarterbacks, position value like the pros (QBs/edge/corner rise, backs and
+// specialists wait), production at every position, an FCS discount, junior upside,
+// and Bell Kiper graded on his own board -- he is good, not perfect.
+const POSVAL = { QB: 5, DE: 4, CB: 3.5, WR: 3, OL: 4.5, DT: 2, TE: 2.5, LB: 0.5, S: 1.5, RB: 1.5, K: -4, P: -4 };   // tuned Dec 22 sims: OL/TE were starved, LB/DT flooded, no specialists ever went
+const prod = p => { const s = p.ss || {}; return Math.min(5, (s.py || 0) / 1100 + (s.ptd || 0) / 10 + (s.ry || 0) / 450 + (s.recy || 0) / 450
+  + (s.sk || 0) / 3.5 + (s.defint || 0) / 2.5 + (s.tk || 0) / 45 + (s.tfl || 0) / 8 + ((s.rtd || 0) + (s.rectd || 0)) / 7
+  + (p.pos === 'OL' ? (s.pan || 0) / 30 - (s.ska || 0) / 2 : 0) + (p.pos === 'K' && s.fga ? (s.fgm / s.fga - .7) * 4 : 0)); };
+const grade = (p, t) => p.ovr + (POSVAL[p.pos] || 0) + prod(p) + (t && t.division === 'FCS' ? -5 : 0) + (p.yr === 'JR' ? 1.2 : 0) - (p.inj ? 1 : 0);
+const MFL = [['Austin', 'Armadillos', '#bf5700'], ['Baltimore', 'Harbor', '#1c2f6e'], ['Boise', 'Riverhawks', '#0033a0'], ['Charlotte', 'Copperheads', '#0e7c61'],
+  ['Chicago', 'Iron', '#c8102e'], ['Columbus', 'Founders', '#5b2d8e'], ['Dallas', 'Wranglers', '#003594'], ['Denver', 'Miners', '#fb4f14'],
+  ['Detroit', 'Riveters', '#0076b6'], ['Houston', 'Wildcatters', '#a71930'], ['Indianapolis', 'Speed', '#002c5f'], ['Jacksonville', 'Tide', '#006778'],
+  ['Kansas City', 'Stockmen', '#e31837'], ['Las Vegas', 'Neon', '#101820'], ['Los Angeles', 'Quakes', '#ffd100'], ['Memphis', 'Riverboats', '#5d76a9'],
+  ['Miami', 'Manatees', '#008e97'], ['Milwaukee', 'Foundry', '#203731'], ['Minneapolis', 'Northmen', '#4f2683'], ['Nashville', 'Pickers', '#0c2340'],
+  ['New Orleans', 'Steamboats', '#d3bc8d'], ['New York', 'Empire', '#0b2265'], ['Oklahoma City', 'Dust Devils', '#ef3b24'], ['Orlando', 'Palms', '#0072ce'], ['Philadelphia', 'Bells', '#004c54'], ['Phoenix', 'Scorpions', '#97233f'], ['Pittsburgh', 'Forgemen', '#ffb612'],
+  ['Portland', 'Cascades', '#004c3f'], ['Sacramento', 'Gold', '#ba0c2f'], ['Salt Lake', 'Peaks', '#002a5c'], ['San Antonio', 'Vaqueros', '#8c6a2f'],
+  ['Seattle', 'Orcas', '#002244']];
+const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 10000) / 10000; };
 function offseason(L, news) {
   const S = L.season;
-  { // MFL draft (owner, Dec 16, 2026): seniors + declared juniors, 7 rounds, pick by pick
+  { // MFL draft: seniors + declared juniors, 7 rounds, 32 franchises picking by need
     const pool = [];
     for (const t of L.teams) {
       const declared = new Set((t.draft || []).filter(d => !d.kept).map(d => d.name));
-      for (const p of t.roster) if (p.yr === 'SR' || declared.has(p.name))
-        pool.push({ name: p.name, pos: p.pos, ovr: p.ovr, yr: p.yr, t: t.i, school: t.name, g: grade(p) + (R() - .5) * 3 });
+      for (const p of t.roster) if (p.yr === 'SR' || declared.has(p.name)) {
+        const g = grade(p, t);
+        pool.push({ name: p.name, pos: p.pos, ovr: p.ovr, yr: p.yr, t: t.i, school: t.name, conf: t.conference, div: t.division,
+          ss: p.ss || null, g, k: g + (hash('kiper' + S + p.name + t.name) - .5) * 7 });   // Kiper's own board: close, not exact
+      }
     }
-    L.kiperFinal = [...pool].sort((a, b) => (b.ovr + (POSVAL[b.pos] || 0)) - (a.ovr + (POSVAL[a.pos] || 0))).slice(0, 20)
-      .map((p, i) => ({ rank: i + 1, name: p.name, pos: p.pos, school: p.school, t: p.t }));
-    pool.sort((a, b) => b.g - a.g);   // the MFL teams don't always agree with Kiper
-    L.draftBoard = { season: S, at: new Date().toISOString(), picks: pool.slice(0, 224).map((p, i) => ({ pick: i + 1, round: Math.floor(i / 32) + 1, name: p.name, pos: p.pos, ovr: p.ovr, yr: p.yr, t: p.t, school: p.school })) };
-    const top = L.draftBoard.picks[0];
-    if (top) news.push(`🏈 MFL Draft: the #1 pick is ${top.school} ${top.pos} ${top.name} (${top.ovr})`);
+    pool.sort((a, b) => b.g - a.g);
+    L.kiperFinal = [...pool].sort((a, b) => b.k - a.k).slice(0, 20)
+      .map((p, i) => ({ rank: i + 1, name: p.name, pos: p.pos, yr: p.yr, ovr: p.ovr, school: p.school, t: p.t }));
+    const kiperRank = new Map(L.kiperFinal.map(x => [x.name + '|' + x.school, x.rank]));
+    // draft order (the unseen MFL season: reshuffled yearly) + each club's needs
+    const NEEDW = [['QB', .2], ['OL', .16], ['DE', .14], ['CB', .12], ['WR', .12], ['DT', .08], ['LB', .07], ['S', .05], ['TE', .04], ['RB', .02]];
+    const pickNeed = r => { let a = 0; for (const [pos, w] of NEEDW) { a += w; if (r < a) return pos; } return 'OL'; };
+    const clubs = MFL.map(([city, nick, color]) => ({ name: city + ' ' + nick, city, nick, color,
+      need: pickNeed(hash('need' + S + (L.seed || 0) + city)), need2: pickNeed(hash('need2' + S + (L.seed || 0) + city)), took: {} }))
+      .sort((a, b) => hash('order' + S + (L.seed || 0) + a.city) - hash('order' + S + (L.seed || 0) + b.city));
+    const slots = clubs.map(c => ({ club: c, via: null }));
+    // trade-ups: a quarterback-needy club outside the top 6 jumps a club that doesn't need one
+    let trades = 0;
+    for (let i = 6; i < 20 && trades < 3; i++) if (slots[i].club.need === 'QB' && R() < .65) {
+      const j = slots.findIndex((s, x) => x < 6 && s.club.need !== 'QB' && !s.via);
+      if (j >= 0) { const a = slots[i].club; slots[i] = { club: slots[j].club, via: a.name }; slots[j] = { club: a, via: slots[i].club.name }; trades++; } }
+    const avail = pool.slice(), picks = [];
+    for (let n = 1; n <= 224 && avail.length; n++) {
+      const round = Math.floor((n - 1) / 32) + 1, slot = slots[(n - 1) % 32], club = slot.club;
+      let best = -1, bestScore = -1e9;
+      for (let i = 0; i < Math.min(avail.length, 90); i++) { const p = avail[i];
+        if ((p.pos === 'K' || p.pos === 'P') && n < 140) continue;                 // specialists wait, like real life
+        let sc = p.g + (hash(club.city + S + p.name + p.school) - .5) * 4;        // every club's board differs
+        if (p.pos === club.need) sc += round === 1 ? 2.4 : 1.4;
+        else if (p.pos === club.need2) sc += .9;
+        if (p.pos === 'QB' && club.took.QB) sc -= 7;
+        if (p.pos === 'QB' && club.need !== 'QB') sc -= 3.5;   // only QB-needy clubs spend early picks there (32 QBs went before this)                                // nobody drafts two early
+        if ((club.took[p.pos] || 0) >= 2) sc -= 1.6 * (club.took[p.pos] - 1);       // roster spots fill up
+        if (p.pos === 'RB' && round === 1) sc -= .6;                               // backs are devalued
+        if (sc > bestScore) { bestScore = sc; best = i; } }
+      if (best < 0) best = 0;
+      const p = avail.splice(best, 1)[0]; club.took[p.pos] = (club.took[p.pos] || 0) + 1;
+      picks.push({ pick: n, round, name: p.name, pos: p.pos, ovr: p.ovr, yr: p.yr, t: p.t, school: p.school, conf: p.conf, div: p.div,
+        ss: p.ss, mfl: club.name, mflColor: club.color, via: round === 1 ? slot.via : null, kiper: kiperRank.get(p.name + '|' + p.school) || null });
+    }
+    L.draftBoard = { season: S, at: new Date().toISOString(), order: slots.map(s => s.club.name), picks,
+      best: pool.slice(0, 60).map(p => ({ name: p.name, pos: p.pos, yr: p.yr, ovr: p.ovr, school: p.school, t: p.t })) };
+    // putting guys in the draft is a recruiting pitch (buzz feeds recruit likes)
+    const bySchool = {}; for (const p of picks) { const b = bySchool[p.t] = bySchool[p.t] || { n: 0, r1: 0 }; b.n++; if (p.round === 1) b.r1++; }
+    for (const t of L.teams) { const b = bySchool[t.i]; if (b) t.buzz = Math.min(.45, (t.buzz || 0) + Math.min(.12, b.n * .015 + b.r1 * .03)); }
+    news.push('🏈 MFL Draft night is here — 7 rounds, live pick by pick on the MFL Draft tab. Tune in and watch your guys come off the board.');   // no spoilers in the news
   }
   for (const t of L.teams) {
     // early entries leave

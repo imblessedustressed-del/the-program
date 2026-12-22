@@ -113,10 +113,12 @@ function stats(L) {
       const pct = w + l ? w / (w + l) : 0, score = nc * 100 + cc * 12 + bw * 6 + pct * 220 + Math.min(60, w / 18);
       return { t: t.i, name: t.name, nc, cc, bw, w, l, pct: Math.round(pct * 1000) / 10, score: Math.round(score) }; }).sort((a, b) => b.score - a.score).slice(0, 35);
       return { FBS: calc('FBS'), FCS: calc('FCS') }; })(),
-    kiper: (L.round >= 8 || L.phase !== 'regular') ? (() => { const PV = { QB: 6, DE: 4, CB: 4, WR: 3, OL: 3, DT: 2, LB: 2, S: 1, RB: 1, TE: 1, K: -8, P: -8 }; const pool = [];
+    declared: (() => { const out = []; for (const t of L.teams) for (const d of t.draft || []) if (!d.kept) out.push({ name: d.name, pos: d.pos, ovr: d.ovr, t: t.i, school: t.name });
+      return out.sort((a, b) => b.ovr - a.ovr).slice(0, 40); })(),   // early entries, published Day 5 so draft night has a build-up
+    kiper: (L.round >= 8 || L.phase !== 'regular') ? (() => { const PV = { QB: 5, DE: 4, CB: 3.5, WR: 3, OL: 4.5, DT: 2, TE: 2.5, LB: 0.5, S: 1.5, RB: 1.5, K: -4, P: -4 }; const pool = [];
       for (const t of L.teams) for (const p of t.roster) if (p.yr === 'SR' || (p.yr === 'JR' && p.ovr >= 84)) {
-        const ss = p.ss || {}, stat = Math.min(6, ((ss.py||0)/900) + ((ss.ptd||0)/8) + ((ss.ry||0)/350) + ((ss.recy||0)/350) + ((ss.sk||0)/3) + ((ss.defint||0)/2.5) + ((ss.tk||0)/35) + (((ss.rtd||0)+(ss.rectd||0))/6));
-        pool.push({ name: p.name, pos: p.pos, ovr: p.ovr, yr: p.yr, t: t.i, school: t.name, ss, g: p.ovr + (PV[p.pos] || 0) + stat }); // Kiper moves weekly: overall + position value + season production
+        const ss = p.ss || {}, stat = Math.min(5, ((ss.py||0)/1100) + ((ss.ptd||0)/10) + ((ss.ry||0)/450) + ((ss.recy||0)/450) + ((ss.sk||0)/3.5) + ((ss.defint||0)/2.5) + ((ss.tk||0)/45) + ((ss.tfl||0)/8) + (((ss.rtd||0)+(ss.rectd||0))/7));
+        pool.push({ name: p.name, pos: p.pos, ovr: p.ovr, yr: p.yr, t: t.i, school: t.name, ss, g: p.ovr + (PV[p.pos] || 0) + stat + (t.division === 'FCS' ? -5 : 0) + (p.yr === 'JR' ? 1.2 : 0) }); // Kiper moves weekly, same scale the MFL clubs grade on (Dec 22 audit)
       }
       return pool.sort((a, b) => b.g - a.g).slice(0, 20); })() : null, pre: pre || (L.preAwards && L.preAwards.season === L.season ? L.preAwards.data : null) };
 }
