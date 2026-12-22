@@ -1035,25 +1035,48 @@ function simbotInit(g) {
     trail.forEach(([tx3, ty3], i) => { ctx.globalAlpha = .34 - i * .045; ball(tx3, ty3, 1.02, ballRot - i); });
     ctx.globalAlpha = 1;
     ball(ballPx, ballPy, 1.18, ballRot);
-    // touchdown / big-play banner: team-color plate slides in, confetti tumbles
-    const banner = sc.type.startsWith('td') ? 'TOUCHDOWN!' : sc.type === 'fg' ? 'FIELD GOAL!' : sc.type === 'int' ? 'INTERCEPTED!' :
-      sc.type === 'fum' ? 'FUMBLE!' : sc.type === 'sack' ? 'SACK!' : sc.type === 'safety' ? 'SAFETY!' : sc.type === 'ot' ? 'OVERTIME!' : '';
+    // touchdown / big-play banner: flashing team-name plate slides in, confetti tumbles.
+    // sc.team is always the credited team (scorer, interceptor, sacker, safety...),
+    // so the name under the headline is that school: TOUCHDOWN / OKLAHOMA, etc.
+    const banner = sc.type.startsWith('td') ? 'TOUCHDOWN!' : sc.type === 'fg' ? 'FIELD GOAL!' : sc.type === 'int' ? 'INTERCEPTION!' :
+      sc.type === 'fum' ? 'FUMBLE!' : sc.type === 'sack' ? 'SACK!' : sc.type === 'safety' ? 'SAFETY!' : sc.type === 'ot' ? 'OVERTIME!' :
+      sc.type.startsWith('big') ? 'BIG PLAY!' : '';
     if (banner && cel > 0) {
-      if (sc.type.startsWith('td') || sc.type === 'fg') for (let i = 0; i < 80; i++) {
+      const scoring = sc.type.startsWith('td') || sc.type === 'fg';
+      if (scoring) for (let i = 0; i < 80; i++) {
         const fx = (i * 137 + g.id * 31) % W, fy = ((now / 5.2 + i * 53) % 360) + 80;
         ctx.save(); ctx.translate(fx, fy); ctx.rotate(now / 300 + i);
         ctx.fillStyle = ['#ffd24a', oc, '#fff', oh][i % 4]; ctx.fillRect(-3, -5, 6, 10); ctx.restore();
       }
+      const teamName = off.name.toUpperCase();
+      const flash = Math.floor(now / 260) % 2 === 0;                 // strobe the name plate
       const slide = ease(clamp01(cel * 4.2)), pop = 1 + Math.sin(Math.min(1, cel * 2) * Math.PI) * .07;
-      ctx.save(); ctx.translate(W / 2 - (1 - slide) * 340, 178); ctx.scale(pop, pop); ctx.globalAlpha = Math.min(1, cel * 4);
-      ctx.font = '900 60px "Courier New", monospace'; ctx.textAlign = 'center';
-      const bw = ctx.measureText(banner).width + 72;
-      ctx.fillStyle = 'rgba(0,0,0,.88)'; ctx.fillRect(-bw / 2, -46, bw, 76);
-      ctx.fillStyle = sc.type.startsWith('td') || sc.type === 'fg' ? oc : dc; ctx.fillRect(-bw / 2, -46, bw, 9);
-      ctx.fillStyle = '#ffd24a'; ctx.fillRect(-bw / 2, 21, bw, 9);
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.strokeRect(-bw / 2, -46, bw, 76);
-      ctx.lineWidth = 10; ctx.strokeStyle = '#000'; ctx.strokeText(banner, 0, 12);
-      ctx.fillStyle = sc.type.startsWith('td') || sc.type === 'fg' ? '#ffd24a' : '#ff9a8a'; ctx.fillText(banner, 0, 12);
+      ctx.save(); ctx.translate(W / 2 - (1 - slide) * 340, 186); ctx.scale(pop, pop); ctx.globalAlpha = Math.min(1, cel * 4);
+      ctx.textAlign = 'center';
+      ctx.font = '900 56px "Courier New", monospace';
+      let nameSize = 42;
+      ctx.font = `900 ${nameSize}px "Courier New", monospace`;
+      while (nameSize > 20 && ctx.measureText(teamName).width > W - 190) { nameSize -= 2; ctx.font = `900 ${nameSize}px "Courier New", monospace`; }
+      const nameW = ctx.measureText(teamName).width;
+      ctx.font = '900 56px "Courier New", monospace';
+      const bw = Math.min(W - 36, Math.max(ctx.measureText(banner).width, nameW) + 84);
+      // plate: black body, team-color top bar, gold bottom bar, flashing border
+      ctx.fillStyle = 'rgba(0,0,0,.90)'; ctx.fillRect(-bw / 2, -56, bw, 124);
+      ctx.fillStyle = oc; ctx.fillRect(-bw / 2, -56, bw, 10);
+      ctx.fillStyle = '#ffd24a'; ctx.fillRect(-bw / 2, 58, bw, 10);
+      ctx.strokeStyle = flash ? '#ffd24a' : '#ffffff'; ctx.lineWidth = flash ? 5 : 3;
+      ctx.strokeRect(-bw / 2, -56, bw, 124);
+      // headline
+      ctx.lineWidth = 10; ctx.strokeStyle = '#000'; ctx.strokeText(banner, 0, -2);
+      ctx.fillStyle = scoring ? '#ffd24a' : '#ff9a8a'; ctx.fillText(banner, 0, -2);
+      // team name on its own flashing color strip
+      ctx.fillStyle = flash ? oc : 'rgba(0,0,0,.65)';
+      ctx.fillRect(-bw / 2 + 10, 12, bw - 20, 42);
+      ctx.strokeStyle = flash ? '#ffffff' : oc; ctx.lineWidth = 2;
+      ctx.strokeRect(-bw / 2 + 10, 12, bw - 20, 42);
+      ctx.font = `900 ${nameSize}px "Courier New", monospace`;
+      ctx.lineWidth = 7; ctx.strokeStyle = '#000'; ctx.strokeText(teamName, 0, 12 + 21 + nameSize * .36);
+      ctx.fillStyle = flash ? '#ffffff' : '#ffd24a'; ctx.fillText(teamName, 0, 12 + 21 + nameSize * .36);
       ctx.restore(); ctx.globalAlpha = 1;
     }
     // broadcast scorebug (compact -- the field is the star, not the boxes)
