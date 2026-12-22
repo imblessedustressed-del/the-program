@@ -275,6 +275,11 @@ const INJPART = n => { const parts = ['ankle','knee','hamstring','shoulder','hea
   let h = 0; for (const ch of n) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return parts[h % parts.length]; };
 const INJSTAT = (n, w) => w >= 2 ? `Out ${Math.ceil(w / 2)} week${Math.ceil(w / 2) > 1 ? 's' : ''} (${INJPART(n)})`
   : `Probable — game-time decision (${INJPART(n)})`;
+// Grandfathered non-green home turf (real Division I fields in the game): the stadium
+// picture and Simbot both read this, so a school's field looks like itself everywhere.
+const COLORED_TURF = { 'Boise State': ['#174fc4', '#1f63e6'], 'Eastern Washington': ['#b91c1c', '#dc2626'],
+  'Coastal Carolina': ['#0f766e', '#14b8a6'], 'Eastern Michigan': ['#5f6873', '#7d8791'],
+  'Central Arkansas': ['#6d28a8', '#9ca3af'], 'New Haven': ['#1d4ed8', '#2f6bf0'] };
 function drawStadium() { const c = document.getElementById('stad3d'); if (!c) return; const x = c.getContext('2d');
   const seats = +c.dataset.seats || 20000, fillP = (+c.dataset.fill || 0) / 100;
   const sc = .70 + Math.min(1, seats / 110000) * .20;
@@ -342,11 +347,9 @@ function drawStadium() { const c = document.getElementById('stad3d'); if (!c) re
   x.fillStyle = '#ffe9a3'; for (let i = 0; i < 10; i++) { const pt = P(-26 + i * 5.6, -26 - D + 7, pbh - 3); x.fillRect(pt[0] - 2, pt[1] - 2, 4, 3.4); }
   // end stands
   // field
-  const turf = { 'Boise State': ['#1d4ed8', '#2563eb'], 'Eastern Washington': ['#b91c1c', '#dc2626'],
-    'Coastal Carolina': ['#0f766e', '#14b8a6'], 'Eastern Michigan': ['#6b7280', '#9ca3af'],
-    'Central Arkansas': ['#6d28a8', '#9ca3af'], 'New Haven': ['#1d4ed8', '#2563eb'] }[c.dataset.name] || ['#2fae4e', '#3aba58'];
+  const turf = COLORED_TURF[c.dataset.name] || ['#2fae4e', '#3aba58'];
   poly([P(-52, -26), P(52, -26), P(52, 26), P(-52, 26)], turf[0]);
-  for (let i = 0; i < 10; i += 2) poly([P(-52 + i * 10.4, -26), P(-52 + (i + 1) * 10.4, -26), P(-52 + (i + 1) * 10.4, 26), P(-52 + i * 10.4, 26)], c.dataset.name === 'Central Arkansas' ? '#9ca3af' : 'rgba(255,255,255,.09)');
+  for (let i = 0; i < 10; i += 2) poly([P(-52 + i * 10.4, -26), P(-52 + (i + 1) * 10.4, -26), P(-52 + (i + 1) * 10.4, 26), P(-52 + i * 10.4, 26)], turf[1]);
   x.strokeStyle = 'rgba(255,255,255,.92)'; x.lineWidth = 1.3;
   for (let i = 0; i <= 10; i++) { const a = P(-52 + i * 10.4, -26), b = P(-52 + i * 10.4, 26); x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke(); }
   poly([P(-52, -26), P(-44, -26), P(-44, 26), P(-52, 26)], c.dataset.color || '#6d28a8');
@@ -491,7 +494,7 @@ function simbotHtmlInner(g) {
     <canvas id="sbCv" width="960" height="540" tabindex="0" role="img" aria-label="Simbot View retro highlight replay" style="display:block;width:100%;height:auto;image-rendering:pixelated"></canvas>
   </div>
   <div style="height:8px;background:#222;border-radius:99px;margin:10px 0 6px;overflow:hidden"><div id="sbProg" style="height:100%;width:0%;background:#c9a227"></div></div>
-  <p id="sbCap" style="margin:4px 0 10px;min-height:24px"><b>Press play</b> <span class="mute">— ${esc(T(g.away).name)} at ${esc(T(g.home).name)}, final ${g.aws}-${g.hs}</span></p>
+  <p id="sbCap" style="margin:4px 0 10px;min-height:24px"><b>Press play</b> <span class="mute">— ${esc(T(g.away).name)} ${g.att ? 'at' : 'vs'} ${esc(T(g.home).name)}${g.att ? '' : ' (neutral site)'}, final ${g.aws}-${g.hs}</span></p>
   <div class="row" style="align-items:center">
     <button id="sbPlay" ${btn}>▶ Watch highlights</button>
     <button id="sbPrev" class="ghost" ${btn} aria-label="Previous play">⏮</button>
@@ -507,6 +510,7 @@ function simbotInit(g) {
   const { scenes } = simbotScenes(g);
   const ctx = cv.getContext('2d'), W = 960, H = 540; ctx.imageSmoothingEnabled = false;
   const teams = [T(g.home), T(g.away)];   // 0 home, 1 away -- offense always attacks left to right
+  const turf = g.att ? COLORED_TURF[teams[0].name] : null;   // grandfathered colored turf, home field only
   const abbr = t => (t.abbr || t.name.split(/\s+/).map(w => w[0]).join('').slice(0, 4)).toUpperCase();
   const cap = $('#sbCap'), prog = $('#sbProg'), playBtn = $('#sbPlay');
   let idx = -1, playing = false, speed = 1, sound = false, raf = 0, t0 = 0, pausedAt = 0, curEl = 0, AC = null;
@@ -733,10 +737,14 @@ function simbotInit(g) {
     ctx.fillStyle = '#0a0f22'; ctx.fillRect(0, fieldY - 19, W, 19);
     ctx.fillStyle = '#ffd24a'; ctx.font = '900 14px "Courier New", monospace'; ctx.textAlign = 'center';
     ctx.fillText('★ THE PROGRAM ★ SIMBOT VIEW ★ THE PROGRAM ★ SIMBOT VIEW ★', W / 2, fieldY - 5);
-    // field: vivid 16-bit turf, mow stripes + pixel grass texture
+    // field: vivid 16-bit turf, mow stripes + pixel texture. Colored-turf schools
+    // keep their field at home (Boise blue, Eastern Washington red, Coastal teal,
+    // Eastern Michigan gray, Central Arkansas purple/gray stripes, New Haven blue);
+    // end zones stay the turf color too instead of flipping with possession.
     for (let yd = Math.floor(cam / 5) * 5; yd < cam + viewW + 5; yd += 5) {
       const inEz = yd < 0 || yd >= 100;
-      ctx.fillStyle = inEz ? (yd < 0 ? (sc.type === 'safety' ? oc : dc) : oc) : ((yd / 5) % 2 ? '#3cb53a' : '#2f9e2e');
+      ctx.fillStyle = inEz ? (turf ? shade(turf[0], .8) : (yd < 0 ? (sc.type === 'safety' ? oc : dc) : oc))
+        : ((yd / 5) % 2 ? (turf ? turf[1] : '#3cb53a') : (turf ? turf[0] : '#2f9e2e'));
       ctx.fillRect(X(yd), fieldY, X(yd + 5) - X(yd) + 1, fieldH);
       if (inEz) { ctx.save(); ctx.beginPath(); ctx.rect(X(yd), fieldY, X(yd + 5) - X(yd) + 1, fieldH); ctx.clip();
         ctx.strokeStyle = 'rgba(255,255,255,.13)'; ctx.lineWidth = 9;                    // end-zone diagonal stripes
@@ -750,7 +758,7 @@ function simbotInit(g) {
     ctx.fillStyle = light; ctx.fillRect(0, fieldY, W, fieldH);
     for (let i = 0; i < 1100; i++) {                                                    // grass speckle, scrolls with camera
       const gx = ((i * 173 + Math.floor(cam) * 29) % 997) / 997 * W, gy = fieldY + ((i * 389) % 997) / 997 * fieldH;
-      ctx.fillStyle = i % 3 ? 'rgba(0,60,0,.20)' : 'rgba(190,255,160,.16)';
+      ctx.fillStyle = turf ? (i % 3 ? 'rgba(0,0,30,.18)' : 'rgba(255,255,255,.14)') : (i % 3 ? 'rgba(0,60,0,.20)' : 'rgba(190,255,160,.16)');
       ctx.fillRect(gx, gy, 4, 3);
     }
     // sidelines with team-color border
@@ -1130,7 +1138,7 @@ function simbotInit(g) {
   function drawFinal(p, now) {
     const win = g.hs > g.aws ? teams[0] : teams[1];
     const sky = ctx.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, '#081026'); sky.addColorStop(.62, '#16264e'); sky.addColorStop(.63, '#2f9e2e'); sky.addColorStop(1, '#257d24');
+    sky.addColorStop(0, '#081026'); sky.addColorStop(.62, '#16264e'); sky.addColorStop(.63, turf ? turf[1] : '#2f9e2e'); sky.addColorStop(1, turf ? turf[0] : '#257d24');
     ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
     for (let r = 0; r < 5; r++) for (let i = 0; i < 160; i++) {        // crowd bowl
       const hsh = (i * 37 + r * 91 + (g.id || 0)) % 6;
