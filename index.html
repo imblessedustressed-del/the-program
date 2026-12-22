@@ -800,14 +800,37 @@ function simbotInit(g) {
     ctx.font = '900 44px "Courier New", monospace'; ctx.textAlign = 'center';
     ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.strokeText(abbr(off), 0, 15);
     ctx.fillStyle = '#ffffff'; ctx.fillText(abbr(off), 0, 15); ctx.restore();
-    // goal post (classic Y) + orange pylons on the goal line
-    ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 7; ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(X(109.4), midY + 58); ctx.lineTo(X(109.4), midY + 6);
-    ctx.moveTo(X(109.4), midY + 6); ctx.lineTo(X(107.9), midY - 52);
-    ctx.moveTo(X(109.4), midY + 6); ctx.lineTo(X(110.9), midY - 52);
-    ctx.stroke(); ctx.lineCap = 'butt';
-    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(X(109.4), midY + 62, 16, 5, 0, 0, 7); ctx.fill();
+    // proper college goalpost: padded base + gooseneck support behind the end
+    // line, straight crossbar, two tall uprights (drawn as a broadcast elevation
+    // so it reads instantly; the FG ball sails between the uprights, over the bar)
+    {
+      const gx = X(109.4), barY = midY - 4, topY = midY - 92, half = 27;
+      ctx.fillStyle = 'rgba(0,0,0,.32)';
+      ctx.beginPath(); ctx.ellipse(gx, midY + 66, 24, 6, 0, 0, 7); ctx.fill();
+      const post = (w, col, dx) => {
+        ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round';
+        ctx.beginPath();
+        // uprights + crossbar (one clean H)
+        ctx.moveTo(gx - half + dx, topY); ctx.lineTo(gx - half + dx, barY);
+        ctx.moveTo(gx + half + dx, topY); ctx.lineTo(gx + half + dx, barY);
+        ctx.moveTo(gx - half + dx, barY); ctx.lineTo(gx + half + dx, barY);
+        // center support down from the crossbar, gooseneck curve into the base
+        ctx.moveTo(gx + dx, barY);
+        ctx.lineTo(gx + dx, midY + 34);
+        ctx.quadraticCurveTo(gx + dx, midY + 56, gx + 13 + dx, midY + 60);
+        ctx.stroke(); ctx.lineCap = 'butt';
+      };
+      post(11, 'rgba(60,40,0,.55)', 2);        // dark outline / drop shadow
+      post(7.5, '#ffd24a', 0);                 // goalpost yellow
+      post(2.6, '#fff3b0', -1.6);              // sun highlight down the left edge
+      // upright caps + crossbar end caps
+      ctx.fillStyle = '#ffe680';
+      [-half, half].forEach(o => { ctx.beginPath(); ctx.arc(gx + o, topY, 4.6, 0, 7); ctx.fill(); });
+      // padded base wrap in the home colors, with a white stripe
+      ctx.fillStyle = oc; ctx.fillRect(gx + 4, midY + 38, 17, 27);
+      ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(gx + 4, midY + 47, 17, 4);
+      ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fillRect(gx + 17, midY + 38, 4, 27);
+    }
     [[100, fieldY + 16], [100, fieldY + fieldH - 16], [0, fieldY + 16], [0, fieldY + fieldH - 16]].forEach(([py, pz]) => {
       ctx.fillStyle = '#ff6a00'; ctx.fillRect(X(py) - 4, pz - 11, 8, 13);
       ctx.fillStyle = '#ffb37a'; ctx.fillRect(X(py) - 4, pz - 11, 8, 3);
