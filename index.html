@@ -298,9 +298,13 @@ const INJSTAT = (n, w) => w >= 2 ? `Out ${Math.ceil(w / 2)} week${Math.ceil(w / 
   : `Probable — game-time decision (${INJPART(n)})`;
 // Grandfathered non-green home turf (real Division I fields in the game): the stadium
 // picture and Simbot both read this, so a school's field looks like itself everywhere.
-const COLORED_TURF = { 'Boise State': ['#174fc4', '#1f63e6'], 'Eastern Washington': ['#b91c1c', '#dc2626'],
-  'Coastal Carolina': ['#0f766e', '#14b8a6'], 'Eastern Michigan': ['#5f6873', '#7d8791'],
-  'Central Arkansas': ['#6d28a8', '#9ca3af'], 'New Haven': ['#1d4ed8', '#2f6bf0'] };
+// [stripe A, stripe B, end zone] -- each grandfathered field looks like itself:
+// Boise Smurf blue, Eastern Washington red with black end zones, Coastal teal
+// "surf turf", Eastern Michigan factory gray, Central Arkansas purple/gray
+// alternating stripes with purple end zones, New Haven blue.
+const COLORED_TURF = { 'Boise State': ['#174fc4', '#1f63e6', '#0b2f7a'], 'Eastern Washington': ['#b91c1c', '#dc2626', '#111111'],
+  'Coastal Carolina': ['#0f766e', '#14b8a6', '#083f3a'], 'Eastern Michigan': ['#5f6873', '#7d8791', '#3f454d'],
+  'Central Arkansas': ['#6d28a8', '#9ca3af', '#4c1d95'], 'New Haven': ['#1d4ed8', '#2f6bf0', '#0c2340'] };
 function drawStadium() { const c = document.getElementById('stad3d'); if (!c) return; const x = c.getContext('2d');
   const seats = +c.dataset.seats || 20000, fillP = (+c.dataset.fill || 0) / 100;
   const sc = .70 + Math.min(1, seats / 110000) * .20;
@@ -790,7 +794,7 @@ function simbotInit(g) {
     // end zones stay the turf color too instead of flipping with possession.
     for (let yd = Math.floor(cam / 5) * 5; yd < cam + viewW + 5; yd += 5) {
       const inEz = yd < 0 || yd >= 100;
-      ctx.fillStyle = inEz ? (turf ? shade(turf[0], .8) : (yd < 0 ? (sc.type === 'safety' ? oc : dc) : oc))
+      ctx.fillStyle = inEz ? (turf ? (turf[2] || shade(turf[0], .8)) : (yd < 0 ? (sc.type === 'safety' ? oc : dc) : oc))
         : ((yd / 5) % 2 ? (turf ? turf[1] : '#3cb53a') : (turf ? turf[0] : '#2f9e2e'));
       ctx.fillRect(X(yd), fieldY, X(yd + 5) - X(yd) + 1, fieldH);
       if (inEz) { ctx.save(); ctx.beginPath(); ctx.rect(X(yd), fieldY, X(yd + 5) - X(yd) + 1, fieldH); ctx.clip();
