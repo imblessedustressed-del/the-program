@@ -503,7 +503,7 @@ function simbotHtml(g) {
 function simbotInit(g) {
   const cv = $('#sbCv'); if (!cv) return;
   const { scenes } = simbotScenes(g);
-  const ctx = cv.getContext('2d'), W = 960, H = 540;
+  const ctx = cv.getContext('2d'), W = 960, H = 540; ctx.imageSmoothingEnabled = false;
   const teams = [T(g.home), T(g.away)];   // 0 home, 1 away -- offense always attacks left to right
   const abbr = t => (t.abbr || t.name.split(/\s+/).map(w => w[0]).join('').slice(0, 4)).toUpperCase();
   const cap = $('#sbCap'), prog = $('#sbProg'), playBtn = $('#sbPlay');
@@ -527,23 +527,89 @@ function simbotInit(g) {
     else if (type === 'int' || type === 'fum' || type === 'safety') [392, 311, 233].forEach((f, i) => beep(f, i * .13, .18, 'triangle'));
     else beep(880, 0, .07);
   }
-  // ---- sprite player, old Nintendo style: helmet, jersey, pumping legs ----
-  function sprite(x, y, jersey, helmet, phase, opts) {
-    opts = opts || {}; const s = opts.s || 1, run = opts.run ? Math.sin(phase) : 0, fall = opts.fall || 0;
-    ctx.save(); ctx.translate(x, y); if (fall) ctx.rotate(fall * 1.35);
-    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(0, 26 * s, 15 * s, 4.5 * s, 0, 0, 7); ctx.fill();
-    const leg = (dx, ph) => { ctx.fillStyle = '#f4f4f4'; ctx.fillRect((dx + ph * 6) * s, 8 * s, 6 * s, 15 * s);
-      ctx.fillStyle = '#222'; ctx.fillRect((dx + ph * 6 + 2) * s, 21 * s, 8 * s, 4 * s); };
-    leg(-7, run); leg(2, -run);
-    ctx.fillStyle = jersey; ctx.fillRect(-10 * s, -14 * s, 20 * s, 23 * s);                 // torso
-    ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(-10 * s, -4 * s, 20 * s, 3 * s);    // stripe
-    ctx.fillStyle = jersey;                                                                  // arms
-    ctx.fillRect((-16 - run * 3) * s, -12 * s, 6 * s, 16 * s); ctx.fillRect((10 + run * 3) * s, -12 * s, 6 * s, 16 * s);
-    ctx.fillStyle = '#e8b98a'; ctx.fillRect(-6 * s, -26 * s, 12 * s, 12 * s);                 // face
-    ctx.fillStyle = helmet; ctx.fillRect(-8 * s, -32 * s, 16 * s, 10 * s);                   // helmet
-    ctx.fillRect(-8 * s, -24 * s, 4 * s, 8 * s);
-    ctx.fillStyle = '#fff'; ctx.fillRect(-2 * s, -32 * s, 4 * s, 10 * s);                    // helmet stripe
-    ctx.fillStyle = '#ddd'; ctx.fillRect(6 * s, -22 * s, 6 * s, 3 * s);                      // facemask
+  // ---- sprite player: detailed 16-bit style (owner Dec 22: "better graphics, more realistic,
+  // not PlayStation 5" -- Tecmo-era look, all original art). Home wears color, away wears white. ----
+  const SKIN = ['#f2c79b', '#e0a878', '#c68642', '#8d5524', '#6b3f1d'];
+  function shade(c, f) {
+    const m = /^#([0-9a-f]{6})$/i.exec(c || ''); if (!m) return c;
+    const n = parseInt(m[1], 16), ch = v => Math.max(0, Math.min(255, Math.round(v * f)));
+    return `rgb(${ch(n >> 16)},${ch(n >> 8 & 255)},${ch(n & 255)})`;
+  }
+  function kit(teamIdx) {   // 0 home = color jersey/white pants, 1 away = white jersey/color pants
+    const t = teams[teamIdx], c0 = t.colors[0], c1 = t.colors[1] || '#ffffff';
+    return teamIdx === 0
+      ? { jersey: c0, pants: '#f2f2f2', helmet: c0, trim: c1, num: '#ffffff' }
+      : { jersey: '#f7f7f7', pants: c0, helmet: c0, trim: c0, num: c0 };
+  }
+  function sprite(x, y, K, phase, opts) {
+    opts = opts || {};
+    const s = (opts.s || 1) * (0.86 + Math.max(0, Math.min(1, y / H)) * 0.34);  // depth: nearer = bigger
+    const run = opts.run ? Math.sin(phase) : 0, fall = opts.fall || 0, stance = opts.stance || 0;
+    const skin = SKIN[(opts.skin || 0) % SKIN.length];
+    ctx.save(); ctx.translate(Math.round(x), Math.round(y) + (opts.run ? -Math.abs(Math.sin(phase)) * 3 * s : 0));
+    if (opts.flip) ctx.scale(-1, 1);
+    if (fall) ctx.rotate(fall * 1.35);
+    const R = (rx, ry, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(rx * s), Math.round(ry * s), Math.max(1, Math.round(w * s)), Math.max(1, Math.round(h * s))); };
+    // soft pixel shadow
+    ctx.fillStyle = 'rgba(0,0,0,.32)';
+    ctx.beginPath(); ctx.ellipse(0, 27 * s, 17 * s, 5 * s, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,.18)';
+    ctx.beginPath(); ctx.ellipse(0, 27 * s, 22 * s, 7 * s, 0, 0, 7); ctx.fill();
+    const lean = stance * 0.38 + (opts.run ? 0.14 : 0);
+    // legs: thigh (pants) + shin (sock) + cleat, swinging opposite each other
+    const leg = (hipX, ph) => {
+      ctx.save(); ctx.translate(hipX * s, 6 * s); ctx.rotate(ph * 0.75 - stance * 0.5);
+      R(-4, 0, 8, 13, K.pants); R(-4, 0, 3, 13, shade(K.pants, .82)); R(2, 0, 2, 13, K.trim);   // pants + stripe
+      ctx.translate(0, 12 * s); ctx.rotate(-ph * 0.55 + stance * 0.9);
+      R(-3.4, 0, 6.8, 9, skin); R(-3.4, 5, 6.8, 4, '#ffffff');                                     // calf + sock
+      R(-3.4, 9, 11, 4, '#1a1a1a'); R(4, 11.4, 3.6, 1.8, '#e8e8e8');                               // cleat
+      ctx.restore();
+    };
+    leg(-5, run); leg(5, -run);
+    // torso block leans from the hips (three-point stance pre-snap, forward lean running)
+    ctx.save(); ctx.translate(0, 8 * s); ctx.rotate(lean); ctx.translate(0, -8 * s);
+    // far arm (behind torso)
+    const arm = (ax, ph, down) => {
+      ctx.save(); ctx.translate(ax * s, -13 * s); ctx.rotate(down ? 0.25 : ph * 0.8);
+      R(-3.6, 0, 7.2, 9, K.jersey); R(-3.6, 7, 7.2, 2.6, K.trim);                                   // sleeve + cuff
+      ctx.translate(0, 9 * s); ctx.rotate(down ? -0.15 : -ph * 0.7 - 0.5);
+      R(-3, 0, 6, down ? 15 : 10, skin); R(-3.4, down ? 14 : 9, 7, 5, K.trim);                      // forearm + glove
+      ctx.restore();
+    };
+    arm(-13, -run, false);
+    // shoulder pads + jersey with shading and a real number
+    R(-14, -17, 28, 7, shade(K.jersey, .78));                                                        // pad shelf
+    R(-12.5, -15, 25, 22, K.jersey);
+    R(5, -15, 7.5, 22, shade(K.jersey, .8));                                                         // shaded side
+    R(-12.5, -15, 3, 22, shade(K.jersey, 1.14));                                                     // lit edge
+    R(-12.5, 3.4, 25, 3, K.trim);                                                                    // waist stripe
+    R(-13.5, -18, 27, 2, 'rgba(0,0,0,.45)');                                                         // outline
+    if (opts.num != null) {
+      ctx.save(); if (opts.flip) ctx.scale(-1, 1);
+      ctx.font = `900 ${Math.round(15 * s)}px "Courier New", monospace`; ctx.textAlign = 'center';
+      ctx.lineWidth = Math.max(2, 3 * s); ctx.strokeStyle = 'rgba(0,0,0,.55)';
+      ctx.strokeText(opts.num, 0, -0.5 * s); ctx.fillStyle = K.num; ctx.fillText(opts.num, 0, -0.5 * s);
+      ctx.restore();
+    }
+    // near arm: down in a stance, pumping when running, up celebrating
+    if (opts.celebrate) { ctx.save(); ctx.translate(13 * s, -13 * s); ctx.rotate(2.75);
+      R(-3.6, 0, 7.2, 9, K.jersey); R(-3, 9, 6, 10, skin); R(-3.4, 18, 7, 5, K.trim); ctx.restore(); }
+    else arm(13, run, stance > 0.6);
+    // head: face, helmet shell with stripe/ear hole, facemask
+    const hx = stance * 7;
+    R(hx - 5.5, -27, 11, 11, skin);                                                                  // face
+    R(hx + 1.5, -23.5, 3.4, 2, '#1a1a1a');                                                           // eye slit
+    R(hx - 7.5, -34, 16, 9, K.helmet);                                                               // shell
+    R(hx - 7.5, -34, 16, 3, shade(K.helmet, 1.25));                                                  // shell highlight
+    R(hx - 7.5, -27, 5, 9, shade(K.helmet, .85));                                                    // ear flap
+    R(hx - 5.6, -22.5, 2.4, 2.4, '#111');                                                            // ear hole
+    R(hx - 1.6, -34.6, 3.6, 9.6, K.trim);                                                            // center stripe
+    ctx.strokeStyle = '#cfd4da'; ctx.lineWidth = Math.max(1.6, 2.2 * s);                             // facemask
+    ctx.beginPath();
+    ctx.moveTo((hx + 6) * s, -26 * s); ctx.lineTo((hx + 12.5) * s, -24 * s); ctx.lineTo((hx + 12.5) * s, -17.5 * s);
+    ctx.moveTo((hx + 6) * s, -20.5 * s); ctx.lineTo((hx + 12.5) * s, -20.5 * s);
+    ctx.stroke();
+    ctx.restore();   // torso lean
     ctx.restore();
   }
   function ball(x, y, s) {
@@ -554,6 +620,7 @@ function simbotInit(g) {
   function draw(sc, p, now) {
     const off = teams[sc.team], def = teams[1 - sc.team];
     const oc = off.colors[0], oh = off.colors[1] || '#fff', dc = def.colors[0], dh = def.colors[1] || '#fff';
+    const offK = kit(sc.team), defK = kit(1 - sc.team), set_ = play === 0;   // pre-snap: linemen in a stance
     const play = clamp01((p - .16) / .58), cel = clamp01((p - .78) / .22);
     // where the ball starts and ends, in field yards (0 own goal, 100 theirs, end zones beyond)
     let start = Math.max(2, Math.min(98, sc.ball)), end = start + (sc.yds || 0);
@@ -568,63 +635,102 @@ function simbotInit(g) {
     // camera: 48-yard window following the ball, like a side-scrolling game
     const cam = Math.max(-12, Math.min(112 - 48, bx - 20));
     const X = yd => (yd - cam) / 48 * W;
-    const fieldY = 92, fieldH = 378, midY = fieldY + fieldH * .52;
-    // sky + stands
-    ctx.fillStyle = '#0b1530'; ctx.fillRect(0, 0, W, fieldY);
-    for (let r = 0; r < 4; r++) for (let i = 0; i < 120; i++) {
-      const hsh = (i * 37 + r * 91 + g.id) % 5;
-      ctx.fillStyle = ['#c9a227', '#e8e8e8', oc, dc, '#8a93a6'][hsh];
-      ctx.fillRect(6 + i * 8, 12 + r * 15 + ((i + r) % 3), 4, 7);
+    const fieldY = 56, fieldH = H - 70 - fieldY, midY = fieldY + fieldH * .52;
+    // crowd wall behind the far sideline: pixel heads, ad boards, stadium lights
+    ctx.fillStyle = '#101a33'; ctx.fillRect(0, 0, W, fieldY);
+    for (let r = 0; r < 3; r++) for (let i = 0; i < 160; i++) {
+      const hsh = (i * 37 + r * 91 + (g.id || 0)) % 6;
+      ctx.fillStyle = ['#c9a227', '#e8e8e8', oc, dc, '#8a93a6', '#d9a066'][hsh];
+      const bob = ((i + r) % 4 === 0) ? Math.sin(now / 240 + i) * 1.6 : 0;
+      ctx.fillRect(3 + i * 6, 4 + r * 11 + bob, 4, 6);
     }
-    ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(0, fieldY - 26, W, 26);
-    ctx.fillStyle = '#ffd24a'; ctx.font = '700 17px Oswald, Impact, sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText('★ SIMBOT VIEW ★', W / 2, fieldY - 8);
-    // field
+    ctx.fillStyle = '#0a0f22'; ctx.fillRect(0, fieldY - 19, W, 19);
+    ctx.fillStyle = '#ffd24a'; ctx.font = '900 14px "Courier New", monospace'; ctx.textAlign = 'center';
+    ctx.fillText('★ THE PROGRAM ★ SIMBOT VIEW ★ THE PROGRAM ★ SIMBOT VIEW ★', W / 2, fieldY - 5);
+    // field: vivid 16-bit turf, mow stripes + pixel grass texture
     for (let yd = Math.floor(cam / 5) * 5; yd < cam + 50; yd += 5) {
       const inEz = yd < 0 || yd >= 100;
-      ctx.fillStyle = inEz ? (yd < 0 ? dc : oc) : ((yd / 5) % 2 ? '#1d7a34' : '#17702e');
+      ctx.fillStyle = inEz ? (yd < 0 ? dc : oc) : ((yd / 5) % 2 ? '#37a832' : '#2e9c2c');
       ctx.fillRect(X(yd), fieldY, X(yd + 5) - X(yd) + 1, fieldH);
+      if (inEz) { ctx.fillStyle = 'rgba(255,255,255,.16)';                              // end-zone checker
+        for (let r2 = 0; r2 < 8; r2++) if ((r2 + Math.round(yd)) % 2) ctx.fillRect(X(yd), fieldY + r2 * fieldH / 8, X(yd + 5) - X(yd) + 1, fieldH / 16); }
     }
-    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 3;
+    for (let i = 0; i < 1100; i++) {                                                    // grass speckle, scrolls with camera
+      const gx = ((i * 173 + Math.floor(cam) * 29) % 997) / 997 * W, gy = fieldY + ((i * 389) % 997) / 997 * fieldH;
+      ctx.fillStyle = i % 3 ? 'rgba(0,60,0,.20)' : 'rgba(190,255,160,.16)';
+      ctx.fillRect(gx, gy, 4, 3);
+    }
+    // sidelines with team-color border
+    ctx.fillStyle = oc; ctx.fillRect(0, fieldY, W, 5); ctx.fillRect(0, fieldY + fieldH - 5, W, 5);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, fieldY + 5, W, 6); ctx.fillRect(0, fieldY + fieldH - 11, W, 6);
+    // yard lines + big numbers (bottom numbers upside-down, like a real field)
     for (let yd = Math.ceil(cam / 5) * 5; yd < cam + 48; yd += 5) {
       if (yd < 0 || yd > 100) continue;
-      ctx.beginPath(); ctx.moveTo(X(yd), fieldY); ctx.lineTo(X(yd), fieldY + fieldH); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.95)';
+      ctx.fillRect(X(yd) - (yd % 10 === 0 ? 2.5 : 1.5), fieldY + 11, yd % 10 === 0 ? 5 : 3, fieldH - 22);
       if (yd % 10 === 0 && yd > 0 && yd < 100) {
-        ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.font = '700 34px Oswald, Impact, sans-serif';
-        const num = yd <= 50 ? yd : 100 - yd;
-        ctx.fillText(num, X(yd), fieldY + 52); ctx.fillText(num, X(yd), fieldY + fieldH - 18);
+        const num = String(yd <= 50 ? yd : 100 - yd);
+        ctx.font = '900 46px "Courier New", monospace'; ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(255,255,255,.92)';
+        ctx.fillText(num, X(yd) + 26, fieldY + 62);
+        ctx.save(); ctx.translate(X(yd) - 26, fieldY + fieldH - 20); ctx.rotate(Math.PI);
+        ctx.fillText(num, 0, 0); ctx.restore();
+        // little arrowheads pointing at the nearest goal
+        const dir = yd < 50 ? -1 : 1;
+        ctx.beginPath(); ctx.moveTo(X(yd) + 26 + dir * 34, fieldY + 44);
+        ctx.lineTo(X(yd) + 26 + dir * 20, fieldY + 34); ctx.lineTo(X(yd) + 26 + dir * 20, fieldY + 54); ctx.fill();
       }
     }
-    // hash marks
-    ctx.fillStyle = 'rgba(255,255,255,.8)';
+    // hash marks, two college rows
+    ctx.fillStyle = 'rgba(255,255,255,.9)';
     for (let yd = Math.ceil(cam); yd < cam + 48; yd++) {
       if (yd < 0 || yd > 100) continue;
-      ctx.fillRect(X(yd) - 1, midY - 62, 3, 12); ctx.fillRect(X(yd) - 1, midY + 50, 3, 12);
+      ctx.fillRect(X(yd) - 1.5, midY - 66, 3, 14); ctx.fillRect(X(yd) - 1.5, midY + 52, 3, 14);
+    }
+    // original midfield shield (no pro logos anywhere near this)
+    if (cam < 56 && cam + 48 > 44) {
+      ctx.save(); ctx.translate(X(50), midY);
+      ctx.beginPath(); ctx.moveTo(-34, -44); ctx.lineTo(34, -44); ctx.lineTo(34, 6);
+      ctx.quadraticCurveTo(34, 38, 0, 50); ctx.quadraticCurveTo(-34, 38, -34, 6); ctx.closePath();
+      ctx.fillStyle = '#12244d'; ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+      ctx.fillStyle = '#ffd24a'; ctx.font = '900 17px "Courier New", monospace'; ctx.textAlign = 'center';
+      ctx.fillText('★ ★ ★', 0, -24);
+      ctx.save(); ctx.translate(0, -2); ctx.rotate(-.5);
+      ctx.fillStyle = '#8a4a1d'; ctx.beginPath(); ctx.ellipse(0, 0, 17, 10, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.fillRect(-6, -1.5, 12, 3); ctx.restore();
+      ctx.fillStyle = '#ffffff'; ctx.font = '900 21px "Courier New", monospace';
+      ctx.fillText('TP', 0, 34);
+      ctx.restore();
     }
     // end zone lettering + goal post
     ctx.save(); ctx.translate(X(105), midY); ctx.rotate(-Math.PI / 2);
-    ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.font = '700 40px Oswald, Impact, sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText(abbr(off), 0, 14); ctx.restore();
-    ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 6;
-    ctx.beginPath(); ctx.moveTo(X(108), midY - 74); ctx.lineTo(X(108), midY + 74);
-    ctx.moveTo(X(108), midY); ctx.lineTo(X(110.5), midY); ctx.lineTo(X(110.5), midY + 44); ctx.stroke();
-    // line of scrimmage + first-down line
-    ctx.strokeStyle = 'rgba(80,160,255,.95)'; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(X(start), fieldY); ctx.lineTo(X(start), fieldY + fieldH); ctx.stroke();
+    ctx.font = '900 44px "Courier New", monospace'; ctx.textAlign = 'center';
+    ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.strokeText(abbr(off), 0, 15);
+    ctx.fillStyle = '#ffffff'; ctx.fillText(abbr(off), 0, 15); ctx.restore();
+    ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(X(110), midY - 82); ctx.lineTo(X(110), midY + 82);
+    ctx.moveTo(X(110), midY); ctx.lineTo(X(107.6), midY); ctx.lineTo(X(107.6), midY + 40); ctx.stroke();
+    ctx.lineCap = 'butt';
+    // line of scrimmage (blue) + line to gain (yellow) + down marker on the sideline
+    ctx.fillStyle = 'rgba(70,150,255,.95)'; ctx.fillRect(X(start) - 2.5, fieldY + 11, 5, fieldH - 22);
+    if (start + 10 <= 100) { ctx.fillStyle = 'rgba(255,210,74,.95)'; ctx.fillRect(X(start + 10) - 2, fieldY + 11, 4, fieldH - 22); }
+    ctx.fillStyle = '#ff7a1a'; ctx.fillRect(X(start) - 7, fieldY + fieldH - 34, 14, 24);
+    ctx.fillStyle = '#111'; ctx.font = '900 17px "Courier New", monospace'; ctx.textAlign = 'center';
+    ctx.fillText('1', X(start), fieldY + fieldH - 16);
     // ---- players ----
     const phase = now / 90;
     const lane = k => midY + k;
     const isPass = ['td-pass', 'big-pass', 'int'].includes(sc.type);
     const qbX = start - 5, qbY = lane(6);
     // offensive line + blockers drive forward
-    for (let i = 0; i < 5; i++) sprite(X(start - .4 + play * 2.2), lane(-56 + i * 28), oc, oh, phase + i, { run: play > 0 && play < 1, s: 1.12 });
+    for (let i = 0; i < 5; i++) sprite(X(start - .4 + play * 2.2), lane(-56 + i * 28), offK, phase + i, { run: play > 0 && play < 1, s: 1.14, num: 72 + i, skin: i + 1, stance: set_ ? 1 : 0 });
     // receivers run routes
     const recY = [lane(-118), lane(-84), lane(96), lane(128)];
     const recEnd = isPass ? end : start + 16;
     recY.forEach((y, i) => {
       const rx = start + (recEnd - start) * ease(clamp01(play * 1.15 - i * .04));
       const ry = y + (lane(i % 2 ? 30 : -26) - y) * play * .55;
-      sprite(X(rx), ry, oc, oh, phase + i * 2, { run: play > 0 && play < 1 });
+      sprite(X(rx), ry, offK, phase + i * 2, { run: play > 0 && play < 1, num: [11, 80, 5, 88][i], skin: i * 2, stance: set_ ? .45 : 0 });
     });
     // defense: front, backers, secondary -- all converge on the ball
     const defSpots = [[1.5, -42], [1.5, -14], [1.5, 14], [1.5, 42], [5, -58], [5, 0], [5, 58], [10, -104], [10, 104], [15, -40], [15, 44]];
@@ -633,20 +739,20 @@ function simbotInit(g) {
       const px = start + dx + (bx - (start + dx)) * chase * .88;
       const py = lane(dy) + (midY - lane(dy)) * chase * .8;
       const beaten = sc.type.startsWith('td') && chase > .6;
-      sprite(X(px), py, dc, dh, phase + i * 1.7, { run: play > 0 && play < 1 && !beaten, fall: beaten ? cel : 0 });
+      sprite(X(px), py, defK, phase + i * 1.7, { run: play > 0 && play < 1 && !beaten, fall: beaten ? cel : 0, flip: true, num: [94, 97, 99, 91, 52, 44, 57, 24, 21, 7, 9][i], skin: i + 2, stance: set_ && i < 4 ? 1 : set_ ? .4 : 0 });
     });
     // ball carrier / QB / kicker, and the ball itself
     let ballPx, ballPy;
     if (sc.type === 'fg') {
-      sprite(X(start - 7), lane(10), oc, oh, phase, { run: play > 0 && play < .4 });
-      sprite(X(start - 4), lane(22), oc, oh, phase, {});
+      sprite(X(start - 7), lane(10), offK, phase, { run: play > 0 && play < .4, num: 3, skin: 1 });
+      sprite(X(start - 4), lane(22), offK, phase, { num: 18, skin: 3, stance: .7 });
       const fp = clamp01((play - .25) / .75);
       ballPx = X(start - 4 + (108 - start + 4) * fp);
       ballPy = lane(16) - Math.sin(fp * Math.PI) * 150 - fp * 30;
       if (play < .25) { ballPx = X(start - 4); ballPy = lane(30); }
     } else if (isPass) {
       const throwAt = .32, catchAt = .72;
-      sprite(X(qbX - play * 1.5), qbY, oc, oh, phase, { run: play > 0 && play < throwAt, fall: sc.type === 'int' ? 0 : 0 });
+      sprite(X(qbX - play * 1.5), qbY, offK, phase, { run: play > 0 && play < throwAt, num: 7, skin: 2, stance: set_ ? .5 : 0 });
       if (play < throwAt) { ballPx = X(qbX - play * 1.5) + 14; ballPy = qbY - 18; }
       else {
         const fp = clamp01((play - throwAt) / (catchAt - throwAt));
@@ -656,18 +762,18 @@ function simbotInit(g) {
         if (fp >= 1) { // caught: carrier (or the defender who picked it) takes off
           const runP = clamp01((play - catchAt) / .28);
           const cx = tx + ((sc.type === 'int' ? tx - 18 : end) - tx) * ease(runP);
-          sprite(X(cx), ty + Math.sin(runP * 9) * 14, sc.type === 'int' ? dc : oc, sc.type === 'int' ? dh : oh, phase, { run: runP < 1, s: 1.18 });
+          sprite(X(cx), ty + Math.sin(runP * 9) * 14, sc.type === 'int' ? defK : offK, phase, { run: runP < 1, s: 1.2, num: sc.type === 'int' ? 24 : 13, skin: 4, flip: sc.type === 'int', celebrate: cel > 0 && sc.type !== 'int' });
           ballPx = X(cx) + 16; ballPy = ty + Math.sin(runP * 9) * 14 - 6;
         }
       }
     } else if (sc.type === 'sack') {
       const hit = clamp01((play - .45) / .3);
-      sprite(X(qbX - play * 2), qbY, oc, oh, phase, { run: play > 0 && play < .45, fall: hit });
+      sprite(X(qbX - play * 2), qbY, offK, phase, { run: play > 0 && play < .45, fall: hit, num: 7, skin: 2 });
       ballPx = X(qbX - play * 2) + 16; ballPy = qbY - 10 + hit * 26;
     } else {
       // runs, returns, fumbles, safeties, fourth downs, OT
       const cx = bx, cy = midY + Math.sin(play * 8) * 30 * (1 - play);
-      sprite(X(cx), cy, sc.type === 'safety' ? oc : oc, oh, phase, { run: play > 0 && play < 1, s: 1.18, fall: sc.type === 'fum' || sc.type === 'safety' ? cel : 0 });
+      sprite(X(cx), cy, offK, phase, { run: play > 0 && play < 1, s: 1.2, num: 22, skin: 3, celebrate: cel > 0 && sc.type.startsWith('td'), fall: sc.type === 'fum' || sc.type === 'safety' ? cel : 0 });
       ballPx = X(cx) + 16; ballPy = cy - 6;
       if (sc.type === 'fum' && cel > 0) { ballPx += cel * 46; ballPy += Math.abs(Math.sin(cel * 12)) * -26 + cel * 30; }
     }
@@ -678,7 +784,8 @@ function simbotInit(g) {
     if (banner && cel > 0) {
       const pop = 1 + Math.sin(Math.min(1, cel * 2) * Math.PI) * .12;
       ctx.save(); ctx.translate(W / 2, 196); ctx.scale(pop, pop);
-      ctx.font = '700 74px Oswald, Impact, sans-serif'; ctx.textAlign = 'center';
+      ctx.font = '900 68px "Courier New", monospace'; ctx.textAlign = 'center';
+      ctx.fillStyle = '#000'; ctx.fillText(banner, 5, 5); ctx.fillText(banner, -5, 5);
       ctx.lineWidth = 12; ctx.strokeStyle = '#000'; ctx.strokeText(banner, 0, 0);
       ctx.fillStyle = sc.type.startsWith('td') || sc.type === 'fg' ? '#ffd24a' : '#ff8a7a'; ctx.fillText(banner, 0, 0);
       ctx.restore();
@@ -687,18 +794,27 @@ function simbotInit(g) {
         ctx.fillStyle = ['#ffd24a', oc, '#fff', oh][i % 4]; ctx.fillRect(fx, fy, 6, 9);
       }
     }
-    // score bug, old TV style
+    // HUD, 16-bit style: black boxes with white borders over the field
     const preHs = idx > 0 ? scenes[idx - 1].hs : 0, preAws = idx > 0 ? scenes[idx - 1].aws : 0;
     const bugHs = p < .8 ? preHs : sc.hs, bugAws = p < .8 ? preAws : sc.aws;
-    ctx.fillStyle = 'rgba(0,0,0,.88)'; ctx.fillRect(14, 14, 300, 64);
-    ctx.fillStyle = teams[1].colors[0]; ctx.fillRect(14, 14, 10, 64);
-    ctx.fillStyle = teams[0].colors[0]; ctx.fillRect(304, 14, 10, 64);
-    ctx.fillStyle = '#fff'; ctx.font = '700 30px Oswald, Impact, sans-serif'; ctx.textAlign = 'left';
-    ctx.fillText(`${abbr(teams[1])} ${bugAws}`, 34, 56);
-    ctx.textAlign = 'right'; ctx.fillText(`${bugHs} ${abbr(teams[0])}`, 296, 56);
-    ctx.fillStyle = '#ffd24a'; ctx.font = '700 19px Oswald, Impact, sans-serif'; ctx.textAlign = 'center';
     const clk = Math.max(0, sc.clock - Math.floor(p * 24));
-    ctx.fillText(`Q${sc.q}  ${Math.floor(clk / 60)}:${String(clk % 60).padStart(2, '0')}`, 164, 30);
+    const hud = (hx, hy, hw, txt, align) => {
+      ctx.fillStyle = 'rgba(0,0,0,.92)'; ctx.fillRect(hx, hy, hw, 40);
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.strokeRect(hx + 1.5, hy + 1.5, hw - 3, 37);
+      ctx.fillStyle = '#ffffff'; ctx.font = '900 23px "Courier New", monospace';
+      ctx.textAlign = align || 'center';
+      ctx.fillText(txt, align === 'left' ? hx + 12 : align === 'right' ? hx + hw - 12 : hx + hw / 2, hy + 29);
+    };
+    hud(14, 66, 212, `${abbr(off)} BALL`, 'left');
+    hud(W / 2 - 62, 66, 124, `${sc.q}QTR`);
+    hud(W - 226, 66, 212, `${abbr(def)} DEF`, 'right');
+    const ballOn = start <= 50 ? start : 100 - start, side = start < 50 ? abbr(off) : start > 50 ? abbr(def) : 'MID';
+    hud(14, H - 118, 150, `${Math.floor(clk / 60)}:${String(clk % 60).padStart(2, '0')}`);
+    hud(W / 2 - 150, H - 118, 300, start === 50 ? 'BALL AT MIDFIELD' : `BALL ON ${side} ${Math.round(ballOn)}`);
+    hud(W - 214, H - 118, 200, `${abbr(teams[1])} ${bugAws}-${bugHs} ${abbr(teams[0])}`);
+    // CRT scanlines over the whole picture
+    ctx.fillStyle = 'rgba(0,0,0,.07)';
+    for (let yy = 0; yy < H - 70; yy += 4) ctx.fillRect(0, yy, W, 2);
     // bottom ticker caption
     ctx.fillStyle = '#000'; ctx.fillRect(0, H - 70, W, 70);
     ctx.fillStyle = oc; ctx.fillRect(0, H - 70, W, 5);
@@ -721,10 +837,10 @@ function simbotInit(g) {
     ctx.fillText(`${abbr(teams[1])} ${g.aws} — ${g.hs} ${abbr(teams[0])}`, W / 2, 262);
     ctx.font = '600 34px Barlow, sans-serif'; ctx.fillStyle = '#ddd';
     ctx.fillText(`${win.name} wins it${g.ot ? ' in overtime' : ''}`, W / 2, 330);
-    sprite(W / 2 - 90, 420, win.colors[0], win.colors[1] || '#fff', now / 90, { run: true, s: 1.5 });
-    sprite(W / 2, 432, win.colors[0], win.colors[1] || '#fff', now / 90 + 2, { run: true, s: 1.7 });
-    sprite(W / 2 + 90, 420, win.colors[0], win.colors[1] || '#fff', now / 90 + 4, { run: true, s: 1.5 });
-    sprite(W / 2 + 210, 438, lose.colors[0], lose.colors[1] || '#fff', 0, { fall: .8, s: 1.4 });
+    sprite(W / 2 - 90, 420, kit(g.hs > g.aws ? 0 : 1), now / 90, { run: true, s: 1.5, num: 11, skin: 1, celebrate: true });
+    sprite(W / 2, 432, kit(g.hs > g.aws ? 0 : 1), now / 90 + 2, { run: true, s: 1.7, num: 7, skin: 3, celebrate: true });
+    sprite(W / 2 + 90, 420, kit(g.hs > g.aws ? 0 : 1), now / 90 + 4, { run: true, s: 1.5, num: 22, skin: 4, celebrate: true });
+    sprite(W / 2 + 210, 438, kit(g.hs > g.aws ? 1 : 0), 0, { fall: .8, s: 1.4, num: 44, skin: 2 });
   }
   function setCaption() {
     if (idx < 0) return;
