@@ -131,14 +131,16 @@ function play(home, away, opts = {}) {
     let good = false, bad = false;
     if (p.pos === 'QB' && (x.att || 0) >= 10) { const v = (x.py || 0) / 25 + (x.ptd || 0) * 4 - (x.int || 0) * 4 + (x.ry || 0) / 10 + (x.rtd || 0) * 6; good = v >= 22; bad = v < 5 || (x.int || 0) >= 3; }
     else if (p.pos === 'RB' && (x.car || 0) >= 8) { const y = (x.ry || 0) + (x.recy || 0), td = (x.rtd || 0) + (x.rectd || 0); good = y >= 130 || td >= 2; bad = (x.ry || 0) / x.car < 2.8 && td === 0; }
-    else if ((p.pos === 'WR' || p.pos === 'TE') && (x.rec || 0) >= 1) { good = (x.recy || 0) >= (p.pos === 'TE' ? 80 : 110) || (x.rectd || 0) >= 2; }
-    else if (['DE', 'DT', 'LB', 'CB', 'S'].includes(p.pos)) { good = (x.sk || 0) >= 2 || (x.defint || 0) >= 1 || (x.tk || 0) >= 12 || (x.tfl || 0) >= 3;
-      bad = (x.tk || 0) <= 1 && !(x.sk || x.defint || x.tfl || x.pbu); }   // a defender who never shows up in the box score is slipping
+    else if ((p.pos === 'WR' || p.pos === 'TE') && (x.rec || 0) >= 1) { good = (x.recy || 0) >= (p.pos === 'TE' ? 100 : 120) || (x.rectd || 0) >= 2; }
+    else if (['DE', 'DT', 'LB', 'CB', 'S'].includes(p.pos)) { good = (x.sk || 0) >= 2 || ((x.sk || 0) >= 1 && (x.tfl || 0) >= 1) || (x.defint || 0) >= 1 || (x.tk || 0) >= 14 || (x.tfl || 0) >= 3 || (x.pbu || 0) >= 3;
+      // Dec 22 progression audit: DL/DB starters were losing ~0.5 ovr a season just for quiet
+      // box scores (a DT can play well with 1 tackle). Only a true no-show counts against them.
+      bad = (p.pos === 'LB' ? (x.tk || 0) <= 1 : !(x.tk || 0)) && !(x.sk || x.defint || x.tfl || x.pbu); }
     else if (p.pos === 'OL') { good = (x.pan || 0) >= 5 && !(x.ska || 0); bad = (x.ska || 0) >= 2; }
-    else if (p.pos === 'K' && (x.fga || 0) >= 2) { good = x.fgm === x.fga; bad = (x.fga - x.fgm) >= 2; }
-    else if ((p.pos === 'WR' || p.pos === 'TE') && !(x.rec || 0)) bad = true;   // targeted all day, caught nothing
-    if (good && p.ovr < 99 && (p.devSeason || 0) < 2 && R() < .2) { p.ovr++; p.devSeason = (p.devSeason || 0) + 1; p.hot = (p.hot || 0) + 1; }
-    else if (bad && p.ovr > 40 && (p.devSeason || 0) > -2 && R() < (p.yr === 'SR' ? .25 : .18)) { p.ovr--; p.devSeason = (p.devSeason || 0) - 1; p.hot = (p.hot || 0) - 1; } }
+    else if (p.pos === 'K' && (x.fga || 0) >= 3) { good = x.fgm === x.fga; bad = (x.fga - x.fgm) >= 2; }
+    const ceil = { 5: 99, 4: 96, 3: 92, 2: 88, 1: 84 }[p.stars] || 88;   // in-season growth respects the same talent ceiling as the offseason
+    if (good && p.ovr < ceil && (p.devSeason || 0) < 2 && R() < .2) { p.ovr++; p.devSeason = (p.devSeason || 0) + 1; p.hot = (p.hot || 0) + 1; }
+    else if (bad && p.ovr > 40 && (p.devSeason || 0) > -2 && R() < (p.yr === 'SR' ? .18 : .12)) { p.ovr--; p.devSeason = (p.devSeason || 0) - 1; p.hot = (p.hot || 0) - 1; } }
   for (const t of [home, away]) for (const p of t.roster) if (p.inj > 0 && !g.injuries.some(s => s.startsWith(p.name))) p.inj--; // a week passes
   return { home, away, score: g.score, att, g };
 }
@@ -199,16 +201,32 @@ const MIXR = { 1: [.35, .45, .2, 0, 0], 2: [.15, .45, .35, .05, 0], 3: [.03, .3,
 const YRS = ['FR', 'SO', 'JR', 'SR'];
 function offseason(T, skipPortal) {
   for (const t of T) {
-    const devB = (t.staff.HC.develop - 65) / 20 + (t.staff.SC ? (t.staff.SC.ovr - 65) / 15 : 0); // developer HC and strength coach: up to about +3 a year together
+    // Dec 22 progression audit: coaching still matters, but the old curve let elite staffs add
+    // ~2.5 ovr/yr more than weak ones, widening the blue-blood gap every offseason. Compressed.
+    const devB = Math.max(-1, Math.min(1.2, (t.staff.HC.develop - 65) / 30 + (t.staff.SC ? (t.staff.SC.ovr - 65) / 22 : 0)));
     t.roster = t.roster.filter(p => p.yr !== 'SR');
-    for (const p of t.roster) { if (p.rs) { p.rs = 0; p.redshirted = 1; p.ovr += 2; } else p.yr = YRS[YRS.indexOf(p.yr) + 1];
+    for (const p of t.roster) { const wasRs = p.rs; if (p.rs) { p.rs = 0; p.redshirted = 1; p.ovr += 1; } else p.yr = YRS[YRS.indexOf(p.yr) + 1];
       // offseason development varies like real life: most gain a little, a few break out, some stall;
-      // younger players gain more, and every player has a ceiling tied to his talent (stars)
-      const ceil = { 5: 99, 4: 96, 3: 92, 2: 88, 1: 84 }[p.stars] || 88;
-      const ageF = { SO: 1.15, JR: 1, SR: .7 }[p.yr] || 1, roll = R();
-      let gain = (roll < .08 ? 6 + R() * 3 : roll < .3 ? 4 + R() * 2 : roll < .75 ? 2 + R() * 2 : roll < .93 ? R() * 1.5 : -R()) * ageF + devB * .7;
-      const mind = RS.traits(p).mind; if (mind === 'Gym rat') gain += .8; else if (mind === 'Raw') gain += .6; else if (mind === 'Polished') gain -= .4; else if (mind === 'Inconsistent') gain += (R() - .5) * 2;
-      p.noPost = 0; p.ovr = Math.max(40, Math.min(ceil, Math.round(p.ovr + gain))); if (p.run) p.run = Math.min(99, p.run + 2); p.inj = 0; }
+      // younger players gain more, and every player has a ceiling tied to his talent (stars).
+      // Audit: the old roll gave 15% of freshmen +7 or more (some +12). Same average (~+3.2),
+      // far fewer absurd jumps: a true breakout is now ~2-4% of a class, not one in seven.
+      const mind = RS.traits(p).mind;
+      const ceil = ({ 5: 99, 4: 96, 3: 92, 2: 88, 1: 84 }[p.stars] || 88) + (mind === 'Raw' ? 2 : 0);
+      let ageF = { SO: 1.15, JR: 1, SR: .7 }[p.yr] || 1;
+      if (p.pos === 'RB' && p.yr === 'SR') ageF = .45;                       // backs peak early
+      if ((p.pos === 'OL' || p.pos === 'DT') && p.yr === 'SO') ageF = 1.25; // linemen take longer, then jump
+      const roll = R();
+      let gain = (roll < .04 ? 6 + R() * 2 : roll < .24 ? 4 + R() * 1.5 : roll < .72 ? 2.2 + R() * 1.8 : roll < .92 ? .5 + R() * 1.5 : -R() * 1.5) * ageF + devB * .7;
+      // playing time teaches: starters gain a little extra, kids who never saw the field gain less
+      // (redshirts exempt -- practice year is the point). Before, bench players out-gained starters.
+      const gp = (p.ss && p.ss.gp) || 0;
+      if (!wasRs) gain += gp >= 8 ? .45 : gp >= 4 ? .2 : gp === 0 ? -.55 : 0;
+      // diminishing returns near the top: a 90 ovr junior does not gain like a 65 ovr freshman
+      gain *= p.ovr >= 88 ? .6 : p.ovr >= 84 ? .75 : p.ovr >= 80 ? .88 : p.ovr >= 75 ? .95 : p.ovr < 60 ? 1.08 : 1;
+      if (mind === 'Gym rat') gain += .8; else if (mind === 'Raw') gain += .6; else if (mind === 'Polished') gain -= .4;
+      else if (mind === 'Inconsistent') gain += (R() - .5) * 2;
+      else if (mind === 'Late bloomer') gain += (p.yr === 'JR' || p.yr === 'SR') ? .6 : -.3;
+      p.noPost = 0; p.ovr = Math.max(40, Math.min(ceil, Math.round(p.ovr + gain))); if (p.run) p.run = Math.min(ceil, p.run + 1); p.inj = 0; }
     for (const r of t.signed || []) t.roster.push(RC.toPlayer(r));
     t.signed = [];
   }

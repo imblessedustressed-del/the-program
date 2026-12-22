@@ -252,7 +252,7 @@ function step(L) {
     for (const t of T) { const sc = t.staff.SC ? t.staff.SC.ovr : 55, base = .02 + (sc - 50) / 900;
       // in-season growth is small and capped: young players learn fastest, seniors are who they are,
       // and nobody jumps more than +2 during a season (the big jump is the offseason)
-      for (const p of t.roster) if (p.ovr < 99 && (p.devSeason || 0) < 2 && Math.random() < base * ({ FR: 1.6, SO: 1.3, JR: .9, SR: .45 }[p.yr] || 1) * (p.ovr >= 90 ? .35 : p.ovr >= 85 ? .6 : 1)) { p.ovr++; p.devSeason = (p.devSeason || 0) + 1; } }
+      for (const p of t.roster) if (!p.inj && p.ovr < ({ 5: 99, 4: 96, 3: 92, 2: 88, 1: 84 }[p.stars] || 88) && (p.devSeason || 0) < 2 && Math.random() < base * ({ FR: 1.6, SO: 1.3, JR: .9, SR: .45 }[p.yr] || 1) * (p.ovr >= 90 ? .35 : p.ovr >= 85 ? .6 : 1)) { p.ovr++; p.devSeason = (p.devSeason || 0) + 1; } }   // injured kids don't gain that week; talent ceiling applies in-season too
     { const rounds = Math.max(1, L.schedule.length); for (const t of T) { const pr = P.PR(t);   // bank this game day's share at today's settings
         t.merchRev = (t.merchRev || 0) + t.merchBase * (.5 + t.hype / 100) * pr.merch / rounds;
         t.nilSpend = (t.nilSpend || 0) + (t.nil || 0) / rounds;
