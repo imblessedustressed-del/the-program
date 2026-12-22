@@ -102,7 +102,7 @@ function setNonConf(L, t, level) {
 function newSeason(L) {
   const T = L.teams;
   for (const t of T) { t.ts = null; for (const p of t.roster) { if (p.ss) (p.car = p.car || []).push({ s: L.season - 1, t: t.i, ...p.ss }); delete p.ss; } for (const k in t.staff) if (t.staff[k]) { t.staff[k].sw = 0; t.staff[k].sl = 0; t.staff[k].devSeason = 0; t.staff[k].devFrac = 0; }
-    t.w = 0; t.l = 0; t.cw = 0; t.cl = 0; t.games = []; t.att = []; t.inPlayoff = 0; t.playoffWins = 0; t.bowl = 0; t.seed = 0; t.recruitActs = t.human ? [] : undefined;
+    t.w = 0; t.l = 0; t.cw = 0; t.cl = 0; t.games = []; t.att = []; t.inPlayoff = 0; t.playoffWins = 0; t.bowl = 0; t.bowlWin = 0; t.out = 0; t.seed = 0; t.recruitActs = t.human ? [] : undefined;
     for (const p of t.roster) p.devSeason = 0; t.ticketRev = 0; t.concRev = 0; t.merchRev = 0; t.nilSpend = 0; t.salarySpend = 0; t.opsSpend = 0; t.paidRev = 0; t.paidSpend = 0; t.otherRev = 0; t.revInit = 1; }
   T.forEach((t, i) => t.i = i);
   L.schedule = SE.schedule(T, true); L.cls = RC.makeClass(T); L.cls.forEach((r, i) => r.id = i);

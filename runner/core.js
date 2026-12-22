@@ -56,7 +56,7 @@ const teamRow = (t, L) => ({
     schedule: (L.schedule || []).map((r, i) => { const g = r.find(([h, a]) => h === t || a === t); return g ? [i + 1, (g[0] === t ? g[1] : g[0]).i, g[0] === t ? 1 : 0] : [i + 1, null, 0]; }),
     books: t.books ? Object.fromEntries(Object.entries(t.books).map(([k, v]) => [k, typeof v === 'number' ? Math.round(v) : v])) : null,
     history: t.history, signed: (t.signed || []).map(r => r.id), board: t.human ? t.recruitActs || [] : undefined,
-    postNext: postNext(t, L), seed: t.seed || null, inPlayoff: t.inPlayoff || 0, playoffWins: t.playoffWins || 0, bowl: t.bowl || 0, att: t.att,
+    postNext: postNext(t, L), seed: t.seed || null, inPlayoff: t.inPlayoff || 0, playoffWins: t.playoffWins || 0, bowl: t.bowl || 0, bowlWin: t.bowlWin || 0, att: t.att,
   },
 });
 
@@ -104,9 +104,12 @@ function stats(L) {
   const portal = []; for (const t of L.teams) for (const p of t.roster) if (p.portal) portal.push({ n: p.name, pos: p.pos, yr: p.yr, stars: p.stars, ovr: p.ovr, from: t.i, lead: p.portalLead ?? null, to: p.portalTo ?? null });
   portal.sort((a, b) => b.ovr - a.ovr);
   return { season: L.season, pday: L.pday || 0, nr: L.schedule.length, portal: portal.slice(0, 400), challenges: (L.challenges || []).slice(-30), bugs: (L.bugs || []).slice(-100), lastSeen: L.lastSeen || {}, series: (L.series || []).filter(x => x.season >= L.season), next, bracket, recClass, lead, teams, coaches, watch: require('../awards').watch(L), heisBallot: L.round >= 10 && L.phase === 'regular' ? { finalists: require('../awards').watch(L).slice(0, 3), votes: Object.keys(L.heisVotes || {}).length } : null, watchFcs: require('../awards').watchFcs(L), preFcs, draftBoard: L.draftBoard || null, kiperFinal: L.kiperFinal || null,
-    allTime: (() => { const calc = div => L.teams.filter(t => t.division === div).map(t => { const R = REAL[t.name] || {}, H = t.history || [];
-      const nc = (div === 'FCS' ? (R.fcs || 0) : (R.nc || 0)) + H.filter(x => x.nc).length, cc = (R.cc || 0) + H.filter(x => x.cc).length;
-      const bw = (R.bw || 0) + H.filter(x => x.bowl && x.bw).length, w = (R.w || 0) + H.reduce((a, x) => a + x.w, 0) + t.w, l = (R.l || 0) + H.reduce((a, x) => a + x.l, 0) + t.l;
+    allTime: (() => { const champs = new Set(); if (L.phase !== 'regular') { const by = {}; for (const t of L.teams) if (t.conference && t.conference !== 'Independent') (by[t.conference] = by[t.conference] || []).push(t);
+        const pc0 = (w, l) => w + l ? w / (w + l) : 0; for (const ts of Object.values(by)) champs.add(ts.slice().sort((a, b) => pc0(b.cw, b.cl) - pc0(a.cw, a.cl) || b.cw - a.cw || pc0(b.w, b.l) - pc0(a.w, a.l) || (a.rank || 999) - (b.rank || 999))[0]); }
+      const calc = div => L.teams.filter(t => t.division === div).map(t => { const R = REAL[t.name] || {}, H = t.history || [], cur = H.some(x => x.s === L.season);
+      // Day 5 writes this season into history; before that credit this year's conference title + bowl win live, after that history carries them (cur) so nothing double-counts, W-L included
+      const nc = (div === 'FCS' ? (R.fcs || 0) : (R.nc || 0)) + H.filter(x => x.nc).length, cc = (R.cc || 0) + H.filter(x => x.cc).length + (!cur && champs.has(t) ? 1 : 0);
+      const bw = (R.bw || 0) + H.filter(x => x.bowl && x.bowlWin).length + (!cur && t.bowl === 1 && t.bowlWin ? 1 : 0), w = (R.w || 0) + H.reduce((a, x) => a + x.w, 0) + (cur ? 0 : t.w), l = (R.l || 0) + H.reduce((a, x) => a + x.l, 0) + (cur ? 0 : t.l);
       const pct = w + l ? w / (w + l) : 0, score = nc * 100 + cc * 12 + bw * 6 + pct * 220 + Math.min(60, w / 18);
       return { t: t.i, name: t.name, nc, cc, bw, w, l, pct: Math.round(pct * 1000) / 10, score: Math.round(score) }; }).sort((a, b) => b.score - a.score).slice(0, 35);
       return { FBS: calc('FBS'), FCS: calc('FCS') }; })(),
