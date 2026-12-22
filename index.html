@@ -486,7 +486,7 @@ function simbotHtmlInner(g) {
   if (!scenes.length) return '';
   const btn = 'style="min-height:44px;padding:8px 14px"';
   return `<div class="card" id="simbotCard"><h2>🕹️ Simbot View</h2>
-  <p class="mute" style="margin-top:0">Old-school video-game highlights — every score, turnover and big play, sprite style. ${real ? 'Recorded live by the sim as it happened.' : 'Retro replay rebuilt from this box score.'} ${scenes.length} plays on the reel.</p>
+  <p class="mute" style="margin-top:0">16-bit broadcast highlights — every score, turnover and big play, sprite style with a real camera, routes, coverage and hits. ${real ? 'Recorded live by the sim as it happened.' : 'Retro replay rebuilt from this box score.'} ${scenes.length} plays on the reel.</p>
   <div style="background:#000;border:3px solid #333;border-radius:10px;overflow:hidden">
     <canvas id="sbCv" width="960" height="540" tabindex="0" role="img" aria-label="Simbot View retro highlight replay" style="display:block;width:100%;height:auto;image-rendering:pixelated"></canvas>
   </div>
@@ -545,24 +545,28 @@ function simbotInit(g) {
   }
   function sprite(x, y, K, phase, opts) {
     opts = opts || {};
-    const s = (opts.s || 1) * (0.86 + Math.max(0, Math.min(1, y / H)) * 0.34);  // depth: nearer = bigger
-    const run = opts.run ? Math.sin(phase) : 0, fall = opts.fall || 0, stance = opts.stance || 0;
+    const s = (opts.s || 1) * 0.92 * (0.86 + Math.max(0, Math.min(1, y / H)) * 0.34);  // depth: nearer = bigger
+    const run = opts.run ? Math.sin(phase) : 0, fall = opts.fall || 0, stance = opts.stance || 0, pose = opts.pose || '';
     const skin = SKIN[(opts.skin || 0) % SKIN.length];
-    ctx.save(); ctx.translate(Math.round(x), Math.round(y) + (opts.run ? -Math.abs(Math.sin(phase)) * 3 * s : 0));
+    const jump = pose === 'celebrate' ? Math.abs(Math.sin(phase * .72)) * 9 * s : pose === 'catch' ? 5 * s : 0;
+    ctx.save(); ctx.translate(Math.round(x), Math.round(y) + (opts.run ? -Math.abs(Math.sin(phase)) * 3.4 * s : 0) - jump);
     if (opts.flip) ctx.scale(-1, 1);
-    if (fall) ctx.rotate(fall * 1.35);
+    ctx.scale(opts.bulk || 1, opts.tall || 1);   // linemen wide, receivers lean, QB tall
+    if (fall) { ctx.translate(0, 24 * s); ctx.rotate(fall * 1.42); ctx.translate(0, -24 * s); }   // tackled: pivot at the feet
+    if (pose === 'dive') ctx.rotate(.72);
     const R = (rx, ry, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(rx * s), Math.round(ry * s), Math.max(1, Math.round(w * s)), Math.max(1, Math.round(h * s))); };
     // soft pixel shadow
     ctx.fillStyle = 'rgba(0,0,0,.32)';
     ctx.beginPath(); ctx.ellipse(0, 27 * s, 17 * s, 5 * s, 0, 0, 7); ctx.fill();
     ctx.fillStyle = 'rgba(0,0,0,.18)';
     ctx.beginPath(); ctx.ellipse(0, 27 * s, 22 * s, 7 * s, 0, 0, 7); ctx.fill();
-    const lean = stance * 0.38 + (opts.run ? 0.14 : 0);
+    const lean = stance * 0.38 + (opts.run ? 0.17 : 0) + (pose === 'block' ? .3 : pose === 'throw' ? -.12 + (opts.throwP || 0) * .3 : pose === 'stiff' ? .22 : 0);
     // legs: thigh (pants) + shin (sock) + cleat, swinging opposite each other
     const leg = (hipX, ph) => {
-      ctx.save(); ctx.translate(hipX * s, 6 * s); ctx.rotate(ph * 0.75 - stance * 0.5);
+      const kick = pose === 'kick' && hipX > 0 ? -1.5 + (opts.throwP || 0) * 2.3 : 0;
+      ctx.save(); ctx.translate(hipX * s, 6 * s); ctx.rotate(ph * 0.85 - stance * 0.5 + kick);
       R(-4, 0, 8, 13, K.pants); R(-4, 0, 3, 13, shade(K.pants, .82)); R(2, 0, 2, 13, K.trim);   // pants + stripe
-      ctx.translate(0, 12 * s); ctx.rotate(-ph * 0.55 + stance * 0.9);
+      ctx.translate(0, 12 * s); ctx.rotate(-ph * 0.72 + stance * 0.9 - Math.max(0, ph) * .35 - kick * .45);
       R(-3.4, 0, 6.8, 9, skin); R(-3.4, 5, 6.8, 4, '#ffffff');                                     // calf + sock
       R(-3.4, 9, 11, 4, '#1a1a1a'); R(4, 11.4, 3.6, 1.8, '#e8e8e8');                               // cleat
       ctx.restore();
@@ -571,32 +575,46 @@ function simbotInit(g) {
     // torso block leans from the hips (three-point stance pre-snap, forward lean running)
     ctx.save(); ctx.translate(0, 8 * s); ctx.rotate(lean); ctx.translate(0, -8 * s);
     // far arm (behind torso)
-    const arm = (ax, ph, down) => {
-      ctx.save(); ctx.translate(ax * s, -13 * s); ctx.rotate(down ? 0.25 : ph * 0.8);
+    const arm = (ax, ph, down, mode) => {
+      // mode: pump (default) / block (both hands into the chest) / up (catch, celebrate)
+      //       stiff (locked out) / throw (wind back, whip over) / carry (tucked ball) / down
+      let sh = down ? 0.25 : ph * 0.85, el = down ? -0.15 : -ph * 0.75 - 0.55, len = down ? 15 : 10;
+      if (mode === 'block') { sh = -1.25; el = .35; len = 11; }
+      if (mode === 'up') { sh = 2.85; el = -.18; len = 11; }
+      if (mode === 'stiff') { sh = -1.5; el = .04; len = 13; }
+      if (mode === 'throw') { const tp = opts.throwP || 0; sh = 2.5 - tp * 4.1; el = -.9 + tp * .75; len = 11; }
+      if (mode === 'carry') { sh = -.55; el = -1.85; len = 9; }
+      if (mode === 'balance') { sh = 1.15; el = -.3; len = 11; }
+      ctx.save(); ctx.translate(ax * s, -13 * s); ctx.rotate(sh);
       R(-3.6, 0, 7.2, 9, K.jersey); R(-3.6, 7, 7.2, 2.6, K.trim);                                   // sleeve + cuff
-      ctx.translate(0, 9 * s); ctx.rotate(down ? -0.15 : -ph * 0.7 - 0.5);
-      R(-3, 0, 6, down ? 15 : 10, skin); R(-3.4, down ? 14 : 9, 7, 5, K.trim);                      // forearm + glove
+      ctx.translate(0, 9 * s); ctx.rotate(el);
+      R(-3, 0, 6, len, (opts.sleeve && mode !== 'up') ? K.trim : skin);                             // forearm (some wear sleeves)
+      R(-3.4, len - 1, 7.4, 5.4, '#f4f4f4'); R(-3.4, len - 1, 7.4, 1.8, K.trim);                    // glove
       ctx.restore();
     };
-    arm(-13, -run, false);
+    const farMode = pose === 'block' || pose === 'catch' || pose === 'celebrate' ? (pose === 'block' ? 'block' : 'up')
+      : pose === 'carry' ? 'pump' : pose === 'throw' ? 'balance' : '';
+    arm(-13, -run, false, farMode);
     // shoulder pads + jersey with shading and a real number
     R(-14, -17, 28, 7, shade(K.jersey, .78));                                                        // pad shelf
     R(-12.5, -15, 25, 22, K.jersey);
     R(5, -15, 7.5, 22, shade(K.jersey, .8));                                                         // shaded side
     R(-12.5, -15, 3, 22, shade(K.jersey, 1.14));                                                     // lit edge
     R(-12.5, 3.4, 25, 3, K.trim);                                                                    // waist stripe
-    R(-13.5, -18, 27, 2, 'rgba(0,0,0,.45)');                                                         // outline
-    if (opts.num != null) {
+    R(-12.5, -15, 2.2, 22, K.trim); R(10.3, -15, 2.2, 22, K.trim);                                   // side stripes
+    R(-13.5, -18, 27, 2, 'rgba(0,0,0,.5)'); R(-13.5, 6.4, 27, 2, 'rgba(0,0,0,.4)');                 // outline + belt
+    // near arm by pose: block / catch / celebrate / stiff-arm / throw / carry / pump
+    const nearMode = pose === 'block' ? 'block' : pose === 'catch' || pose === 'celebrate' ? 'up'
+      : pose === 'stiff' ? 'stiff' : pose === 'throw' ? 'throw' : pose === 'carry' ? 'carry' : '';
+    arm(13, run, stance > 0.6 && !pose, nearMode);
+    if (opts.towel) { R(-4, 6, 5, 11, '#ffffff'); R(-4, 14, 5, 3, K.trim); }                        // QB towel
+    if (opts.num != null && opts.num !== '') {
       ctx.save(); if (opts.flip) ctx.scale(-1, 1);
-      ctx.font = `900 ${Math.round(15 * s)}px "Courier New", monospace`; ctx.textAlign = 'center';
-      ctx.lineWidth = Math.max(2, 3 * s); ctx.strokeStyle = 'rgba(0,0,0,.55)';
-      ctx.strokeText(opts.num, 0, -0.5 * s); ctx.fillStyle = K.num; ctx.fillText(opts.num, 0, -0.5 * s);
+      ctx.font = `900 ${Math.round(13 * s)}px "Courier New", monospace`; ctx.textAlign = 'center';
+      ctx.lineWidth = Math.max(2, 3 * s); ctx.strokeStyle = 'rgba(0,0,0,.6)';
+      ctx.strokeText(opts.num, -1.5 * s, -0.5 * s); ctx.fillStyle = K.num; ctx.fillText(opts.num, -1.5 * s, -0.5 * s);
       ctx.restore();
     }
-    // near arm: down in a stance, pumping when running, up celebrating
-    if (opts.celebrate) { ctx.save(); ctx.translate(13 * s, -13 * s); ctx.rotate(2.75);
-      R(-3.6, 0, 7.2, 9, K.jersey); R(-3, 9, 6, 10, skin); R(-3.4, 18, 7, 5, K.trim); ctx.restore(); }
-    else arm(13, run, stance > 0.6);
     // head: face, helmet shell with stripe/ear hole, facemask
     const hx = stance * 7;
     R(hx - 5.5, -27, 11, 11, skin);                                                                  // face
@@ -606,6 +624,9 @@ function simbotInit(g) {
     R(hx - 7.5, -27, 5, 9, shade(K.helmet, .85));                                                    // ear flap
     R(hx - 5.6, -22.5, 2.4, 2.4, '#111');                                                            // ear hole
     R(hx - 1.6, -34.6, 3.6, 9.6, K.trim);                                                            // center stripe
+    R(hx - 7.5, -35.6, 16, 1.8, 'rgba(0,0,0,.45)');                                                  // shell outline
+    R(hx + 3.5, -26.5, 5, 2.4, 'rgba(10,14,24,.75)');                                                // tinted visor
+    R(hx - 2, -17.5, 9, 2, '#ffffff');                                                               // chin strap
     ctx.strokeStyle = '#cfd4da'; ctx.lineWidth = Math.max(1.6, 2.2 * s);                             // facemask
     ctx.beginPath();
     ctx.moveTo((hx + 6) * s, -26 * s); ctx.lineTo((hx + 12.5) * s, -24 * s); ctx.lineTo((hx + 12.5) * s, -17.5 * s);
@@ -614,10 +635,36 @@ function simbotInit(g) {
     ctx.restore();   // torso lean
     ctx.restore();
   }
-  function ball(x, y, s) {
-    ctx.save(); ctx.translate(x, y); ctx.rotate(.6);
-    ctx.fillStyle = '#7a3b12'; ctx.beginPath(); ctx.ellipse(0, 0, 9 * (s || 1), 5.5 * (s || 1), 0, 0, 7); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.fillRect(-3, -1, 6, 2); ctx.restore();
+  function ball(x, y, s, rot) {
+    s = s || 1;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot == null ? .6 : rot);
+    ctx.fillStyle = '#5d2c0d'; ctx.beginPath(); ctx.ellipse(0, 0, 10 * s, 6.2 * s, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#8a4a1d'; ctx.beginPath(); ctx.ellipse(-1 * s, -1 * s, 8.6 * s, 5 * s, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillRect(-6.5 * s, -3.4 * s, 2.2 * s, 6.8 * s); ctx.fillRect(4.3 * s, -3.4 * s, 2.2 * s, 6.8 * s);
+    ctx.fillRect(-3.4 * s, -1 * s, 6.8 * s, 2 * s);
+    for (let i = 0; i < 4; i++) ctx.fillRect((-2.6 + i * 1.7) * s, -2.2 * s, 1.1 * s, 4.4 * s);      // laces
+    ctx.restore();
+  }
+  // turf dust kicked up by cuts, tackles and landings (deterministic per seed)
+  function dust(x, y, amt, seed) {
+    if (amt <= 0) return;
+    for (let i = 0; i < 14; i++) {
+      const a = ((i * 67 + seed * 31) % 100) / 100, b = ((i * 41 + seed * 17) % 100) / 100;
+      ctx.fillStyle = `rgba(214,236,190,${.34 * amt * (1 - a * .6)})`;
+      ctx.beginPath(); ctx.ellipse(x + (a - .5) * 54 * amt, y + 24 - b * 20 * amt, (3 + a * 7) * amt, (2 + b * 4) * amt, 0, 0, 7); ctx.fill();
+    }
+  }
+  // impact burst: white/gold star spikes when a hit lands
+  function burst(x, y, amt, color) {
+    if (amt <= 0) return;
+    ctx.save(); ctx.translate(x, y); ctx.strokeStyle = color || '#ffd24a'; ctx.lineCap = 'round';
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * Math.PI * 2 + .4, r1 = 10 + amt * 8, r2 = r1 + 12 + amt * 22;
+      ctx.lineWidth = 3.5; ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1 * .72); ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2 * .72); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.arc(0, 0, 5 + amt * 5, 0, 7); ctx.fill();
+    ctx.restore(); ctx.lineCap = 'butt';
   }
   function draw(sc, p, now) {
     const off = teams[sc.team], def = teams[1 - sc.team];
@@ -634,29 +681,73 @@ function simbotInit(g) {
     if (sc.type === 'ot') { start = 72; end = 104; }
     end = Math.max(-6, Math.min(108, end));
     const bx = start + (end - start) * ease(play);
-    // camera: 48-yard window following the ball, like a side-scrolling game
-    const cam = Math.max(-12, Math.min(112 - 48, bx - 20));
-    const X = yd => (yd - cam) / 48 * W;
-    const fieldY = 56, fieldH = H - 70 - fieldY, midY = fieldY + fieldH * .52;
-    // crowd wall behind the far sideline: pixel heads, ad boards, stadium lights
-    ctx.fillStyle = '#101a33'; ctx.fillRect(0, 0, W, fieldY);
-    for (let r = 0; r < 3; r++) for (let i = 0; i < 160; i++) {
-      const hsh = (i * 37 + r * 91 + (g.id || 0)) % 6;
-      ctx.fillStyle = ['#c9a227', '#e8e8e8', oc, dc, '#8a93a6', '#d9a066'][hsh];
-      const bob = ((i + r) % 4 === 0) ? Math.sin(now / 240 + i) * 1.6 : 0;
-      ctx.fillRect(3 + i * 6, 4 + r * 11 + bob, 4, 6);
+    // broadcast camera: follows the action with lookahead, punches in on the finish,
+    // and shakes a touch when a hit lands (sack / fumble / safety)
+    const viewW = 43 - cel * 6;
+    let action = bx;
+    if (['td-pass', 'big-pass', 'int'].includes(sc.type)) {
+      const cy2 = sc.type === 'int' ? start + 16 : Math.max(start + 9, sc.type.startsWith('td') ? end - 8 : end - 2);
+      action = play < .34 ? start - 5 : play < .7 ? (start - 5) + (cy2 - start + 5) * ((play - .34) / .36)
+        : sc.type === 'int' ? cy2 - 17 * clamp01((play - .7) / .3) : cy2 + (end - cy2) * clamp01((play - .7) / .3);
+    } else if (sc.type === 'fg') action = start + (109 - start) * clamp01((play - .32) / .68);
+    else if (sc.type === 'sack') action = start - 5 - play * 2.4;
+    const focus = (start - 2) + (action + Math.max(-4, Math.min(7, (end - start) * .1)) - start + 2) * clamp01(play * 1.25);
+    const cam = Math.max(-12, Math.min(112 - viewW, focus - viewW * .42));
+    const hitShake = (sc.type === 'sack' || sc.type === 'fum' || sc.type === 'safety') && cel > 0 && cel < .45
+      ? Math.sin(now / 16) * 4 * (1 - cel / .45) : 0;
+    const X = yd => (yd - cam) / viewW * W + hitShake;
+    const fieldY = 64 + hitShake * .4, fieldH = H - 70 - fieldY, midY = fieldY + fieldH * .52;
+    // stadium bowl behind the far sideline: two crowd tiers, stairs, team banners,
+    // waving flags, camera flashes, and a crowd wave when somebody scores
+    const sky = ctx.createLinearGradient(0, 0, 0, fieldY);
+    sky.addColorStop(0, '#0a1230'); sky.addColorStop(1, '#1b2a52');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, fieldY);
+    for (let r = 0; r < 4; r++) for (let i = 0; i < 160; i++) {
+      if (i % 40 === 20) continue;                                   // stair aisles
+      const hsh = (i * 37 + r * 91 + (g.id || 0)) % 7;
+      ctx.fillStyle = ['#c9a227', '#e8e8e8', oc, dc, '#8a93a6', '#d9a066', oh][hsh];
+      const wave = cel > 0 && sc.type.startsWith('td') ? Math.max(0, Math.sin(now / 130 - i * .22)) * 4 : 0;
+      const bob = ((i + r) % 4 === 0) ? Math.sin(now / 240 + i) * 1.5 : 0;
+      ctx.fillRect(3 + i * 6, 3 + r * 9 + bob - wave, 4, 6);
+    }
+    for (let i = 0; i < 26; i++) {                                   // camera flashes
+      if (((i * 53 + Math.floor(now / 420)) % 11) !== 0) continue;
+      ctx.fillStyle = 'rgba(255,255,255,.95)';
+      ctx.fillRect((i * 173 + 40) % W, 4 + (i * 29) % 30, 3, 3);
+    }
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(0, 20, W, 3);    // tier break
+    // team banners hanging on the wall
+    [[70, oc, abbr(off)], [W - 70, dc, abbr(def)]].forEach(([bxp, col, txt]) => {
+      ctx.fillStyle = col; ctx.fillRect(bxp - 52, 24, 104, 17);
+      ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(bxp - 52, 24, 104, 3);
+      ctx.fillStyle = '#fff'; ctx.font = '900 13px "Courier New", monospace'; ctx.textAlign = 'center';
+      ctx.fillText(txt, bxp, 37);
+    });
+    for (let i = 0; i < 6; i++) {                                    // flags on the rim
+      const fx = 90 + i * 156, fw = Math.sin(now / 180 + i * 2) * 4;
+      ctx.strokeStyle = '#cfd4da'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(fx, 22); ctx.lineTo(fx, 2); ctx.stroke();
+      ctx.fillStyle = i % 2 ? dc : oc;
+      ctx.beginPath(); ctx.moveTo(fx, 2); ctx.lineTo(fx + 20, 5 + fw); ctx.lineTo(fx, 10); ctx.closePath(); ctx.fill();
     }
     ctx.fillStyle = '#0a0f22'; ctx.fillRect(0, fieldY - 19, W, 19);
     ctx.fillStyle = '#ffd24a'; ctx.font = '900 14px "Courier New", monospace'; ctx.textAlign = 'center';
     ctx.fillText('★ THE PROGRAM ★ SIMBOT VIEW ★ THE PROGRAM ★ SIMBOT VIEW ★', W / 2, fieldY - 5);
     // field: vivid 16-bit turf, mow stripes + pixel grass texture
-    for (let yd = Math.floor(cam / 5) * 5; yd < cam + 50; yd += 5) {
+    for (let yd = Math.floor(cam / 5) * 5; yd < cam + viewW + 5; yd += 5) {
       const inEz = yd < 0 || yd >= 100;
-      ctx.fillStyle = inEz ? (yd < 0 ? dc : oc) : ((yd / 5) % 2 ? '#37a832' : '#2e9c2c');
+      ctx.fillStyle = inEz ? (yd < 0 ? (sc.type === 'safety' ? oc : dc) : oc) : ((yd / 5) % 2 ? '#3cb53a' : '#2f9e2e');
       ctx.fillRect(X(yd), fieldY, X(yd + 5) - X(yd) + 1, fieldH);
-      if (inEz) { ctx.fillStyle = 'rgba(255,255,255,.16)';                              // end-zone checker
-        for (let r2 = 0; r2 < 8; r2++) if ((r2 + Math.round(yd)) % 2) ctx.fillRect(X(yd), fieldY + r2 * fieldH / 8, X(yd + 5) - X(yd) + 1, fieldH / 16); }
+      if (inEz) { ctx.save(); ctx.beginPath(); ctx.rect(X(yd), fieldY, X(yd + 5) - X(yd) + 1, fieldH); ctx.clip();
+        ctx.strokeStyle = 'rgba(255,255,255,.13)'; ctx.lineWidth = 9;                    // end-zone diagonal stripes
+        for (let d = -8; d < 14; d++) { ctx.beginPath();
+          ctx.moveTo(X(yd) + d * 26, fieldY + fieldH); ctx.lineTo(X(yd) + d * 26 + fieldH * .55, fieldY); ctx.stroke(); }
+        ctx.restore(); }
     }
+    const light = ctx.createLinearGradient(0, fieldY, 0, fieldY + fieldH);              // stadium light falloff
+    light.addColorStop(0, 'rgba(0,0,20,.20)'); light.addColorStop(.45, 'rgba(255,255,220,.05)');
+    light.addColorStop(1, 'rgba(0,0,0,.14)');
+    ctx.fillStyle = light; ctx.fillRect(0, fieldY, W, fieldH);
     for (let i = 0; i < 1100; i++) {                                                    // grass speckle, scrolls with camera
       const gx = ((i * 173 + Math.floor(cam) * 29) % 997) / 997 * W, gy = fieldY + ((i * 389) % 997) / 997 * fieldH;
       ctx.fillStyle = i % 3 ? 'rgba(0,60,0,.20)' : 'rgba(190,255,160,.16)';
@@ -666,7 +757,7 @@ function simbotInit(g) {
     ctx.fillStyle = oc; ctx.fillRect(0, fieldY, W, 5); ctx.fillRect(0, fieldY + fieldH - 5, W, 5);
     ctx.fillStyle = '#ffffff'; ctx.fillRect(0, fieldY + 5, W, 6); ctx.fillRect(0, fieldY + fieldH - 11, W, 6);
     // yard lines + big numbers (bottom numbers upside-down, like a real field)
-    for (let yd = Math.ceil(cam / 5) * 5; yd < cam + 48; yd += 5) {
+    for (let yd = Math.ceil(cam / 5) * 5; yd < cam + viewW; yd += 5) {
       if (yd < 0 || yd > 100) continue;
       ctx.fillStyle = 'rgba(255,255,255,.95)';
       ctx.fillRect(X(yd) - (yd % 10 === 0 ? 2.5 : 1.5), fieldY + 11, yd % 10 === 0 ? 5 : 3, fieldH - 22);
@@ -675,7 +766,7 @@ function simbotInit(g) {
         ctx.font = '900 46px "Courier New", monospace'; ctx.textAlign = 'center';
         ctx.fillStyle = 'rgba(255,255,255,.92)';
         ctx.fillText(num, X(yd) + 26, fieldY + 62);
-        ctx.save(); ctx.translate(X(yd) - 26, fieldY + fieldH - 20); ctx.rotate(Math.PI);
+        ctx.save(); ctx.translate(X(yd) - 26, fieldY + fieldH - 38); ctx.rotate(Math.PI);
         ctx.fillText(num, 0, 0); ctx.restore();
         // little arrowheads pointing at the nearest goal
         const dir = yd < 50 ? -1 : 1;
@@ -685,12 +776,12 @@ function simbotInit(g) {
     }
     // hash marks, two college rows
     ctx.fillStyle = 'rgba(255,255,255,.9)';
-    for (let yd = Math.ceil(cam); yd < cam + 48; yd++) {
+    for (let yd = Math.ceil(cam); yd < cam + viewW; yd++) {
       if (yd < 0 || yd > 100) continue;
       ctx.fillRect(X(yd) - 1.5, midY - 66, 3, 14); ctx.fillRect(X(yd) - 1.5, midY + 52, 3, 14);
     }
     // original midfield shield (no pro logos anywhere near this)
-    if (cam < 56 && cam + 48 > 44) {
+    if (cam < 56 && cam + viewW > 44) {
       ctx.save(); ctx.translate(X(50), midY);
       ctx.beginPath(); ctx.moveTo(-34, -44); ctx.lineTo(34, -44); ctx.lineTo(34, 6);
       ctx.quadraticCurveTo(34, 38, 0, 50); ctx.quadraticCurveTo(-34, 38, -34, 6); ctx.closePath();
@@ -709,140 +800,331 @@ function simbotInit(g) {
     ctx.font = '900 44px "Courier New", monospace'; ctx.textAlign = 'center';
     ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.strokeText(abbr(off), 0, 15);
     ctx.fillStyle = '#ffffff'; ctx.fillText(abbr(off), 0, 15); ctx.restore();
+    // goal post (classic Y) + orange pylons on the goal line
     ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 7; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(X(110), midY - 82); ctx.lineTo(X(110), midY + 82);
-    ctx.moveTo(X(110), midY); ctx.lineTo(X(107.6), midY); ctx.lineTo(X(107.6), midY + 40); ctx.stroke();
-    ctx.lineCap = 'butt';
+    ctx.beginPath();
+    ctx.moveTo(X(109.4), midY + 58); ctx.lineTo(X(109.4), midY + 6);
+    ctx.moveTo(X(109.4), midY + 6); ctx.lineTo(X(107.9), midY - 52);
+    ctx.moveTo(X(109.4), midY + 6); ctx.lineTo(X(110.9), midY - 52);
+    ctx.stroke(); ctx.lineCap = 'butt';
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(X(109.4), midY + 62, 16, 5, 0, 0, 7); ctx.fill();
+    [[100, fieldY + 16], [100, fieldY + fieldH - 16], [0, fieldY + 16], [0, fieldY + fieldH - 16]].forEach(([py, pz]) => {
+      ctx.fillStyle = '#ff6a00'; ctx.fillRect(X(py) - 4, pz - 11, 8, 13);
+      ctx.fillStyle = '#ffb37a'; ctx.fillRect(X(py) - 4, pz - 11, 8, 3);
+    });
     // line of scrimmage (blue) + line to gain (yellow) + down marker on the sideline
     ctx.fillStyle = 'rgba(70,150,255,.95)'; ctx.fillRect(X(start) - 2.5, fieldY + 11, 5, fieldH - 22);
     if (start + 10 <= 100) { ctx.fillStyle = 'rgba(255,210,74,.95)'; ctx.fillRect(X(start + 10) - 2, fieldY + 11, 4, fieldH - 22); }
     ctx.fillStyle = '#ff7a1a'; ctx.fillRect(X(start) - 7, fieldY + fieldH - 34, 14, 24);
     ctx.fillStyle = '#111'; ctx.font = '900 17px "Courier New", monospace'; ctx.textAlign = 'center';
     ctx.fillText('1', X(start), fieldY + fieldH - 16);
-    // ---- players ----
-    const phase = now / 90;
+    // ---- players: real 11-on-11 choreography, drawn back-to-front by depth ----
+    const phase = now / 78;
     const lane = k => midY + k;
     const isPass = ['td-pass', 'big-pass', 'int'].includes(sc.type);
-    const qbX = start - 5, qbY = lane(6);
-    // offensive line + blockers drive forward
-    for (let i = 0; i < 5; i++) sprite(X(start - .4 + play * 2.2), lane(-56 + i * 28), offK, phase + i, { run: play > 0 && play < 1, s: 1.14, num: 72 + i, skin: i + 1, stance: set_ ? 1 : 0 });
-    // receivers run routes
-    const recY = [lane(-118), lane(-84), lane(96), lane(128)];
-    const recEnd = isPass ? end : start + 16;
-    recY.forEach((y, i) => {
-      const rx = start + (recEnd - start) * ease(clamp01(play * 1.15 - i * .04));
-      const ry = y + (lane(i % 2 ? 30 : -26) - y) * play * .55;
-      sprite(X(rx), ry, offK, phase + i * 2, { run: play > 0 && play < 1, num: [11, 80, 5, 88][i], skin: i * 2, stance: set_ ? .45 : 0 });
-    });
-    // defense: front, backers, secondary -- all converge on the ball
-    const defSpots = [[1.5, -42], [1.5, -14], [1.5, 14], [1.5, 42], [5, -58], [5, 0], [5, 58], [10, -104], [10, 104], [15, -40], [15, 44]];
-    defSpots.forEach(([dx, dy], i) => {
-      const chase = clamp01(play * 1.1 - i * .05);
-      const px = start + dx + (bx - (start + dx)) * chase * .88;
-      const py = lane(dy) + (midY - lane(dy)) * chase * .8;
-      const beaten = sc.type.startsWith('td') && chase > .6;
-      sprite(X(px), py, defK, phase + i * 1.7, { run: play > 0 && play < 1 && !beaten, fall: beaten ? cel : 0, flip: true, num: [94, 97, 99, 91, 52, 44, 57, 24, 21, 7, 9][i], skin: i + 2, stance: set_ && i < 4 ? 1 : set_ ? .4 : 0 });
-    });
-    // ball carrier / QB / kicker, and the ball itself
-    let ballPx, ballPy;
+    const isRet = sc.type === 'td-ret';
+    const pre = clamp01(p / .16);                                   // pre-snap: motion + set
+    const actors = [], fx = [];
+    const A = (yd, y, K, opts, ph) => actors.push({ x: X(yd), y, K, opts: opts || {}, ph: ph == null ? phase : ph });
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const qbX = start - 5, qbY = lane(8);
+    // featured ball-carrier spot at this instant (everyone else reacts to him)
+    const throwAt = .34, catchAt = .7;
+    const catchYd = sc.type === 'int' ? start + 16 : Math.max(start + 9, sc.type.startsWith('td') ? end - 8 : end - 2);
+    let carYd = bx, carY = midY, carPose = 'carry', carNum = 22, carTag = '';
+    if (isPass && play >= catchAt) {
+      const rp = clamp01((play - catchAt) / .3);
+      carYd = sc.type === 'int' ? catchYd - 17 * ease(rp) : catchYd + (end - catchYd) * ease(rp);
+      carY = lane(sc.type === 'int' ? -18 + rp * 62 : -18 + rp * 14 + Math.sin(rp * 9) * 12 * (1 - rp));
+      carPose = rp < .22 ? 'catch' : 'carry'; carNum = sc.type === 'int' ? 24 : 13;
+      carTag = sc.type === 'int' ? '24 · PICKED!' : '13 · GOT IT!';
+    } else if (!isPass && sc.type !== 'fg' && sc.type !== 'sack') {
+      carY = lane(16 - 30 * ease(clamp01(play * 1.7)) + Math.sin(play * 9) * 17 * (1 - play));
+      carPose = play > .5 && play < .74 && sc.type !== 'fum' ? 'stiff' : 'carry';
+      carNum = isRet ? 4 : 22; carTag = isRet ? '4 · RETURN' : '22 · RB';
+      if (cel > 0 && sc.type.startsWith('td')) carPose = 'celebrate';
+    }
+    // receiver routes (go / post / out / TE seam), as [yards from LOS, lane] waypoints
+    const routes = [
+      { num: 11, skin: 0, pts: [[0, -128], [14, -126], [30, -116], [54, -100]] },
+      { num: 13, skin: 4, pts: [[-1.5, -74], [9, -72], [17, -40], [30, -18], [54, -8]] },
+      { num: 5, skin: 2, pts: [[0, 120], [12, 118], [19, 134], [36, 128], [54, 110]] },
+      { num: 85, skin: 1, pts: [[-.3, 54], [9, 52], [20, 36], [38, 28], [54, 22]] },
+    ];
+    const routeAt = (r, t) => {
+      const seg = Math.min(r.pts.length - 2, Math.floor(t * (r.pts.length - 1)));
+      const ft = t * (r.pts.length - 1) - seg;
+      return [start + lerp(r.pts[seg][0], r.pts[seg + 1][0], ft), lane(lerp(r.pts[seg][1], r.pts[seg + 1][1], ft))];
+    };
+    const targetT = clamp01((catchYd - start) / 54);
+    const defFlip = play < .16;                                     // defense faces the offense, then turns and runs
+    if (isRet) {
+      // return convoy: blockers wall off ahead of the returner, coverage team chases
+      [[7, -44], [9, -16], [8, 18], [11, 48], [5, -74], [6, 80]].forEach(([dx, dy], i) =>
+        A(bx + dx * (1 - play * .35), lane(dy + Math.sin(play * 6 + i) * 8), offK,
+          { run: play > 0 && play < 1, pose: 'block', num: [11, 80, 85, 5, 88, 13][i], skin: i, bulk: i < 4 ? 1.08 : .94 }, phase + i * 1.6));
+      for (let i = 0; i < 7; i++) {
+        const hx = start + 4 + i * 2.2, hy = lane(-105 + i * 34);
+        const ch = clamp01(play * (1.02 - i * .045));
+        A(lerp(hx, carYd - 3 - i * .8, ch * .86), lerp(hy, carY + (i - 3) * 17, ch * .8), defK,
+          { run: play > 0 && play < 1, flip: defFlip, fall: cel > 0 && i % 2 ? cel : 0, num: [24, 21, 44, 52, 7, 9, 57][i], skin: i + 2 }, phase + i * 1.9);
+      }
+    } else {
+      // offensive line drives into the defensive front; hands fight, one pancake on scores
+      for (let i = 0; i < 5; i++) {
+        const ly = lane(-72 + i * 36), push = ease(clamp01(play * 1.6)) * 2.1;
+        const jig = play > 0 && play < 1 ? Math.sin(now / 65 + i * 2.1) * .16 : 0;
+        A(start - .4 + push + jig, ly, offK,
+          { run: false, pose: play > 0 ? 'block' : '', stance: set_ ? 1 : 0, s: 1.13, bulk: 1.2, num: 72 + i, skin: i + 1, sleeve: i % 2 }, phase + i);
+        if (i < 4 && !(sc.type === 'sack' && i === 0)) {            // sack rusher gets his own path below
+          A(start + 1.6 + push * .55 - jig, lane(-54 + i * 36), defK,
+            { pose: play > 0 ? 'block' : '', stance: set_ ? 1 : 0, flip: defFlip, s: 1.1, bulk: 1.15,
+              fall: cel > 0 && sc.type.startsWith('td') && i === 1 ? cel * .9 : 0, num: [94, 97, 99, 91][i], skin: i + 3 }, phase + i * 1.3);
+        }
+      }
+      // receivers + the corners mirroring them step for step
+      routes.forEach((r, i) => {
+        const isTarget = isPass && i === 1;
+        const rt = isTarget ? clamp01(play / catchAt) * targetT : clamp01(play * 1.12 - i * .03);
+        const [rx, ry] = routeAt(r, rt);
+        if (!(isTarget && play >= catchAt)) {
+          A(rx, ry, offK, { run: play > 0 && play < 1, pose: isTarget && play > catchAt - .09 ? 'catch' : '',
+            stance: set_ ? .45 : 0, bulk: i === 3 ? 1.08 : .93, tall: i === 3 ? 1.02 : 1.05, num: r.num, skin: r.skin }, phase + i * 2.2);
+        }
+        if (i < 3) {                                                // corner in coverage, a step behind
+          const [cx2, cy2] = routeAt(r, clamp01(rt - .055));
+          const beaten = cel > 0 && sc.type.startsWith('td') && i === 1;
+          A(cx2 + 1.1, cy2 + (cy2 < midY ? 11 : -11), defK,
+            { run: play > 0 && play < 1 && !beaten, flip: defFlip, fall: beaten ? cel : 0, bulk: .94, tall: 1.04,
+              num: [24, 21, 2][i], skin: i + 2, tag: isTarget && play > .5 && play < catchAt ? '21 · COVERAGE' : '' }, phase + i * 2.6);
+        }
+      });
+      // linebackers fill / drop, safeties rotate over the top -- pursuit angles, not a magnet
+      [[5, -46, 52], [5.5, 2, 44], [5, 48, 57]].forEach(([dx, dy, num], i) => {
+        const ch = clamp01((play - .12) * (1.05 - i * .09));
+        const tx2 = sc.type === 'sack' ? start + 6 : isPass && play < catchAt ? start + 9 : carYd - 2.5 - i;
+        const ty2 = isPass && play < catchAt ? lane(dy * .7) : carY + (i - 1) * 24;
+        const stiffed = carPose === 'stiff' && i === 1 && play > .58;
+        A(lerp(start + dx, tx2, ch * .84), lerp(lane(dy), ty2, ch * .82), defK,
+          { run: play > 0 && play < 1 && !stiffed, flip: defFlip, fall: stiffed ? clamp01((play - .58) / .2) : 0,
+            bulk: 1.1, num, skin: i + 1 }, phase + i * 1.8);
+      });
+      [[17, -54, 7], [18, 58, 9]].forEach(([dx, dy, num], i) => {
+        const ch = clamp01((play - .2) * .92);
+        A(lerp(start + dx, sc.type === 'sack' ? start + 12 : carYd + 3.5, ch * .8), lerp(lane(dy), sc.type === 'sack' ? lane(dy * .8) : carY + (i ? 30 : -30), ch * .78), defK,
+          { run: play > 0 && play < 1, flip: defFlip, fall: cel > 0 && sc.type.startsWith('td') && i === 0 ? cel * .85 : 0,
+            bulk: .97, tall: 1.05, num, skin: i + 4 }, phase + i * 2.4);
+      });
+    }
+    // ---- QB / RB / kicker / carrier, and the ball ----
+    let ballPx, ballPy, ballGround = null, ballRot = .6;
+    const trail = [];
     if (sc.type === 'fg') {
-      sprite(X(start - 7), lane(10), offK, phase, { run: play > 0 && play < .4, num: 3, skin: 1 });
-      sprite(X(start - 4), lane(22), offK, phase, { num: 18, skin: 3, stance: .7 });
-      const fp = clamp01((play - .25) / .75);
-      ballPx = X(start - 4 + (108 - start + 4) * fp);
-      ballPy = lane(16) - Math.sin(fp * Math.PI) * 150 - fp * 30;
-      if (play < .25) { ballPx = X(start - 4); ballPy = lane(30); }
+      A(start - 7.6 + ease(clamp01(play * 2.4)) * 2.2, lane(4), offK,
+        { run: play > 0 && play < .3, pose: play >= .18 ? 'kick' : '', throwP: clamp01((play - .2) / .16), num: 3, skin: 1, tag: play < .4 ? '3 · KICKER' : '' });
+      A(start - 4.4, lane(20), offK, { stance: .75, num: 18, skin: 3 });
+      const fp = clamp01((play - .32) / .68);
+      const fgPos = t => [X(start - 4.4 + (109 - start + 4.4) * t), lane(14) - Math.sin(t * Math.PI) * 168 - t * 44];
+      if (play < .32) { ballPx = X(start - 4.4); ballPy = lane(32); ballGround = lane(32); }
+      else {
+        [ballPx, ballPy] = fgPos(fp); ballRot = fp * 9;
+        for (let k = 1; k <= 5; k++) if (fp - k * .035 > 0) trail.push(fgPos(fp - k * .035));
+        ballGround = lane(14);
+      }
+      if (cel > 0) fx.push(() => burst(X(109), lane(-30), cel, '#ffd24a'));
     } else if (isPass) {
-      const throwAt = .32, catchAt = .72;
-      sprite(X(qbX - play * 1.5), qbY, offK, phase, { run: play > 0 && play < throwAt, num: 7, skin: 2, stance: set_ ? .5 : 0 });
-      if (play < throwAt) { ballPx = X(qbX - play * 1.5) + 14; ballPy = qbY - 18; }
+      const drop = ease(clamp01(play / throwAt)) * 2.2;
+      A(qbX - drop, qbY, offK, { run: play > 0 && play < throwAt * .8, pose: play > throwAt - .12 ? 'throw' : '',
+        throwP: clamp01((play - throwAt + .1) / .16), stance: set_ ? .5 : 0, tall: 1.07, num: 7, skin: 2, towel: true,
+        tag: play < throwAt ? '7 · QB' : '' });
+      A(start - 4 + ease(clamp01(play * 1.4)) * 6.5, lane(38), offK,
+        { run: play > 0 && play < .8, num: 22, skin: 3 });           // RB checkdown / protection
+      const passPos = t => [X(qbX - 2.2) + (X(catchYd) - X(qbX - 2.2)) * t,
+        (qbY - 26) + (lane(-18) - qbY + 8) * t - Math.sin(t * Math.PI) * (46 + Math.abs(catchYd - start) * 1.15)];
+      if (play < throwAt) { ballPx = X(qbX - drop) + 15; ballPy = qbY - 20; ballGround = qbY + 26; }
       else {
         const fp = clamp01((play - throwAt) / (catchAt - throwAt));
-        const tx = sc.type === 'int' ? start + 14 : end, ty = lane(-26);
-        ballPx = X(qbX) + (X(tx) - X(qbX)) * fp;
-        ballPy = (qbY - 18) + (ty - qbY) * fp - Math.sin(fp * Math.PI) * 84;
-        if (fp >= 1) { // caught: carrier (or the defender who picked it) takes off
-          const runP = clamp01((play - catchAt) / .28);
-          const cx = tx + ((sc.type === 'int' ? tx - 18 : end) - tx) * ease(runP);
-          sprite(X(cx), ty + Math.sin(runP * 9) * 14, sc.type === 'int' ? defK : offK, phase, { run: runP < 1, s: 1.2, num: sc.type === 'int' ? 24 : 13, skin: 4, flip: sc.type === 'int', celebrate: cel > 0 && sc.type !== 'int' });
-          ballPx = X(cx) + 16; ballPy = ty + Math.sin(runP * 9) * 14 - 6;
+        if (fp < 1) {
+          [ballPx, ballPy] = passPos(fp); ballRot = fp * 14; ballGround = lane(-18) + 26;
+          for (let k = 1; k <= 6; k++) if (fp - k * .04 > 0) trail.push(passPos(fp - k * .04));
+        } else {
+          A(carYd, carY, sc.type === 'int' ? defK : offK,
+            { run: play < 1, pose: cel > 0 && sc.type !== 'int' ? 'celebrate' : carPose, flip: sc.type === 'int',
+              s: 1.16, bulk: .95, tall: 1.05, num: carNum, skin: 4, tag: carTag });
+          ballPx = X(carYd) + (sc.type === 'int' ? -16 : 16); ballPy = carY - 8; ballGround = carY + 28;
+          if (play < catchAt + .12) fx.push(() => burst(X(catchYd), lane(-24), 1 - (play - catchAt) / .12, '#ffffff'));
+          fx.push(() => dust(X(carYd), carY, clamp01(play * 1.4) * (cel > 0 ? .4 : .8), 7));
         }
       }
     } else if (sc.type === 'sack') {
-      const hit = clamp01((play - .45) / .3);
-      sprite(X(qbX - play * 2), qbY, offK, phase, { run: play > 0 && play < .45, fall: hit, num: 7, skin: 2 });
-      ballPx = X(qbX - play * 2) + 16; ballPy = qbY - 10 + hit * 26;
+      const hit = clamp01((play - .48) / .26);
+      A(qbX - play * 2.4, qbY, offK, { run: play > 0 && play < .48, fall: hit, tall: 1.07, num: 7, skin: 2, towel: true, tag: play < .48 ? '7 · QB' : '' });
+      // edge rusher bends around the tackle and finishes
+      const rp = clamp01(play / .62);
+      A(lerp(start + 1.6, qbX - 1.6, ease(rp)), lerp(lane(-54), qbY - 4, ease(rp)) - Math.sin(rp * Math.PI) * 22, defK,
+        { run: play < .62, pose: hit > 0 && hit < 1 ? 'dive' : '', flip: play < .3, bulk: 1.12, num: 94, skin: 3, tag: play > .3 && play < .62 ? '94 · COMING!' : '' });
+      A(start - 4 + play * 3, lane(34), offK, { run: play > 0 && play < .7, num: 22, skin: 3 });
+      ballPx = X(qbX - play * 2.4) + 16; ballPy = qbY - 12 + hit * 30; ballGround = qbY + 28;
+      if (hit > 0 && hit < 1) fx.push(() => { burst(X(qbX - 1.4), qbY - 14, 1 - hit, '#ff8a7a'); dust(X(qbX - 1), qbY, hit, 3); });
     } else {
-      // runs, returns, fumbles, safeties, fourth downs, OT
-      const cx = bx, cy = midY + Math.sin(play * 8) * 30 * (1 - play);
-      sprite(X(cx), cy, offK, phase, { run: play > 0 && play < 1, s: 1.2, num: 22, skin: 3, celebrate: cel > 0 && sc.type.startsWith('td'), fall: sc.type === 'fum' || sc.type === 'safety' ? cel : 0 });
-      ballPx = X(cx) + 16; ballPy = cy - 6;
-      if (sc.type === 'fum' && cel > 0) { ballPx += cel * 46; ballPy += Math.abs(Math.sin(cel * 12)) * -26 + cel * 30; }
+      // runs, returns, fumbles, safeties, OT: handoff, fake, cutback, stiff-arm
+      if (!isRet) {
+        const boot = clamp01((play - .2) / .5);
+        A(lerp(qbX, start - 7, boot), lerp(qbY, lane(-54), boot), offK,
+          { run: play > 0 && play < .75, tall: 1.07, num: 7, skin: 2, towel: true, tag: play < .2 ? '7 · QB' : '' });
+      }
+      const handed = isRet || play >= .16;
+      A(carYd, carY, offK, { run: play > 0 && play < 1, pose: handed ? carPose : '', s: 1.16, bulk: 1.02,
+        fall: (sc.type === 'fum' || sc.type === 'safety') ? cel : 0, num: carNum, skin: 3, sleeve: true,
+        tag: play > .16 && play < .86 ? carTag : '' });
+      ballPx = X(carYd) + 17; ballPy = carY - 7; ballGround = carY + 28;
+      if (!isRet && play < .16) { ballPx = X(qbX) + 15; ballPy = qbY - 16; ballGround = qbY + 26; }
+      if (sc.type === 'fum' && cel > 0) {                            // ball pops loose and bounces away
+        ballPx += cel * 58; ballPy += -Math.abs(Math.sin(cel * 11)) * 34 + cel * 38; ballRot = cel * 12;
+        fx.push(() => dust(X(carYd), carY, cel, 5));
+      }
+      if (play > .3 && play < 1 && cel === 0) fx.push(() => dust(X(carYd) - 14, carY, .55, 9));
+      if (carPose === 'stiff') fx.push(() => burst(X(carYd) + 34, carY - 16, .55, '#ffffff'));
     }
-    ball(ballPx, ballPy, 1.15);
-    // touchdown / big-play banner + confetti
+    // chain crew + officials on the near sideline; TD/FG signal when it counts
+    const refK = { jersey: '#f2f2f2', pants: '#1c1c22', helmet: '#f2f2f2', trim: '#111111', num: '' };
+    A(start + 10 <= 100 ? start + 10 : start, fieldY + fieldH - 26, refK, { s: .66, num: null, skin: 1 });
+    if (cel > 0 && (sc.type.startsWith('td') || sc.type === 'fg'))
+      A(Math.min(103, end - 1), lane(112), refK, { s: .8, pose: 'celebrate', num: null, skin: 2 });
+    // draw everyone back-to-front so near players overlap far ones like a real broadcast
+    actors.sort((a, b) => a.y - b.y).forEach(a => {
+      sprite(a.x, a.y, a.K, a.ph, a.opts);
+      if (a.opts.tag && cel === 0) {
+        ctx.font = '900 13px "Courier New", monospace'; ctx.textAlign = 'center';
+        const tw = ctx.measureText(a.opts.tag).width + 14;
+        ctx.fillStyle = 'rgba(0,0,0,.88)'; ctx.fillRect(a.x - tw / 2, a.y - 74, tw, 20);
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.strokeRect(a.x - tw / 2, a.y - 74, tw, 20);
+        ctx.fillStyle = '#fff'; ctx.fillText(a.opts.tag, a.x, a.y - 59);
+      }
+    });
+    fx.forEach(f => f());
+    // ball shadow on the turf, spiral trail, then the ball on top
+    if (ballGround != null) {
+      const hgt = Math.max(0, ballGround - ballPy);
+      ctx.fillStyle = `rgba(0,0,0,${Math.max(.1, .34 - hgt / 700)})`;
+      ctx.beginPath(); ctx.ellipse(ballPx, ballGround, 13 + hgt * .05, 4.5, 0, 0, 7); ctx.fill();
+    }
+    trail.forEach(([tx3, ty3], i) => { ctx.globalAlpha = .34 - i * .045; ball(tx3, ty3, 1.02, ballRot - i); });
+    ctx.globalAlpha = 1;
+    ball(ballPx, ballPy, 1.18, ballRot);
+    // touchdown / big-play banner: team-color plate slides in, confetti tumbles
     const banner = sc.type.startsWith('td') ? 'TOUCHDOWN!' : sc.type === 'fg' ? 'FIELD GOAL!' : sc.type === 'int' ? 'INTERCEPTED!' :
       sc.type === 'fum' ? 'FUMBLE!' : sc.type === 'sack' ? 'SACK!' : sc.type === 'safety' ? 'SAFETY!' : sc.type === 'ot' ? 'OVERTIME!' : '';
     if (banner && cel > 0) {
-      const pop = 1 + Math.sin(Math.min(1, cel * 2) * Math.PI) * .12;
-      ctx.save(); ctx.translate(W / 2, 196); ctx.scale(pop, pop);
-      ctx.font = '900 68px "Courier New", monospace'; ctx.textAlign = 'center';
-      ctx.fillStyle = '#000'; ctx.fillText(banner, 5, 5); ctx.fillText(banner, -5, 5);
-      ctx.lineWidth = 12; ctx.strokeStyle = '#000'; ctx.strokeText(banner, 0, 0);
-      ctx.fillStyle = sc.type.startsWith('td') || sc.type === 'fg' ? '#ffd24a' : '#ff8a7a'; ctx.fillText(banner, 0, 0);
-      ctx.restore();
-      if (sc.type.startsWith('td')) for (let i = 0; i < 70; i++) {
-        const fx = (i * 137 + g.id * 31) % W, fy = ((now / 6 + i * 53) % 340) + 90;
-        ctx.fillStyle = ['#ffd24a', oc, '#fff', oh][i % 4]; ctx.fillRect(fx, fy, 6, 9);
+      if (sc.type.startsWith('td') || sc.type === 'fg') for (let i = 0; i < 80; i++) {
+        const fx = (i * 137 + g.id * 31) % W, fy = ((now / 5.2 + i * 53) % 360) + 80;
+        ctx.save(); ctx.translate(fx, fy); ctx.rotate(now / 300 + i);
+        ctx.fillStyle = ['#ffd24a', oc, '#fff', oh][i % 4]; ctx.fillRect(-3, -5, 6, 10); ctx.restore();
       }
+      const slide = ease(clamp01(cel * 4.2)), pop = 1 + Math.sin(Math.min(1, cel * 2) * Math.PI) * .07;
+      ctx.save(); ctx.translate(W / 2 - (1 - slide) * 340, 178); ctx.scale(pop, pop); ctx.globalAlpha = Math.min(1, cel * 4);
+      ctx.font = '900 60px "Courier New", monospace'; ctx.textAlign = 'center';
+      const bw = ctx.measureText(banner).width + 72;
+      ctx.fillStyle = 'rgba(0,0,0,.88)'; ctx.fillRect(-bw / 2, -46, bw, 76);
+      ctx.fillStyle = sc.type.startsWith('td') || sc.type === 'fg' ? oc : dc; ctx.fillRect(-bw / 2, -46, bw, 9);
+      ctx.fillStyle = '#ffd24a'; ctx.fillRect(-bw / 2, 21, bw, 9);
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.strokeRect(-bw / 2, -46, bw, 76);
+      ctx.lineWidth = 10; ctx.strokeStyle = '#000'; ctx.strokeText(banner, 0, 12);
+      ctx.fillStyle = sc.type.startsWith('td') || sc.type === 'fg' ? '#ffd24a' : '#ff9a8a'; ctx.fillText(banner, 0, 12);
+      ctx.restore(); ctx.globalAlpha = 1;
     }
-    // HUD, 16-bit style: black boxes with white borders over the field
-    const preHs = idx > 0 ? scenes[idx - 1].hs : 0, preAws = idx > 0 ? scenes[idx - 1].aws : 0;
+    // broadcast scorebug (compact -- the field is the star, not the boxes)
+    const pts = sc.type.startsWith('td') ? 7 : sc.type === 'fg' ? 3 : sc.type === 'safety' ? 2 : 0;
+    const preHs = idx > 0 ? scenes[idx - 1].hs : Math.max(0, sc.hs - (sc.team === 0 ? pts : 0));
+    const preAws = idx > 0 ? scenes[idx - 1].aws : Math.max(0, sc.aws - (sc.team === 1 ? pts : 0));
     const bugHs = p < .8 ? preHs : sc.hs, bugAws = p < .8 ? preAws : sc.aws;
     const clk = Math.max(0, sc.clock - Math.floor(p * 24));
-    const hud = (hx, hy, hw, txt, align) => {
-      ctx.fillStyle = 'rgba(0,0,0,.92)'; ctx.fillRect(hx, hy, hw, 40);
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.strokeRect(hx + 1.5, hy + 1.5, hw - 3, 37);
-      ctx.fillStyle = '#ffffff'; ctx.font = '900 23px "Courier New", monospace';
-      ctx.textAlign = align || 'center';
-      ctx.fillText(txt, align === 'left' ? hx + 12 : align === 'right' ? hx + hw - 12 : hx + hw / 2, hy + 29);
-    };
-    hud(14, 66, 212, `${abbr(off)} BALL`, 'left');
-    hud(W / 2 - 62, 66, 124, `${sc.q}QTR`);
-    hud(W - 226, 66, 212, `${abbr(def)} DEF`, 'right');
+    const bugY = fieldY + 10;
+    ctx.fillStyle = 'rgba(5,8,18,.93)'; ctx.fillRect(14, bugY, 372, 48);
+    ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2; ctx.strokeRect(14, bugY, 372, 48);
+    [[teams[1], bugAws, 14], [teams[0], bugHs, 150]].forEach(([t, sc2, bx2]) => {
+      ctx.fillStyle = t.colors[0]; ctx.fillRect(bx2, bugY, 12, 48);
+      ctx.fillStyle = '#fff'; ctx.font = '900 25px "Courier New", monospace'; ctx.textAlign = 'left';
+      ctx.fillText(abbr(t), bx2 + 20, bugY + 33);
+      ctx.textAlign = 'right'; ctx.fillText(sc2, bx2 + 128, bugY + 33);
+      if (t === off) { ctx.fillStyle = '#ffd24a'; ctx.beginPath(); ctx.arc(bx2 + 20 + ctx.measureText(abbr(t)).width + 14, bugY + 25, 5, 0, 7); ctx.fill(); }
+    });
+    ctx.fillStyle = '#ffd24a'; ctx.font = '900 21px "Courier New", monospace'; ctx.textAlign = 'center';
+    ctx.fillText(`${sc.q}Q ${Math.floor(clk / 60)}:${String(clk % 60).padStart(2, '0')}`, 337, bugY + 32);
     const ballOn = start <= 50 ? start : 100 - start, side = start < 50 ? abbr(off) : start > 50 ? abbr(def) : 'MID';
-    hud(14, H - 118, 150, `${Math.floor(clk / 60)}:${String(clk % 60).padStart(2, '0')}`);
-    hud(W / 2 - 150, H - 118, 300, start === 50 ? 'BALL AT MIDFIELD' : `BALL ON ${side} ${Math.round(ballOn)}`);
-    hud(W - 214, H - 118, 200, `${abbr(teams[1])} ${bugAws}-${bugHs} ${abbr(teams[0])}`);
-    // CRT scanlines over the whole picture
-    ctx.fillStyle = 'rgba(0,0,0,.07)';
+    ctx.font = '900 17px "Courier New", monospace';
+    const spot = start === 50 ? 'BALL AT MIDFIELD' : `BALL ON ${side} ${Math.round(ballOn)}`;
+    const sw = ctx.measureText(spot).width + 28;
+    ctx.fillStyle = 'rgba(5,8,18,.88)'; ctx.fillRect(W - 14 - sw, bugY, sw, 34);
+    ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.strokeRect(W - 14 - sw, bugY, sw, 34);
+    ctx.fillStyle = '#fff'; ctx.fillText(spot, W - 14 - sw / 2, bugY + 23);
+    // subtle CRT scanlines + vignette, like an old tube TV
+    ctx.fillStyle = 'rgba(0,0,0,.055)';
     for (let yy = 0; yy < H - 70; yy += 4) ctx.fillRect(0, yy, W, 2);
+    const vig = ctx.createRadialGradient(W / 2, H / 2 - 30, H * .42, W / 2, H / 2 - 30, H * .95);
+    vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(0,0,0,.30)');
+    ctx.fillStyle = vig; ctx.fillRect(0, 0, W, H - 70);
+    // replay wipe between plays
+    if (p < .055) {
+      const wp = p / .055;
+      ctx.fillStyle = oc;
+      for (let i = 0; i < 5; i++) ctx.fillRect(-160 + wp * (W + 320) + i * 26, 0, 13, H - 70);
+    }
     // bottom ticker caption
     ctx.fillStyle = '#000'; ctx.fillRect(0, H - 70, W, 70);
     ctx.fillStyle = oc; ctx.fillRect(0, H - 70, W, 5);
-    ctx.fillStyle = '#fff'; ctx.font = '600 27px Barlow, sans-serif'; ctx.textAlign = 'left';
+    ctx.fillStyle = '#ffd24a'; ctx.font = '900 17px "Courier New", monospace'; ctx.textAlign = 'left';
+    ctx.fillText('SIMBOT', 22, H - 42);
+    ctx.fillStyle = '#fff'; ctx.font = '600 26px Barlow, sans-serif';
     const line = `${off.name}: ${sc.txt}`;
-    ctx.fillText(line.length > 62 ? line.slice(0, 61) + '…' : line, 22, H - 26);
+    ctx.fillText(line.length > 56 ? line.slice(0, 55) + '…' : line, 22, H - 14);
+    ctx.font = '900 22px "Courier New", monospace'; ctx.textAlign = 'right';
+    ctx.fillText(`${abbr(teams[1])} ${bugAws}-${bugHs} ${abbr(teams[0])}`, W - 22, H - 24);
   }
   function drawFinal(p, now) {
-    const win = g.hs > g.aws ? teams[0] : teams[1], lose = g.hs > g.aws ? teams[1] : teams[0];
-    ctx.fillStyle = '#0b1530'; ctx.fillRect(0, 0, W, H);
-    for (let i = 0; i < 130; i++) {
-      const fx = (i * 149 + g.id * 17) % W, fy = (now / 7 + i * 61) % H;
-      ctx.fillStyle = ['#ffd24a', win.colors[0], '#fff', win.colors[1] || '#c9a227'][i % 4];
-      ctx.fillRect(fx, fy, 6, 9);
+    const win = g.hs > g.aws ? teams[0] : teams[1];
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#081026'); sky.addColorStop(.62, '#16264e'); sky.addColorStop(.63, '#2f9e2e'); sky.addColorStop(1, '#257d24');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+    for (let r = 0; r < 5; r++) for (let i = 0; i < 160; i++) {        // crowd bowl
+      const hsh = (i * 37 + r * 91 + (g.id || 0)) % 6;
+      ctx.fillStyle = ['#c9a227', '#e8e8e8', win.colors[0], '#8a93a6', '#d9a066', win.colors[1] || '#fff'][hsh];
+      ctx.fillRect(3 + i * 6, 8 + r * 13 + Math.max(0, Math.sin(now / 150 - i * .2)) * 3, 4, 7);
     }
+    ctx.fillStyle = 'rgba(255,255,255,.9)';                            // field stripes
+    for (let i = 0; i < 10; i++) ctx.fillRect(60 + i * 92, H * .63, 4, H * .37);
+    for (let i = 0; i < 130; i++) {                                    // tumbling confetti
+      const fx = (i * 149 + g.id * 17) % W, fy = (now / 6 + i * 61) % H;
+      ctx.save(); ctx.translate(fx, fy); ctx.rotate(now / 280 + i);
+      ctx.fillStyle = ['#ffd24a', win.colors[0], '#fff', win.colors[1] || '#c9a227'][i % 4];
+      ctx.fillRect(-3, -5, 6, 10); ctx.restore();
+    }
+    // trophy over the score
+    ctx.save(); ctx.translate(W / 2, 118);
+    ctx.fillStyle = '#ffd24a';
+    ctx.beginPath(); ctx.moveTo(-26, -34); ctx.lineTo(26, -34); ctx.lineTo(20, 2);
+    ctx.quadraticCurveTo(14, 20, 0, 20); ctx.quadraticCurveTo(-14, 20, -20, 2); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.arc(-30, -22, 11, 1.2, 4.4); ctx.stroke();
+    ctx.beginPath(); ctx.arc(30, -22, 11, -1.2, 1.9); ctx.stroke();
+    ctx.fillRect(-5, 20, 10, 14); ctx.fillRect(-20, 34, 40, 8);
+    ctx.fillStyle = '#fff3c4'; ctx.fillRect(-18, -30, 8, 34);
+    ctx.restore();
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#ffd24a'; ctx.font = '700 44px Oswald, Impact, sans-serif';
-    ctx.fillText('★ FINAL ★', W / 2, 150);
-    ctx.fillStyle = '#fff'; ctx.font = '700 84px Oswald, Impact, sans-serif';
-    ctx.fillText(`${abbr(teams[1])} ${g.aws} — ${g.hs} ${abbr(teams[0])}`, W / 2, 262);
-    ctx.font = '600 34px Barlow, sans-serif'; ctx.fillStyle = '#ddd';
-    ctx.fillText(`${win.name} wins it${g.ot ? ' in overtime' : ''}`, W / 2, 330);
-    sprite(W / 2 - 90, 420, kit(g.hs > g.aws ? 0 : 1), now / 90, { run: true, s: 1.5, num: 11, skin: 1, celebrate: true });
-    sprite(W / 2, 432, kit(g.hs > g.aws ? 0 : 1), now / 90 + 2, { run: true, s: 1.7, num: 7, skin: 3, celebrate: true });
-    sprite(W / 2 + 90, 420, kit(g.hs > g.aws ? 0 : 1), now / 90 + 4, { run: true, s: 1.5, num: 22, skin: 4, celebrate: true });
-    sprite(W / 2 + 210, 438, kit(g.hs > g.aws ? 1 : 0), 0, { fall: .8, s: 1.4, num: 44, skin: 2 });
+    ctx.fillStyle = '#ffd24a'; ctx.font = '900 40px "Courier New", monospace';
+    ctx.fillText('★ FINAL ★', W / 2, 196);
+    ctx.font = '700 82px Oswald, Impact, sans-serif';
+    ctx.lineWidth = 10; ctx.strokeStyle = 'rgba(0,0,0,.65)';
+    const score = `${abbr(teams[1])} ${g.aws} — ${g.hs} ${abbr(teams[0])}`;
+    ctx.strokeText(score, W / 2, 278); ctx.fillStyle = '#fff'; ctx.fillText(score, W / 2, 278);
+    ctx.font = '600 34px Barlow, sans-serif'; ctx.fillStyle = '#ffe9a8';
+    ctx.fillText(`${win.name} wins it${g.ot ? ' in overtime' : ''}`, W / 2, 332);
+    const wk = kit(g.hs > g.aws ? 0 : 1), lk = kit(g.hs > g.aws ? 1 : 0);
+    sprite(W / 2 - 110, 438, wk, now / 78, { run: true, pose: 'celebrate', s: 1.55, num: 11, skin: 1 });
+    sprite(W / 2, 452, wk, now / 78 + 2, { run: true, pose: 'celebrate', s: 1.75, num: 7, skin: 3, towel: true });
+    sprite(W / 2 + 110, 438, wk, now / 78 + 4, { run: true, pose: 'celebrate', s: 1.55, num: 22, skin: 4, sleeve: true });
+    sprite(W / 2 + 238, 456, lk, 0, { fall: .85, s: 1.45, num: 44, skin: 2 });
+    sprite(W / 2 - 238, 456, lk, 0, { s: 1.45, num: 24, skin: 0, stance: .5 });
   }
   function setCaption() {
     if (idx < 0) return;
