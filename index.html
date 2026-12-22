@@ -1145,11 +1145,12 @@ const pages = {
           ['Portal recruiting', 'last day to Pursue transfers — they sign tomorrow; quarterfinals'],
           ['Signing day', 'all transfer + high-school recruits sign; semifinals'],
           ['Title games + job offers', 'champions crowned, books close, AD offers arrive'],
-          ['New season setup', 'carousel settles, portal moves land, rosters age, new schedule + recruiting class']];
+          ['New season setup + MFL Draft', 'carousel settles, portal moves land, rosters age, new schedule + recruiting class, and the MFL Draft runs live pick by pick']];
         const schedPick = (d.sched && d.sched.next) || localStorage.getItem('schedPick' + LEAGUE.season);
         const offers = (MGR && MGR.offers) || [];
         return `<div class="card" style="border:2px solid #f5d57a66;margin-bottom:14px"><h2>🗓️ What's next this offseason — Day ${cur} of 6</h2>
         <p class="mute" style="margin-top:0">Besides the games, here's what to take care of before the new season starts. Runs are evenings, 8:00-8:45 PM Central.</p>
+        <p style="margin:10px 0;background:#f5d57a18;border:1px solid #f5d57a66;border-radius:10px;padding:10px 12px">🏈 <b>MFL Draft countdown:</b> <span id="draftClock" style="font:700 clamp(20px,3.5vw,30px) Oswald;color:#f5d57a;white-space:nowrap">—</span><br><span class="mute">Draft night is Day 6 at <b>8:00 PM Central</b> — tune in live, pick by pick. <a href="#draft">Bell Kiper's board →</a></span></p>
         ${days.map(([h, x], i) => { const n = i + 1; return `<p style="margin:6px 0;${n < cur ? 'opacity:.55' : n === cur ? 'background:#f5d57a18;border-radius:8px;padding:6px 8px' : ''}">${n < cur ? '✅' : n === cur ? '👉' : '⬜'} <b>Day ${n} — ${h}:</b> ${x}${n === cur ? ' <b>(tonight)</b>' : ''}</p>`; }).join('')}
         <p style="margin:10px 0 4px">🎠 <b>Coaching carousel:</b> fired coaches are hireable in <a href="#coaches">Coaches → Coaching Carousel</a>. ${offers.length ? `You have <b>${offers.length} job offer${offers.length === 1 ? '' : 's'}</b> — take one, decline, or keep your contract there before Day 6.` : 'Your job offers (if you earned any) show there after Day 5; decide before Day 6.'}</p>
         <p style="margin:4px">📅 <b>Next season's schedule pick:</b> ${schedPick ? `picked <b>${esc(schedPick)}</b> — you're set.` : 'not picked yet — pick Hard / Easy / Cupcake when the pop-up asks (once, it sticks).'}</p>
@@ -1339,6 +1340,18 @@ const pages = {
         </details></div>
       </div>`;
     drawStadium();
+    (() => { // MFL Draft countdown clock (owner Dec 22): ticks to Day 6, 8:00 PM Central, inside the What's-next card only
+      clearInterval(pages._draftClock); const el = $('#draftClock'); if (!el) return;
+      const cur = LEAGUE.phase === 'off' ? 6 : Math.min(6, (LEAGUE.pday || 0) + 1), ahead = 6 - cur, tz = 'America/Chicago';
+      const parts = d => Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(d).filter(x => x.type !== 'literal').map(x => [x.type, +x.value]));
+      const p = parts(new Date()), want = Date.UTC(p.year, p.month - 1, p.day + ahead, 20, 0, 0);
+      let target = want; for (let i = 0; i < 2; i++) { const q = parts(new Date(target)); target += want - Date.UTC(q.year, q.month - 1, q.day, q.hour, q.minute, q.second); }
+      const tick = () => { if (!document.body.contains(el)) return clearInterval(pages._draftClock);
+        const rem = target - Date.now();
+        if (rem <= 0) { el.textContent = '🔴 Draft night is here — tune in live!'; return; }
+        const s = Math.floor(rem / 1000), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60, pad = n => String(n).padStart(2, '0');
+        el.textContent = `${d} day${d === 1 ? '' : 's'} ${pad(h)}:${pad(m)}:${pad(ss)}`; };
+      tick(); pages._draftClock = setInterval(tick, 1000); })();
     $('#sp').onclick = () => { localStorage.setItem('planPick', JSON.stringify({o:$('#op').value,d:$('#dp').value,t:$('#tp').value,r:LEAGUE.round})); act('plans', { oplan: $('#op').value, dplan: $('#dp').value, tempo: $('#tp').value }); }; try{const pp=JSON.parse(localStorage.getItem('planPick')||'null'); if(pp&&pp.r===LEAGUE.round){$('#op').value=pp.o;$('#dp').value=pp.d;$('#tp').value=pp.t;}}catch(e){}
     const prev = () => { const n = +$('#nil').value * 1e6, f = +$('#fac').value * 1e6;
       $('#mprev').innerHTML = `NIL ${M(n)}/yr gives you ${M(n / 2)} for recruit pitches (about ${Math.floor(n / 2 / 4e5)} 4-star pitch days)${n > SUGG * 1.5 ? ' · <span class="L">well above the usual for your size</span>' : ''}. ${f ? `Facilities +${Math.floor(f / 1.2e6)} points, cash left ${M(d.cash - f)}${d.cash - f < 0 ? ' <span class="L">(not enough cash)</span>' : ''}.` : ''}`; };
