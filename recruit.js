@@ -26,7 +26,27 @@ function makeClass(T) {
     r.stars = i < STAR_QUOTA[5] ? 5 : i < STAR_QUOTA[5] + STAR_QUOTA[4] ? 4 : i < STAR_QUOTA[5] + STAR_QUOTA[4] + STAR_QUOTA[3] ? 3 : (i % 20 < 11 ? 2 : 1);
     const [lo, hi] = STAR_OVR[r.stars]; r.ovr = Math.round(lo + R() * (hi - lo)); delete r.raw;
   });
-  return list.sort((a, b) => b.stars - a.stars || b.ovr - a.ovr);
+  list.sort((a, b) => b.stars - a.stars || b.ovr - a.ovr);
+  list.forEach((r, i) => r.id = i);
+  markBradford(list);
+  return list;
+}
+// Sam Bradford easter egg (owner Dec 22, 2026): Sam was a 3-star nobody out of Oklahoma who
+// became a Heisman winner running one of the greatest offenses ever. Every class hides exactly
+// two such kids: 3-star QBs whose stars say "solid" and whose tape says something else. The
+// pick is a deterministic hash of name/state/id (same hash the site uses), so scouting can
+// find them -- a visit shows a staff note on the lowest-hash handful (decoys included), a
+// full scout (NIL pitch / 6 weeks) separates the real gems. Nobody is told outright.
+function sbHash(r) { let h = 2166136261; const s = r.name + '|' + r.state + '|' + r.id + '|bradford';
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909);
+  return ((h >>> 0) % 10000) / 10000; }
+function markBradford(cls) {
+  if (cls.some(r => r.sb)) return cls.filter(r => r.sb);
+  const cand = cls.filter(r => r.pos === 'QB' && r.stars === 3 && r.ovr >= 61 && r.ovr <= 69)
+    .sort((a, b) => sbHash(a) - sbHash(b)).slice(0, 2);
+  for (const r of cand) r.sb = 1;
+  return cand;
 }
 // how much a recruit likes a school (about 0.5 - 2.5)
 // ---------- pipelines (owner, Dec 16, 2026): where your program has roots ----------
@@ -36,7 +56,7 @@ function makeClass(T) {
 function pipe(t) { if (!t.pipe) t.pipe = { [t.state]: 35 + t.stars * 8 }; return t.pipe; }
 function likes(r, t) {
   const fit = 1 - Math.abs(r.stars - Math.min(5, t.stars)) * .12 + (r.stars <= t.stars ? .1 : 0);   // aims for his level
-  const home = r.state === t.state ? .35 : 0;
+  const home = r.state === t.state ? .35 + (r.sb ? .25 : 0) : 0;   // Bradford stayed home: a hidden gem dreams of the home-state school
   const nil = Math.min(.5, t.nil / 30e6) * (r.stars / 3);                                         // stars care about NIL
   const fac = (t.facilities - 50) / 200 - (t.facilities < 40 ? .15 : 0) - (t.cash < 0 ? .2 : 0);   // run-down buildings and money trouble cost you recruits
   const ahead = t.roster.filter(p => p.pos === r.pos && p.yr !== 'SR' && p.ovr >= r.ovr - 6).length;   // recruit AI: notices a stacked depth chart, especially young talent ahead of him
@@ -159,7 +179,7 @@ function signingDay(T, cls, log) {
     for (const r of left) { if (t.signed.length >= 20) break; sign(r, t, null); }
   }
 }
-const toPlayer = r => ({ name: r.name, pos: r.pos, yr: 'FR', stars: r.stars, ovr: r.ovr, run: r.pos === 'QB' ? Math.round(r.ovr - 15 + R() * 25) : undefined, inj: 0 });
+const toPlayer = r => ({ name: r.name, pos: r.pos, yr: 'FR', stars: r.stars, ovr: r.ovr, sb: r.sb || undefined, run: r.pos === 'QB' ? (r.sb ? r.ovr - 12 : Math.round(r.ovr - 15 + R() * 25)) : undefined, inj: 0 });   // Bradford: pocket passer, not a runner
 function classRank(T) { // 247-style points: the best 20 commits
   return T.map(t => ({ t, pts: t.signed.map(r => r.ovr + r.stars * 10).sort((a, b) => b - a).slice(0, 20).reduce((a, b) => a + b, 0) })).sort((a, b) => b.pts - a.pts);
 }
@@ -210,4 +230,4 @@ function portalMove(T, log, force) {   // move only once his team's season is ov
   return n;
 }
 function portal(T, log) { portalEnter(T, log); portalBid(T, log, true); return portalMove(T, log, true); }   // legacy one-shot (offseason fallback)
-module.exports = { pipe, setSeed: v => { x = v % 2147483646 + 1; }, makeClass, recruitDay, signingDay, toPlayer, classRank, portal, portalEnter, portalBid, portalMove, likes, points };
+module.exports = { markBradford, sbHash, pipe, setSeed: v => { x = v % 2147483646 + 1; }, makeClass, recruitDay, signingDay, toPlayer, classRank, portal, portalEnter, portalBid, portalMove, likes, points };
