@@ -19,7 +19,7 @@ function save(L) {
     })),
     cls: L.cls.map(r => ({ ...r, interest: [...r.interest].map(([t, v]) => [t.i, Math.round(v)]), visited: [...r.visited].map(ti), committed: ti(r.committed) })),
     news: L.news.slice(-200), last: L.last, pday: L.pday, bracket: L.bracket, post: L.post, polls: L.polls, cfpOrder: L.cfpOrder, awards: L.awards, preAwards: L.preAwards,
-    neutralGames: L.neutralGames || [], challenges: L.challenges || [], series: L.series || [], lastSeen: L.lastSeen || {}, firstSeen: L.firstSeen || {}, portalSeason: L.portalSeason || null, champ: L.champ ?? null, fcsChamp: L.fcsChamp ?? null, classes: L.classes || null, draftBoard: L.draftBoard || null, kiperFinal: L.kiperFinal || null, bugs: L.bugs || [], heisVotes: L.heisVotes || {},
+    recOvrFixDec22: L.recOvrFixDec22 || null, neutralGames: L.neutralGames || [], challenges: L.challenges || [], series: L.series || [], lastSeen: L.lastSeen || {}, firstSeen: L.firstSeen || {}, portalSeason: L.portalSeason || null, champ: L.champ ?? null, fcsChamp: L.fcsChamp ?? null, classes: L.classes || null, draftBoard: L.draftBoard || null, kiperFinal: L.kiperFinal || null, bugs: L.bugs || [], heisVotes: L.heisVotes || {},
   };
 }
 const SKIP = new Set(['board', 'bonus', 'staff', 'games', 'signed']);
@@ -73,6 +73,7 @@ function load(S) {
     if (frac > 0 && (t.paidSpend || 0) > 0) { const credit = P.otherIncome(t, t.w || 0) * frac - (t.otherRev || 0);
       if (credit > 0) { t.otherRev = (t.otherRev || 0) + credit; t.paidRev = (t.paidRev || 0) + credit; t.cash = (t.cash || 0) + credit; } } }
   { const ok = T.find(t => t.name === 'Oklahoma'); if (ok && !ok.rsFixDec19) { ok.rsFixDec19 = 1; for (const nm of ['Jalen Harris', 'Kobe Jenkins']) { const p = ok.roster.find(q => q.name === nm); if (p && !p.redshirted && ((p.ss && p.ss.gp) || 0) <= 5) p.rs = 1; } } }   // owner Dec 18: retroactive redshirts that missed, if eligible
+  if (!S.recOvrFixDec22 && S.season === 1 && S.day > 0) { S.recOvrFixDec22 = 1; for (const r of cls) r.ovr += r.stars <= 3 ? 2 : r.stars === 4 ? 1 : 0; } // Dec 22 audit: current class onto new scale before signing; stars/commitments untouched
   const L = { ...S, pool, teams: T, cls, schedule }; if (L.phase === 'post' && !L.pday) seedPost(L); return L;
 }
 
@@ -83,7 +84,7 @@ function create(schools, seed = 1) {
   for (const r of ['HC', 'OC', 'DC', 'RC', 'SC', 'ST']) for (let k = 0; k < 60; k++) pool.push(P.makeCoach(r)); // coaches out of work, ready to hire
   let id = 1; for (const c of pool) c.id = id++; for (const t of T) for (const k in t.staff) if (!t.staff[k].id) { t.staff[k].id = id++; pool.push(t.staff[k]); }
   T.forEach((t, i) => { t.i = i; t.id = i; t.games = []; t.att = []; t.buzz = Math.round((t.buzz || 0) * .5 * 100) / 100; t.w = 0; t.l = 0; t.signed = []; t.cash = P.startCash(t); });
-  const L = { season: 1, phase: 'regular', round: 0, day: 0, seed, pool, teams: T, news: [], last: null };
+  const L = { season: 1, phase: 'regular', round: 0, day: 0, seed, pool, teams: T, news: [], last: null, recOvrFixDec22: 1 }; // fresh leagues generate on the new scale already
   newSeason(L);
   return L;
 }

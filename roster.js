@@ -6,7 +6,7 @@ const LAST = ["Adams", "Alexander", "Allen", "Anderson", "Armstrong", "Atkins", 
 // how many of each position a roster carries, and how many start
 const POS = { QB: [4, 1, 'Two-minute assassin','Pocket magician','Film junkie','Captain material','Throws receivers open','Dual-threat nightmare'], RB: [5, 2, 'Vision like a chess master','Falls forward every time','Pass-protection rock','Cutback artist','Goal-line hammer'], WR: [9, 3, 'Toe-drag specialist','Red-zone magnet','Blocks like a tight end','Separation artist','Clutch on third down'], TE: [4, 1, 'Chain mover','Seam stretcher','Extra tackle in the run game','Red-zone mismatch'], OL: [15, 5, 'Nasty streak','Pulls like a guard should','Anchor against power','Finishes blocks','Line caller'], DE: [6, 2, 'Long arms, longer motor','Strip-sack artist','Sets a hard edge','Chases from behind'], DT: [6, 2, 'Two-gap wall','Quick off the ball','Clogs every lane','Pushes the pocket home'], LB: [9, 3, 'Tackling machine','Blitz timing','Covers backs out of the backfield','Film-room leader'], CB: [7, 3, 'Mirror feet','Press bully','Short memory','Turns his head and finds it'], S: [6, 2, 'Range for days','Box thumper','Disguises coverage','Special-teams demon'], K: [2, 1, 'Ice water in his veins','Touchback machine'], P: [2, 1, 'Coffin-corner artist','Hang-time king'] };
 // star -> overall range for a freshman; players gain about 3-4 a year
-const STAR_OVR = { 1: [45, 55], 2: [52, 61], 3: [58, 67], 4: [64, 73], 5: [70, 79] };
+const STAR_OVR = { 1: [47, 57], 2: [54, 63], 3: [60, 69], 4: [65, 74], 5: [70, 79] }; // Dec 22 audit: floor lifted, elite unchanged
 const YEARS = ['FR', 'SO', 'JR', 'SR'];
 
 function makePlayer(R, pos, stars, yr) {

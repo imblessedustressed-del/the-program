@@ -7,13 +7,13 @@
 const RS = require('./roster');
 let x = 99; const R = () => (x = (x * 16807) % 2147483647) / 2147483647;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const STAR_OVR = { 1: [45, 55], 2: [52, 61], 3: [58, 67], 4: [64, 73], 5: [70, 79] };
+const STAR_OVR = { 1: [47, 57], 2: [54, 63], 3: [60, 69], 4: [65, 74], 5: [70, 79] }; // Dec 22 audit: floor lifted, elite unchanged
 const FIRST = ['Jaylen','Marcus','Tyler','Devin','Caleb','Jalen','Isaiah','Trey','Cole','Mason','Elijah','Darius','Logan','Xavier','Bryce','Malik','Zion','Hunter','Jordan','Kendrick','Drew','Jace','Dante','Andre','Micah','Josiah','Kobe','Landon','Amari','Ashton','Braxton','Cade','Chase','DeAndre','Easton','Jabari','Jaxon','Kyler','Lamar','Mateo','Quincy','Tavion','Tristan','Tyree','Zeke'];
 const LAST = ['Williams','Johnson','Carter','Mitchell','Brooks','Hayes','Reed','Coleman','Bryant','Harris','Sanders','Foster','Walker','Price','Jenkins','Barnes','Simmons','Bell','Wallace','Parker','Turner','Ellis','Graham','McCoy','Dawson','Shaw','Tatum','Odom','Banks','Battle','Bolden','Branch','Cobb','Daniels','Fields','Gaines','Glover','Hardy','Lyons','Newton','Ramsey','Stokes','Vaughn','Webb','Wiggins'];
 const pick = a => a[Math.floor(R() * a.length)];
 // Real classes (247 Composite): 32 five-stars in 2025, the best team signed 5 of them, and the
 // best blue-chip haul was 25. Quotas, not percentages -- 2% of a 6,300-man pool was 130 five-stars.
-const STAR_QUOTA = { 5: 32, 4: 380, 3: 1600 };
+const STAR_QUOTA = { 5: 32, 4: 380, 3: 2300 }; // blue-chips stay scarce (32/380); more solid 3-stars so mid/low classes can compete
 
 // ---------- the class ----------
 function makeClass(T) {
