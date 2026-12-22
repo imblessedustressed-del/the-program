@@ -531,7 +531,13 @@ function simbotInit(g) {
   const { scenes } = simbotScenes(g);
   const ctx = cv.getContext('2d'), W = 960, H = 540; ctx.imageSmoothingEnabled = false;
   const teams = [T(g.home), T(g.away)];   // 0 home, 1 away -- offense always attacks left to right
-  const turf = g.att ? COLORED_TURF[teams[0].name] : null;   // grandfathered colored turf, home field only
+  // Grandfathered colored turf follows the designated home team -- NOT g.att:
+  // neutral-site/postseason rows publish att 0, which used to strip Boise's
+  // blue (and every other colored field) from exactly the games people watch.
+  // At a neutral site, if the designated home team has plain turf but the
+  // other side is a colored-turf school, their field shows; on the road in a
+  // true away game (att > 0, no post tag) it stays the host's green.
+  const turf = COLORED_TURF[teams[0].name] || ((!g.att || g.post) ? COLORED_TURF[teams[1].name] : null) || null;
   const abbr = t => (t.abbr || t.name.split(/\s+/).map(w => w[0]).join('').slice(0, 4)).toUpperCase();
   const cap = $('#sbCap'), prog = $('#sbProg'), playBtn = $('#sbPlay');
   let idx = -1, playing = false, speed = 1, sound = false, raf = 0, t0 = 0, pausedAt = 0, curEl = 0, AC = null;
