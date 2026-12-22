@@ -74,7 +74,7 @@ function load(S) {
       if (credit > 0) { t.otherRev = (t.otherRev || 0) + credit; t.paidRev = (t.paidRev || 0) + credit; t.cash = (t.cash || 0) + credit; } } }
   { const ok = T.find(t => t.name === 'Oklahoma'); if (ok && !ok.rsFixDec19) { ok.rsFixDec19 = 1; for (const nm of ['Jalen Harris', 'Kobe Jenkins']) { const p = ok.roster.find(q => q.name === nm); if (p && !p.redshirted && ((p.ss && p.ss.gp) || 0) <= 5) p.rs = 1; } } }   // owner Dec 18: retroactive redshirts that missed, if eligible
   if (!S.recOvrFixDec22 && S.season === 1 && S.day > 0) { S.recOvrFixDec22 = 1; for (const r of cls) r.ovr += r.stars <= 3 ? 2 : r.stars === 4 ? 1 : 0; } // Dec 22 audit: current class onto new scale before signing; stars/commitments untouched
-  RC.markBradford(cls);   // Sam Bradford easter egg: this class hides its two gems too, before signing day
+  RC.markBradford(cls); RC.markHiddenGems(cls);   // hidden-gem easter eggs: this class hides its gems too, before signing day
   const L = { ...S, pool, teams: T, cls, schedule }; if (L.phase === 'post' && !L.pday) seedPost(L); return L;
 }
 

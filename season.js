@@ -139,8 +139,8 @@ function play(home, away, opts = {}) {
       bad = (p.pos === 'LB' ? (x.tk || 0) <= 1 : !(x.tk || 0)) && !(x.sk || x.defint || x.tfl || x.pbu); }
     else if (p.pos === 'OL') { good = (x.pan || 0) >= 5 && !(x.ska || 0); bad = (x.ska || 0) >= 2; }
     else if (p.pos === 'K' && (x.fga || 0) >= 3) { good = x.fgm === x.fga; bad = (x.fga - x.fgm) >= 2; }
-    const ceil = p.sb ? 99 : { 5: 99, 4: 96, 3: 92, 2: 88, 1: 84 }[p.stars] || 88;   // in-season growth respects the same talent ceiling as the offseason (Bradford gem: no ceiling)
-    if (good && p.ovr < ceil && (p.devSeason || 0) < 2 && R() < (p.sb ? .35 : .2)) { p.ovr++; p.devSeason = (p.devSeason || 0) + 1; p.hot = (p.hot || 0) + 1; }
+    const ceil = p.sb ? 99 : p.hg ? 96 : { 5: 99, 4: 96, 3: 92, 2: 88, 1: 84 }[p.stars] || 88;   // in-season growth respects the same talent ceiling as the offseason (hidden gems: Bradford 99, the other four 96)
+    if (good && p.ovr < ceil && (p.devSeason || 0) < 2 && R() < (p.sb ? .35 : p.hg ? .3 : .2)) { p.ovr++; p.devSeason = (p.devSeason || 0) + 1; p.hot = (p.hot || 0) + 1; }
     else if (bad && p.ovr > 40 && (p.devSeason || 0) > -2 && R() < (p.yr === 'SR' ? .18 : .12)) { p.ovr--; p.devSeason = (p.devSeason || 0) - 1; p.hot = (p.hot || 0) - 1; } }
   for (const t of [home, away]) for (const p of t.roster) if (p.inj > 0 && !g.injuries.some(s => s.startsWith(p.name))) p.inj--; // a week passes
   return { home, away, score: g.score, att, g };
@@ -212,7 +212,7 @@ function offseason(T, skipPortal) {
       // Audit: the old roll gave 15% of freshmen +7 or more (some +12). Same average (~+3.2),
       // far fewer absurd jumps: a true breakout is now ~2-4% of a class, not one in seven.
       const mind = RS.traits(p).mind;
-      const ceil = p.sb ? 99 : ({ 5: 99, 4: 96, 3: 92, 2: 88, 1: 84 }[p.stars] || 88) + (mind === 'Raw' ? 2 : 0);   // Bradford gem: 3-star label, Heisman ceiling
+      const ceil = p.sb ? 99 : p.hg ? 96 : ({ 5: 99, 4: 96, 3: 92, 2: 88, 1: 84 }[p.stars] || 88) + (mind === 'Raw' ? 2 : 0);   // hidden gems: low-star label, star ceiling (Bradford 99, the other four 96)
       let ageF = { SO: 1.15, JR: 1, SR: .7 }[p.yr] || 1;
       if (p.pos === 'RB' && p.yr === 'SR') ageF = .45;                       // backs peak early
       if ((p.pos === 'OL' || p.pos === 'DT') && p.yr === 'SO') ageF = 1.25; // linemen take longer, then jump
@@ -226,6 +226,7 @@ function offseason(T, skipPortal) {
       gain *= p.ovr >= 88 ? .6 : p.ovr >= 84 ? .75 : p.ovr >= 80 ? .88 : p.ovr >= 75 ? .95 : p.ovr < 60 ? 1.08 : 1;
       gain += Math.min(5, (t.grit && t.grit.lvl) || 0) * (p.ovr < 80 ? .12 : .06);   // Boise Blueprint: development program (max +.6/yr, less near the top)
       if (p.sb) gain += wasRs || p.yr === 'SO' ? 5 : p.yr === 'JR' ? 4 : 2;   // Sam Bradford arc: redshirt/bench year, then he explodes -- 3-star to Heisman race by junior year if he plays
+      else if (p.hg) gain += wasRs || p.yr === 'SO' ? 3 : p.yr === 'JR' ? 3 : 1;   // the other four gems: same story, gentler arc -- overlooked kid becomes a star by junior/senior year, not a superstar overnight
       if (mind === 'Gym rat') gain += .8; else if (mind === 'Raw') gain += .6; else if (mind === 'Polished') gain -= .4;
       else if (mind === 'Inconsistent') gain += (R() - .5) * 2;
       else if (mind === 'Late bloomer') gain += (p.yr === 'JR' || p.yr === 'SR') ? .6 : -.3;

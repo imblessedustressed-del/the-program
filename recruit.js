@@ -29,6 +29,7 @@ function makeClass(T) {
   list.sort((a, b) => b.stars - a.stars || b.ovr - a.ovr);
   list.forEach((r, i) => r.id = i);
   markBradford(list);
+  markHiddenGems(list);
   return list;
 }
 // Sam Bradford easter egg (owner Dec 22, 2026): Sam was a 3-star nobody out of Oklahoma who
@@ -37,10 +38,35 @@ function makeClass(T) {
 // pick is a deterministic hash of name/state/id (same hash the site uses), so scouting can
 // find them -- a visit shows a staff note on the lowest-hash handful (decoys included), a
 // full scout (NIL pitch / 6 weeks) separates the real gems. Nobody is told outright.
-function sbHash(r) { let h = 2166136261; const s = r.name + '|' + r.state + '|' + r.id + '|bradford';
+function gemHash(r, tag) { let h = 2166136261; const s = r.name + '|' + r.state + '|' + r.id + '|' + tag;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
   h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909);
-  return ((h >>> 0) % 10000) / 10000; }
+  return (h >>> 0) / 4294967296; }
+function sbHash(r) { return gemHash(r, 'bradford'); }
+// Four more hidden gems (owner Dec 22, 2026: "a couple on defense, a couple more offense,
+// even it out -- just a little bit of hidden gems out there"). Exactly one of each per class,
+// all 2-3 stars rated 58-67 so the stars genuinely lie, all with ceilings below Bradford's 99
+// and a gentler development arc (season.js): rare program-changers, not instant stars, and
+// balanced two-and-two so neither side of the ball owns the secret. Same deterministic-hash
+// scouting as Bradford -- a visit flags the lowest-hash handful at that spot (decoys included),
+// a full scout separates the real one. CPU boards score by overall and do not know.
+const HIDDEN_GEMS = [
+  { code: 'rb', pos: 'RB', tag: 'walkon-heart' },       // the overlooked back who outworks everybody
+  { code: 'wr', pos: 'WR', tag: 'smalltown-separator' },// the small-school receiver who is always open
+  { code: 'de', pos: 'DE', tag: 'backfield-bandit' },   // the edge nobody blocked in high school either
+  { code: 'cb', pos: 'CB', tag: 'nofly-nobody' },       // the corner quarterbacks learn to avoid
+];
+function markHiddenGems(cls) {
+  const found = [];
+  for (const g of HIDDEN_GEMS) {
+    const have = cls.filter(r => r.hg === g.code);
+    if (have.length) { found.push(...have); continue; }
+    const cand = cls.filter(r => r.pos === g.pos && r.stars >= 2 && r.stars <= 3 && r.ovr >= 58 && r.ovr <= 67 && !r.sb && !r.hg)
+      .sort((a, b) => gemHash(a, g.tag) - gemHash(b, g.tag)).slice(0, 1);
+    for (const r of cand) { r.hg = g.code; found.push(r); }
+  }
+  return found;
+}
 function markBradford(cls) {
   if (cls.some(r => r.sb)) return cls.filter(r => r.sb);
   const cand = cls.filter(r => r.pos === 'QB' && r.stars === 3 && r.ovr >= 61 && r.ovr <= 69)
@@ -56,7 +82,7 @@ function markBradford(cls) {
 function pipe(t) { if (!t.pipe) t.pipe = { [t.state]: 35 + t.stars * 8 }; return t.pipe; }
 function likes(r, t) {
   const fit = 1 - Math.abs(r.stars - Math.min(5, t.stars)) * .12 + (r.stars <= t.stars ? .1 : 0);   // aims for his level
-  const home = r.state === t.state ? .35 + (r.sb ? .25 : 0) : 0;   // Bradford stayed home: a hidden gem dreams of the home-state school
+  const home = r.state === t.state ? .35 + (r.sb ? .25 : r.hg ? .15 : 0) : 0;   // hidden gems dream of the home-state school (Bradford most of all)
   const nil = Math.min(.5, t.nil / 30e6) * (r.stars / 3);                                         // stars care about NIL
   const fac = (t.facilities - 50) / 200 - (t.facilities < 40 ? .15 : 0) - (t.cash < 0 ? .2 : 0);   // run-down buildings and money trouble cost you recruits
   const ahead = t.roster.filter(p => p.pos === r.pos && p.yr !== 'SR' && p.ovr >= r.ovr - 6).length;   // recruit AI: notices a stacked depth chart, especially young talent ahead of him
@@ -179,7 +205,7 @@ function signingDay(T, cls, log) {
     for (const r of left) { if (t.signed.length >= 20) break; sign(r, t, null); }
   }
 }
-const toPlayer = r => ({ name: r.name, pos: r.pos, yr: 'FR', stars: r.stars, ovr: r.ovr, sb: r.sb || undefined, run: r.pos === 'QB' ? (r.sb ? r.ovr - 12 : Math.round(r.ovr - 15 + R() * 25)) : undefined, inj: 0 });   // Bradford: pocket passer, not a runner
+const toPlayer = r => ({ name: r.name, pos: r.pos, yr: 'FR', stars: r.stars, ovr: r.ovr, sb: r.sb || undefined, hg: r.hg || undefined, run: r.pos === 'QB' ? (r.sb ? r.ovr - 12 : Math.round(r.ovr - 15 + R() * 25)) : undefined, inj: 0 });   // Bradford: pocket passer, not a runner
 function classRank(T) { // 247-style points: the best 20 commits
   return T.map(t => ({ t, pts: t.signed.map(r => r.ovr + r.stars * 10).sort((a, b) => b - a).slice(0, 20).reduce((a, b) => a + b, 0) })).sort((a, b) => b.pts - a.pts);
 }
@@ -230,4 +256,4 @@ function portalMove(T, log, force) {   // move only once his team's season is ov
   return n;
 }
 function portal(T, log) { portalEnter(T, log); portalBid(T, log, true); return portalMove(T, log, true); }   // legacy one-shot (offseason fallback)
-module.exports = { markBradford, sbHash, pipe, setSeed: v => { x = v % 2147483646 + 1; }, makeClass, recruitDay, signingDay, toPlayer, classRank, portal, portalEnter, portalBid, portalMove, likes, points };
+module.exports = { markBradford, markHiddenGems, HIDDEN_GEMS, gemHash, sbHash, pipe, setSeed: v => { x = v % 2147483646 + 1; }, makeClass, recruitDay, signingDay, toPlayer, classRank, portal, portalEnter, portalBid, portalMove, likes, points };
