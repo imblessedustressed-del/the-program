@@ -480,7 +480,8 @@ function simbotScenes(g) {
   return { scenes, real: !!real };
 }
 /*SIMBOT-END*/
-function simbotHtml(g) {
+function simbotHtml(g) { try { return simbotHtmlInner(g); } catch (e) { console.error('Simbot View failed', e); return ''; } }
+function simbotHtmlInner(g) {
   const { scenes, real } = simbotScenes(g);
   if (!scenes.length) return '';
   const btn = 'style="min-height:44px;padding:8px 14px"';
@@ -621,8 +622,8 @@ function simbotInit(g) {
   function draw(sc, p, now) {
     const off = teams[sc.team], def = teams[1 - sc.team];
     const oc = off.colors[0], oh = off.colors[1] || '#fff', dc = def.colors[0], dh = def.colors[1] || '#fff';
-    const offK = kit(sc.team), defK = kit(1 - sc.team), set_ = play === 0;   // pre-snap: linemen in a stance
-    const play = clamp01((p - .16) / .58), cel = clamp01((p - .78) / .22);
+    const offK = kit(sc.team), defK = kit(1 - sc.team);
+    const play = clamp01((p - .16) / .58), cel = clamp01((p - .78) / .22), set_ = play === 0;   // pre-snap: linemen in a stance
     // where the ball starts and ends, in field yards (0 own goal, 100 theirs, end zones beyond)
     let start = Math.max(2, Math.min(98, sc.ball)), end = start + (sc.yds || 0);
     if (sc.type.startsWith('td')) end = 104;
@@ -2193,7 +2194,7 @@ ${done && kf ? (() => { const byName = new Map(db.picks.map(x => [x.name + x.sch
     ${simbotHtml(g)}
     <div class="grid"><div class="card"><h3>${tname(g.away)}</h3><table>${pl(1)}</table></div><div class="card"><h3>${tname(g.home)}</h3><table>${pl(0)}</table></div></div>
     ${g.box.injuries && g.box.injuries.length ? `<div class="card"><h3>Injuries</h3><p class="mute">${g.box.injuries.map(esc).join('<br>')}</p></div>` : ''}`;
-    simbotInit(g);
+    try { simbotInit(g); } catch (e) { console.error('Simbot View failed', e); }   // highlights must never blank the box score
   },
   async rank() {
     const P = LEAGUE.polls || {}, tab = sessionStorage.rtabk || 'ap';
