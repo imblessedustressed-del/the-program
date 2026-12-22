@@ -405,6 +405,6 @@ function gameRow(L, r, h, a, conf) {
     const kick = all.filter(x => x.fga || x.xpa || x.punts >= 2);
     const seen = new Set(); return [...off, ...def, ...line, ...kick].filter(x => !seen.has(x.n) && seen.add(x.n)); };
   return { season: L.season, round: L.round + 1, home: h.i, away: a.i, hs: r.score[0], as: r.score[1], att: r.att, conf, ot: g.ot,
-    box: { st: g.st, players: [top(0), top(1)], injuries: g.injuries } };
+    box: { st: g.st, players: [top(0), top(1)], injuries: g.injuries, ev: g.events || [] } };
 }
 module.exports = { schedRule, setNonConf, create, save, load, step, apply, rankAll, fcsScore };
