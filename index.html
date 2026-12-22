@@ -1023,15 +1023,15 @@ const pages = {
             return { pos, sr, ret, got, gap: sr - got }; }).filter(x => x.gap > 0 || x.ret <= 1).sort((a, b) => b.gap - a.gap || a.ret - b.ret).slice(0, 3);
           const spec = C.length - off - def, byPos = cnt(C, r => r.pos).slice(0, 6);
           const verdict = home >= Math.ceil(C.length / 2) ? '🏠 Home-state lockdown — keeping the local talent home.' : off > def + 3 ? '⚡ Offense-heavy class — loading up to score.' : def > off + 3 ? '🛡️ Defense-heavy class — building a wall first.' : '⚖️ Balanced class — help coming on both sides of the ball.';
-          return `<div style="border-top:1px dashed #333;margin-top:10px;padding-top:8px"><h3 style="margin:4px 0">🧬 Class blueprint</h3>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">${stars.map(([n, c]) => `<span style="background:#111;border:1px solid #f5d57a66;border-radius:999px;padding:4px 10px;font-weight:700"><span class="st">${'★'.repeat(n)}</span> ×${c}</span>`).join('')}<span style="background:#111;border:1px solid #333;border-radius:999px;padding:4px 10px" class="mute">avg ${avg} ovr</span></div>
-          <table style="width:100%">
-          <tr><td>⚖️ Balance</td><td class="r">${off} offense · ${def} defense${spec ? ' · ' + spec + ' specialists' : ''}</td></tr>
-          <tr><td>🧱 By position</td><td class="r">${byPos.map(([k, c]) => esc(k) + ' ' + c).join(' · ')}</td></tr>
-          <tr><td>🗺️ Pipeline</td><td class="r">${states.map(([k, c]) => esc(k) + ' ' + c).join(' · ') || '—'} · 🏠 ${home} in-state</td></tr>
-          <tr><td>⚠️ Still needs</td><td class="r">${needs.length ? needs.map(x => x.pos + ' (' + x.sr + ' SR leaving, ' + x.got + ' signed)').join(' · ') : '✅ Every senior hole covered'}</td></tr>
+          return `<div style="border-top:1px dashed #333;margin-top:10px;padding-top:8px;max-width:100%;overflow:hidden;box-sizing:border-box"><h3 style="margin:4px 0">🧬 Class blueprint</h3>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0;max-width:100%">${stars.map(([n, c]) => `<span style="background:#111;border:1px solid #f5d57a66;border-radius:999px;padding:4px 10px;font-weight:700"><span class="st">${'★'.repeat(n)}</span> ×${c}</span>`).join('')}<span style="background:#111;border:1px solid #333;border-radius:999px;padding:4px 10px" class="mute">avg ${avg} ovr</span></div>
+          <table style="width:100%;max-width:100%;table-layout:fixed">
+          <tr><td style="width:34%;overflow-wrap:break-word">⚖️ Balance</td><td class="r" style="white-space:normal;overflow-wrap:break-word">${off} offense · ${def} defense${spec ? ' · ' + spec + ' specialists' : ''}</td></tr>
+          <tr><td style="overflow-wrap:break-word">🧱 By position</td><td class="r" style="white-space:normal;overflow-wrap:break-word">${byPos.map(([k, c]) => esc(k) + ' ' + c).join(' · ')}</td></tr>
+          <tr><td style="overflow-wrap:break-word">🗺️ Pipeline</td><td class="r" style="white-space:normal;overflow-wrap:break-word">${states.map(([k, c]) => esc(k) + ' ' + c).join(' · ') || '—'} · 🏠 ${home} in-state</td></tr>
+          <tr><td style="overflow-wrap:break-word">⚠️ Still needs</td><td class="r" style="white-space:normal;overflow-wrap:break-word">${needs.length ? needs.map(x => x.pos + ' (' + x.sr + ' SR leaving, ' + x.got + ' signed)').join(' · ') : '✅ Every senior hole covered'}</td></tr>
           </table>
-          <p class="mute" style="margin:8px 0 0">${verdict}</p></div>`; })()}`; })()}</div>
+          <p class="mute" style="margin:8px 0 0;overflow-wrap:break-word">${verdict}</p></div>`; })()}`; })()}</div>
 </div>
       <div class="card"><h2>Season ${LEAGUE.season} schedule</h2><table>${(() => { const used = new Set(); const rows = (d.schedule || []).map(([r, o, hm]) => {
         // match the played game by opponent and home/away, not just round: round numbers can
