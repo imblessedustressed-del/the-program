@@ -19,7 +19,7 @@ function save(L) {
     })),
     cls: L.cls.map(r => ({ ...r, interest: [...r.interest].map(([t, v]) => [t.i, Math.round(v)]), visited: [...r.visited].map(ti), committed: ti(r.committed) })),
     news: L.news.slice(-200), last: L.last, pday: L.pday, bracket: L.bracket, post: L.post, polls: L.polls, cfpOrder: L.cfpOrder, awards: L.awards, preAwards: L.preAwards,
-    recOvrFixDec22: L.recOvrFixDec22 || null, neutralGames: L.neutralGames || [], challenges: L.challenges || [], series: L.series || [], lastSeen: L.lastSeen || {}, firstSeen: L.firstSeen || {}, portalSeason: L.portalSeason || null, champ: L.champ ?? null, fcsChamp: L.fcsChamp ?? null, classes: L.classes || null, draftBoard: L.draftBoard || null, kiperFinal: L.kiperFinal || null, bugs: L.bugs || [], heisVotes: L.heisVotes || {},
+    recOvrFixDec22: L.recOvrFixDec22 || null, neutralGames: L.neutralGames || [], challenges: L.challenges || [], series: L.series || [], lastSeen: L.lastSeen || {}, firstSeen: L.firstSeen || {}, portalSeason: L.portalSeason || null, nfl: L.nfl || null, champ: L.champ ?? null, fcsChamp: L.fcsChamp ?? null, classes: L.classes || null, draftBoard: L.draftBoard || null, kiperFinal: L.kiperFinal || null, bugs: L.bugs || [], heisVotes: L.heisVotes || {},
   };
 }
 const SKIP = new Set(['board', 'bonus', 'staff', 'games', 'signed']);
@@ -174,7 +174,7 @@ function apply(L, acts) {
     }
     else if (a.kind === 'hire') {
       const c = L.pool.find(c => c.id === a.coach && !c.taken); if (!c) { out.push([a.id, 'coach not available']); continue; }
-      const old = t.staff[c.role]; if (old) { old.taken = 0; old.firedFrom = t.name; old.firedSeason = L.season; } c.taken = 1; delete c.firedFrom; delete c.firedSeason; c.hired = L.season; P.hire(t, c);   // just hired: carousel can't poach him this postseason
+      const old = t.staff[c.role]; if (old) { old.taken = 0; old.firedFrom = t.name; old.firedSeason = L.season; } c.taken = 1; delete c.firedFrom; delete c.firedSeason; c.hired = L.season; c.since = L.season + 1; P.hire(t, c);   // just hired: carousel can't poach him this postseason
       t.install = t.install || {};
       if (c.role === 'OC') { if (t.off !== c.off) t.install.off = 8; t.off = c.off; } if (c.role === 'DC') { if (t.def !== c.def) t.install.def = 8; t.def = c.def; }
       if (c.role === 'HC') { t.churn = (t.churn || 0) + 1; }   // head coach churn unsettles the roster
@@ -338,7 +338,7 @@ function step(L) {
     { const gone = AD.agePool(L.pool, T); for (const { c, t } of gone) { const role = Object.keys(t.staff).find(k => t.staff[k] === c); if (!role) continue;
       CA.interim(t, role, c); L.news.push({ s: L.season, txt: `👋 ${t.name} ${({ HC: 'head coach', OC: 'offensive coordinator', DC: 'defensive coordinator', SC: 'strength coach', RC: 'recruiting coordinator', ST: 'special teams coach' })[role]} ${c.name} retires at ${c.age}${c.titles ? ` with ${c.titles} national title${c.titles > 1 ? 's' : ''}` : ''}` }); }
       CA.settle(L, log); } let id = Math.max(...L.pool.map(c => c.id || 0)) + 1; for (const c of L.pool) if (!c.id) c.id = id++;
-    for (const t of T) if (t.human) for (const k in t.staff) t.staff[k].years--;
+    for (const t of T) for (const k in t.staff) if (t.staff[k]) t.staff[k].years = Math.max(0, (t.staff[k].years || 0) - 1);   // contracts tick for every school (Dec 22 audit: CPU years never moved, buyouts stayed huge forever)
     { const nw = []; EV.offseason(L, nw); L.news.push(...nw.map(txt => ({ s: L.season, txt }))); }
     RC.portalMove(T, [], true);
     SE.offseason(T, L.portalSeason === L.season); L.news.push(...log.slice(0, 60).map(txt => ({ s: L.season, txt })));

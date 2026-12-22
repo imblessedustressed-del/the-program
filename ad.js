@@ -22,20 +22,11 @@ function learnPlans(t) {
 
 // ---------- computer AD offseason ----------
 function aiOffseason(t, pool, log, carouselDone) {
-  const h = t.history, last = h[h.length - 1], prev = h[h.length - 2], exp = EXPECT[t.stars];
-  t.hcSeasons = (t.hcSeasons || 0) + 1;
-  const missed = (s) => s && pct(s) < exp - .15;
-  // head coach: fired after two bad years (or one disaster after year 2), never in his first season
-  if (!carouselDone && t.hcSeasons >= 2 && ((missed(last) && missed(prev)) || pct(last) < exp - .35)) {
-    const old = t.staff.HC; replace(t, 'HC', pool, log, `${t.name} fires head coach ${old.name} (${last.w}-${last.l})`);
-    t.hcSeasons = 0;
-  }
-  // coordinators: replace the weaker side if it is clearly below his level
-  const pf = t.games.reduce((a, g) => a + g.us, 0) / t.games.length, pa = t.games.reduce((a, g) => a + g.them, 0) / t.games.length;
-  if (!carouselDone && pf < 22 && pct(last) < exp) replace(t, 'OC', pool, log, `${t.name} replaces OC ${t.staff.OC.name}`);
-  if (!carouselDone && pa > 31 && pct(last) < exp) replace(t, 'DC', pool, log, `${t.name} replaces DC ${t.staff.DC.name}`);
-  if (t.staff.SC && t.staff.SC.ovr < 50 + t.stars * 6 && R() < .5) replace(t, 'SC', pool, log, `${t.name} hires a new strength coach`);
-  if (t.staff.RC.ovr < 50 + t.stars * 6 && R() < .5) replace(t, 'RC', pool, log, `${t.name} hires a new recruiting coordinator`);
+  // HC/OC/DC firings belong to the carousel (carousel.js judges every school the night its
+  // season ends); here the AD upgrades the support staff and invests. (Dec 22, 2026 audit:
+  // this used to double-judge with a stale tenure counter that new hires inherited.)
+  for (const [role, label] of [['SC', 'strength coach'], ['RC', 'recruiting coordinator'], ['ST', 'special teams coach']])
+    if (t.staff[role] && t.staff[role].ovr < 50 + t.stars * 6 && R() < .6) replace(t, role, pool, log, `${t.name} hires a new ${label}`);
   invest(t, log);
   t.facilities = Math.max(0, t.facilities - 2); // buildings age
   learnPlans(t);
@@ -78,10 +69,12 @@ function invest(t, log) {
 }
 // hire the best coach he can afford: up to ~8% of income for a HC, ~2% for a coordinator
 function replace(t, role, pool, log, why) {
-  const cap = t.books.income * (role === 'HC' ? .08 : role === 'RC' ? .008 : .02), cur = t.staff[role];
-  let best = null; for (const c of pool) if (c.role === role && !c.taken && c.ask <= Math.max(cap, cur.salary) && c.ovr > cur.ovr && (!best || c.ovr > best.ovr)) best = c;
+  const cap = t.books.income * (role === 'HC' ? .08 : role === 'RC' || role === 'SC' || role === 'ST' ? .008 : .02), cur = t.staff[role];
+  const payCap = t.division === 'FCS' ? (role === 'HC' ? .7e6 : .18e6) : ({ 1: 1.2e6, 2: 2e6, 3: 3.5e6, 4: 6e6, 5: 9e6, 6: 13e6 })[t.stars] * (role === 'HC' ? 1 : .25);
+  let best = null; for (const c of pool) if (c.role === role && !c.taken && Math.min(c.ask, payCap) <= Math.max(cap, payCap, cur.salary) && c.ovr >= cur.ovr + 3 && (!best || c.ovr > best.ovr)) best = c;
   if (!best) return;
-  cur.taken = 0; best.taken = 1; P.hire(t, best);
+  cur.taken = 0; cur.firedFrom = t.name; best.taken = 1; delete best.firedFrom; delete best.firedSeason;
+  best.ask = Math.min(best.ask, payCap); best.since = (t.history ? t.history.length : 0) + 1; P.hire(t, best);
   t.install = t.install || {};
   if (role === 'OC') { if (t.off !== best.off) t.install.off = 8; t.off = best.off; } if (role === 'DC') { if (t.def !== best.def) t.install.def = 8; t.def = best.def; }
   if (role === 'HC') t.churn = (t.churn || 0) + 1;
@@ -103,10 +96,10 @@ function agePool(pool, T) {
   for (let i = pool.length - 1; i >= 0; i--) { const c = pool[i]; c.age++;
     let go = c.age >= 70;
     if (!go && c.age >= 60) { const t = team.get(c), h = t && t.history && t.history[t.history.length - 1], won = h ? pct(h) - (EXPECT[t.stars] || .5) : -.1;
-      go = R() < clamp(.08 + (c.age - 60) * .06 - won * .3 - Math.min(3, c.titles || 0) * .02, .03, .7); }
-    if (!go && !c.taken && R() < .05) go = true;   // free agents drift out of coaching
+      go = R() < clamp(.035 + (c.age - 60) * .04 - won * .25 - Math.min(3, c.titles || 0) * .02, .015, .5); }   // Dec 22 audit: was ~12 HC retirements/yr, real life ~3 in FBS
+    if (!go && !c.taken && R() < .07) go = true;   // free agents drift out of coaching
     if (go) { pool.splice(i, 1); if (c.taken && team.get(c)) gone.push({ c, t: team.get(c) }); } }
-  for (const r of ['HC', 'OC', 'DC', 'RC', 'SC', 'ST']) for (let k = 0; k < 25; k++) pool.push(P.makeCoach(r));
+  for (const r of ['HC', 'OC', 'DC', 'RC', 'SC', 'ST']) for (let k = 0; k < 12; k++) pool.push(P.makeCoach(r));
   return gone;
 }
 

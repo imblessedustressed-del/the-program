@@ -49,7 +49,7 @@ function apply(L, t, a) {
       c.years = (c.years || 1) + 3; c.salary = Math.round(c.salary * (1 + raise)); c.ext = S; c.declined = 0;
       return `${c.name} signed the renewal: +3 years, +${Math.round(raise * 100)}% -- nobody can poach him this offseason`; }
     case 'promote': { const hc = t.staff.HC, c = t.staff[a.role]; if (!hc || !hc.interim) return 'head coach job is not open'; if (!c || c.interim || !['OC', 'DC'].includes(a.role)) return 'no coordinator';
-      CA.interim(t, a.role, c); c.role = 'HC'; c.off = c.off || t.off; c.def = c.def || t.def; c.salary = Math.round(c.salary * 1.8); c.years = 4; c.taken = 1; t.staff.HC = c; return `${c.name} promoted to head coach`; }
+      CA.interim(t, a.role, c); c.role = 'HC'; c.off = c.off || t.off; c.def = c.def || t.def; c.salary = Math.round(c.salary * 1.8); c.years = 4; c.since = S + 1; c.hired = S; c.taken = 1; t.staff.HC = c; return `${c.name} promoted to head coach`; }
     case 'bagman': { const amt = clamp(Math.min(+a.amount || 0, 5e6 - (t.shady || 0)), 0, 5e6); if (!amt) return 'that is all the under-the-table money for one year'; if (t.cash < amt) return 'not enough cash'; t.cash -= amt; t.shady = (t.shady || 0) + amt; return 'the money went out the back door'; }
     case 'academics': { const need = Math.max(0, 100 - (t.acad ?? 70)) * 1e5, amt = clamp(Math.min(+a.amount || 0, need), 0, 5e6); if (!amt) return 'academics are already maxed out'; if (t.cash < amt) return 'not enough cash'; t.cash -= amt; t.acad = clamp((t.acad ?? 70) + amt / 1e5, 0, 100); return `academics ${Math.round(t.acad)}`; }
     case 'neutral': { const r = +a.round; if (!(r >= L.round && r < 3)) return 'only a home non-conference game that is still to come';
