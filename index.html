@@ -422,7 +422,7 @@ function drawStadium() { const c = document.getElementById('stad3d'); if (!c) re
     const dx = Math.abs(tx - ox) / (OU * ux + OV * .88 * sc + 26), dy = Math.abs(ty - (oy + 6)) / (OU * uy + OV * vy + 30);
     if (dx < 1 && dy < 1) continue; tree(tx, ty, .7 + rr() * .7); }
   // soft shadow under the bowl
-  x.fillStyle = 'rgba(20,40,20,.28)'; x.beginPath();
+  x.fillStyle = 'rgba(20,40,20,.16)'; x.beginPath();
   x.ellipse(ox + 6, oy + (OU * uy + OV * vy) * .92, OU * ux + OV * .8 * sc, 13 + 10 * gr, 0, 0, 7); x.fill();
   // ---- the bowl ----
   // stand band helper: one deck ring between inner (f0) and outer (f1) fractions
