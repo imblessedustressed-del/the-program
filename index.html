@@ -513,22 +513,33 @@ function simbotHtmlInner(g) {
   const { scenes, real } = simbotScenes(g);
   if (!scenes.length) return '';
   const btn = 'style="min-height:44px;padding:8px 14px"';
+  const quarters = [1, 2, 3, 4, ...(scenes.some(x => x.q > 4) ? [5] : [])];
+  const qLabel = q => q > 4 ? 'OT' : 'Q' + q;
+  const qBtns = [`<button data-sbq="full" ${btn}>▶ Full game</button>`]
+    .concat(quarters.map(q => { const n = scenes.filter(x => (q > 4 ? x.q > 4 : x.q === q)).length;
+      return `<button data-sbq="${q}" class="ghost" ${btn}>${qLabel(q)} highlights${n ? ` (${n})` : ''}</button>`; })).join('');
+  const listHtml = quarters.map(q => {
+    const rows = scenes.map((x, i) => ({ x, i })).filter(({ x }) => q > 4 ? x.q > 4 : x.q === q);
+    return `<p style="margin:8px 0 2px"><b>${q > 4 ? 'Overtime' : 'Quarter ' + q}</b>${rows.length ? '' : ' <span class="mute">— no highlights recorded</span>'}</p>` +
+      rows.map(({ x, i }) => `<p style="margin:3px 0"><a href="#" data-sb="${i}" style="text-decoration:none"><span class="mute">${qLabel(x.q)} ${Math.floor(x.clock / 60)}:${String(x.clock % 60).padStart(2, '0')}</span> <span class="dot" style="background:${esc(T(x.team === 0 ? g.home : g.away).colors[0])}"></span>${esc(x.txt)} <span class="mute">(${x.aws}-${x.hs})</span></a></p>`).join('');
+  }).join('');
   return `<div class="card" id="simbotCard"><h2>🕹️ Simbot View</h2>
-  <p class="mute" style="margin-top:0">16-bit broadcast highlights — every score, turnover and big play, sprite style with a real camera, routes, coverage and hits. ${real ? 'Recorded live by the sim as it happened.' : 'Retro replay rebuilt from this box score.'} ${scenes.length} plays on the reel.</p>
+  <p class="mute" style="margin-top:0">16-bit broadcast highlights, quarter by quarter — pick Q1, Q2, Q3 or Q4, or run the full game. Crowd, horns and touchdown cheers included (sound on; tap it off any time). ${real ? 'Recorded live by the sim as it happened.' : 'Retro replay rebuilt from this box score.'} ${scenes.length} plays on the reel.</p>
+  <div id="sbQuarters" class="row" style="align-items:center;margin:0 0 10px">${qBtns}</div>
   <div style="background:#000;border:3px solid #333;border-radius:10px;overflow:hidden">
     <canvas id="sbCv" width="960" height="540" tabindex="0" role="img" aria-label="Simbot View retro highlight replay" style="display:block;width:100%;height:auto;image-rendering:pixelated"></canvas>
   </div>
   <div style="height:8px;background:#222;border-radius:99px;margin:10px 0 6px;overflow:hidden"><div id="sbProg" style="height:100%;width:0%;background:#c9a227"></div></div>
-  <p id="sbCap" style="margin:4px 0 10px;min-height:24px"><b>Press play</b> <span class="mute">— ${esc(T(g.away).name)} ${g.att ? 'at' : 'vs'} ${esc(T(g.home).name)}${g.att ? '' : ' (neutral site)'}, final ${g.aws}-${g.hs}</span></p>
+  <p id="sbCap" style="margin:4px 0 10px;min-height:24px"><b>Pick a quarter, or press play for the full game</b> <span class="mute">— ${esc(T(g.away).name)} ${g.att ? 'at' : 'vs'} ${esc(T(g.home).name)}${g.att ? '' : ' (neutral site)'}, final ${g.aws}-${g.hs}</span></p>
   <div class="row" style="align-items:center">
     <button id="sbPlay" ${btn}>▶ Watch highlights</button>
     <button id="sbPrev" class="ghost" ${btn} aria-label="Previous play">⏮</button>
     <button id="sbNext" class="ghost" ${btn} aria-label="Next play">⏭</button>
     <button id="sbSpeed" class="ghost" ${btn}>1× speed</button>
-    <button id="sbSound" class="ghost" ${btn}>🔇 Sound off</button>
+    <button id="sbSound" class="ghost" ${btn}>🔊 Sound on</button>
   </div>
   <details style="margin-top:10px"><summary><b>Highlight reel</b> <span class="mute">(${scenes.length} plays — tap one to jump there)</span></summary>
-  <div id="sbList" style="margin-top:6px">${scenes.map((s, i) => `<p style="margin:3px 0"><a href="#" data-sb="${i}" style="text-decoration:none"><span class="mute">Q${s.q} ${Math.floor(s.clock / 60)}:${String(s.clock % 60).padStart(2, '0')}</span> <span class="dot" style="background:${esc(T(s.team === 0 ? g.home : g.away).colors[0])}"></span>${esc(s.txt)} <span class="mute">(${s.aws}-${s.hs})</span></a></p>`).join('')}</div></details></div>`;
+  <div id="sbList" style="margin-top:6px">${listHtml}</div></details></div>`;
 }
 function simbotInit(g) {
   const cv = $('#sbCv'); if (!cv) return;
@@ -544,25 +555,104 @@ function simbotInit(g) {
   const turf = COLORED_TURF[teams[0].name] || ((!g.att || g.post) ? COLORED_TURF[teams[1].name] : null) || null;
   const abbr = t => (t.abbr || t.name.split(/\s+/).map(w => w[0]).join('').slice(0, 4)).toUpperCase();
   const cap = $('#sbCap'), prog = $('#sbProg'), playBtn = $('#sbPlay');
-  let idx = -1, playing = false, speed = 1, sound = false, raf = 0, t0 = 0, pausedAt = 0, curEl = 0, AC = null;
-  const DUR = 3400;
+  let idx = -1, playing = false, speed = 1, sound = true, raf = 0, t0 = 0, pausedAt = 0, curEl = 0, AC = null;
+  let mode = 'full', queue = [], qi = 0, started = false, fired = false;
+  let master = null, crowdGain = null, noiseBuf = null;
+  const DUR = 3400, CARD_DUR = 2300;
   const ease = x => x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
   const clamp01 = x => Math.max(0, Math.min(1, x));
-  function beep(freq, at, dur, type) {
-    if (!sound) return;
+  // ---- stadium sound, all synthesized (no audio files): a living crowd bed under
+  // every play, cheers that erupt when the banner lands, air horns and a band sting
+  // on touchdowns, gasps on turnovers, whistles and drums on the quarter cards.
+  // Sound is ON by default; the AudioContext is created/resumed inside the tap
+  // that starts playback, which is what browsers require.
+  function ensureAudio() {
+    if (!sound) return false;
     try {
-      AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+      if (!AC) {
+        AC = new (window.AudioContext || window.webkitAudioContext)();
+        master = AC.createGain(); master.gain.value = .9; master.connect(AC.destination);
+        noiseBuf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate);
+        const d = noiseBuf.getChannelData(0); let last = 0;
+        for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; last = (last + .04 * w) / 1.04; d[i] = (last * 3 + w * .35) * .8; }
+        const src = AC.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+        const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 520;
+        crowdGain = AC.createGain(); crowdGain.gain.value = .013;
+        src.connect(lp).connect(crowdGain).connect(master); src.start();
+      }
+      if (AC.state === 'suspended') AC.resume();
+      if (master) master.gain.setTargetAtTime(.9, AC.currentTime, .05);
+      return true;
+    } catch (e) { return false; }
+  }
+  function crowdTo(level, tc) {
+    if (AC && crowdGain) try { crowdGain.gain.setTargetAtTime(level, AC.currentTime, tc || .35); } catch (e) {}
+  }
+  function tone(freq, at, dur, type, vol, slideTo) {
+    if (!ensureAudio()) return;
+    try {
       const o = AC.createOscillator(), gn = AC.createGain(), t = AC.currentTime + at;
-      o.type = type || 'square'; o.frequency.value = freq;
-      gn.gain.setValueAtTime(.06, t); gn.gain.exponentialRampToValueAtTime(.001, t + dur);
-      o.connect(gn).connect(AC.destination); o.start(t); o.stop(t + dur);
+      o.type = type || 'square'; o.frequency.setValueAtTime(freq, t);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), t + dur);
+      gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(vol || .05, t + .015);
+      gn.gain.exponentialRampToValueAtTime(.001, t + dur);
+      o.connect(gn).connect(master); o.start(t); o.stop(t + dur + .05);
     } catch (e) { /* no sound, no problem */ }
   }
-  function jingle(type) {
-    if (type.startsWith('td')) [523, 659, 784, 1047].forEach((f, i) => beep(f, i * .11, .16));
-    else if (type === 'fg') [784, 1047].forEach((f, i) => beep(f, i * .12, .18));
-    else if (type === 'int' || type === 'fum' || type === 'safety') [392, 311, 233].forEach((f, i) => beep(f, i * .13, .18, 'triangle'));
-    else beep(880, 0, .07);
+  function noiseBurst(at, dur, vol, freq, slideTo) {
+    if (!ensureAudio()) return;
+    try {
+      const src = AC.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+      src.playbackRate.value = .92 + Math.random() * .16;
+      const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = .65;
+      const t = AC.currentTime + at;
+      bp.frequency.setValueAtTime(freq, t);
+      if (slideTo) bp.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+      const gn = AC.createGain();
+      gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(vol, t + Math.min(.14, dur * .25));
+      gn.gain.setTargetAtTime(.001, t + dur * .55, dur * .22);
+      src.connect(bp).connect(gn).connect(master); src.start(t); src.stop(t + dur + .4);
+    } catch (e) { /* no sound, no problem */ }
+  }
+  function cheer(big, dur) {
+    if (!sound) return;
+    const k = big || 1, d = dur || 2.3;
+    crowdTo(.013 + .045 * k, .12); setTimeout(() => crowdTo(playing ? .016 : .006, .8), d * 650);
+    noiseBurst(0, d, .13 * k, 750, 1250);
+    noiseBurst(.07, d * .92, .10 * k, 1150, 1650);
+    noiseBurst(.16, d * .8, .07 * k, 1750, 2300);
+    for (let i = 0; i < 3; i++) tone(2100 + Math.random() * 500, .18 + i * .34, .16, 'sine', .012 * k);
+  }
+  function horn(at, dur) {
+    [233, 294, 349].forEach(f => tone(f, at || 0, dur || .85, 'sawtooth', .028));
+    tone(117, at || 0, dur || .85, 'triangle', .05);
+  }
+  function drum(at) { tone(96, at || 0, .22, 'sine', .14, 44); noiseBurst(at || 0, .09, .035, 2400); }
+  function whistle(at) { tone(2350, at || 0, .16, 'square', .016); tone(2350, (at || 0) + .22, .26, 'square', .016); }
+  function sceneSound(type) {
+    if (!sound) return;
+    if (type.startsWith('td')) {                       // the whole bit: roar, horn, band sting
+      cheer(1.35, 2.8); horn(.03, .95); drum(0); drum(.28);
+      [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, .1 + i * .13, .2, 'square', .045));
+    } else if (type === 'fg') {
+      cheer(.85, 2.1); horn(.03, .55);
+      [784, 1047].forEach((f, i) => tone(f, .08 + i * .14, .22, 'square', .045));
+    } else if (type === 'int' || type === 'fum') {     // gasp, then the other crowd erupts
+      noiseBurst(0, .55, .11, 1500, 650); cheer(.8, 2.0);
+      [392, 311, 233].forEach((f, i) => tone(f, .12 + i * .14, .2, 'triangle', .05));
+    } else if (type === 'safety') {
+      cheer(1.0, 2.3); horn(.03, .6); drum(0);
+    } else if (type === 'sack') {
+      drum(0); noiseBurst(0, .6, .09, 900, 480); tone(320, 0, .42, 'triangle', .04, 175); cheer(.45, 1.3);
+    } else if (type === 'ot') {
+      whistle(0); cheer(.9, 2.2);
+    } else { cheer(.55, 1.5); tone(880, .04, .1, 'square', .035); }
+  }
+  function cardSound(entry) {
+    if (!sound) return;
+    whistle(0); drum(.05); drum(.3);
+    cheer(entry.phase === 'final' ? 1.25 : entry.phase === 'end' ? .7 : .5, entry.phase === 'final' ? 2.8 : 1.7);
+    if (entry.phase === 'final') { horn(.15, 1.0); [523, 659, 784, 1047].forEach((f, i) => tone(f, .2 + i * .14, .24, 'square', .045)); }
   }
   // ---- sprite player: detailed 16-bit style (owner Dec 22: "better graphics, more realistic,
   // not PlayStation 5" -- Tecmo-era look, all original art). Home wears color, away wears white. ----
@@ -1204,6 +1294,60 @@ function simbotInit(g) {
     ctx.font = '900 22px "Courier New", monospace'; ctx.textAlign = 'right';
     ctx.fillText(`${abbr(teams[1])} ${bugAws}-${bugHs} ${abbr(teams[0])}`, W - 22, H - 24);
   }
+  const QNAME = q => q > 4 ? 'OVERTIME' : ['FIRST QUARTER', 'SECOND QUARTER', 'THIRD QUARTER', 'FOURTH QUARTER'][q - 1];
+  function drawCard(entry, p, now) {
+    const title = entry.phase === 'final' ? '★ FINAL ★'
+      : entry.phase === 'end' ? (entry.q === 2 ? 'HALFTIME' : entry.q > 4 ? 'END OF OVERTIME' : 'END OF Q' + entry.q)
+      : QNAME(entry.q);
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#081026'); sky.addColorStop(.6, '#16264e');
+    sky.addColorStop(.61, turf ? turf[1] : '#2f9e2e'); sky.addColorStop(1, turf ? turf[0] : '#257d24');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+    for (let r = 0; r < 5; r++) for (let i = 0; i < 160; i++) {        // crowd bowl, waving
+      const hsh = (i * 37 + r * 91 + (g.id || 0)) % 6;
+      ctx.fillStyle = ['#c9a227', '#e8e8e8', teams[0].colors[0], '#8a93a6', teams[1].colors[0], '#d9a066'][hsh];
+      ctx.fillRect(3 + i * 6, 8 + r * 13 + Math.max(0, Math.sin(now / 150 - i * .2)) * 3.5, 4, 7);
+    }
+    ctx.fillStyle = 'rgba(255,255,255,.9)';
+    for (let i = 0; i < 10; i++) ctx.fillRect(60 + i * 92, H * .61, 4, H * .39);
+    if (entry.phase !== 'start') for (let i = 0; i < 90; i++) {        // confetti on end cards
+      const fx = (i * 149 + g.id * 17) % W, fy = (now / 6 + i * 61) % (H * .62);
+      ctx.save(); ctx.translate(fx, fy); ctx.rotate(now / 280 + i);
+      ctx.fillStyle = ['#ffd24a', teams[0].colors[0], '#fff', teams[1].colors[0]][i % 4];
+      ctx.fillRect(-3, -5, 6, 10); ctx.restore();
+    }
+    const pop = 1 + Math.sin(Math.min(1, p * 3) * Math.PI) * .045, slide = ease(clamp01(p * 3.2));
+    ctx.save(); ctx.translate(W / 2 - (1 - slide) * 300, 0); ctx.scale(pop, pop); ctx.translate(-W / 2, 0);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffd24a'; ctx.font = '900 19px "Courier New", monospace';
+    ctx.fillText('★ THE PROGRAM ★ SIMBOT VIEW ★', W / 2, 112);
+    ctx.font = '900 58px "Courier New", monospace';
+    ctx.lineWidth = 11; ctx.strokeStyle = 'rgba(0,0,0,.7)';
+    ctx.strokeText(title, W / 2, 182); ctx.fillStyle = '#fff'; ctx.fillText(title, W / 2, 182);
+    // team-color bars + the score as it stands
+    ctx.fillStyle = teams[1].colors[0]; ctx.fillRect(W / 2 - 270, 206, 540, 8);
+    ctx.fillStyle = teams[0].colors[0]; ctx.fillRect(W / 2 - 270, 304, 540, 8);
+    ctx.font = '700 76px Oswald, Impact, sans-serif';
+    const score = `${abbr(teams[1])} ${entry.aws} — ${entry.hs} ${abbr(teams[0])}`;
+    ctx.lineWidth = 10; ctx.strokeStyle = 'rgba(0,0,0,.65)';
+    ctx.strokeText(score, W / 2, 288); ctx.fillStyle = '#fff'; ctx.fillText(score, W / 2, 288);
+    ctx.font = '600 27px Barlow, sans-serif'; ctx.fillStyle = '#ffe9a8';
+    const sub = entry.phase === 'final' ? `${(g.hs > g.aws ? teams[0] : teams[1]).name} wins it${g.ot ? ' in overtime' : ''}`
+      : entry.phase === 'end' ? (entry.q === 2 ? 'Second half coming up' : 'That is the quarter')
+      : entry.count ? `${entry.count} highlight${entry.count === 1 ? '' : 's'} this quarter`
+      : 'A quiet quarter — no highlights recorded';
+    ctx.fillText(sub, W / 2, 356);
+    ctx.restore();
+    const k0 = kit(0), k1 = kit(1);
+    sprite(W / 2 - 150, 452, k1, now / 85, { run: true, pose: entry.phase === 'start' ? '' : 'celebrate', s: 1.5, num: 7, skin: 2, towel: true });
+    sprite(W / 2 + 150, 452, k0, now / 85 + 2.4, { run: true, pose: entry.phase === 'start' ? '' : 'celebrate', s: 1.5, num: 11, skin: 4 });
+    ctx.fillStyle = '#000'; ctx.fillRect(0, H - 70, W, 70);
+    ctx.fillStyle = '#c9a227'; ctx.fillRect(0, H - 70, W, 5);
+    ctx.fillStyle = '#ffd24a'; ctx.font = '900 17px "Courier New", monospace'; ctx.textAlign = 'left';
+    ctx.fillText('SIMBOT', 22, H - 42);
+    ctx.fillStyle = '#fff'; ctx.font = '600 26px Barlow, sans-serif';
+    ctx.fillText(`${teams[1].name} ${g.att ? 'at' : 'vs'} ${teams[0].name} — ${title.toLowerCase()}`, 22, H - 14);
+  }
   function drawFinal(p, now) {
     const win = g.hs > g.aws ? teams[0] : teams[1];
     const sky = ctx.createLinearGradient(0, 0, 0, H);
@@ -1249,49 +1393,125 @@ function simbotInit(g) {
     sprite(W / 2 + 238, 456, lk, 0, { fall: .85, s: 1.45, num: 44, skin: 2 });
     sprite(W / 2 - 238, 456, lk, 0, { s: 1.45, num: 24, skin: 0, stance: .5 });
   }
+  // ---- quarter-by-quarter queue: a title card opens every quarter, the plays
+  // follow, halftime / end-of-quarter cards close them out, final card last.
+  // Picking Q1-Q4 (or OT) plays just that quarter; Full game runs them all.
+  function scoreBefore(q) {
+    let hs = 0, aws = 0;
+    scenes.forEach(sc => { if (sc.q < q) { hs = sc.hs; aws = sc.aws; } });
+    return { hs, aws };
+  }
+  function scoreThrough(q) {
+    if (q >= 4) return { hs: g.hs, aws: g.aws };
+    let { hs, aws } = scoreBefore(q + 1);
+    return { hs, aws };
+  }
+  function buildQueue() {
+    queue = [];
+    const qs = mode === 'full' ? [1, 2, 3, 4, ...(scenes.some(x => x.q > 4) ? [5] : [])] : [mode];
+    qs.forEach(q => {
+      const rows = scenes.map((sc, i) => ({ sc, i })).filter(({ sc }) => q > 4 ? sc.q > 4 : sc.q === q);
+      queue.push({ kind: 'card', q, phase: 'start', count: rows.length, ...scoreBefore(q > 4 ? 5 : q) });
+      rows.forEach(({ i }) => queue.push({ kind: 'scene', i, q }));
+      if (mode !== 'full') queue.push({ kind: 'card', q, phase: q >= 4 ? 'final' : 'end', ...scoreThrough(q) });
+      else if (q === 2) queue.push({ kind: 'card', q, phase: 'end', ...scoreThrough(2) });
+    });
+    if (mode === 'full') queue.push({ kind: 'card', q: qs[qs.length - 1], phase: 'final', hs: g.hs, aws: g.aws });
+  }
+  function markQuarters() {
+    document.querySelectorAll('#sbQuarters button').forEach(b => {
+      const on = String(mode) === b.dataset.sbq;
+      b.style.outline = on ? '3px solid #c9a227' : '';
+      b.style.fontWeight = on ? '800' : '';
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
   function setCaption() {
-    if (idx < 0) return;
-    if (idx >= scenes.length) { cap.innerHTML = `<b>Final: ${esc(teams[1].name)} ${g.aws}, ${esc(teams[0].name)} ${g.hs}</b> <span class="mute">— that's the reel. Hit replay to run it back.</span>`; return; }
+    const entry = queue[qi];
+    if (!entry) return;
+    if (entry.kind === 'card') {
+      const name = entry.phase === 'final' ? 'Final' : entry.phase === 'end'
+        ? (entry.q === 2 ? 'Halftime' : 'End of ' + (entry.q > 4 ? 'overtime' : 'Q' + entry.q))
+        : (entry.q > 4 ? 'Overtime' : 'Quarter ' + entry.q);
+      cap.innerHTML = `<b>${name}</b> <span class="mute">— ${esc(teams[1].name)} ${entry.aws}, ${esc(teams[0].name)} ${entry.hs}${entry.phase === 'start' ? (entry.count ? ` · ${entry.count} highlight${entry.count === 1 ? '' : 's'} coming up` : ' · a quiet quarter') : ''}</span>`;
+      document.querySelectorAll('#sbList a').forEach(a => a.style.fontWeight = '');
+      return;
+    }
+    idx = entry.i;
     const sc = scenes[idx], off = teams[sc.team];
-    cap.innerHTML = `<b>Play ${idx + 1} of ${scenes.length} · Q${sc.q}</b> <span class="dot" style="background:${esc(off.colors[0])}"></span>${esc(off.name)}: ${esc(sc.txt)} <span class="mute">(${sc.aws}-${sc.hs})</span>`;
+    cap.innerHTML = `<b>${sc.q > 4 ? 'OT' : 'Q' + sc.q} · Play ${idx + 1} of ${scenes.length}</b> <span class="dot" style="background:${esc(off.colors[0])}"></span>${esc(off.name)}: ${esc(sc.txt)} <span class="mute">(${sc.aws}-${sc.hs})</span>`;
     document.querySelectorAll('#sbList a').forEach((a, i) => a.style.fontWeight = i === idx ? '700' : '');
   }
   function frame(now) {
-    if (!cv.isConnected) { playing = false; return; }
+    if (!cv.isConnected) { playing = false; try { AC && AC.close(); } catch (e) {} AC = null; return; }
     if (!playing) return;
-    const el = (now - t0) * speed; curEl = el; const dur = idx >= scenes.length ? 4200 : DUR;
+    const entry = queue[qi]; if (!entry) { stop(true); return; }
+    const el = (now - t0) * speed; curEl = el;
+    const dur = entry.kind === 'card' ? (entry.phase === 'final' ? 4200 : CARD_DUR) : DUR;
     const p = clamp01(el / dur);
-    if (idx >= scenes.length) drawFinal(p, now); else draw(scenes[idx], p, now);
-    prog.style.width = Math.round(100 * (Math.min(idx, scenes.length) + p) / (scenes.length + 1)) + '%';
+    if (entry.kind === 'card') { if (entry.phase === 'final') drawFinal(p, now); else drawCard(entry, p, now); }
+    else {
+      idx = entry.i; draw(scenes[idx], p, now);
+      if (!fired && p >= .78) { fired = true; sceneSound(scenes[idx].type); }   // cheer lands with the banner
+    }
+    prog.style.width = Math.round(100 * (qi + p) / queue.length) + '%';
     if (p >= 1) {
-      if (idx >= scenes.length) { stop(true); return; }
-      idx++; t0 = now; setCaption();
-      if (idx < scenes.length) jingle(scenes[idx].type);
+      qi++; fired = false; t0 = now;
+      if (qi >= queue.length) { stop(true); return; }
+      setCaption();
+      if (queue[qi].kind === 'card') cardSound(queue[qi]);
     }
     raf = requestAnimationFrame(frame);
   }
-  function start(from) {
-    idx = from == null ? (idx < 0 || idx >= scenes.length ? 0 : idx) : from;
-    playing = true; t0 = performance.now() - pausedAt; pausedAt = 0;
+  function startAt(pos) {
+    if (!queue.length) buildQueue();
+    qi = Math.max(0, Math.min(queue.length - 1, pos || 0));
+    started = true; playing = true; pausedAt = 0; curEl = 0; fired = false;
+    t0 = performance.now();
+    ensureAudio(); crowdTo(.016, .4);
     playBtn.textContent = '⏸ Pause'; setCaption();
-    if (idx < scenes.length) jingle(scenes[idx].type);
+    if (queue[qi].kind === 'card') cardSound(queue[qi]);
+    cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
+  }
+  function resume() {
+    playing = true; t0 = performance.now() - pausedAt; pausedAt = 0;
+    ensureAudio(); crowdTo(.016, .4);
+    playBtn.textContent = '⏸ Pause';
     cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
   }
   function stop(done) {
-    playing = false; cancelAnimationFrame(raf);
-    playBtn.textContent = done ? '↻ Replay highlights' : '▶ Watch highlights';
-    if (done) { prog.style.width = '100%'; setCaption(); }
+    playing = false; cancelAnimationFrame(raf); crowdTo(.005, .8);
+    playBtn.textContent = done ? (mode === 'full' ? '↻ Replay full game' : '↻ Replay ' + (mode > 4 ? 'OT' : 'Q' + mode)) : '▶ Watch highlights';
+    if (done) { prog.style.width = '100%'; qi = queue.length - 1; setCaption(); }
   }
   playBtn.onclick = () => {
-    if (playing) { pausedAt = curEl / speed; stop(false); playBtn.textContent = '▶ Resume'; }
-    else start(idx >= scenes.length ? 0 : null);
+    if (playing) { pausedAt = curEl / speed; playing = false; cancelAnimationFrame(raf); crowdTo(.005, .5); playBtn.textContent = '▶ Resume'; }
+    else if (started && pausedAt > 0) resume();
+    else startAt(started && qi >= queue.length - 1 ? 0 : qi);
   };
-  $('#sbPrev').onclick = () => start(Math.max(0, (idx < 0 ? 0 : idx) - 1));
-  $('#sbNext').onclick = () => start(Math.min(scenes.length, (idx < 0 ? -1 : idx) + 1));
+  $('#sbPrev').onclick = () => startAt(qi - 1);
+  $('#sbNext').onclick = () => startAt(qi + 1);
   $('#sbSpeed').onclick = e => { speed = speed === 1 ? 2 : speed === 2 ? .5 : 1; e.target.textContent = speed + '× speed'; if (playing) t0 = performance.now() - curEl / speed; else pausedAt = curEl / speed; };
-  $('#sbSound').onclick = e => { sound = !sound; e.target.textContent = sound ? '🔊 Sound on' : '🔇 Sound off'; if (sound) beep(784, 0, .12); };
-  document.querySelectorAll('#sbList a').forEach(a => a.onclick = e => { e.preventDefault(); start(+a.dataset.sb); });
+  $('#sbSound').onclick = e => {
+    sound = !sound;
+    e.target.textContent = sound ? '🔊 Sound on' : '🔇 Sound off';
+    if (sound) { ensureAudio(); cheer(.6, 1.4); }
+    else if (AC && master) master.gain.setTargetAtTime(0, AC.currentTime, .03);
+  };
+  document.querySelectorAll('#sbQuarters button').forEach(b => b.onclick = () => {
+    mode = b.dataset.sbq === 'full' ? 'full' : +b.dataset.sbq;
+    buildQueue(); markQuarters(); startAt(0);
+  });
+  document.querySelectorAll('#sbList a').forEach(a => a.onclick = e => {
+    e.preventDefault();
+    mode = 'full'; buildQueue(); markQuarters();
+    startAt(Math.max(0, queue.findIndex(x => x.kind === 'scene' && x.i === +a.dataset.sb)));
+  });
   cv.onkeydown = e => { if (e.code === 'Space') { e.preventDefault(); playBtn.onclick(); } };
+  window.addEventListener('hashchange', function sbCleanup() {
+    if (!cv.isConnected) { playing = false; try { AC && AC.close(); } catch (e) {} AC = null; window.removeEventListener('hashchange', sbCleanup); }
+  });
+  buildQueue(); markQuarters();
   // poster frame so the card looks alive before anyone presses play
   idx = 0; draw(scenes[0], .08, 400); idx = -1;
   prog.style.width = '0%';
