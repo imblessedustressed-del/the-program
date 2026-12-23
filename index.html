@@ -55,6 +55,12 @@ const LASTSEEN = (ls, team) => { const t = ls ? Date.parse(ls) : NaN;
   return `<span style="color:${dot}">●</span> last active ` + new Date(t).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' CT (' + rel + ')' + warn; };
 const GR = v => [[84,'A+'],[82,'A'],[80,'A-'],[78,'B+'],[76,'B'],[74,'B-'],[72,'C+'],[70,'C'],[68,'C-'],[66,'D+'],[64,'D'],[62,'D-']].find(([n]) => v >= n)?.[1] || 'F';
 const T = id => TEAMS.find(t => t.id === id) || { name: '?', colors: ['#888', '#888'] };
+// Stadium nicknames (owner Dec 23, 2026): data/schools.json is the source; STADMAP is
+// filled in loadCore and applied to EVERY team object a view touches, including fresh
+// teams-table fetches (program/coach pages) that bypass the TEAMS overlay.
+let STADMAP = new Map();
+const stadFix = t => { if (t && STADMAP.has(t.name)) t.stadium = STADMAP.get(t.name); return t; };
+const stadText = txt => { let o = String(txt || ''); for (const [nm, nick] of STADMAP) if (nick !== nm + ' Stadium') o = o.split(nm + ' Stadium').join(nick); return o; };
 const PL = (t, n) => `<a class="tl" href="#player-${t}-${encodeURIComponent(n)}">${esc(n)}</a>`;
 // Class label with redshirt history (owner Dec 23): rs 2 = already used his redshirt year -> RS-FR/RS-SO/RS-JR/RS-SR;
 // rs 1 = redshirting this season -> FR (RS) (he becomes RS-FR next year); 0/undefined = plain class, never guessed.
@@ -158,7 +164,7 @@ async function loadCore() {
     sb.from('teams').select('id,name,nickname,division,conference,stars,colors,city,state,stadium,seats,w,l,cw,cl,rank,manager'),
     sb.from('managers').select('*').eq('user_id', ME.id).maybeSingle()]);
   LEAGUE = L; if (L && L.polls && L.polls.season && L.polls.season !== L.season) L.polls = null; if (L && L.stats && L.pday == null) L.pday = L.stats.pday || 0; TEAMS = teams || []; MGR = m;
-  try { const sc = await (await fetch('data/schools.json')).json(); const sm = new Map(sc.map(x => [x.school, x.stadium])); for (const t of TEAMS) if (sm.has(t.name)) t.stadium = sm.get(t.name); } catch (e) { const ou = TEAMS.find(t => t.name === 'Oklahoma'); if (ou) ou.stadium = 'Palace on the Prairie Stadium'; }   // owner Dec 23, 2026: every stadium has a nickname (data/schools.json, republished every run; this shows them before the next run)
+  try { const sc = await (await fetch('data/schools.json?v=20261223nick', { cache: 'no-cache' })).json(); STADMAP = new Map(sc.map(x => [x.school, x.stadium])); for (const t of TEAMS) stadFix(t); if (L && L.gday) { const h = TEAMS.find(t => t.id === L.gday.home); if (h) L.gday.stadium = h.stadium; } } catch (e) { STADMAP = new Map([['Oklahoma', 'Palace on the Prairie Stadium']]); for (const t of TEAMS) stadFix(t); }   // owner Dec 23, 2026: every stadium has a nickname (data/schools.json, republished every run; this shows them before the next run)
   ticker(); sb.rpc('ad_touch').then(() => {}, () => {});   // one program per person: network check (hashed)
   if (MGR) { const now = Date.now(); LEAGUE.stats = LEAGUE.stats || {}; LEAGUE.stats.lastSeen = LEAGUE.stats.lastSeen || {}; LEAGUE.stats.lastSeen[ME.id] = new Date(now).toISOString();   // you are logged in right now; show it without waiting for the next run
     const k = 'seenAt' + ME.id, kt = 'seenTry' + ME.id;
@@ -1684,7 +1690,7 @@ const pages = {
       @media (prefers-reduced-motion:reduce){.gd *{animation:none!important}}</style>
     <div class="gd"><div class="cam"><div class="sky"></div><div class="bowl"></div><div class="crowd">${crowd}</div><div class="field"></div></div>
       ${[['GO ' + H.nickname.toUpperCase() + '!', hc, 8, 18], [esc(H.name).toUpperCase() + ' HOUSE', hc, 72, 22], ['GAME OF THE WEEK!', ac, 18, 48], [A.nickname.toUpperCase() + ' NATION', ac, 78, 52]].map(([t2, c2, x, y]) => `<div class="sign hid" style="left:${x}%;top:${y}%;background:${esc(c2[0])};color:${esc(c2[1])}">${esc(t2)}</div>`).join('')}
-      <div class="desk hid" id="gdesk"><div class="logo">COLLEGE <span>GAME OF THE WEEK</span></div><div class="mu">${rk(G.ar)}${tname(A.id)} <span class="mute">at</span> ${rk(G.hr)}${tname(H.id)}</div><div class="where">Live from ${esc(G.stadium)} · ${esc(G.city)}, ${esc(G.state)} · ${G.seats.toLocaleString()} seats · game day ${G.round}</div></div>
+      <div class="desk hid" id="gdesk"><div class="logo">COLLEGE <span>GAME OF THE WEEK</span></div><div class="mu">${rk(G.ar)}${tname(A.id)} <span class="mute">at</span> ${rk(G.hr)}${tname(H.id)}</div><div class="where">Live from ${esc(H.stadium || G.stadium)} · ${esc(G.city)}, ${esc(G.state)} · ${G.seats.toLocaleString()} seats · game day ${G.round}</div></div>
       <div class="bug hid" id="gbug">🔴 LIVE</div><div class="ticker hid" id="gtick"><div>🏈 COLLEGE GAME OF THE WEEK &nbsp;•&nbsp; ${esc(A.name.toUpperCase())} AT ${esc(H.name.toUpperCase())} &nbsp;•&nbsp; LIVE FROM ${esc(G.city.toUpperCase())}, ${esc(G.state)} &nbsp;•&nbsp; GAME DAY ${G.round} &nbsp;•&nbsp; LEE CORSO'S HEADGEAR PICK AT THE END OF THE SHOW &nbsp;•&nbsp; SIGNS UP, AMERICA 🏈</div></div><div class="flash" id="gflash"></div><div class="fx" id="gfx"></div><div class="lower" id="glow"></div><button id="gm" class="hid" style="position:absolute;top:10px;right:10px;z-index:4;background:#000a;border:1px solid #fff4">🔊 Sound on</button><div class="intro" id="gi"><div class="mute">This week the show goes to</div><h1>? ? ?</h1><div class="mute" style="margin-top:6px">Game of the week: hidden until the show</div><button id="gg" style="margin-top:16px;font:700 20px Oswald;padding:12px 26px;background:${esc(hc[0])}">START THE SHOW</button></div></div>
     <div class="grid" style="margin-top:14px">
       <div class="card"><h2>⏰ Next game day</h2><p>Game day ${G.round} — 8:00-8:45 AM and 8:00-8:45 PM Central. Kickoff weather and the full box score land right after the run.</p></div>
@@ -1713,7 +1719,7 @@ const pages = {
       setTimeout(() => say(`This week... we are LIVE... from... ${G.city.toUpperCase()}... ${G.state}! Let's GOOOO!`, 1.08, .7), 3200);
       low(`<div>LIVE FROM</div><div style="color:${esc(hc[0])};-webkit-text-stroke:2px #fff">${esc(G.city.toUpperCase())}</div>`, 3600);
       setTimeout(() => { confetti(80); document.querySelectorAll('.gd .sign').forEach((s, i) => setTimeout(() => s.classList.remove('hid'), i * 300)); }, 5200);
-      setTimeout(() => say(`${G.stadium}! ${G.seats.toLocaleString()} strong and they are ROCKIN! Ladies and gentlemen... your game... of the week!`, 1.15, .72), 6600);
+      setTimeout(() => say(`${H.stadium || G.stadium}! ${G.seats.toLocaleString()} strong and they are ROCKIN! Ladies and gentlemen... your game... of the week!`, 1.15, .72), 6600);
       low(`<div style="font-size:clamp(22px,4vw,40px)">GAME OF THE WEEK</div>`, 9200);
       setTimeout(() => say(`${G.ar ? 'Number ' + G.ar + '... ' : ''}${A.name}... rolls into town... to take on... ${G.hr ? 'number ' + G.hr + '... ' : ''}${H.name}! BANG! What a matchup!`, 1.08, .7), 10200);
       low(`<div style="color:${esc(ac[0])};-webkit-text-stroke:1px #fff">${rk(G.ar)}${esc(A.name.toUpperCase())}</div><div style="font-size:28px;margin:6px">AT</div><div style="color:${esc(hc[0])};-webkit-text-stroke:1px #fff">${rk(G.hr)}${esc(H.name.toUpperCase())}</div>`, 10400);
@@ -1925,7 +1931,7 @@ const pages = {
       <p class="mute" style="margin:8px 0 0">Signs, crowds, and chaos — the biggest stage in the country, twice a day.</p></div></div>` : ''}
       <div class="card"><h2>Around the nation</h2>${(last || []).map(g => `<p style="margin:4px 0">${tname(g.away)} ${g.aws}, ${tname(g.home)} ${g.hs} <a href="#game-${g.id}">Box</a> <span class="mute">${g.att.toLocaleString()}</span></p>`).join('') || '<p class="mute">No games yet. Game day 1 is next.</p>'}<p><a href="#scores">All scores →</a></p></div>
       ${LEAGUE.stats.kiper ? `<div class="card"><h2>🏈 Bell Kiper's Season ${LEAGUE.season} Top 20</h2>${LEAGUE.stats.kiper.slice(0, 10).map((x, i) => `<p style="margin:4px 0">${i + 1}. ${PL(x.t, x.name)} <span class="mute">${x.pos} · ${esc(x.school)}</span></p>`).join('')}<p><a href="#draft">Full Top 20 and the MFL Draft →</a></p></div>` : ''}
-      <div class="card"><h2>League news</h2>${(news || []).map(n => `<p style="margin:4px 0">${esc(n.txt)}</p>`).join('') || '<p class="mute">Nothing yet.</p>'}</div></div>`;
+      <div class="card"><h2>League news</h2>${(news || []).map(n => `<p style="margin:4px 0">${esc(stadText(n.txt))}</p>`).join('') || '<p class="mute">Nothing yet.</p>'}</div></div>`;
   },
   async stats() {
     const S = LEAGUE.stats, tab = sessionStorage.sttab || 'players', div = sessionStorage.stdiv || 'FBS';
@@ -2153,7 +2159,7 @@ const pages = {
     </div>`;
   },
   async coach(id, role) {
-    const { data: t } = await sb.from('teams').select('*').eq('id', id).maybeSingle();
+    const { data: t } = await sb.from('teams').select('*').eq('id', id).maybeSingle(); stadFix(t);
     const d = (t && t.detail) || {}, staff = d.staff || {}; let c = staff[role]; if (c && role === 'HC') c = { ...c, ccTitles: (c.ccTitles || 0) + ccBonus(id) };
     if (!c) { app.innerHTML = '<div class="card">Coach not found.</div>'; return; }
     const RN = { HC: 'Head coach', OC: 'Offensive coordinator', DC: 'Defensive coordinator', RC: 'Recruiting coordinator', SC: 'Strength coach', ST: 'Special teams coach' };
@@ -2218,7 +2224,7 @@ const pages = {
   },
   async team(id) {
     const [{ data: t }, { data: g }, { data: m }, { data: sig }] = await Promise.all([sb.from('teams').select('*').eq('id', id).maybeSingle(), sb.from('games').select('id,round,home,away,hs,aws,att,post').or(`home.eq.${id},away.eq.${id}`).eq('season', LEAGUE.season).order('round'), sb.from('managers').select('name,rep').eq('team', id), sb.from('recruits').select('id,name,pos,stars,ovr,state,committed,top').eq('season', LEAGUE.season).eq('committed', id).order('ovr', { ascending: false }).limit(30)]);
-    if (!t) { app.innerHTML = '<div class="card">Team not found.</div>'; return; }
+    if (!t) { app.innerHTML = '<div class="card">Team not found.</div>'; return; } stadFix(t);
     const d = t.detail || {}, c = t.colors, H = (d.hist || []).filter(x => x.s), ap = new Map(((LEAGUE.polls || {}).ap || []).map((r, i) => [r.t, i + 1]));
     const RL = d.real || {}, curHist = H.some(x => x.s === LEAGUE.season), all = H.reduce((a, x) => [a[0] + x.w, a[1] + x.l], [0, 0]), aw = all[0] + (curHist ? 0 : t.w) + (RL.w || 0), al = all[1] + (curHist ? 0 : t.l) + (RL.l || 0), at = RL.t || 0;
     const cc = H.filter(x => x.cc), nc = H.filter(x => x.nc), po = H.filter(x => x.po), bw = H.filter(x => x.bowl);
@@ -3115,7 +3121,7 @@ ${done && kf ? (() => { const byName = new Map(db.picks.map(x => [x.name + x.sch
         <select id="cmto">${TEAMS.filter(t => !t.manager).sort((a, b) => a.name.localeCompare(b.name)).map(t => `<option value="${t.id}">${esc(t.name)} (${esc(t.conference)})</option>`).join('')}</select>
         <button id="cmmove">Move AD</button> <button id="cmremove" style="background:#7a1f1f">Remove AD</button></div></details>` : ''}</div>
     <div class="card"><h2>Messages</h2>${[...threads].map(([o, x]) => `<p style="margin:6px 0"><a href="#dm-${o}"><b>${esc((NM.get(o) || {}).name || 'AD')}</b></a>${x.unread ? ` <span class="pill" style="background:#c8102e">${x.unread} new</span>` : ''}${blocked.has(o) ? ' <span class="mute">(blocked)</span>' : ''}<br><span class="mute">${esc(x.last.body.slice(0, 70))}</span></p>`).join('') || '<p class="mute">No messages yet. Tap ✉ next to an AD to write one.</p>'}</div>
-      <div class="card"><h2>League news</h2>${(news || []).map(n => `<p style="margin:4px 0"><span class="mute">S${n.season}</span> ${esc(n.txt)}</p>`).join('') || '<p class="mute">Nothing yet.</p>'}</div>
+      <div class="card"><h2>League news</h2>${(news || []).map(n => `<p style="margin:4px 0"><span class="mute">S${n.season}</span> ${esc(stadText(n.txt))}</p>`).join('') || '<p class="mute">Nothing yet.</p>'}</div>
       <div class="card" style="border:2px solid #c9a227"><h2>📱 Get the free phone app</h2><p class="mute">Play on the go — no app store, no cost. On your phone open <b>theprogramcfb.com</b>, tap ⋮ (or Share on iPhone) → <b>Add to Home screen / Install app</b>. It installs like a real app.</p></div><div class="card" style="border:2px solid #c9a227"><h2>☕ Support The Program</h2><p class="mute">Help keep The Program free — support is greatly appreciated and goes to upgrading the game and getting into the app stores.</p><p><a href="https://ko-fi.com/theprogramcfb" target="_blank" rel="noopener"><button>Support on Ko-fi</button></a></p></div><div class="card"><h2>Invite a friend</h2><p class="mute">Anyone can join free at this link — no code needed. Send it to a friend and they can sign up and take a program.</p><p><input id="invlink" readonly value="https://theprogramcfb.com/" style="width:100%;padding:8px"></p><button id="mk">Copy invite link</button> <span id="invmsg" class="mute"></span></div>
       <div class="card" style="border-color:#5a4614"><h2>🏈 MFL Draft coming soon</h2><p id="draftcd" style="font:700 22px Oswald;margin:6px 0">Counting down…</p><p class="mute">Seniors and declared juniors, 7 rounds, full results in the offseason. <a href="#draft">Bell Kiper's Top 20 →</a></p></div>
       <div class="card"><h2>🐛 Report a bug</h2><p class="mute">Beta testing: found something broken or weird? Tell Bobby here — what page, what you tapped, what happened. Reports land in the commissioner's inbox at the next game day run.</p><p><textarea id="bugtxt" rows="3" maxlength="1000" placeholder="e.g. Recruiting page: my board emptied after I offered a visit" style="width:100%;padding:8px"></textarea></p><button id="bugsend">Send bug report</button> <span id="bugmsg" class="mute"></span></div>
