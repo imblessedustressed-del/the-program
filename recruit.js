@@ -170,14 +170,25 @@ function recruitDay(T, cls, day, human, log) {
     // of schools on them, not two or three
     for (const r of live.slice(20, 45)) spend(t, r, points(t) / 20 * .35, 'offer');
   }
-  // Commitments follow the real calendar: a summer wave before/at the season's start (most top
-  // recruits are pledged by August), a quieter fall, then an uptick again into signing day.
-  const wave = day <= 2 ? .4 : day <= 5 ? .6 : day <= 8 ? .75 : day <= 9 ? .5 : day <= 10 ? .38 : day <= 11 ? .28 : .18;   // late ramp: signing wraps up before the playoffs
+  // Commitment pacing (owner Dec 23, 2026 audit): the whole recruiting cycle is
+  // compressed into the 14 game days, so it must play like a real cycle -- a few
+  // early pledges, a steady fall build, and the big wave late into signing day.
+  // Before this, an early "summer wave" discount (.4) stacked with an empty-class
+  // discount (.45) made day 1 the easiest commit day of the year: ~25% of the
+  // pool and ~70% of five-stars committed after ONE game day, and a human AD's
+  // 25-man board lost 20 targets overnight. Now the threshold starts high and
+  // falls every game day; blue-chips (who have options) decide latest, lower
+  // stars (who need to lock a spot) can go earlier, and the leader must be
+  // clearly ahead early -- no day-1 coin flips.
+  const wave = [.62, .62, .62, .64, .63, .61, .58, .52, .44, .34, .24, .16, .1, .07][Math.min(day, 13)];
+  const starPace = r => r.stars >= 4 ? 1 + Math.max(0, 11 - day) / 11 * (r.stars - 3) * .7
+    : r.stars === 3 ? .95 : r.stars === 2 ? .8 : .7;
+  const margin = day <= 2 ? 1.25 : day <= 5 ? 1.22 : day <= 8 ? 1.18 : 1.12;
   for (const r of cls) {
     if (r.committed) continue;
     const top = [...r.interest].sort((a, b) => b[1] - a[1]); if (!top.length) continue;
     const [t, v] = top[0], second = top[1] ? top[1][1] : 0;
-    if (v > (70 + r.stars * 28) * wave * (t.division === 'FCS' ? (r.stars >= 4 ? 1.7 : .7) : 1) * ((t.signed||[]).length < 5 ? .45 : (t.signed||[]).length < 10 ? .65 : (t.signed||[]).length < 15 ? .85 : 1) && v > second * (day <= 2 || day >= 9 ? 1.12 : 1.22) && t.signed.filter(p => p.pos === r.pos).length < slots(t)[r.pos] && classRoom(t, r)) commit(r, t, log);
+    if (v > (70 + r.stars * 28) * wave * starPace(r) * (t.division === 'FCS' ? (r.stars >= 4 ? 1.7 : .7) : 1) && v > second * margin && t.signed.filter(p => p.pos === r.pos).length < slots(t)[r.pos] && classRoom(t, r)) commit(r, t, log);
   }
 }
 // No program stockpiles five-stars past real life: 5 was the best 2025 haul, 7 is the modern
