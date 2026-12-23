@@ -66,7 +66,7 @@ function returner(roster, pick) {
   const ok = roster.filter(p => !p.inj && ['RB', 'WR', 'CB', 'S'].includes(p.pos));
   return (pick && ok.find(p => p.name === pick)) || ok.sort((a, b) => attrs(b).SPD - attrs(a).SPD)[0] || null;
 }
-module.exports = { returner, makeRoster, depth, ratings, POS, ATTR, W, attrs, traits };
+module.exports = { returner, makeRoster, makePlayer, depth, ratings, POS, ATTR, W, attrs, traits };
 
 // ---------- intangibles: pros & cons (owner, Dec 16, 2026) ----------
 // Deep but not too deep: every player has 2 pros and 1 con (elite 3 pros, raw kids 2 cons),

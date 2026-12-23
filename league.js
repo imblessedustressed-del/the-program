@@ -113,7 +113,7 @@ function setNonConf(L, t, level) {
 function newSeason(L) {
   const T = L.teams;
   for (const t of T) { t.ts = null; for (const p of t.roster) { if (p.ss) (p.car = p.car || []).push({ s: L.season - 1, t: t.i, ...p.ss }); delete p.ss; } for (const k in t.staff) if (t.staff[k]) { t.staff[k].sw = 0; t.staff[k].sl = 0; t.staff[k].devSeason = 0; t.staff[k].devFrac = 0; }
-    t.w = 0; t.l = 0; t.cw = 0; t.cl = 0; t.games = []; t.att = []; t.inPlayoff = 0; t.playoffWins = 0; t.bowl = 0; t.bowlWin = 0; t.out = 0; t.seed = 0; t.recruitActs = t.human ? [] : undefined;
+    t.w = 0; t.l = 0; t.cw = 0; t.cl = 0; t.games = []; t.att = []; t.planManual = null; if (t.planLog) { t.planLog.seen = 0; for (const side of ['o','d']) for (const k in t.planLog[side] || {}) { t.planLog[side][k].n *= .5; t.planLog[side][k].m *= .5; } } t.nilHi = t.nil || 0; t.portalBids = []; t.buzz = Math.round((t.buzz || 0) * .5 * 100) / 100; t.inPlayoff = 0; t.playoffWins = 0; t.bowl = 0; t.bowlWin = 0; t.out = 0; t.seed = 0; t.recruitActs = t.human ? [] : undefined;
     for (const p of t.roster) p.devSeason = 0; t.ticketRev = 0; t.concRev = 0; t.merchRev = 0; t.nilSpend = 0; t.salarySpend = 0; t.opsSpend = 0; t.paidRev = 0; t.paidSpend = 0; t.otherRev = 0; t.revInit = 1; }
   T.forEach((t, i) => t.i = i);
   L.schedule = SE.schedule(T, true); L.cls = RC.makeClass(T); L.cls.forEach((r, i) => r.id = i);
@@ -207,12 +207,12 @@ function delegateOps(L) {
       t.dplan = r.db >= r.dl + 4 ? 'Press Man' : r.dl >= r.db + 4 ? 'Bring the Heat' : 'Balanced'; }
     // delegated depth: staff set positions the AD hasn't touched; AD's own order sticks (owner Dec 18)
     if (d.depth) { const setPos = new Set(t.roster.filter(pl => pl.ds != null).map(pl => pl.pos)); for (const pl of t.roster) if (!setPos.has(pl.pos)) delete pl.ds; if (!t.krSet) delete t.kr; if (!t.prSet) delete t.pr; }
-    if (d.recruit && L.recruits) { const rc = t.staff.RC ? t.staff.RC.recruit : 55;
-      const pool = L.recruits.filter(x => !x.committed && x.div === t.division);
+    if (d.recruit && L.cls) { const rc = t.staff.RC ? t.staff.RC.recruit : 55;
+      const pool = L.cls.filter(x => !x.committed);
       pool.sort((a, b) => (b.stars * 20 + b.ovr + (b.state === t.state ? 8 : 0)) - (a.stars * 20 + a.ovr + (a.state === t.state ? 8 : 0)));
       const n = rc >= 75 ? 25 : rc >= 60 ? 18 : 12;
       // the AD's own board adds are pinned: the RC recruits those kids first, then fills the rest
-      const pinned = (t.recruitActs || []).filter(a => L.recruits.some(x => x.id === a.id && !x.committed));
+      const pinned = (t.recruitActs || []).filter(a => L.cls.some(x => x.id === a.id && !x.committed));
       const pinIds = new Set(pinned.map(a => a.id));
       const fill = pool.filter(x => !pinIds.has(x.id)).slice(0, Math.max(0, n - pinned.length))
         .map((x, i) => ({ id: x.id, how: i < 5 ? 'visit' : i < 12 ? 'offer' : 'nil', since: L.round }));
@@ -263,7 +263,7 @@ function step(L) {
     for (const t of T) { const sc = t.staff.SC ? t.staff.SC.ovr : 55, base = .02 + (sc - 50) / 900;
       // in-season growth is small and capped: young players learn fastest, seniors are who they are,
       // and nobody jumps more than +2 during a season (the big jump is the offseason)
-      for (const p of t.roster) if (!p.inj && p.ovr < ({ 5: 99, 4: 96, 3: 92, 2: 88, 1: 84 }[p.stars] || 88) && (p.devSeason || 0) < 2 && Math.random() < base * ({ FR: 1.6, SO: 1.3, JR: .9, SR: .45 }[p.yr] || 1) * (p.ovr >= 90 ? .35 : p.ovr >= 85 ? .6 : 1)) { p.ovr++; p.devSeason = (p.devSeason || 0) + 1; } }   // injured kids don't gain that week; talent ceiling applies in-season too
+      for (const p of t.roster) if (!p.inj && p.ovr < (p.sb ? 99 : p.hg ? 96 : ({ 5: 99, 4: 96, 3: 92, 2: 88, 1: 84 }[p.stars] || 88)) && (p.devSeason || 0) < 2 && Math.random() < base * ({ FR: 1.6, SO: 1.3, JR: .9, SR: .45 }[p.yr] || 1) * (p.ovr >= 90 ? .35 : p.ovr >= 85 ? .6 : 1)) { p.ovr++; p.devSeason = (p.devSeason || 0) + 1; } }   // injured kids don't gain that week; talent ceiling applies in-season too
     { const rounds = Math.max(1, L.schedule.length); for (const t of T) { const pr = P.PR(t);   // bank this game day's share at today's settings
         t.merchRev = (t.merchRev || 0) + t.merchBase * (.5 + t.hype / 100) * pr.merch / rounds;
         t.nilSpend = (t.nilSpend || 0) + (t.nil || 0) / rounds;
@@ -324,7 +324,7 @@ function step(L) {
       { // program stars are earned, slowly (owner, Dec 16, 2026): sustained proof, not one good year.
         // Points bank across seasons and decay; a star is gained or lost only on a multi-year body of work.
         for (const t of T) {
-          let sc = (t.staff.HC && (t.staff.HC.pers || '').startsWith('Curt Cignetti') ? 2 : 0) + (t.w - 6)   // Cignetti: program improves a little faster, still has to prove it + (t.inPlayoff ? 3 : 0) + (t.playoffWins || 0) * 2 + (ccs.has(t) ? 2 : 0)
+          let sc = (t.staff.HC && (t.staff.HC.pers || '').startsWith('Curt Cignetti') ? 2 : 0) + (t.w - 6) + (t.inPlayoff ? 3 : 0) + (t.playoffWins || 0) * 2 + (ccs.has(t) ? 2 : 0)   // Cignetti: program improves a little faster, still has to prove it
             + (t.rank && t.rank <= 10 ? 4 : t.rank && t.rank <= 25 ? 2 : 0) + (t === champ || t === fcsChamp ? 6 : 0)
             + Math.min(2, .5 * P.gritLvl(t)) - Math.max(0, t.stars - 3) * 2;   // grit helps earn the next star; the bigger you are, the more you must prove to grow
           t.starPts = Math.round(((t.starPts || 0) * .6 + sc) * 10) / 10;
@@ -374,7 +374,7 @@ function seedPost(L) {
     else { const champs = Object.values(best), top = fbs.find(t => champs.includes(t)); if (top && fbs.indexOf(top) >= 24) { fbs.splice(fbs.indexOf(top), 1); fbs.splice(23, 0, top); L.news.push({ s: L.season, txt: `${top.name} gets the Group of Six bid as the highest-ranked conference champion` }); } } }
   for (const [div, list] of [['FBS', fbs], ['FCS', fcs]]) { const seeds = list.slice(0, 24); seeds.forEach((t, i) => { t.seed = i + 1; t.inPlayoff = 1; t.playoffWins = 0; t.buzz = (t.buzz || 0) + .12; }); B[div] = { seeds: seeds.map(t => t.i) }; }
   for (const t of T) { t.out = 0; if (t.bowl === 'pending') t.bowl = 0; }
-  B.bowlTeams = SE.pairBowls(fbs.filter(t => !t.inPlayoff && t.w >= 6).concat(fbs.filter(t => !t.inPlayoff && t.w === 5))).map(t => t.i);   // owner Dec 19: no same-conference bowls / rematches if avoidable
+  B.bowlTeams = SE.pairBowls(fbs.filter(t => !t.inPlayoff && !t.banNow && t.w >= 6).concat(fbs.filter(t => !t.inPlayoff && !t.banNow && t.w === 5))).map(t => t.i);   // owner Dec 19: no same-conference bowls / rematches if avoidable
   B.bowlTeams.slice(0, SE.BOWLS.length * 2).forEach(i => { T[i].bowl = 'pending'; T[i].buzz = (T[i].buzz || 0) + .06; });
   return B;
 }

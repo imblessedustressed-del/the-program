@@ -203,7 +203,7 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
       await db.from('managers').delete().eq('user_id', m.user_id);
       const i = mgrs.indexOf(m); if (i >= 0) mgrs.splice(i, 1);
     } else if (m.team != null && L.teams[m.team] && Date.now() - seen > 48 * 3600e3) {
-      L.teams[m.team].delegate = { recruit: 1, plan: 1, prices: 1, depth: 1 };
+      L.teams[m.team].delegate = { recruit: 1, plan: 1, prices: 1, depth: 1 }; L.teams[m.team].autoDelegate = 1;
     }
   }
   // last-active heartbeat (owner, Dec 16, 2026): the site sends one a day per AD
@@ -212,6 +212,7 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     L.lastSeen[a.user_id] = new Date().toISOString();
     await db.from('actions').update({ status: 'done', result: 'seen' }).eq('id', a.id);
   }
+  for (const m of [...(mgrs || [])]) { const tm = m.team != null && L.teams[m.team]; if (tm && tm.autoDelegate && L.lastSeen[m.user_id] && Date.now() - Date.parse(L.lastSeen[m.user_id]) <= 48 * 3600e3) { delete tm.delegate; delete tm.autoDelegate; } }   // returning AD takes his program back
   // bug reports (beta): any AD can report; Bobby reads them in his commissioner inbox
   L.bugs = L.bugs || [];
   for (const a of (acts || []).filter(a => a.payload && a.payload.bug)) {

@@ -205,7 +205,7 @@ function offseason(T, skipPortal) {
     // Dec 22 progression audit: coaching still matters, but the old curve let elite staffs add
     // ~2.5 ovr/yr more than weak ones, widening the blue-blood gap every offseason. Compressed.
     const devB = Math.max(-1, Math.min(1.2, (t.staff.HC.develop - 65) / 30 + (t.staff.SC ? (t.staff.SC.ovr - 65) / 22 : 0)));
-    t.roster = t.roster.filter(p => p.yr !== 'SR');
+    t.roster = t.roster.filter(p => p.yr !== 'SR' || p.rs);   // SR redshirt (Bobby FR-SR rule) returns for his extra year
     for (const p of t.roster) { const wasRs = p.rs; if (p.rs) { p.rs = 0; p.redshirted = 1; p.ovr += 1; } else p.yr = YRS[YRS.indexOf(p.yr) + 1];
       // offseason development varies like real life: most gain a little, a few break out, some stall;
       // younger players gain more, and every player has a ceiling tied to his talent (stars).
@@ -236,7 +236,7 @@ function offseason(T, skipPortal) {
   }
   offseason.portal = skipPortal ? 0 : RC.portal(T, offseason.log = []);
   for (const t of T) {
-    for (const pos in RS.POS) while (t.roster.filter(p => p.pos === pos).length < RS.POS[pos][0]) { const f = RS.makeRoster(R, 1).find(p => p.pos === pos); f.yr = 'FR'; f.walkon = 1; t.roster.push(f); } // walk-ons fill any hole
+    for (const pos in RS.POS) while (t.roster.filter(p => p.pos === pos).length < RS.POS[pos][0]) { const f = RS.makePlayer(R, pos, R() < .85 ? 1 : 2, 0); f.walkon = 1; t.roster.push(f); } // walk-ons fill any hole: true freshmen, no class-year overall bonus
   }
 }
 module.exports = { BOWLS, play, playoff, bowls, pairBowls, offseason, setup, schedule, runSeason, rank, seed };
