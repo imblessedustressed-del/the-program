@@ -156,7 +156,7 @@
   "conference": "Big 12",
   "city": "Fort Worth",
   "state": "TX",
-  "stadium": "Hell's Half Acre",
+  "stadium": "Hell's Half Acre Stadium",
   "capacity": 47000,
   "colors": [
    "#4D1979",
@@ -546,7 +546,7 @@
   "conference": "SEC",
   "city": "Austin",
   "state": "TX",
-  "stadium": "The Forty Acres",
+  "stadium": "The Forty Acres Stadium",
   "capacity": 100119,
   "colors": [
    "#BF5700",
@@ -1446,7 +1446,7 @@
   "conference": "American",
   "city": "Annapolis",
   "state": "MD",
-  "stadium": "The Yard",
+  "stadium": "The Yard Stadium",
   "capacity": 34000,
   "colors": [
    "#00205B",
@@ -2451,7 +2451,7 @@
   "conference": "Patriot",
   "city": "Bronx",
   "state": "NY",
-  "stadium": "The Bronx Yard",
+  "stadium": "The Bronx Yard Stadium",
   "capacity": 7000,
   "colors": [
    "#860038",
@@ -2766,7 +2766,7 @@
   "conference": "Southern",
   "city": "Spartanburg",
   "state": "SC",
-  "stadium": "The Terrier Yard",
+  "stadium": "The Terrier Yard Stadium",
   "capacity": 13000,
   "colors": [
    "#886E4C",
@@ -2826,7 +2826,7 @@
   "conference": "Ohio Valley",
   "city": "Macomb",
   "state": "IL",
-  "stadium": "The Marine Yard",
+  "stadium": "The Marine Yard Stadium",
   "capacity": 16368,
   "colors": [
    "#663399",
@@ -2886,7 +2886,7 @@
   "conference": "Ivy",
   "city": "Boston",
   "state": "MA",
-  "stadium": "The Crimson Yard",
+  "stadium": "The Crimson Yard Stadium",
   "capacity": 25884,
   "colors": [
    "#A51C30",
@@ -3276,7 +3276,7 @@
   "conference": "MEAC",
   "city": "Orangeburg",
   "state": "SC",
-  "stadium": "The Bulldog Yard",
+  "stadium": "The Bulldog Yard Stadium",
   "capacity": 22000,
   "colors": [
    "#841B2D",
