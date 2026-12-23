@@ -18,6 +18,11 @@ const STAR_QUOTA = { 5: 32, 4: 380, 3: 2300 }; // blue-chips stay scarce (32/380
 // ---------- the class ----------
 function makeClass(T) {
   const need = {}; for (const t of T) for (const pos in RS.POS) need[pos] = (need[pos] || 0) + Math.max(0, RS.POS[pos][0] - t.roster.filter(p => p.pos === pos && p.yr !== 'SR').length);
+  // Dec 22 audit: class-pool floor. When rosters bloat, computed need shrinks and
+  // classes oscillated 6-25. The pool never drops below ~22 recruits per school,
+  // split by position share, so every class can fill 20-25 every year.
+  const floorTotal = T.length * 17.6;   // pool = need x1.25, so ~22 recruits/school in the pool
+  for (const pos in RS.POS) need[pos] = Math.max(need[pos] || 0, Math.round(floorTotal * RS.POS[pos][0] / 75));
   const states = T.map(t => t.state), list = [];
   for (const pos in need) for (let i = 0; i < Math.round(need[pos] * 1.25); i++)
     list.push({ id: list.length, name: pick(FIRST) + ' ' + pick(LAST), pos, stars: 1, ovr: 0, raw: R() + R() + R(), state: pick(states), interest: new Map(), visited: new Set(), committed: null });
@@ -93,14 +98,18 @@ function likes(r, t) {
   const buzz = Math.min(.35, t.buzz || 0);   // postseason buzz (owner Dec 18): bowl/playoff/champ runs — recruits watch and notice
   const gl = Math.min(5, (t.grit && t.grit.lvl) || 0);   // Boise Blueprint: overlooked kids believe a grit program develops them; 5-stars still chase blue bloods
   const grit = gl * (r.stars <= 3 ? .04 : r.stars === 4 ? .02 : 0) + (r.state === t.state ? gl * .02 : 0);
-  return clamp(fit + home + pl + tvx + buzz + grit + nil + fac + room + t.stars * .12 + ev, .3, 3);
+  // Dec 22 audit: division term. FCS stars are prestige inside FCS, not FBS
+  // recruiting power -- a 4/5-star kid almost never picks FCS over FBS offers,
+  // while a 3-star may for playing time/home. (Was: FCS signed ~24% of 4-stars.)
+  const div = t.division === 'FCS' ? (r.stars >= 5 ? -1.9 : r.stars === 4 ? (r.state === t.state ? -.75 : -1.1) : r.stars === 3 ? -.55 : .05) : 0;
+  return clamp(fit + home + pl + tvx + buzz + grit + nil + fac + room + t.stars * .12 + ev + div, .3, 3);
 }
-const points = t => 60 + t.stars * 15 + (t.staff.RC.recruit - 60) * 1.2;   // per game day
+const points = t => (60 + t.stars * 15 + (t.staff.RC.recruit - 60) * 1.2) * (t.division === 'FCS' ? .72 : 1);   // per game day; FCS staffs recruit with FCS resources
 const slots = t => { const n = {}; for (const pos in RS.POS) n[pos] = Math.max(0, RS.POS[pos][0] - t.roster.filter(p => p.pos === pos && p.yr !== 'SR').length); return n; };
 
 // ---------- computer recruiting: aim at recruits he can win at the spots he needs ----------
 function aiBoard(t, cls, day) {
-  const open = slots(t), board = [], lvl = Math.min(5, t.stars), reach = day >= 6 ? 2 : 1;   // later in the season he looks a level lower
+  const open = slots(t), board = [], lvl = t.division === 'FCS' ? Math.min(3, t.stars) : Math.min(5, t.stars), reach = day >= 6 ? 2 : 1;   // FCS boards aim at FCS-realistic talent   // later in the season he looks a level lower
   const mine = new Map(); for (const r of t.signed) mine.set(r.pos, (mine.get(r.pos) || 0) + 1);
   for (const pos in open) {
     const need = open[pos] - (mine.get(pos) || 0); if (need <= 0) continue;
@@ -124,7 +133,8 @@ function recruitDay(T, cls, day, human, log) {
     cls._seeded = 1;   // realistic list of suitors at his level so his top five is never empty
     const byLvl = [[], [], [], [], [], []]; for (const t of T) byLvl[Math.min(5, t.stars)].push(t);
     for (const r of cls) { if (r.interest.size >= 5) continue;
-      const pool = [...(byLvl[Math.min(5, r.stars)] || []), ...(byLvl[Math.max(1, Math.min(5, r.stars) - 1)] || []), ...(byLvl[Math.min(5, r.stars + 1)] || [])];
+      let pool = [...(byLvl[Math.min(5, r.stars)] || []), ...(byLvl[Math.max(1, Math.min(5, r.stars) - 1)] || []), ...(byLvl[Math.min(5, r.stars + 1)] || [])];
+      if (r.stars >= 4) pool = pool.filter(t => t.division === 'FBS');   // blue-chip offer lists are FBS lists
       const cand = []; for (let k = 0; k < 24 && pool.length; k++) { const t = pool[Math.floor(R() * pool.length)]; if (!cand.includes(t)) cand.push(t); }
       cand.map(t => [t, likes(r, t) + R()]).sort((a, b) => b[1] - a[1]).slice(0, 8)
         .forEach(([t, v]) => r.interest.set(t, 6 + v * 9 * R()));
@@ -167,7 +177,7 @@ function recruitDay(T, cls, day, human, log) {
     if (r.committed) continue;
     const top = [...r.interest].sort((a, b) => b[1] - a[1]); if (!top.length) continue;
     const [t, v] = top[0], second = top[1] ? top[1][1] : 0;
-    if (v > (70 + r.stars * 28) * wave * (t.division === 'FCS' ? .55 : 1) * ((t.signed||[]).length < 5 ? .45 : (t.signed||[]).length < 10 ? .65 : (t.signed||[]).length < 15 ? .85 : 1) && v > second * (day <= 2 || day >= 9 ? 1.12 : 1.22) && t.signed.filter(p => p.pos === r.pos).length < slots(t)[r.pos] && classRoom(t, r)) commit(r, t, log);
+    if (v > (70 + r.stars * 28) * wave * (t.division === 'FCS' ? (r.stars >= 4 ? 1.7 : .7) : 1) * ((t.signed||[]).length < 5 ? .45 : (t.signed||[]).length < 10 ? .65 : (t.signed||[]).length < 15 ? .85 : 1) && v > second * (day <= 2 || day >= 9 ? 1.12 : 1.22) && t.signed.filter(p => p.pos === r.pos).length < slots(t)[r.pos] && classRoom(t, r)) commit(r, t, log);
   }
 }
 // No program stockpiles five-stars past real life: 5 was the best 2025 haul, 7 is the modern
@@ -196,16 +206,16 @@ function signingDay(T, cls, log) {
     for (const [t] of ord) if (room(t, r.pos) && classRoom(t, r)) { sign(r, t, log); break; }
   }
   for (const r of cls) if (!r.committed) { // nobody recruited him: lands with a school that needs his spot
-    let t = null; for (const s2 of T) if (room(s2, r.pos) && classRoom(s2, r) && (!t || Math.abs(s2.stars - r.stars) < Math.abs(t.stars - r.stars))) t = s2;
+    let t = null, bt = 1e9; for (const s2 of T) if (room(s2, r.pos) && classRoom(s2, r)) { const sc = Math.abs(s2.stars - r.stars) + (r.stars >= 4 && s2.division === 'FCS' ? 3 : r.stars === 3 && s2.division === 'FCS' ? .7 : 0); if (sc < bt) { bt = sc; t = s2; } }
     if (t) sign(r, t, null);
   }
   for (const t of T) { // audit Dec 19: every class fills to at least 20 (walk-on/late signees), cap 25
     if (t.signed.length >= 20) continue;
-    const left = cls.filter(r => !r.committed && classRoom(t, r)).sort((a,b)=>Math.abs(a.stars-t.stars)-Math.abs(b.stars-t.stars)||b.ovr-a.ovr);
+    const left = cls.filter(r => !r.committed && classRoom(t, r) && !(t.division === 'FCS' && r.stars >= 4)).sort((a,b)=>Math.abs(a.stars-t.stars)-Math.abs(b.stars-t.stars)||b.ovr-a.ovr);
     for (const r of left) { if (t.signed.length >= 20) break; sign(r, t, null); }
   }
 }
-const toPlayer = r => ({ name: r.name, pos: r.pos, yr: 'FR', stars: r.stars, ovr: r.ovr, sb: r.sb || undefined, hg: r.hg || undefined, run: r.pos === 'QB' ? (r.sb ? r.ovr - 12 : Math.round(r.ovr - 15 + R() * 25)) : undefined, inj: 0 });   // Bradford: pocket passer, not a runner
+const toPlayer = r => ({ newSignee: 1, name: r.name, pos: r.pos, yr: 'FR', stars: r.stars, ovr: r.ovr, sb: r.sb || undefined, hg: r.hg || undefined, run: r.pos === 'QB' ? (r.sb ? r.ovr - 12 : Math.round(r.ovr - 15 + R() * 25)) : undefined, inj: 0 });   // Bradford: pocket passer, not a runner
 function classRank(T) { // 247-style points: the best 20 commits
   return T.map(t => ({ t, pts: t.signed.map(r => r.ovr + r.stars * 10).sort((a, b) => b - a).slice(0, 20).reduce((a, b) => a + b, 0) })).sort((a, b) => b.pts - a.pts);
 }
@@ -216,12 +226,22 @@ function classRank(T) { // 247-style points: the best 20 commits
 // they only move once their team's season is over, and can't play for the new school that postseason.
 function portalEnter(T, log) {
   let n = 0;
+  for (const t of T) t.portalNilSpend = 0;
   for (const t of T) {
     const d = RS.depth(t.roster);
+    let startersOut = 0, totalOut = 0;
     for (const pos in d) d[pos].forEach((p, i) => {
-      if (p.yr === 'SR' || i < RS.POS[pos][1] || p.portal) return;            // starters and seniors stay
-      const chance = (.06 + (p.stars > t.stars ? .1 : 0) + (i >= RS.POS[pos][1] + 2 ? .06 : 0) + (t.churn || 0) * .04 + (t.w < t.l ? .03 : 0)) * (1 - .07 * Math.min(5, (t.grit && t.grit.lvl) || 0));   // grit culture keeps kids home (max -35%)
-      if (R() < chance) { p.portal = 1; p.from = t.name; p.fromI = t.i; if (!t.inPlayoff) p.noPost = 1; n++; }   // bowl teams: he sits out the bowl; playoff teams: still eligible
+      if (p.yr === 'SR' || p.portal) return;            // seniors graduate; they don't transfer
+      // Dec 22 audit: real portal has starters and stars in it -- a buried backup
+      // is the common case, but a starter chasing NIL/playing time/scheme fit, or
+      // a star at a small program, enters too. Capped per team so rosters aren't gutted.
+      const starter = i < RS.POS[pos][1];
+      if (totalOut >= 9 || (starter && startersOut >= 2)) return;
+      let chance = starter
+        ? .014 + (p.ovr >= 85 ? .012 : 0) + (pos === 'QB' && i === 0 ? .014 : 0) + (p.stars > t.stars ? .03 : 0) + (t.churn || 0) * .05 + (t.w < t.l ? .012 : 0)
+        : .06 + (p.stars > t.stars ? .1 : 0) + (i >= RS.POS[pos][1] + 2 ? .06 : 0) + (t.churn || 0) * .04 + (t.w < t.l ? .03 : 0);
+      chance *= (1 - .07 * Math.min(5, (t.grit && t.grit.lvl) || 0));   // grit culture keeps kids home (max -35%)
+      if (R() < chance) { p.portal = 1; p.from = t.name; p.fromI = t.i; if (!t.inPlayoff) p.noPost = 1; n++; totalOut++; if (starter) startersOut++; }   // bowl teams: he sits out the bowl; playoff teams: still eligible
     });
   }
   for (const t of T) t.churn = 0;
@@ -234,10 +254,27 @@ function portalBid(T, log, final) {   // schools recruit portal players; nights 
   const info = new Map(), calc = t => { const d = RS.depth(t.roster), m = {}; for (const pos in RS.POS) { const n = RS.POS[pos][1]; m[pos] = { len: t.roster.filter(p => p.pos === pos && !p.portal).length, weak: d[pos].length < n ? -1 : d[pos][n - 1].ovr }; } info.set(t, m); };
   for (const t of T) calc(t);
   for (const t of T) for (const p of t.roster) if (p.portalTo != null && T[p.portalTo]) info.get(T[p.portalTo])[p.pos].len++;   // pending arrivals hold a spot
+  const signedCount = new Map();
   for (const p of pool) {
     let best = null, bv = -1;
-    for (const t of T) { if (t.i === p.fromI) continue; const m = info.get(t)[p.pos]; if (m.len < RS.POS[p.pos][0] + 1 && m.weak < p.ovr) { const v = t.stars + Math.min(2, t.nil / 10e6) + .15 * Math.min(5, (t.grit && t.grit.lvl) || 0) + R() + (p.portalLead === t.i ? .5 : 0) + (((t.portalBids || []).includes(p.fromI + '|' + p.name + '|' + p.pos) || (t.portalBids || []).includes(p.fromI + '|' + p.name)) ? 2.5 : 0); if (v > bv) { bv = v; best = t; } } }
-    if (best && final) { p.portalTo = best.i; info.get(best)[p.pos].len++; if (log && p.ovr >= 80) log.push(`Portal: ${p.pos} ${p.name} (${p.ovr}) ${p.from} -> ${best.name}`); }
+    for (const t of T) { if (t.i === p.fromI) continue; const m = info.get(t)[p.pos];
+      const estCost = Math.max(4e4, Math.pow(Math.max(0, p.ovr - 64), 2) * 3800);
+      const afford = !(t.division === 'FCS' && (estCost > 1.2e6 || (t.portalNilSpend || 0) + estCost > 1.6e6)) && !(p.ovr >= 80 && estCost > (t.nilLeft || 0) + Math.max(0, t.cash || 0) * .25);
+      const roomFor = afford && (signedCount.get(t) || 0) < 10 && m.len < RS.POS[p.pos][0] + 3 && (m.len < RS.POS[p.pos][0] + 1 || p.ovr > m.weak + 3) && t.roster.length + (signedCount.get(t) || 0) < 88 && m.weak < p.ovr;
+      if (roomFor) { const pursued = ((t.portalBids || []).includes(p.fromI + '|' + p.name + '|' + p.pos) || (t.portalBids || []).includes(p.fromI + '|' + p.name));
+        // Dec 22 audit: Pursue is a strong push, not a purchase -- bonus cut from
+        // 2.5 (near-guaranteed) to 1.1, and the kid's own noise/contest is bigger.
+        const v = t.stars + Math.min(2, t.nil / 10e6) + .15 * Math.min(5, (t.grit && t.grit.lvl) || 0) + R() * 1.5 + (p.portalLead === t.i ? .4 : 0) + (pursued ? 1.1 : 0)
+          + (t.division === 'FCS' && p.ovr >= 78 ? -1.6 : 0);   // star transfers chase FBS money/stage
+        if (v > bv) { bv = v; best = t; } } }
+    if (best && final) { p.portalTo = best.i; info.get(best)[p.pos].len++; signedCount.set(best, (signedCount.get(best) || 0) + 1);
+      // NIL money is real now: signing a transfer costs the collective, scaled by
+      // talent. Paid from remaining NIL first, then cash. A 90-ovr star is ~$2.5M.
+      const cost = Math.round(Math.max(4e4, Math.pow(Math.max(0, p.ovr - 64), 2) * 3800));
+      p.portalNil = cost;
+      const fromNil = Math.min(best.nilLeft || 0, cost); best.nilLeft = (best.nilLeft || 0) - fromNil;
+      best.cash = (best.cash || 0) - (cost - fromNil); best.portalNilSpend = (best.portalNilSpend || 0) + cost;
+      if (log && p.ovr >= 80) log.push(`Portal: ${p.pos} ${p.name} (${p.ovr}) ${p.from} -> ${best.name} ($${(cost / 1e6).toFixed(1)}M NIL)`); }
     else if (best) p.portalLead = best.i;
     else if (final) { p.portal = 0; delete p.from; delete p.fromI; delete p.portalLead; }   // no takers: he stays
   }
@@ -255,5 +292,26 @@ function portalMove(T, log, force) {   // move only once his team's season is ov
   }
   return n;
 }
+// Dec 22 audit: hard roster cap. Weakest excess bodies (never a depth-chart
+// starter, never below position minimums) are cut to the portal/waiver pool
+// instead of rosters bloating to the 90s. Returns how many were cut.
+function trimRoster(T, cap = 85, log) {
+  let cut = 0;
+  for (const t of T) {
+    while (t.roster.length > cap) {
+      const d = RS.depth(t.roster), starters = new Set();
+      for (const pos in d) d[pos].slice(0, RS.POS[pos][1]).forEach(p => starters.add(p));
+      const counts = {}; for (const p of t.roster) counts[p.pos] = (counts[p.pos] || 0) + 1;
+      const prot = p => (p.newSignee || p.sb || p.hg || p.portalNil) ? 2 : p.walkon ? 0 : 1;
+      const cand = t.roster.filter(p => !starters.has(p) && !p.portal && counts[p.pos] > Math.max(2, RS.POS[p.pos][1] + 1))
+        .sort((a, b) => prot(a) - prot(b) || a.ovr - b.ovr)[0];
+      if (!cand) break;
+      t.roster.splice(t.roster.indexOf(cand), 1); cut++;
+      (t.cutList = t.cutList || []).push(cand.name + ' ' + cand.pos);
+      if (log && t.human) log.push(`${t.name} trims roster to ${cap}: ${cand.pos} ${cand.name} (${cand.ovr}) cut to the portal pool`);
+    }
+  }
+  return cut;
+}
 function portal(T, log) { portalEnter(T, log); portalBid(T, log, true); return portalMove(T, log, true); }   // legacy one-shot (offseason fallback)
-module.exports = { markBradford, markHiddenGems, HIDDEN_GEMS, gemHash, sbHash, pipe, setSeed: v => { x = v % 2147483646 + 1; }, makeClass, recruitDay, signingDay, toPlayer, classRank, portal, portalEnter, portalBid, portalMove, likes, points };
+module.exports = { markBradford, markHiddenGems, HIDDEN_GEMS, gemHash, sbHash, pipe, setSeed: v => { x = v % 2147483646 + 1; }, makeClass, recruitDay, signingDay, toPlayer, classRank, portal, portalEnter, portalBid, portalMove, trimRoster, likes, points };

@@ -53,19 +53,22 @@ function aiOffseason(t, pool, log, carouselDone) {
 // only what the books can carry under the cap. Never spend the reserve.
 function invest(t, log) {
   const b = t.books || { income: 0, spend: 0, fill: 0, nil: t.nil || 0, tax: 0 };
-  const reserve = Math.max(b.spend * .35, b.income * .15, t.division === 'FCS' ? 1.5e6 : 4e6);
+  const reserve = Math.max(b.spend * .22, b.income * .12, t.division === 'FCS' ? 1.5e6 : ['SEC','Big Ten','ACC','Big 12'].includes(t.conference) ? 10e6 : 4e6);
   let spare = t.cash - reserve;
   // NIL: funded from annual headroom, not by raiding cash; stay under cap (no luxury tax)
   const headroom = b.income - (b.spend - (b.nil || 0) - (b.tax || 0));
-  const nilTarget = Math.min(P.nilMax(t, t.seasonNum || 1), Math.max(0, headroom * .85));
-  t.nil = clamp(nilTarget < t.nil * .7 ? nilTarget : t.nil * .4 + nilTarget * .6, 0, P.nilMax(t, t.seasonNum || 1));
+  const nilTierCap = t.division === 'FCS' ? Math.min(P.nilMax(t, t.seasonNum || 1), .7e6 + t.stars * .3e6)
+    : ['SEC','Big Ten','ACC','Big 12'].includes(t.conference) ? P.nilMax(t, t.seasonNum || 1)
+    : Math.min(P.nilMax(t, t.seasonNum || 1), 6e6 + t.stars * 2e6);
+  const nilTarget = Math.min(nilTierCap, Math.max(0, headroom * .85));
+  t.nil = clamp(nilTarget < t.nil * .7 ? nilTarget : t.nil * .4 + nilTarget * .6, 0, nilTierCap);
   if (spare <= 0) return;
   // Stadium: expand only on sustained sellouts, sized to demand, capped 130k / 15k a year,
   // and only when ticket+concession payback is sane. At most 55% of spare in one year.
   const fill = b.fill || 0;
   if (fill >= .92 && !t.build && t.seats < 130000) {
     const per = ['SEC','Big Ten','ACC','Big 12'].includes(t.conference) ? 9000 : t.division === 'FCS' ? 5000 : 6500;
-    const pr = P.PR(t), annual = (pr.ticket + pr.conc + pr.park) * 6 * .9;   // per new seat per year
+    const pr = P.PR(t), annual = (pr.ticket + pr.conc + pr.park) * 6 * .9 * Math.sqrt(Math.min(1, (t.capacity || t.seats) / t.seats));   // per new seat per year, diminishing returns
     let seats = Math.round(Math.min(15000, 130000 - t.seats, t.seats * (fill - .87)) / 500) * 500;
     seats = Math.min(seats, Math.floor(spare * .55 / per / 500) * 500);
     if (seats >= 1000 && per / Math.max(1, annual) < 25) {
@@ -77,8 +80,9 @@ function invest(t, log) {
   // Facilities: toward a sustainable target for the program's level, capped per year.
   const target = 45 + t.stars * 8;
   if (t.facilities < target && spare > 0) {
-    const spend = Math.min(spare * .35, (target - t.facilities) * 1.2e6, Math.max(2e6, b.income * .08));
-    t.facilities = clamp(t.facilities + spend / 1.2e6, 0, 100); t.cash -= spend; spare -= spend;
+    const facCost = t.division === 'FCS' ? .35e6 : ['SEC','Big Ten','ACC','Big 12'].includes(t.conference) ? 1.2e6 : .8e6;
+    const spend = Math.min(spare * .35, (target - t.facilities) * facCost, Math.max(t.division === 'FCS' ? .6e6 : 2e6, b.income * .08));
+    t.facilities = clamp(t.facilities + spend / facCost, 0, 100); t.cash -= spend; spare -= spend;
   }
   // Academics with a little of what's left, if behind.
   if ((t.acad ?? 70) < 75 && spare > 2e6) { const amt = Math.min(spare * .05, (75 - (t.acad ?? 70)) * 1e5); t.cash -= amt; t.acad = clamp((t.acad ?? 70) + amt / 1e5, 0, 100); }

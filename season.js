@@ -25,14 +25,40 @@ function setup(schools) {
   });
 }
 
+// Dec 22 audit: home counts were a coin flip (1-10). Flip orientation (never
+// the matchup, never a guarantee game where FBS bought the home date) until
+// every program sits at 5-7 home games, like real schedules. Exported so
+// league.newSeason can re-balance after Easy/Cupcake/series swaps.
+function balanceHome(rounds, T) {
+  for (const g of rounds) for (let i = 0; i < g.length; i++) { const [h, a] = g[i];
+    if (h.division === 'FCS' && a.division === 'FBS') g[i] = [a, h]; }   // guarantee game: FBS bought the home date
+  const home = new Map(T.map(t => [t, 0]));
+  for (const g of rounds) for (const [h] of g) if (home.has(h)) home.set(h, home.get(h) + 1);
+  const pen = (t, n) => { const lo = 5, hi = t.division === 'FBS' ? 7 : 6;
+    return (n < lo ? (lo - n) * (lo - n) : n > hi ? (n - hi) * (n - hi) : 0) + Math.abs(n - 6) * .01; };
+  for (let pass = 0; pass < 160; pass++) {
+    let flipped = false;
+    for (const g of shuffle(rounds.slice())) for (let i = 0; i < g.length; i++) {
+      const [h, a] = g[i];
+      if (h.division !== a.division) continue;
+      const after = pen(h, home.get(h) - 1) + pen(a, home.get(a) + 1);
+      if (pen(h, home.get(h)) + pen(a, home.get(a)) > after + .001) {
+        g[i] = [a, h]; home.set(h, home.get(h) - 1); home.set(a, home.get(a) + 1); flipped = true;
+      }
+    }
+    if (!flipped) break;
+  }
+  return rounds;
+}
 // ---------- schedule: 4 non-conference games, then 8 conference games max (owner, Dec 17, 2026) (fewer in small leagues) ----------
 function schedule(T, byes) {
   const rounds = [], met = new Set(), key = (a, b) => a < b ? a + '|' + b : b + '|' + a;
   const greedy = (list, ok) => { const g = [], left = shuffle(list.slice()); let bad = 0;
-    while (left.length > 1) { const a = left.shift(); let j = left.findIndex(b => ok(a, b) && !met.has(key(a.i, b.i))); if (j < 0) j = left.findIndex(b => !met.has(key(a.i, b.i))); if (j < 0) { j = 0; bad++; } g.push([a, left.splice(j, 1)[0]]); }
+    while (left.length > 1) { const a = left.shift(); let j = left.findIndex(b => ok(a, b) && !met.has(key(a.i, b.i))); if (j < 0) j = left.findIndex(b => !met.has(key(a.i, b.i))); if (j < 0) { j = 0; bad += 10; } g.push([a, left.splice(j, 1)[0]]); }
+    bad += g.filter(([a, b]) => !ok(a, b)).length * 2;   // prefer pairings that honor the round's rule (non-conference, same division)
     return { g, bye: left, bad }; };
   const pairUp = (list, ok) => { let best = null;   // try several shuffles, keep the one with no rematches
-    for (let k = 0; k < 60; k++) { const r = greedy(list, ok); if (!best || r.bad < best.bad) best = r; if (!r.bad) break; }
+    for (let k = 0; k < 240; k++) { const r = greedy(list, ok); if (!best || r.bad < best.bad) best = r; if (!r.bad) break; }
     for (const [a, b] of best.g) met.add(key(a.i, b.i));
     return { g: best.g.map(([a, b]) => R() < .5 ? [a, b] : [b, a]), bye: best.bye }; };
   const circle = list => { const p = shuffle(list.slice()); if (p.length % 2) p.push(null); const n = p.length, out = [];   // round robin: everyone meets once
@@ -40,11 +66,25 @@ function schedule(T, byes) {
     return shuffle(out); };
   T.forEach((t, i) => t.i = i);
   const conf = {}; for (const t of T) (conf[t.division + t.conference] = conf[t.division + t.conference] || []).push(t);
-  const CIR = {};
+  const CIR = {}, buyUsed = new Set();
   for (let r = 0; r < 12; r++) {
     let games = [], spare = [];
-    if (r < 4) { // non-conference: mostly your own division, FBS sometimes buys an FCS game
-      for (const d of ['FBS', 'FCS']) { const res = pairUp(T.filter(t => t.division === d), (a, b) => a.conference !== b.conference); games.push(...res.g); spare.push(...res.bye); }
+    if (r < 4) { // non-conference: mostly your own division, plus real guarantee games
+      // Dec 22 audit: FBS-buy-FCS was 4-10 games a year total; real life is ~110.
+      // First two non-conference rounds, about 52 FBS programs buy an FCS home
+      // game each round (~104 a year, distinct buyers; FCS visitor gets the guarantee check in
+      // events.gameMoney). Everyone else pairs inside their division.
+      const used = new Set();
+      if (r < 2) {
+        const fbs = shuffle(T.filter(t => t.division === 'FBS')), fcs = shuffle(T.filter(t => t.division === 'FCS'));
+        let buys = 0;
+        for (const h of fbs) { if (buys >= 52) break;
+          if (buyUsed.has(h)) continue;
+          const a = fcs.find(x => !used.has(x) && !buyUsed.has(x) && !met.has(key(h.i, x.i)));
+          if (!a) continue;
+          used.add(h); used.add(a); buyUsed.add(h); buyUsed.add(a); met.add(key(h.i, a.i)); games.push([h, a]); buys++; }
+      }
+      for (const d of ['FBS', 'FCS']) { const res = pairUp(T.filter(t => t.division === d && !used.has(t)), (a, b) => a.conference !== b.conference); games.push(...res.g); spare.push(...res.bye); }
     } else for (const c in conf) { const ind = conf[c][0].conference === 'Independent';
       if (ind) { spare.push(...conf[c]); continue; }
       const rr = CIR[c] || (CIR[c] = circle(conf[c])), slot = rr[r - 4];
@@ -52,7 +92,7 @@ function schedule(T, byes) {
       const ok = slot && slot.g.every(([a, b]) => !met.has(key(a.i, b.i)));
       const res = ok ? (slot.g.forEach(([a, b]) => met.add(key(a.i, b.i))), { g: slot.g.map(([a, b]) => R() < .5 ? [a, b] : [b, a]), bye: slot.bye }) : pairUp(conf[c], () => true);
       games.push(...res.g); spare.push(...res.bye); }
-    games.push(...pairUp(spare, (a, b) => a.division === b.division).g);
+    games.push(...pairUp(spare, (a, b) => a.division === b.division && a.conference !== b.conference).g);
     rounds.push(games);
   }
   // Notre Dame (owner, Dec 16, 2026): independent, no conference, a schedule of rivals
@@ -71,6 +111,22 @@ function schedule(T, byes) {
           if (has(nd, rv)) continue;
           g[ni] = R() < .5 ? [nd, rv] : [rv, nd]; g[ri] = R() < .5 ? [nOpp, rOpp] : [rOpp, nOpp]; ndRounds.add(r); done = true; }
       } } }
+  // rematch repair: if any pairing repeats, swap opponents inside that round
+  for (let pass = 0; pass < 60; pass++) {
+    const seen = new Set(); let fixed = false;
+    for (const g of rounds) for (let i = 0; i < g.length; i++) {
+      const [h, a] = g[i], k = key(h.i, a.i);
+      if (!seen.has(k)) { seen.add(k); continue; }
+      for (let j = 0; j < g.length && !fixed; j++) { if (j === i) continue; const [x, y] = g[j];
+        for (const cand of [[[h, x], [a, y]], [[h, y], [a, x]]]) {
+          if (cand.some(([u, v]) => u === v || seen.has(key(u.i, v.i)))) continue;
+          g[i] = cand[0]; g[j] = cand[1]; fixed = true; break;
+        } }
+      if (fixed) break;
+    }
+    if (!fixed) break;
+  }
+  balanceHome(rounds, T);
   if (!byes) return rounds;
   // bye weeks (owner, Dec 12, 2026: "bye week for injury reasons... check it up and make it correct"): like real FBS,
   // 12 games in 14 weeks, so every team gets two byes, spread through the middle of the season by conference.
@@ -238,5 +294,6 @@ function offseason(T, skipPortal) {
   for (const t of T) {
     for (const pos in RS.POS) while (t.roster.filter(p => p.pos === pos).length < RS.POS[pos][0]) { const f = RS.makePlayer(R, pos, R() < .85 ? 1 : 2, 0); f.walkon = 1; t.roster.push(f); } // walk-ons fill any hole: true freshmen, no class-year overall bonus
   }
+  RC.trimRoster(T, 85, offseason.log);   // Dec 22 audit: hard cap 85, weakest excess cut to portal pool
 }
-module.exports = { BOWLS, play, playoff, bowls, pairBowls, offseason, setup, schedule, runSeason, rank, seed };
+module.exports = { BOWLS, play, playoff, bowls, pairBowls, offseason, setup, schedule, balanceHome, runSeason, rank, seed };

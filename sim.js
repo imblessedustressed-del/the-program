@@ -53,7 +53,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const gauss = () => { let u = 0, v = 0; while (!u) u = R(); while (!v) v = R(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
 const pick = (a) => a[Math.floor(R() * a.length)];
 // rating edge: ratings are 40-99; returns about -1..+1
-const edge = (o, d) => (o - d) / 25;
+const edge = (o, d) => (o - d) / 32;   // Dec 22 audit: talent slope flattened a touch (+1 ovr was ~2.4 pts); climb still hard, calibration re-checked
 
 // ---------- one play ----------
 // Game plans: one offensive (team.oplan) and one defensive (team.dplan) per game
@@ -64,9 +64,9 @@ const OPLANS = {
   // scheme, so Ground and Pound sings in Power Gap and merely survives in Air Raid.
   'Balanced':        { run: 1,    deep: 1,    risk: 1 },
   'Ground and Pound':{ run: 1.18, deep: .88,  risk: .82, ypc: .16, fit: 'run' },
-  'Smashmouth':      { run: 1.28, deep: .74,  risk: .84, ypc: .16, go: 1, fit: 'run' },
+  'Smashmouth':      { run: 1.28, deep: .74,  risk: .90, ypc: .08, go: 1, fit: 'run' },   // Dec 22: Smashmouth+Slow stacking brought in line
   'Air It Out':      { run: .74,  deep: 1.38, short: .9, risk: 1.24, fit: 'pass' },
-  'Deep Shots':      { run: .84,  deep: 1.95, risk: 1.1, fit: 'pass' },
+  'Deep Shots':      { run: .88,  deep: 1.62, risk: 1.0, yac: 1.06, fit: 'pass' },   // Dec 22: was a trap plan (46-48%); viable now, not dominant
   'Quick Game':      { run: .88,  deep: .5,   short: 1.45, screen: 1.35, risk: .78, yac: .84, fit: 'quick' },
   'Play-Action Shots':{ run: 1.06, deep: 1.22, pa: 1.7, risk: 1.08, fit: 'pa' },
   'Designed QB Runs':{ run: 1.04, deep: 1.18, qbAdd: .11, qbYpc: .28, risk: .92, fum: 1.25, fit: 'qb' },
@@ -171,12 +171,12 @@ function runPlay(g, off, def, call) {
       : edge(O.ol * .5 + O.rb * .5, X.dl * .5 + X.lb * .5)) / D.runD - dplanOf(def).runD * 2.5 + (dc.blitz ? -.08 : .05)
       - (call === 'qb-run' ? (dplanOf(def).spy || 0) * .22 : 0) + (planOf(off).exec || 0) - (dplanOf(def).exec || 0) * 2.5;   // a spy actually spies; scheme fit executes
     // run yards: lumpy, mostly 0-6, some losses, a long tail
-    let y = 3.0 - (call === 'qb-run' ? Math.max(0, (g.qbCar[g.pos] || 0) - 8) * .12 : 0) + (OFF[off.off].runBonus || 0)   // a QB carrying it 15x tires a little, but stays in
+    let y = 3.18 - (call === 'qb-run' ? Math.max(0, (g.qbCar[g.pos] || 0) - 8) * .12 : 0) + (OFF[off.off].runBonus || 0)   // a QB carrying it 15x tires a little, but stays in
       + (planOf(off).ypc || 0) + (call === 'qb-run' ? (planOf(off).qbYpc || 0) : 0)
       + ed * 2.1 + fat * (.55 + (planOf(off).fat || 0)) + gauss() * 3.1;   // tired defense gives up more late; no-huddle gases it faster
     if (R() < (.10 + ed * .03) * dplanOf(def).big) y += 8 + R() * 26 * (1 + ed * .5);       // breakaway
     if (R() < .11 - ed * .03) y = -1 - R() * 3;                          // stuffed
-    if (g.ball >= 85) y += 2;   // goal line push
+    if (g.ball >= 85) y += 0;   // goal line push (Dec 22: was +2, red-zone TD% ran 76% vs real ~63%)
     out.yds = Math.round(y);
     out.who = call === 'qb-run' ? 'QB' : 'RB';
     if (R() < (.013 - ed * .003) * (planOf(off).fum || 1) * (dplanOf(def).strip || 1)) out.fum = true;
@@ -190,7 +190,7 @@ function runPlay(g, off, def, call) {
     if (R() < sackP) { out.sack = true; out.yds = -Math.round(5 + R() * 5); if (R() < .1) out.fum = true; return out; }
     if (call === 'rpo-pass' || depth === 'short') out.depth = 'short';
     const base = (call === 'gadget' ? .46 : { short: .72, med: .57, deep: .37, screen: .82 }[depth]) + fat * (.018 + (planOf(off).fat || 0) * .02);   // DBs a step slow late
-    const compP = clamp(base + cover * .14 + edge(O.qb, 70) * .06 + pa + (dc.blitz ? .04 : 0) + (g.ball >= 80 ? .05 : 0), .15, .92);
+    const compP = clamp(base + .042 + cover * .14 + edge(O.qb, 70) * .06 + pa + (dc.blitz ? .04 : 0) + (g.ball >= 80 ? -.08 : 0), .15, .92);   // compressed field in the red zone; tiny base lift keeps scoring calibrated
     const intP = clamp({ short: .013, med: .021, deep: .04, screen: .005 }[depth] - edge(O.qb, X.db) * .012, .003, .08) * planOf(off).risk * dplanOf(def).take;
     if (R() < intP) { out.int = true; out.yds = 0; return out; }
     if (R() < compP) {
@@ -206,6 +206,7 @@ function runPlay(g, off, def, call) {
       const air = { short: 2 + R() * 5, med: 7 + R() * 7, deep: 16 + R() * 15, screen: -2 + R() * 3 }[depth];
       let yac = Math.max(0, (1.2 + edge(O.wr, X.db) * 1.6 + gauss() * 2.4) * (planOf(off).yac || 1) + (R() < (.05 + (dc.blitz ? .05 : 0)) * dplanOf(def).big ? 10 + R() * 30 : 0));
       if (depth === 'screen') yac += 3 + gauss() * 3;
+      if (g.ball >= 80) yac *= .55;   // no room to run after the catch inside the 20
       if (out.who === 'RB') yac *= .9 + .35 * elite;   // checkdowns end quicker; a receiving back makes men miss
       let air2 = air;
       if (g.down >= 3 && depth !== 'screen' && depth !== 'deep' && out.who !== 'RB') air2 = Math.max(air2, g.togo * (.7 + R() * .4)); // throw to the sticks
@@ -222,7 +223,7 @@ function newTeamStats() { return { pts: 0, plays: 0, yds: 0, passA: 0, passC: 0,
 function playGame(home, away, opts = {}) {
   const DEFK = new Set(['dl', 'lb', 'db']);
   // game-day form, coaching staff (team.bonus = {off, def} from program.staffBonus) and home field (+1 rating, about 2.5 points; none at a neutral site)
-  const form = (t, home) => { const b = t.bonus || { off: 0, def: 0 }, hf = home && !opts.neutral ? 1 : 0; const f = gauss() * 2.5, base = t.roster ? RS.ratings(t.roster) : t.r, r = {}; for (const k in base) r[k] = base[k] + f + gauss() * 1.2 + (DEFK.has(k) ? b.def : b.off) + hf; const off = {}; for (const k in base) off[k] = r[k] - base[k]; return { ...t, r, f: f + hf, off }; };
+  const form = (t, home) => { const b = t.bonus || { off: 0, def: 0 }, hf = home && !opts.neutral ? 1 : 0; const f = gauss() * 2.5, base = t.roster ? RS.ratings(t.roster) : t.r, r = {}; for (const k in base) r[k] = base[k] + f + gauss() * 1.2 + (DEFK.has(k) ? b.def : b.off) + hf; const offAdj = {}; for (const k in base) offAdj[k] = r[k] - base[k]; return { ...t, r, f: f + hf, offAdj }; };   // NOTE: t.off is the scheme name -- never overwrite it
   const T = [form(home, 1), form(away, 0)];
   const PS = new Map(); // player -> stat line
   const ps = (p) => { if (!PS.has(p)) PS.set(p, { cmp: 0, att: 0, py: 0, ptd: 0, int: 0, car: 0, ry: 0, rtd: 0, rec: 0, recy: 0, rectd: 0, sk: 0, defint: 0, tk: 0, solo: 0, tfl: 0, pbu: 0, fga: 0, fgm: 0, fgLong: 0, xpa: 0, xpm: 0, punts: 0, puntY: 0, in20: 0, pan: 0, ska: 0, pen: 0, passLong: 0, rushLong: 0, recLong: 0 }); return PS.get(p); };
@@ -230,7 +231,7 @@ function playGame(home, away, opts = {}) {
   // a receiving back is rare: it takes an elite overall AND elite hands (CTH) at once
   for (const i of [0, 1]) { const rb = D[i] && D[i].RB[0]; T[i].rbElite = rb ? clamp((RS.attrs(rb).CTH - 80) / 10, 0, 1) * clamp((rb.ovr - 82) / 8, 0, 1) : 0; }
   const injuries = [];
-  const hurt = (i, p) => { if (!p) return; const mind = RS.traits(p).mind; if (R() > .006 * (mind === 'Injury prone' ? 1.9 : mind === 'Workhorse' ? .55 : 1)) return; p.inj = 1 + Math.floor(R() * R() * 6); injuries.push(`${p.name} (${T[i].abbr} ${p.pos}) hurt, out ${p.inj} wk`); D[i] = RS.depth(T[i].roster); const nr = RS.ratings(T[i].roster); for (const k in nr) T[i].r[k] = nr[k] + ((T[i].off && T[i].off[k]) || T[i].f); };   // keep staff bonus + form after injury
+  const hurt = (i, p, mul = 1) => { if (!p || p.inj) return; const mind = RS.traits(p).mind; if (R() > .006 * mul * (mind === 'Injury prone' ? 1.9 : mind === 'Workhorse' ? .55 : 1)) return; p.inj = 1 + Math.floor(R() * R() * 6); injuries.push(`${p.name} (${T[i].abbr} ${p.pos}) hurt, out ${p.inj} wk`); D[i] = RS.depth(T[i].roster); const nr = RS.ratings(T[i].roster); for (const k in nr) T[i].r[k] = nr[k] + ((T[i].offAdj && T[i].offAdj[k]) || T[i].f); };   // keep staff bonus + form after injury
   const pickFrom = (od, mix) => { let x = R(); for (const [pos, w] of mix) { if ((x -= w) <= 0) { const a = od[pos]; if (!a) return a; const m = Math.min(a.length, pos === 'OL' ? 6 : 4), x2 = R(); return a[pos === 'OL' ? Math.floor(x2 * m) : x2 < .38 ? 0 : x2 < .68 ? Math.min(1, m - 1) : x2 < .88 ? Math.min(2, m - 1) : Math.min(3, m - 1)]; } } return od.LB && od.LB[0]; };
   // rotations: starters rest, backups get real snaps in packages (owner check Dec 17)
   const rot = (a, w) => { if (!a || !a.length) return null; let x = R(); for (let k = 0; k < Math.min(a.length, w.length); k++) { if ((x -= w[k]) <= 0) return a[k]; } return a[Math.min(a.length - 1, w.length - 1)]; };
@@ -238,25 +239,25 @@ function playGame(home, away, opts = {}) {
     const mix = kind === 'run' ? [['LB', .42], ['DT', .16], ['DE', .16], ['S', .16], ['CB', .10]] : [['CB', .34], ['S', .30], ['LB', .24], ['DE', .06], ['DT', .06]];
     const a = pickFrom(od, mix); if (!a) return; const A = ps(a); A.tk++;
     if (yds <= -2 || (yds < 0 && R() < .5)) A.tfl++;
-    if (R() < .78) A.solo++; else { const b = pickFrom(od, mix); if (b && b !== a) ps(b).tk++; else A.solo++; } };
-  const pancakes = (d, yds) => { if (!d || !d.OL) return; const n = yds >= 15 ? (R() < .6 ? 2 : 1) : yds >= 5 ? (R() < .7 ? 1 : 0) : R() < .12 ? 1 : 0;
-    for (let k = 0; k < n; k++) { const o = R() < .95 || !d.OL[5] ? d.OL[Math.floor(R() * Math.min(5, d.OL.length))] : d.OL[5]; if (o) ps(o).pan++; } };   // OL plays ~95% of snaps, like the QB };
+    if (R() < .78) A.solo++; else { const b = pickFrom(od, mix); if (b && b !== a) ps(b).tk++; else A.solo++; } return a; };
+  const pancakes = (d, yds, ti) => { if (!d || !d.OL) return; const n = yds >= 15 ? (R() < .6 ? 2 : 1) : yds >= 5 ? (R() < .7 ? 1 : 0) : R() < .12 ? 1 : 0;
+    for (let k = 0; k < n; k++) { const o = R() < .95 || !d.OL[5] ? d.OL[Math.floor(R() * Math.min(5, d.OL.length))] : d.OL[5]; if (o) { ps(o).pan++; hurt(ti, o, .18); } } };   // OL plays ~95% of snaps -- and can get hurt like everyone else (Dec 22) };
   const credit = (i, r) => {
     const d = D[i], od = D[1 - i]; if (!d) return;
     const qb = (g.q >= 4 && Math.abs(g.score[i] - g.score[1 - i]) >= 28 && d.QB[1]) ? d.QB[1] : d.QB[0];   // QB plays every snap -- except garbage time in a blowout
     if (r.sack) { const s = R() < .7 ? d && od && [...od.DE.slice(0, 2), ...od.DT.slice(0, 2)][Math.floor(R() * 4)] : od && od.LB[Math.floor(R() * 3)];
       if (s) { const S = ps(s); S.sk++; S.tk++; S.solo++; S.tfl++; }
-      const o = d.OL && d.OL[Math.floor(R() * Math.min(5, d.OL.length))]; if (o) ps(o).ska++; return { def: s && s.name, qb: qb && qb.name }; }
+      const o = d.OL && d.OL[Math.floor(R() * Math.min(5, d.OL.length))]; if (o) { ps(o).ska++; hurt(i, o, .3); } hurt(i, qb, .45); if (s) hurt(1 - i, s, .35); return { def: s && s.name, qb: qb && qb.name }; }
     if (r.pass) {
       const q = ps(qb); q.att++; if (r.int) { q.int++; const t = R() < .8 ? [...od.CB.slice(0, 3), ...od.S.slice(0, 2)][Math.floor(R() * 5)] : od.LB[Math.floor(R() * 3)]; if (t) ps(t).defint++; return { def: t && t.name, qb: qb && qb.name }; }
       if (!r.comp) { if (od && R() < .45) { const b = R() < .22 ? pickFrom(od, [['DE', .6], ['DT', .4]]) : pickFrom(od, [['CB', .5], ['S', .3], ['LB', .2]]);
         if (b) ps(b).pbu++; } return { qb: qb && qb.name }; }
       const tgt = r.who === 'RB' ? rot(d.RB, [.72, .22, .06]) : r.who === 'TE' ? rot(d.TE, [.68, .24, .08]) : rot(d.WR, [.34, .26, .20, .12, .08]);
-      q.cmp++; q.py += r.yds; q.passLong = Math.max(q.passLong, r.yds); if (tgt) { const t = ps(tgt); t.rec++; t.recy += r.yds; t.recLong = Math.max(t.recLong, r.yds); if (r.td) { t.rectd++; } } if (r.td) q.ptd++; if (!r.td) tackle(od, 'pass', r.yds);
+      q.cmp++; q.py += r.yds; q.passLong = Math.max(q.passLong, r.yds); if (tgt) { const t = ps(tgt); t.rec++; t.recy += r.yds; t.recLong = Math.max(t.recLong, r.yds); if (r.td) { t.rectd++; } } if (r.td) q.ptd++; if (!r.td) { const tk = tackle(od, 'pass', r.yds); if (tk) hurt(1 - i, tk, .45); }
       hurt(i, tgt); return { name: tgt && tgt.name, qb: qb && qb.name };
     }
     const c = r.who === 'QB' ? qb : rot(d.RB, [.58, .28, .14]); if (r.who === 'QB') g.qbCar[i] = (g.qbCar[i] || 0) + 1; if (!c) return { qb: qb && qb.name };
-    const t = ps(c); t.car++; t.ry += r.yds; t.rushLong = Math.max(t.rushLong, r.yds); if (r.td) t.rtd++; if (!r.td) tackle(od, 'run', r.yds); pancakes(d, r.yds); hurt(i, c); return { name: c.name, qb: qb && qb.name };
+    const t = ps(c); t.car++; t.ry += r.yds; t.rushLong = Math.max(t.rushLong, r.yds); if (r.td) t.rtd++; if (!r.td) { const tk = tackle(od, 'run', r.yds); if (tk) hurt(1 - i, tk, .45); } pancakes(d, r.yds, i); hurt(i, c); return { name: c.name, qb: qb && qb.name };
   };
   const g = { q: 1, clock: 900, pos: R() < .5 ? 0 : 1, score: [0, 0], down: 1, togo: 10, ball: 25, st: [newTeamStats(), newTeamStats()], log: [], events: [], ot: 0, qbCar: [0, 0] };
   // Simbot View highlights (owner Dec 22): scoring plays, turnovers and big plays, recorded as they happen.
@@ -367,7 +368,7 @@ function playGame(home, away, opts = {}) {
     if (!r.sack) S.yds += r.yds;
     if (r.fum && R() < .55) { S.fumL++; L(`${off.name} FUMBLE lost`); turnover(clamp(g.ball + r.yds, 1, 99)); if (R() < .07) { g.lastPlay = { name: null, yds: 100 - ballAt, ball: ballAt }; score(6, 'fumble return TD'); } else ev('fum', g.pos, `${off.name} fumble lost`, ballAt, r.yds); continue; }
     g.ball += r.yds; g.togo -= r.yds;
-    if (g.ball >= 80 && !g.inRz) { g.inRz = true; S.rz++; }
+    if (g.ball >= 80 && g.ball < 100 && !g.inRz) { g.inRz = true; S.rz++; }   // a TD from outside the 20 is not a red-zone trip
     if (g.ball >= 100) { if (g.inRz) S.rzTD++; if (r.pass) S.passTD++; else S.rushTD++; score(6, `${r.who} ${r.pass ? 'TD catch' : 'TD run'}`); continue; }
     if (g.ball <= 0) { g.score[1 - g.pos] += 2; g.st[1 - g.pos].pts += 2; L('Safety'); ev('safety', 1 - g.pos, `Safety! ${def.name} gets two`, ballAt, r.yds); kickoff(1 - g.pos); continue; } // simplified free kick
     if (g.togo <= 0) { S.fd++; if (was.down === 3) S.thirdC++; if (was.down === 4) { S.fourthC++; if (g.q === 4) ev('fourth', g.pos, `${off.name} converts on fourth down`, ballAt, r.yds); } g.down = 1; g.togo = Math.min(10, 100 - g.ball); }

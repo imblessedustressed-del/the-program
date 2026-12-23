@@ -47,6 +47,9 @@ function load(S) {
     for (const t of T) if (STARFIX[t.name] && !t.starFix1) { t.stars = STARFIX[t.name]; t.starFix1 = 1; } }   // owner, Dec 16, 2026
   { const SC = new Map(require("./data/schools.json").map(x => [x.school, x])); for (const t of T) { const x = SC.get(t.name); if (x) { t.nickname = x.nickname; t.stadium = x.stadium; } } }
   { const SC = new Map(require("./data/schools.json").map(x => [x.school, x])); for (const t of T) if (t.division === 'FCS' && !t.fcsStarFix1) { const x = SC.get(t.name); if (x) { t.stars = x.stars; t.prestige = Math.max(t.prestige || 0, x.stars * 15); t.brand = Math.max(t.brand || 0, x.stars); } t.fcsStarFix1 = 1; } } // owner Dec 18: FCS prestige matches real life
+  for (const t of T) if (!t.finFixDec22) { t.finFixDec22 = 1;   // Dec 22 audit: live FCS budgets onto FCS scale, once
+    if (t.division === 'FCS') { t.boostBase *= .12; t.merchBase *= .15; t.ticket = Math.round(t.ticket * .6);
+      if (t.prices && t.prices.ticket) t.prices.ticket = Math.round(t.prices.ticket * .6); } }
   if (pool.filter(c => c.role === 'OC' && !c.taken && c.off === 'Shotgun Spread Option').length < 15) for (let k = 0; k < 15; k++) { const c = P.makeCoach('OC', 78 + k % 13); c.off = 'Shotgun Spread Option'; c.age = 32 + k % 11; c.id = Math.max(...pool.map(x => x.id || 0)) + 1; pool.push(c); }   // owner Dec 18: new scheme needs OCs who run it
   for (const sch of ['Air Coryell','Flexbone','I-Formation','Pistol Option','Pistol Spread Option','Power Gap','Power I','Power Spread','RPO Spread','Run and Gun','Spread','Spread Coast','Spread Option','Triple Option I Formation','Veer and Shoot','Wide Zone','Wishbone']) if (pool.filter(c => c.role === 'OC' && !c.taken && c.off === sch).length < 8) for (let k = 0; k < 8; k++) { const c = P.makeCoach('OC', 74 + (k * 2) % 17); c.off = sch; c.age = 32 + k % 14; c.id = Math.max(...pool.map(x => x.id || 0)) + 1; pool.push(c); }   // owner Dec 19: OCs for every scheme
   if (pool.filter(c => c.role === 'SC' && !c.taken).length < 30) for (let k = 0; k < 60; k++) { const c = P.makeCoach('SC'); c.id = Math.max(...pool.map(x => x.id || 0)) + 1; pool.push(c); }
@@ -64,7 +67,7 @@ function load(S) {
   for (const t of T) if (!t.revInit) { t.revInit = 1; if (t.att && t.att.length && t.ticketRev == null) { const pr = P.PR(t), fans = t.att.reduce((a, b) => a + b, 0), frac = Math.min(1, (S.round || 0) / Math.max(1, schedule.length));
     t.ticketRev = fans * pr.ticket; t.concRev = fans * (pr.conc + pr.park); t.merchRev = t.merchBase * (.5 + t.hype / 100) * pr.merch * frac;
     t.nilSpend = (t.nil || 0) * frac; t.salarySpend = Object.values(t.staff).reduce((a, c) => a + (c ? c.salary || 0 : 0), 0) * frac;
-    t.opsSpend = (3e6 + t.stars * 2.5e6 + t.facilities * 0.8e5) * frac; } }
+    t.opsSpend = P.opsCost(t, P.otherIncome(t, t.w || 0)) * frac; } }
   for (const t of T) if ((t.name === 'North Texas' || t.name === 'Iowa') && !t.ntStaffFix) { t.ntStaffFix = 1;   // owner, Dec 16 2026: staff is better than 70
     for (const k in t.staff) { const c = t.staff[k]; if (c && c.ovr < 75) { const d = 75 + (k === 'HC' ? 1 : 0) - c.ovr; c.ovr += d; for (const f of ['recruit','develop','calls']) if (c[f]) c[f] = Math.min(99, c[f] + d); } } }
   // repair (Dec 16, 2026): the migration backfilled spending but not TV/booster/sponsor income,
@@ -114,7 +117,7 @@ function newSeason(L) {
   const T = L.teams;
   for (const t of T) { t.ts = null; for (const p of t.roster) { if (p.ss) (p.car = p.car || []).push({ s: L.season - 1, t: t.i, ...p.ss }); delete p.ss; } for (const k in t.staff) if (t.staff[k]) { t.staff[k].sw = 0; t.staff[k].sl = 0; t.staff[k].devSeason = 0; t.staff[k].devFrac = 0; }
     t.w = 0; t.l = 0; t.cw = 0; t.cl = 0; t.games = []; t.att = []; t.planManual = null; if (t.planLog) { t.planLog.seen = 0; for (const side of ['o','d']) for (const k in t.planLog[side] || {}) { t.planLog[side][k].n *= .5; t.planLog[side][k].m *= .5; } } t.nilHi = t.nil || 0; t.portalBids = []; t.buzz = Math.round((t.buzz || 0) * .5 * 100) / 100; t.inPlayoff = 0; t.playoffWins = 0; t.bowl = 0; t.bowlWin = 0; t.out = 0; t.seed = 0; t.recruitActs = t.human ? [] : undefined;
-    for (const p of t.roster) p.devSeason = 0; t.ticketRev = 0; t.concRev = 0; t.merchRev = 0; t.nilSpend = 0; t.salarySpend = 0; t.opsSpend = 0; t.paidRev = 0; t.paidSpend = 0; t.otherRev = 0; t.revInit = 1; }
+    for (const p of t.roster) { p.devSeason = 0; delete p.newSignee; } t.ticketRev = 0; t.concRev = 0; t.merchRev = 0; t.nilSpend = 0; t.salarySpend = 0; t.opsSpend = 0; t.paidRev = 0; t.paidSpend = 0; t.otherRev = 0; t.revInit = 1; }
   T.forEach((t, i) => t.i = i);
   L.schedule = SE.schedule(T, true); L.cls = RC.makeClass(T); L.cls.forEach((r, i) => r.id = i);
   for (const t of T) if (t.human || t.schedNext) { const ok = SCHED_LEVELS.filter(schedRule(t).ok), lv = t.schedNext || ok[Math.floor(Math.random() * ok.length)]; if (lv) setNonConf(L, t, lv); (t.schedHist = t.schedHist || []).push(lv || 'normal'); delete t.schedNext; }
@@ -135,6 +138,7 @@ function newSeason(L) {
     }
     sr.placed = placed ? 1 : 0;
   }
+  SE.balanceHome(L.schedule, T);   // Easy/Cupcake/series swaps above can unbalance home counts; re-balance (future schedules only)
   for (const t of T) t.banNow = t.ban === L.season;
   L.round = 0; L.phase = 'regular'; L.bracket = null; L.cfpOrder = null; L.pday = 0; L.heisVotes = {}; L.preAwards = null;   // awards reset: fresh ballot + preseason picks for the new year
   for (const t of T) t.power = 0; L.polls = null; rankAll(L); PO.update(L);
@@ -268,7 +272,8 @@ function step(L) {
         t.merchRev = (t.merchRev || 0) + t.merchBase * (.5 + t.hype / 100) * pr.merch / rounds;
         t.nilSpend = (t.nilSpend || 0) + (t.nil || 0) / rounds;
         t.salarySpend = (t.salarySpend || 0) + Object.values(t.staff).reduce((a, c) => a + (c ? c.salary || 0 : 0), 0) / rounds;
-        t.opsSpend = (t.opsSpend || 0) + (3e6 + t.stars * 2.5e6 + t.facilities * 0.8e5) / rounds;
+        const projInc = P.otherIncome(t, t.w) + ((t.ticketRev || 0) + (t.concRev || 0) + (t.merchRev || 0)) * rounds / Math.max(1, L.round + 1);
+        t.opsSpend = (t.opsSpend || 0) + P.opsCost(t, projInc) / rounds;
         t.otherRev = (t.otherRev || 0) + P.otherIncome(t, t.w) / rounds; P.settleCash(t); } }
     EV.afterDay(L, evNews); L.news.push(...evNews.map(txt => ({ s: L.season, txt })));
     RC.recruitDay(T, L.cls, L.round, null, []);
@@ -328,8 +333,9 @@ function step(L) {
             + (t.rank && t.rank <= 10 ? 4 : t.rank && t.rank <= 25 ? 2 : 0) + (t === champ || t === fcsChamp ? 6 : 0)
             + Math.min(2, .5 * P.gritLvl(t)) - Math.max(0, t.stars - 3) * 2;   // grit helps earn the next star; the bigger you are, the more you must prove to grow
           t.starPts = Math.round(((t.starPts || 0) * .6 + sc) * 10) / 10;
-          if (t.starPts >= 14 && t.stars < 6) { t.stars++; t.starPts = 0; L.news.push({ s: L.season, txt: `⭐ ${t.name} has earned its ${t.stars}${t.stars === 2 ? 'nd' : t.stars === 3 ? 'rd' : 'th'} star — years of proof, not one good season` }); }
-          else if (t.starPts <= -14 && t.stars > 1) { t.stars--; t.starPts = 0; L.news.push({ s: L.season, txt: `⭐ ${t.name} loses a star, down to ${t.stars} — the program has slipped for years` }); }
+          if (t.starMovedSeason === L.season) { /* prestige system already moved this program this year: no double jump */ }
+          else if (t.starPts >= 14 && t.stars < 6) { t.stars++; t.starPts = 0; t.starMovedSeason = L.season; L.news.push({ s: L.season, txt: `⭐ ${t.name} has earned its ${t.stars}${t.stars === 2 ? 'nd' : t.stars === 3 ? 'rd' : 'th'} star — years of proof, not one good season` }); }
+          else if (t.starPts <= -14 && t.stars > 1) { t.stars--; t.starPts = 0; t.starMovedSeason = L.season; L.news.push({ s: L.season, txt: `⭐ ${t.name} loses a star, down to ${t.stars} — the program has slipped for years` }); }
         } }
       { const nw = []; EV.seasonEnd(L, nw); L.news.push(...nw.map(txt => ({ s: L.season, txt }))); }   // after the books: invites/draft/donor judge this season too
       L.news.push({ s: L.season, txt: `${champ.name} win the national championship` }, { s: L.season, txt: `${fcsChamp.name} win the FCS championship` });
@@ -345,7 +351,7 @@ function step(L) {
     L.pday = d; L.day++;
   } else { // offseason: AD moves, portal, aging, new season
     const log = [];
-    for (const t of T) if (!t.human) AD.aiOffseason(t, L.pool, log, t.carousel === L.season);
+    for (const t of T) { t.seasonNum = L.season; if (!t.human) AD.aiOffseason(t, L.pool, log, t.carousel === L.season); }
     CA.settle(L, log);
     { const gone = AD.agePool(L.pool, T); for (const { c, t } of gone) { const role = Object.keys(t.staff).find(k => t.staff[k] === c); if (!role) continue;
       CA.interim(t, role, c); L.news.push({ s: L.season, txt: `👋 ${t.name} ${({ HC: 'head coach', OC: 'offensive coordinator', DC: 'defensive coordinator', SC: 'strength coach', RC: 'recruiting coordinator', ST: 'special teams coach' })[role]} ${c.name} retires at ${c.age}${c.titles ? ` with ${c.titles} national title${c.titles > 1 ? 's' : ''}` : ''}` }); }
@@ -372,7 +378,11 @@ function seedPost(L) {
     const g6top = fbs.slice(0, 25).filter(t => G6.has(t.conference));
     if (g6top.length >= 2) { for (const t of g6top.slice(0, 2)) if (fbs.indexOf(t) >= 24) { fbs.splice(fbs.indexOf(t), 1); fbs.splice(23, 0, t); L.news.push({ s: L.season, txt: `${t.name} is locked into the playoff as one of two ranked Group of Six teams` }); } }
     else { const champs = Object.values(best), top = fbs.find(t => champs.includes(t)); if (top && fbs.indexOf(top) >= 24) { fbs.splice(fbs.indexOf(top), 1); fbs.splice(23, 0, top); L.news.push({ s: L.season, txt: `${top.name} gets the Group of Six bid as the highest-ranked conference champion` }); } } }
-  for (const [div, list] of [['FBS', fbs], ['FCS', fcs]]) { const seeds = list.slice(0, 24); seeds.forEach((t, i) => { t.seed = i + 1; t.inPlayoff = 1; t.playoffWins = 0; t.buzz = (t.buzz || 0) + .12; }); B[div] = { seeds: seeds.map(t => t.i) }; }
+  for (const [div, list] of [['FBS', fbs], ['FCS', fcs]]) {
+    // Dec 22 audit: 4+ losses cannot earn a first-round bye in either division
+    const elig = list.filter(t => t.l <= 3);
+    const ordered = elig.length >= 8 ? [...elig.slice(0, 8), ...list.filter(t => !elig.slice(0, 8).includes(t))] : list;
+    const seeds = ordered.slice(0, 24); seeds.forEach((t, i) => { t.seed = i + 1; t.inPlayoff = 1; t.playoffWins = 0; t.buzz = (t.buzz || 0) + .12; }); B[div] = { seeds: seeds.map(t => t.i) }; }
   for (const t of T) { t.out = 0; if (t.bowl === 'pending') t.bowl = 0; }
   B.bowlTeams = SE.pairBowls(fbs.filter(t => !t.inPlayoff && !t.banNow && t.w >= 6).concat(fbs.filter(t => !t.inPlayoff && !t.banNow && t.w === 5))).map(t => t.i);   // owner Dec 19: no same-conference bowls / rematches if avoidable
   B.bowlTeams.slice(0, SE.BOWLS.length * 2).forEach(i => { T[i].bowl = 'pending'; T[i].buzz = (T[i].buzz || 0) + .06; });

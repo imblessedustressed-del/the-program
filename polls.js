@@ -74,12 +74,13 @@ function committee(L) {
       if (c >= 2) common += d / c; }
     const recent = t.games.slice(-3).reduce((a, g) => a + (g.us > g.them ? 1 : -1), 0);
     const hurt = (t.roster || []).filter(p => p.inj > 0 && p.ovr >= 78).length;
+    // Dec 22 audit: losses bite harder (6.4), eye test/brand cannot swamp resume
     const tier = ['SEC','Big Ten','ACC','Big 12'].includes(t.conference) ? 2.0 : t.conference === 'Independent' ? 1.5 : 0; // committee respects the weekly grind: P4 schedules earn benefit of the doubt, G6 must prove it with quality wins
-    feat.set(t, { resume: t.w * 2.2 - t.l * 5.2, eye: (t.power - 75) * .75, sos: n ? sos / n : 0, qw, bl, recent, brand: t.stars, h2h, common, hurt, tier });
+    feat.set(t, { resume: t.w * 2.2 - t.l * 6.4, eye: (t.power - 75) * .6, sos: n ? sos / n : 0, qw, bl, recent, brand: t.stars, h2h, common, hurt, tier });
   }
   // each member's ballot: his style weights the same facts differently, plus a little human noise
   const ballots = MEMBERS.map(m => T.map(t => { const f = feat.get(t);
-    return [t, f.resume * m[1] + f.eye * m[2] + f.sos * 2.3 * m[3] + f.tier + f.qw * 1.5 * m[4] - f.bl * 2.2 * m[5] + f.recent * .8 * m[6] + f.brand * .35 * m[7] + f.h2h * 1.2 + f.common * .5 - f.hurt * .7 + gauss() * .55];
+    return [t, f.resume * m[1] + f.eye * m[2] + f.sos * 2.3 * m[3] + f.tier + f.qw * 1.5 * m[4] - f.bl * 2.2 * m[5] + f.recent * .8 * m[6] + f.brand * .2 * m[7] + f.h2h * 1.2 + f.common * .5 - f.hurt * .7 + gauss() * .55];
   }).sort((a, b) => b[1] - a[1]).map(x => x[0]));
   // seven rounds: list a pool of six, rank it, place the top group, carry the rest over
   const placed = [], left = new Set(T);
@@ -93,7 +94,12 @@ function committee(L) {
     for (const t of ranked.slice(0, take)) { placed.push(t); left.delete(t); }
   }
   const rest = ballots[0].filter(t => left.has(t));
-  const order = placed.concat(rest);
+  let order = placed.concat(rest);
+  // Dec 22 audit: an 8-4 (4+ losses) team cannot earn a first-round bye, no
+  // matter the brand. Bye-eligible teams (<=3 losses) fill seeds 1-8 first;
+  // 4-loss teams slide to seed 9+ in their committee order.
+  { const eligible = order.filter(t => t.l <= 3 || t.w + t.l < 11);   // cap binds once records are final-ish, not mid-season
+    if (eligible.length >= 8) order = [...eligible.slice(0, 8), ...order.filter(t => !eligible.slice(0, 8).includes(t))]; }
   const prev = new Map(((L.polls && L.polls.cfp) || []).map((r, i) => [r.t, i + 1]));
   return { order, top: order.slice(0, 28).map(t => ({ t: t.i, w: t.w, l: t.l, prev: prev.get(t.i) || null })) };
 }

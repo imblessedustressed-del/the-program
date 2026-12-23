@@ -77,7 +77,10 @@ function startNil(s) { return s.division === 'FCS' ? 1e5 + s.stars * 1e5 : ({ 6:
 function startCash(p) { return Math.round(seasonBooks(p, { home: 6, wins: 6, losses: 6, playoffWins: 0 }).income * .25 / 1e5) * 1e5; }
 function newProgram(school) {
   const b = BASE[school.stars], tv = school.division === 'FCS' ? .8e6 : (school.school === 'Notre Dame' ? 25e6 : TV[school.conference] || 3e6);
-  return { ...school, stars: school.stars, hype: b.hype, prestige: school.stars * 15, brand: school.stars, boostBase: b.boost, ticket: b.ticket, merchBase: b.merch, tv,
+  // Dec 22 audit: FCS is its own world financially -- a 5-star FCS program is a giant
+  // in FCS, not a Power 4 budget. Scale its booster/merch/ticket base to FCS reality.
+  const dm = school.division === 'FCS' ? { boost: .12, merch: .15, ticket: .6 } : { boost: 1, merch: 1, ticket: 1 };
+  return { ...school, stars: school.stars, hype: b.hype, prestige: school.stars * 15, brand: school.stars, boostBase: b.boost * dm.boost, ticket: Math.round(b.ticket * dm.ticket), merchBase: b.merch * dm.merch, tv,
     facilities: 30 + school.stars * 10, nil: startNil(school), cash: 0, history: [], staff: {}, seats: school.capacity };
 }
 // Attendance for one home game: winning fills the stadium, during the season and year to year.
@@ -116,7 +119,32 @@ function gameAttendance(p, rec, opp, noise = true) {
     + (rec.l === 0 && games >= 3 ? .06 : 0)   // still unbeaten
     + (opp ? (opp.stars - 3) * .03 + (opp.hype - 50) / 1000 : 0) + gritLvl(p) * .015; // big-name visitor; a grit program's town shows up (max +7.5 pts of fill)
   fill = clamp((fill + (noise ? (R() - .5) * .06 : 0)) * PR(p).tDemand * (1 - Math.min(.25, fanMood(p, rec.w, rec.l).anger / 200)), .15, 1);
-  return Math.round(p.seats * fill);
+  const att = Math.round(p.seats * fill);
+  // Dec 22 audit: expansion has diminishing returns -- doubling seats does not
+  // double the crowd, so building to 130k is not an infinite money printer.
+  return p.capacity && p.seats > p.capacity ? Math.round(att * Math.sqrt(p.capacity / p.seats)) : att;
+}
+// Operating costs (Dec 22 audit): the old flat ~$25M ops let blue bloods bank
+// ~$200M a year until money stopped mattering. Real big-program athletic
+// departments spend most of what they take in -- support staff, recruiting
+// operations, travel, scholarships, facilities upkeep, insurance, debt service.
+// Ops now scale with division/conference/stars/facilities, so contenders still
+// profit in good years but cannot snowball to a billion, and small/FCS budgets
+// stay survivable.
+function opsCost(p, income = 0) {
+  const tier = p.division === 'FCS' ? 'FCS' : P4.has(p.conference) ? 'P4' : 'G6';
+  const base = tier === 'P4' ? 8e6 + p.stars * p.stars * 1.05e6
+             : tier === 'G6' ? 6.5e6 + p.stars * 1.4e6
+             : 4.6e6 + p.stars * .65e6;
+  const fac = p.facilities * (tier === 'FCS' ? 2e4 : 5e4);
+  // the richer the program, the more it spends to stay rich: recruiting arms
+  // race, support staff, facilities debt. Above a healthy threshold most of
+  // every extra dollar gets spent -- that stops the snowball without
+  // bankrupting a mid-tier program having a normal year.
+  const over = tier === 'P4' ? Math.max(0, income - 55e6) * .68
+             : tier === 'G6' ? Math.max(0, income - 16e6) * .50
+             : Math.max(0, income - 8e6) * .48;
+  return base + fac + over;
 }
 // a season's books. games: {home, wins, losses, playoffWins, inPlayoff, bowl}
 function seasonBooks(p, s) {
@@ -128,17 +156,17 @@ function seasonBooks(p, s) {
   // all year to fill the stadium, then jack prices up before the books close and get paid 3x
   // for crowds that already came, or run a huge NIL all year and cut it to $0 before the books.
   const pr = PR(p), tickets = s.ticketRev != null ? s.ticketRev : att.reduce((a, b) => a + b, 0) * pr.ticket;
-  const boost = (p.boostBase * (.6 + p.hype / 125) * (1 + (s.wins >= 10 ? .15 : 0))) * (.8 + (s.wins || 0) * .033);   // boosters give more during a winning year
+  const boost = (p.boostBase * (.6 + p.hype / 125) * (1 + (s.wins >= 10 ? .15 : 0))) * (.8 + (s.wins || 0) * .033);   // boosters give more during a winning year (FCS bases are FCS-scale: newProgram + load migration)
   const merch = s.merchRev != null ? s.merchRev : p.merchBase * (.5 + p.hype / 100) * pr.merch;
-  const post = (s.inPlayoff ? 4e6 + s.playoffWins * 4e6 : 0) + (s.bowl ? 1.5e6 : 0);
+  const post = ((s.inPlayoff ? 4e6 + s.playoffWins * 4e6 : 0) + (s.bowl ? 1.5e6 : 0)) * (p.division === 'FCS' ? .2 : 1);
   // university support (student fees / school money): real G5 and FCS football runs on it; P4 mostly doesn't
   const school = P4.has(p.conference) ? 0 : p.division === 'FCS' ? 6.5e6 : 7e6;
   // game day: concessions and parking per fan in the seats; sponsors pay more for winners and big names
   const fans = att.reduce((a, b) => a + b, 0), conc = s.concRev != null ? s.concRev : fans * (pr.conc + pr.park);
-  const spons = (6e5 + p.stars * 1.2e6) * (.55 + p.hype / 110) * (1 + ((s.wins || 0) - 6) * .07);
+  const spons = (6e5 + p.stars * 1.2e6) * (.55 + p.hype / 110) * (1 + ((s.wins || 0) - 6) * .07) * (p.division === 'FCS' ? .3 : 1);
   const income = tickets + p.tv * (p.tvMul || 1) + boost + merch + post + school + conc + spons;
   const salaries = s.salarySpend != null ? s.salarySpend : Object.values(p.staff).reduce((a, c) => a + (c ? c.salary : 0), 0);
-  const ops = s.opsSpend != null ? s.opsSpend : 3e6 + p.stars * 2.5e6 + p.facilities * 0.8e5;           // travel, support staff, scholarships, upkeep
+  const ops = opsCost(p, income);   // formulaic, not AD-controlled: always recompute so accrued estimates true up at settlement (Dec 22 audit)
   const share = P4.has(p.conference) ? 20.5e6 : 0;                   // revenue sharing paid straight to players (House settlement)
   const nil = s.nilSpend != null ? s.nilSpend : p.nil;
   const cap = payCap(p, s.season || 1);
@@ -155,10 +183,13 @@ function endSeason(p, s, books) {
   p.history.push({ w: s.wins, l: s.losses, po: s.inPlayoff, pw: s.playoffWins, net: books.net, tax: books.tax || 0, taxRate: books.taxRate || 1, s: s.season, cw: s.cw, cl: s.cl, cc: s.cc, nc: s.nc, bowl: s.bowl, bowlWin: s.bowlWin || 0, rank: s.rank, conf: s.conf });
   p.hype = clamp(p.hype * .55 + (pct * 100) * .45 + (s.inPlayoff ? 8 : 0) + s.playoffWins * 3, 5, 100);
   const streak = (() => { let n = 0; for (let i = p.history.length - 1; i >= 0; i--) { const h = p.history[i]; if (h.w / (h.w + h.l) >= .75 || h.po) n++; else break; } return n; })();
-  const grow = good ? .18 + .12 * Math.min(streak - 1, 3) : pct < .4 ? -.08 : 0;  // 12% after one good year, 22% after two, up to 42%
-  p.boostBase = clamp(p.boostBase * (1 + grow), 3e5, 55e6);
-  p.merchBase = clamp(p.merchBase * (1 + grow * .8), 1e5, 18e6);
-  p.ticket = clamp(p.ticket * (1 + grow * .4), 10, 140);
+  const grow = good ? .07 + .035 * Math.min(streak - 1, 3) : pct < .4 ? -.07 : 0;  // Dec 22 audit: booster growth capped -- sustained winning still compounds, it just cannot run away
+  const boostCap = p.division === 'FCS' ? .7e6 + p.stars * .85e6 : P4.has(p.conference) ? 18e6 + p.stars * 5e6 : 5e6 + p.stars * 3e6;
+  const merchCap = p.division === 'FCS' ? .3e6 + p.stars * .45e6 : 3e6 + p.stars * 1.9e6;
+  const ticketCap = p.division === 'FCS' ? 55 : P4.has(p.conference) ? 140 : 95;
+  p.boostBase = clamp(p.boostBase * (1 + grow), p.division === 'FCS' ? 1.5e5 : 3e5, boostCap);
+  p.merchBase = clamp(p.merchBase * (1 + grow * .8), 8e4, merchCap);
+  p.ticket = clamp(p.ticket * (1 + grow * .4), 10, ticketCap);
   { const m = fanMood(p, s.wins, s.losses); p.lastMood = m; if (m.anger > 5) { const hit = Math.min(15, m.anger / 4); p.hype = clamp(p.hype - hit, 5, 100); p.boostBase *= 1 - Math.min(.12, m.anger / 400); p.merchBase *= 1 - Math.min(.15, m.anger / 300); } }
   p.cash += books.net - ((p.paidRev || 0) - (p.paidSpend || 0));   // gate/merch already paid in during the season is not paid twice
   if (books.tax > 0) { const rep = p.capStreak || 0;   // repeat offender: it reflects on the program
@@ -179,8 +210,11 @@ function endSeason(p, s, books) {
   const h = p.history, last2 = h.slice(-2), last3 = h.slice(-3);
   const earned5 = last2.length === 2 && last2.every(x => x.w / (x.w + x.l) >= .75) && last2.some(x => x.po);   // two straight big years with a playoff trip
   const earned6 = last3.filter(x => x.po).length >= 2 && last3.some(x => (x.pw || 0) >= 2);               // keeps making the playoff and winning there
-  if (target > p.stars && (p.stars < 4 || (p.stars === 4 && earned5) || (p.stars === 5 && earned6))) p.stars++;
-  else if (target < p.stars) { p.slide = (p.slide || 0) + 1; if (p.stars <= 4 || p.slide >= 2) { p.stars--; p.slide = 0; } }   // big programs only drop after two bad years
+  // Dec 22 audit: two star systems (prestige here, starPts in league.js) must never
+  // move a program twice in one season -- whoever moves first stamps the season.
+  if (s.season != null && p.starMovedSeason === s.season) { /* already moved this year */ }
+  else if (target > p.stars && (p.stars < 4 || (p.stars === 4 && earned5) || (p.stars === 5 && earned6))) { p.stars++; if (s.season != null) p.starMovedSeason = s.season; }
+  else if (target < p.stars) { p.slide = (p.slide || 0) + 1; if (p.stars <= 4 || p.slide >= 2) { p.stars--; p.slide = 0; if (s.season != null) p.starMovedSeason = s.season; } }   // big programs only drop after two bad years
   else p.slide = 0;
   return { streak, grow, grit };
 }
@@ -199,14 +233,14 @@ function settleCash(p) {
 // in game-day slices so cash moves all season instead of one lump after the title game.
 function otherIncome(p, wins) {
   const boost = (p.boostBase * (.6 + p.hype / 125) * (1 + (wins >= 10 ? .15 : 0))) * (.8 + (wins || 0) * .033);
-  const spons = (6e5 + p.stars * 1.2e6) * (.55 + p.hype / 110) * (1 + ((wins || 0) - 6) * .07);
+  const spons = (6e5 + p.stars * 1.2e6) * (.55 + p.hype / 110) * (1 + ((wins || 0) - 6) * .07) * (p.division === 'FCS' ? .3 : 1);
   const school = P4.has(p.conference) ? 0 : p.division === 'FCS' ? 6.5e6 : 7e6;
   return p.tv * (p.tvMul || 1) + boost + spons + school;
 }
 // Player-pay salary cap (owner, Dec 16, 2026): analyzed every year, grows 3% a season.
 // Keeps the field even while blue bloods stay blue bloods: P4 cap > Group of Six > FCS.
 const P4SET = new Set(['SEC', 'Big Ten', 'ACC', 'Big 12']);
-function payCap(p, season = 1) { const base = p.division === 'FCS' ? 8e6 : P4SET.has(p.conference) ? 42e6 : 24e6;
+function payCap(p, season = 1) { const base = p.division === 'FCS' ? 3.5e6 : P4SET.has(p.conference) ? 42e6 : 24e6;
   return Math.round(base * Math.pow(1.03, Math.max(0, season - 1))); }
 function nilMax(p, season = 1) { const share = P4SET.has(p.conference) ? 20.5e6 : 0; return Math.max(0, payCap(p, season) - share); }
-module.exports = { payCap, nilMax, settleCash, otherIncome, fanMood, recPrices, FAIR, PR, startNil, startCash, gameAttendance, ROLES, makeCoach, coachPool, askingSalary, staffBonus, newProgram, seasonBooks, endSeason, hire, setSeed, TV, G6, GRIT_NAMES, GRIT_PTS, GRIT_YEARS, gritLvl, updateGrit };
+module.exports = { opsCost, payCap, nilMax, settleCash, otherIncome, fanMood, recPrices, FAIR, PR, startNil, startCash, gameAttendance, ROLES, makeCoach, coachPool, askingSalary, staffBonus, newProgram, seasonBooks, endSeason, hire, setSeed, TV, G6, GRIT_NAMES, GRIT_PTS, GRIT_YEARS, gritLvl, updateGrit };
