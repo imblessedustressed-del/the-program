@@ -2687,7 +2687,7 @@ const pages = {
     const taken = new Set(inPicks.map(x => x.name + '|' + x.school));
     const bestAvail = db && db.best ? db.best.filter(x => !taken.has(x.name + '|' + x.school)).slice(0, 5) : [];
     const y = scrollY;
-    const stage = !db || !fresh ? '' : `<div class="card" style="border:2px solid #c9a227;background:linear-gradient(160deg,#141005,#000)">
+    const stage = !db || !fresh ? '' : `<style>@keyframes draftSchoolFlash{0%,100%{box-shadow:0 0 0 2px var(--sc),0 0 10px 1px var(--sc)}50%{box-shadow:0 0 0 4px var(--sc),0 0 26px 6px var(--sc)}}@media (prefers-reduced-motion:reduce){.draftpick{animation:none!important}}</style><div class="card draftpick" style="--sc:${latest ? esc(T(latest.t).colors[0]) : '#c9a227'};border:3px solid var(--sc);background:linear-gradient(160deg,${latest ? esc(T(latest.t).colors[0]) + '33' : '#141005'},#000 70%)${live && latest ? ';animation:draftSchoolFlash 1.1s ease-in-out infinite' : ''}">
       <p style="margin:0;color:#f5d57a;font:700 15px Oswald;letter-spacing:2px">${live ? '🔴 MFL DRAFT — LIVE' : '🏈 MFL DRAFT — SEASON ' + db.season + ' FINAL'}</p>
       ${latest ? `<p style="margin:8px 0 0" class="mute">With pick <b style="color:#fff">#${latest.pick}</b> (round ${latest.round})${latest.via ? ` — via trade with the ${esc(latest.via)}` : ''}, the <b style="color:${esc(latest.mflColor || '#f5d57a')}">${esc(latest.mfl || 'MFL')}</b> select</p>
       <h1 style="font-size:clamp(30px,6vw,52px);margin:4px 0"><span class="dot" style="background:${esc(T(latest.t).colors[0])};width:16px;height:16px"></span>${esc(latest.pos)} ${esc(latest.name)}</h1>
