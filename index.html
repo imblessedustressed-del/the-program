@@ -321,152 +321,246 @@ const COLORED_TURF = { 'Boise State': ['#174fc4', '#1f63e6', '#0b2f7a'], 'Easter
   'Coastal Carolina': ['#0f766e', '#14b8a6', '#083f3a'], 'Eastern Michigan': ['#5f6873', '#7d8791', '#3f454d'],
   'Central Arkansas': ['#6d28a8', '#9ca3af', '#4c1d95'], 'New Haven': ['#1d4ed8', '#2f6bf0', '#0c2340'] };
 function drawStadium() { const c = document.getElementById('stad3d'); if (!c) return; const x = c.getContext('2d');
+  // Isometric miniature stadium (owner Dec 23, 2026: "upgrade the stadium view...
+  // something like the picture for all the stadium and something that when you
+  // purchase 10,000 seats like I did it looks a little bit bigger until we get
+  // our max"). Original drawn art only -- no copied image or logos. The whole
+  // miniature GROWS with capacity: footprint, stand depth, bowl height, decks,
+  // press box, scoreboard and light towers all scale continuously from a small
+  // FCS ground to the 130,000-seat max, so every +10,000 seats is visible.
+  // Crowd fill behavior is unchanged from the Dec 22 fix: no home games yet
+  // (empty data-fill) draws a ready-for-kickoff house, a real fill still shows
+  // but never drops to bare. Canvas backing store is 2x for crisp detail; the
+  // displayed size and spot on the page are unchanged.
   const seats = +c.dataset.seats || 20000;
-  // Crowd in the picture (owner Dec 22, 2026: upgraded Oklahoma Stadium looked bare at
-  // 95,126 seats -- "fill it with white and red dots", "make it look like the other
-  // stadiums"). My Program passes the real fill, which is 0% before the first home game,
-  // and that drew zero crowd dots while other schools' pages (synthetic fill) looked
-  // packed. So: no home games yet (empty data-fill) draws a ready-for-kickoff house, and
-  // a real fill still shows in the picture but never drops to bare -- fuller = denser.
   const fillRaw = c.dataset.fill === '' || c.dataset.fill == null ? null : (+c.dataset.fill || 0) / 100;
   const fillP = fillRaw == null ? .90 : Math.min(1, .62 + .38 * fillRaw);
-  const sc = .70 + Math.min(1, seats / 110000) * .20;
-  const tiers = seats > 70000 ? 4 : seats > 45000 ? 3 : seats > 22000 ? 2 : 1;
+  const col1 = c.dataset.color || '#6d28a8', col2 = c.dataset.color2 || '#ffffff';
+  const shade = (h, f) => { const n = parseInt(String(h).replace('#', ''), 16); if (isNaN(n)) return h;
+    const m = v => Math.max(0, Math.min(255, Math.round(f < 0 ? v * (1 + f) : v + (255 - v) * f)));
+    return 'rgb(' + m(n >> 16 & 255) + ',' + m(n >> 8 & 255) + ',' + m(n & 255) + ')'; };
+  // growth: 0 at a tiny ground, 1 at the 130,000 max; sqrt-ish so small
+  // stadiums still read clearly and every expansion step shows
+  const g = Math.max(0, Math.min(1, (seats - 4000) / 126000));
+  const gr = Math.pow(g, .60);
+  const sc = .62 + .44 * gr;                       // overall miniature scale
+  const D = 8 + 17 * gr;                           // stand depth (field edge to rim)
+  const H = 8 + 27 * gr;                           // bowl height
+  const decks = seats > 95000 ? 4 : seats > 62000 ? 3 : seats > 32000 ? 2 : 1;
   let sd = 23; const rr = () => (sd = (sd * 1103515245 + 12345) % 2147483648) / 2147483648;
-  // sky + hills
-  const sky = x.createLinearGradient(0, 0, 0, 70); sky.addColorStop(0, '#bcd6ea'); sky.addColorStop(1, '#e8f1f7');
+  x.setTransform(c.width / 340, 0, 0, c.height / 190, 0, 0);
+  // ---- sky, sun, clouds, backdrop by state ----
+  const sky = x.createLinearGradient(0, 0, 0, 80); sky.addColorStop(0, '#a9cdea'); sky.addColorStop(1, '#eef5fa');
   x.fillStyle = sky; x.fillRect(0, 0, 340, 190);
+  x.fillStyle = 'rgba(255,236,170,.95)'; x.beginPath(); x.arc(306, 20, 10, 0, 7); x.fill();
+  x.fillStyle = 'rgba(255,244,200,.45)'; x.beginPath(); x.arc(306, 20, 16, 0, 7); x.fill();
+  x.fillStyle = 'rgba(255,255,255,.9)';
+  [[52, 16, 17], [72, 13, 12], [238, 24, 14], [256, 21, 10], [150, 10, 11]].forEach(([cx, cy, r]) => {
+    x.beginPath(); x.arc(cx, cy, r * .55, 0, 7); x.arc(cx + r * .6, cy + 2, r * .42, 0, 7); x.arc(cx - r * .6, cy + 2, r * .4, 0, 7); x.fill(); });
   const st = c.dataset.state || '';
-  const mtn = ['CO','UT','WY','MT','ID','NV','WA','OR','CA','AK','WV','VA','TN','KY','NC','PA','VT','NH','ME','Colorado','Utah','Wyoming','Montana','Idaho','Nevada','Washington','Oregon','California','Alaska','West Virginia','Virginia','Tennessee','Kentucky','North Carolina','Pennsylvania','Vermont','New Hampshire','Maine'].includes(st);
-  const desert = ['AZ','NM','TX','OK','Arizona','New Mexico','Texas','Oklahoma'].includes(st);
+  const mtn = ['CO','UT','WY','MT','ID','NV','WA','OR','CA','AK','WV','VA','TN','KY','NC','PA','VT','NH','ME'].includes(st);
+  const desert = ['AZ','NM','TX','OK'].includes(st);
   if (mtn) { for (let layer = 0; layer < 2; layer++) { x.fillStyle = layer ? '#7d9b76' : '#a8bf9d';
-      x.beginPath(); x.moveTo(0, 52);
-      for (let hx = 0; hx <= 340; hx += 42) { x.lineTo(hx + 21, 14 + layer * 10 + rr() * 8); x.lineTo(hx + 42, 52); }
-      x.lineTo(340, 62); x.lineTo(0, 62); x.fill();
+      x.beginPath(); x.moveTo(0, 54);
+      for (let hx = 0; hx <= 340; hx += 42) { x.lineTo(hx + 21, 16 + layer * 10 + rr() * 7); x.lineTo(hx + 42, 54); }
+      x.lineTo(340, 64); x.lineTo(0, 64); x.fill();
       x.fillStyle = 'rgba(255,255,255,.85)';
-      for (let hx = 21; hx <= 340; hx += 42) { x.beginPath(); x.moveTo(hx - 6, 24 + layer * 10); x.lineTo(hx, 15 + layer * 10); x.lineTo(hx + 6, 24 + layer * 10); x.fill(); } } }
+      for (let hx = 21; hx <= 340; hx += 42) { x.beginPath(); x.moveTo(hx - 6, 26 + layer * 10); x.lineTo(hx, 17 + layer * 10); x.lineTo(hx + 6, 26 + layer * 10); x.fill(); } } }
   else if (desert) { x.fillStyle = '#d9a05b';
-    [[10, 34, 90, 20], [130, 28, 110, 26], [262, 36, 80, 18]].forEach(([mx, my, mw, mh]) => {
+    [[8, 36, 92, 20], [128, 30, 112, 26], [262, 38, 78, 18]].forEach(([mx, my, mw, mh]) => {
       x.beginPath(); x.moveTo(mx, my + mh); x.lineTo(mx + 14, my); x.lineTo(mx + mw - 14, my); x.lineTo(mx + mw, my + mh); x.fill();
       x.fillStyle = '#b97f3f'; x.fillRect(mx + 14, my, mw - 28, 4); x.fillStyle = '#d9a05b'; }); }
-  else { x.fillStyle = '#9db98a'; x.beginPath(); x.moveTo(0, 44);
-    for (let hx = 0; hx <= 340; hx += 34) x.quadraticCurveTo(hx + 17, 30 + rr() * 10, hx + 34, 44);
-    x.lineTo(340, 60); x.lineTo(0, 60); x.fill(); }
-  // ground
-  x.fillStyle = '#4d9e4f'; x.fillRect(0, 48, 340, 142);
-  x.fillStyle = 'rgba(255,255,255,.06)'; for (let i = 0; i < 8; i += 2) x.fillRect(0, 48 + i * 18, 340, 18);
-  // distant town
-  for (let n = 0; n < 26; n++) { const bx = rr() * 330, by = 50 + rr() * 16;
-    x.fillStyle = rr() > .5 ? '#e8e2d4' : '#b08968'; x.fillRect(bx, by, 8 + rr() * 10, 5 + rr() * 4); }
-  // isometric helper: u along field length, v across, h up
-  const ox = 182, oy = 98, ux = 1.28 * sc, uy = .64 * sc, vx = -.86 * sc, vy = .43 * sc;
+  else { x.fillStyle = '#9db98a'; x.beginPath(); x.moveTo(0, 46);
+    for (let hx = 0; hx <= 340; hx += 34) x.quadraticCurveTo(hx + 17, 32 + rr() * 10, hx + 34, 46);
+    x.lineTo(340, 62); x.lineTo(0, 62); x.fill(); }
+  // distant town skyline
+  for (let n = 0; n < 30; n++) { const bx = rr() * 332, bh = 4 + rr() * 9;
+    x.fillStyle = rr() > .5 ? 'rgba(232,226,212,.9)' : 'rgba(176,137,104,.9)'; x.fillRect(bx, 58 - bh, 6 + rr() * 9, bh); }
+  // ---- ground: diorama base plate, lawn, roads ----
+  x.fillStyle = '#57a75a'; x.fillRect(0, 52, 340, 138);
+  x.fillStyle = 'rgba(255,255,255,.05)'; for (let i = 0; i < 8; i += 2) x.fillRect(0, 52 + i * 18, 340, 18);
+  const ox = 170, oy = 112 - H * .22, ux = 1.30 * sc, uy = .58 * sc, vx = -.88 * sc, vy = .40 * sc;
   const P = (u, v, h) => [ox + u * ux + v * vx, oy + u * uy + v * vy - (h || 0)];
   const poly = (pts, col) => { x.beginPath(); x.moveTo(pts[0][0], pts[0][1]); pts.slice(1).forEach(pt => x.lineTo(pt[0], pt[1])); x.closePath(); x.fillStyle = col; x.fill(); };
-  // roads (iso strips)
-  poly([P(-95, -52), P(95, -52), P(95, -44), P(-95, -44)], '#8d939c');
-  poly([P(-95, 44), P(95, 44), P(95, 52), P(-95, 52)], '#8d939c');
-  poly([P(-88, -52), P(-80, -52), P(-80, 52), P(-88, 52)], '#8d939c');
-  poly([P(80, -52), P(88, -52), P(88, 52), P(80, 52)], '#8d939c');
-  // parking lots with cars
-  const lot = (u0, v0, u1, v1, dens) => { poly([P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)], '#a7adb6');
-    x.strokeStyle = 'rgba(255,255,255,.55)'; x.lineWidth = 1;
-    for (let i = 1; i < 6; i++) { const u = u0 + (u1 - u0) * i / 6; const a = P(u, v0), b = P(u, v1);
-      x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke(); }
-    const cc = ['#c0392b', '#ecf0f1', '#2e86c1', '#f39c12', '#2c3e50', '#16a085'];
-    for (let n = 0; n < (dens || 90) * fillP; n++) { const pt = P(u0 + rr() * (u1 - u0), v0 + rr() * (v1 - v0));
-      x.fillStyle = cc[Math.floor(rr() * 6)]; x.fillRect(pt[0] - 2.5, pt[1] - 1.4, 5, 2.8); } };
-  const ps = .8 + Math.min(1, seats / 110000) * .45; lot(-96 * ps, 52, -6, 96 * ps, 220); lot(6, 52, 96 * ps, 96 * ps, 220); lot(-96 * ps, -96 * ps, -28, -52); lot(28, -96 * ps, 96 * ps, -52); lot(-100 * ps, -46, -90, 46); lot(90, -46, 100 * ps, 46);
-  // practice field bottom-left, field house bottom-right
-  poly([P(-92, 58), P(-52, 58), P(-52, 86), P(-92, 86)], '#57b25e');
-  x.strokeStyle = 'rgba(255,255,255,.7)';
-  for (let i = 1; i < 5; i++) { const a = P(-92 + i * 8, 58), b = P(-92 + i * 8, 86); x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke(); }
-  const fh = 9; poly([P(34, 60, fh), P(78, 60, fh), P(78, 86, fh), P(34, 86, fh)], '#6b7280');
-  poly([P(34, 86, fh), P(78, 86, fh), P(78, 86), P(34, 86)], '#9c4a38');
-  poly([P(78, 60, fh), P(78, 86, fh), P(78, 86), P(78, 60)], '#7d3b2c');
-  // stadium footprint: field u -52..52, v -26..26; stands depth by tiers
-  const D = 7 + tiers * 5, H = 5 + tiers * 5.5;
-  // far stand (v negative side) tiered
-  for (let tr = tiers; tr >= 1; tr--) { const d = D * tr / tiers, h = H * tr / tiers;
-    poly([P(-52 - d * .4, -26 - d, h), P(52 + d * .4, -26 - d, h), P(52, -26, h * .25), P(-52, -26, h * .25)], tr % 2 ? '#2f3a4a' : '#3d4a5f'); }
-  // press box on far stand
-  const pbh = H + 8;
-  poly([P(-30, -26 - D, pbh), P(30, -26 - D, pbh), P(30, -26 - D + 7, pbh), P(-30, -26 - D + 7, pbh)], '#c8ccd2');
-  poly([P(-30, -26 - D + 7, pbh), P(30, -26 - D + 7, pbh), P(30, -26 - D + 7, H), P(-30, -26 - D + 7, H)], '#a33b2e');
-  x.fillStyle = '#ffe9a3'; for (let i = 0; i < 10; i++) { const pt = P(-26 + i * 5.6, -26 - D + 7, pbh - 3); x.fillRect(pt[0] - 2, pt[1] - 2, 4, 3.4); }
-  // end stands
-  // field
+  const line = (a, b, col, w) => { x.strokeStyle = col; x.lineWidth = w || 1; x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke(); };
+  // plaza apron around the stadium (shrinks relatively as the bowl grows)
+  const OU = 52 + D * .62, OV = 26 + D;             // outer footprint half-extents
+  poly([P(-OU - 16, -OV - 13), P(OU + 16, -OV - 13), P(OU + 16, OV + 13), P(-OU - 16, OV + 13)], '#cfc8b8');
+  poly([P(-OU - 11, -OV - 9), P(OU + 11, -OV - 9), P(OU + 11, OV + 9), P(-OU - 11, OV + 9)], '#ddd6c6');
+  x.strokeStyle = 'rgba(120,110,90,.35)'; x.lineWidth = 1;
+  for (let i = -4; i <= 4; i++) { line(P(i * (OU + 14) / 4, -OV - 12), P(i * (OU + 14) / 4, OV + 12), 'rgba(120,110,90,.30)'); }
+  // roads + parking lots with cars (fuller lot = fuller house)
+  const lot = (u0, v0, u1, v1, dens) => { poly([P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)], '#9aa1ab');
+    for (let i = 1; i < 7; i++) { const u = u0 + (u1 - u0) * i / 7; line(P(u, v0), P(u, v1), 'rgba(255,255,255,.5)'); }
+    const cc = ['#c0392b', '#ecf0f1', '#2e86c1', '#f39c12', '#2c3e50', '#16a085', '#7d3c98'];
+    for (let n = 0; n < dens * fillP; n++) { const pt = P(u0 + 3 + rr() * (u1 - u0 - 6), v0 + 3 + rr() * (v1 - v0 - 6));
+      x.fillStyle = cc[Math.floor(rr() * cc.length)]; x.fillRect(pt[0] - 2.1, pt[1] - 1.2, 4.2, 2.4);
+      x.fillStyle = 'rgba(20,30,45,.75)'; x.fillRect(pt[0] - 1.4, pt[1] - 1.1, 2.8, 1.6); } };
+  lot(-OU - 52, OV + 16, -16, OV + 46, 85); lot(16, OV + 16, OU + 52, OV + 46, 85);
+  lot(-OU - 56, -OV - 40, -OU - 18, OV + 8, 55); lot(OU + 18, -OV - 40, OU + 56, OV + 8, 55);
+  // campus buildings + clock tower (backdrop; the bowl towers over them as it grows)
+  const bldg = (u, v, w, dep, h, col, roof) => {
+    poly([P(u, v + dep, h), P(u + w, v + dep, h), P(u + w, v + dep), P(u, v + dep)], col);
+    poly([P(u + w, v, h), P(u + w, v + dep, h), P(u + w, v + dep), P(u + w, v)], shade(col, -.18));
+    poly([P(u, v, h), P(u + w, v, h), P(u + w, v + dep, h), P(u, v + dep, h)], roof);
+    x.fillStyle = '#ffe9a3';
+    for (let wy = 0; wy < Math.floor(h / 4.5); wy++) for (let wx = 0; wx < Math.floor(w / 5.5); wx++)
+      if (rr() > .4) { const pt = P(u + 3 + wx * 5.5, v + dep, h - 3.5 - wy * 4.5); x.fillRect(pt[0] - 1.5, pt[1] - 1.5, 3, 3); } };
+  bldg(-OU - 66, -OV - 34, 26, 15, 15, '#9c4a38', '#5d5347');
+  bldg(OU + 38, -OV - 38, 24, 15, 18, '#8a6d4b', '#4c4238');
+  bldg(-OU - 58, OV + 30, 22, 13, 11, '#b08968', '#7d3b2c');
+  bldg(OU + 40, OV + 34, 20, 12, 10, '#9c4a38', '#6b7280');
+  bldg(-OU - 40, -OV - 44, 8, 8, 30, '#9c4a38', '#2f3a4a');   // clock tower
+  { const tp = P(-OU - 36, -OV - 36, 24); x.fillStyle = '#fdf6d8'; x.beginPath(); x.arc(tp[0], tp[1], 3.4, 0, 7); x.fill();
+    x.strokeStyle = '#333'; x.lineWidth = 1; x.stroke(); line(tp, [tp[0], tp[1] - 2.6], '#333'); line(tp, [tp[0] + 2, tp[1] + 1], '#333'); }
+  // trees around the grounds (round canopies, not in the plaza)
+  const tree = (tx, ty, s) => { x.fillStyle = '#6b4a2b'; x.fillRect(tx - 1, ty - 3 * s, 2, 4 * s);
+    x.fillStyle = '#1e6b34'; x.beginPath(); x.arc(tx, ty - 6 * s, 5 * s, 0, 7); x.fill();
+    x.fillStyle = '#2e8b47'; x.beginPath(); x.arc(tx - 2.4 * s, ty - 8 * s, 3.6 * s, 0, 7); x.fill();
+    x.fillStyle = '#57b25e'; x.beginPath(); x.arc(tx + 2 * s, ty - 9 * s, 2.6 * s, 0, 7); x.fill(); };
+  for (let n = 0; n < 46; n++) { const tx = 6 + rr() * 328, ty = 60 + rr() * 122;
+    const dx = Math.abs(tx - ox) / (OU * ux + OV * .88 * sc + 26), dy = Math.abs(ty - (oy + 6)) / (OU * uy + OV * vy + 30);
+    if (dx < 1 && dy < 1) continue; tree(tx, ty, .7 + rr() * .7); }
+  // soft shadow under the bowl
+  x.fillStyle = 'rgba(20,40,20,.28)'; x.beginPath();
+  x.ellipse(ox + 6, oy + (OU * uy + OV * vy) * .92, OU * ux + OV * .8 * sc, 13 + 10 * gr, 0, 0, 7); x.fill();
+  // ---- the bowl ----
+  // stand band helper: one deck ring between inner (f0) and outer (f1) fractions
+  const bandPts = (side, f) => { // returns [innerEdgePts..., outerEdgePts...] for a side
+    const du = D * .62 * f, dv = D * f, h = H * Math.pow(f, .92);
+    if (side === 'far') return [P(-52 - du, -26 - dv, h), P(52 + du, -26 - dv, h)];
+    if (side === 'near') return [P(-52 - du, 26 + dv, h), P(52 + du, 26 + dv, h)];
+    if (side === 'left') return [P(-52 - du, -26 - dv, h), P(-52 - du, 26 + dv, h)];
+    return [P(52 + du, -26 - dv, h), P(52 + du, 26 + dv, h)]; };
+  const deckBand = (side, f0, f1, col) => {
+    const a = bandPts(side, f0), b = bandPts(side, f1);
+    poly([a[0], a[1], b[1], b[0]], col); };
+  const deckCols = ['#46536a', '#39465c', '#4e5d75', '#333f52'];
+  const drawDecks = side => { for (let dI = decks; dI >= 1; dI--) {
+      const f0 = (dI - 1) / decks, f1 = dI / decks;
+      deckBand(side, f0, f1, deckCols[(dI - 1) % 4]);
+      // row lines inside the deck
+      for (let rI = 1; rI < 4; rI++) { const f = f0 + (f1 - f0) * rI / 4;
+        const a = bandPts(side, f); line(a[0], a[1], 'rgba(255,255,255,.16)'); }
+      // suite / club band between decks on big stadiums
+      if (dI > 1 && decks >= 3) { const a = bandPts(side, f0), b = bandPts(side, Math.min(1, f0 + .035));
+        poly([a[0], a[1], b[1], b[0]], shade(col1, -.05)); } } };
+  // far + end decks first (behind the field), then field, then near deck
+  drawDecks('far'); drawDecks('left'); drawDecks('right');
+  // aisle stairs on far deck
+  for (let i = -4; i <= 4; i++) { if (!i) continue;
+    line(P(i * 11, -26, H * .04), P(i * 11 + Math.sign(i) * D * .3, -26 - D, H), 'rgba(230,235,240,.35)', 1.4); }
+  // press box / suite tower on the far rim, grows with the bowl
+  const pbW = 24 + 30 * gr, pbH = 6 + 9 * gr;
+  poly([P(-pbW, -26 - D, H + pbH), P(pbW, -26 - D, H + pbH), P(pbW, -26 - D + 6, H + pbH), P(-pbW, -26 - D + 6, H + pbH)], '#d7dbe0');
+  poly([P(-pbW, -26 - D + 6, H + pbH), P(pbW, -26 - D + 6, H + pbH), P(pbW, -26 - D + 6, H), P(-pbW, -26 - D + 6, H)], shade(col1, -.08));
+  { const a = P(-pbW + 2, -26 - D + 6, H + pbH - 1.6), b = P(pbW - 2, -26 - D + 6, H + pbH - 1.6);
+    const a2 = P(-pbW + 2, -26 - D + 6, H + pbH * .38), b2 = P(pbW - 2, -26 - D + 6, H + pbH * .38);
+    poly([a, b, b2, a2], '#22344a');
+    x.fillStyle = 'rgba(255,233,163,.9)';
+    for (let i = 0; i < Math.floor(pbW / 2.6); i++) if (rr() > .45) {
+      const pt = P(-pbW + 3 + i * 2.6, -26 - D + 6, H + pbH - 3 - rr() * pbH * .4);
+      x.fillRect(pt[0] - 1, pt[1] - .9, 2, 1.8); } }
+  // ---- field ----
   const turf = COLORED_TURF[c.dataset.name] || ['#2fae4e', '#3aba58'];
+  const ez = turf[2] || col1;
   poly([P(-52, -26), P(52, -26), P(52, 26), P(-52, 26)], turf[0]);
   for (let i = 0; i < 10; i += 2) poly([P(-52 + i * 10.4, -26), P(-52 + (i + 1) * 10.4, -26), P(-52 + (i + 1) * 10.4, 26), P(-52 + i * 10.4, 26)], turf[1]);
-  x.strokeStyle = 'rgba(255,255,255,.92)'; x.lineWidth = 1.3;
-  for (let i = 0; i <= 10; i++) { const a = P(-52 + i * 10.4, -26), b = P(-52 + i * 10.4, 26); x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke(); }
-  poly([P(-52, -26), P(-44, -26), P(-44, 26), P(-52, 26)], c.dataset.color || '#6d28a8');
-  poly([P(44, -26), P(52, -26), P(52, 26), P(44, 26)], c.dataset.color || '#6d28a8');
-  x.fillStyle = '#f5d57a'; x.font = 'bold 8px sans-serif'; x.textAlign = 'center';
-  const mid = P(0, 0); x.beginPath(); x.arc(mid[0], mid[1], 6, 0, 7); x.strokeStyle = '#f5d57a'; x.lineWidth = 1.6; x.stroke();
-  // end-zone stands: structured walls closing the bowl
-  [-1, 1].forEach(sgn => {
-    const inner = sgn * 52, outer = sgn * (52 + D * .62);
-    for (let tr = tiers; tr >= 1; tr--) { const f = tr / tiers, u = inner + (outer - inner) * f, h = H * f;
-      poly([P(u, -26 - D * .55 * f, h), P(inner, -26, H * .08), P(inner, 26, H * .08), P(u, 26 + D * .55 * f, h)], tr % 2 ? '#36445a' : '#46536a'); }
-    // outer wall + rim
-    poly([P(outer, -26 - D * .55, H), P(outer, 26 + D * .55, H), P(outer, 26 + D * .55), P(outer, -26 - D * .55)], '#cfd3d8');
-    x.strokeStyle = 'rgba(245,213,122,.9)'; x.lineWidth = 2;
-    const a = P(outer, -26 - D * .55, H), b = P(outer, 26 + D * .55, H);
-    x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke();
-    x.strokeStyle = 'rgba(255,255,255,.25)'; x.lineWidth = 1;
-    for (let rw = 1; rw <= tiers * 3; rw++) { const f = rw / (tiers * 3), u = inner + (outer - inner) * f;
-      const p1 = P(u, -26 - D * .55 * f, H * f), p2 = P(u, 26 + D * .55 * f, H * f);
-      x.beginPath(); x.moveTo(p1[0], p1[1]); x.lineTo(p2[0], p2[1]); x.stroke(); }
-  });
-  // near stand (front) with outer wall
-  for (let tr = tiers; tr >= 1; tr--) { const d = D * tr / tiers, h = H * tr / tiers;
-    poly([P(-52, 26, h * .25), P(52, 26, h * .25), P(52 + d * .4, 26 + d, h), P(-52 - d * .4, 26 + d, h)], tr % 2 ? '#46536a' : '#39465c'); }
-  poly([P(-52 - D * .4, 26 + D, H), P(52 + D * .4, 26 + D, H), P(52 + D * .4, 26 + D), P(-52 - D * .4, 26 + D)], '#cfd3d8');
-  x.fillStyle = '#a33b2e';
-  for (let i = 0; i < 5; i++) { const a = P(-40 + i * 20, 26 + D, H * .55); x.fillRect(a[0] - 5, a[1], 10, H * .45); }
-  // crowd dots: a packed house in school colors (Oklahoma = cream + crimson), denser
-  // the bigger the bowl and the fuller it really is, covering every stand incl. corners
-  const col1 = c.dataset.color || '#6d28a8', col2 = c.dataset.color2 || '#ffffff';
-  const bright = h => { const n = parseInt(String(h).replace('#', ''), 16); if (isNaN(n)) return h;
-    const mix = v => Math.round(v + (255 - v) * .25);
-    return 'rgb(' + mix(n >> 16 & 255) + ',' + mix(n >> 8 & 255) + ',' + mix(n & 255) + ')'; };
-  const cols = [col2, bright(col1), '#ffffff', col2, col1, bright(col1), '#f5d57a'];
-  const crowdN = Math.round((950 + Math.min(1, seats / 110000) * 1250) * fillP);
+  poly([P(-52, -26), P(-43.5, -26), P(-43.5, 26), P(-52, 26)], ez);
+  poly([P(43.5, -26), P(52, -26), P(52, 26), P(43.5, 26)], ez);
+  x.strokeStyle = 'rgba(255,255,255,.95)'; x.lineWidth = 1.2;
+  for (let i = 0; i <= 10; i++) { const u = -43.5 + i * 8.7; line(P(u, -26), P(u, 26), 'rgba(255,255,255,.9)', i === 5 ? 1.8 : 1.1); }
+  for (let i = 0; i <= 20; i++) { const u = -43.5 + i * 4.35;
+    line(P(u, -4), P(u, -1.5), 'rgba(255,255,255,.85)'); line(P(u, 1.5), P(u, 4), 'rgba(255,255,255,.85)'); }
+  line(P(-52, -26), P(52, -26), '#ffffff', 1.6); line(P(-52, 26), P(52, 26), '#ffffff', 1.6);
+  const mid = P(0, 0); x.beginPath(); x.arc(mid[0], mid[1], 5.5 * sc + 1.5, 0, 7);
+  x.strokeStyle = '#f5d57a'; x.lineWidth = 1.7; x.stroke();
+  x.fillStyle = '#f5d57a'; x.font = 'bold ' + (6 + 4 * sc) + 'px sans-serif'; x.textAlign = 'center';
+  x.fillText('★', mid[0], mid[1] + 2.5);
+  // goalposts
+  [-46, 46].forEach(u => { const b = P(u, 0), t = P(u, 0, 9 + 5 * gr);
+    line(b, t, '#f7d154', 1.8); line([t[0] - 4.5, t[1]], [t[0] + 4.5, t[1]], '#f7d154', 1.8);
+    line([t[0] - 4.5, t[1]], [t[0] - 4.5, t[1] - 5], '#f7d154', 1.6);
+    line([t[0] + 4.5, t[1]], [t[0] + 4.5, t[1] - 5], '#f7d154', 1.6); });
+  // near deck (front) over the field's near edge
+  drawDecks('near');
+  for (let i = -4; i <= 4; i++) { if (!i) continue;
+    line(P(i * 11, 26, H * .04), P(i * 11 + Math.sign(i) * D * .3, 26 + D, H), 'rgba(230,235,240,.30)', 1.4); }
+  // ---- exterior facade: front + right walls with arches, gates, color band ----
+  const facade = (side) => {
+    const top = side === 'near' ? bandPts('near', 1) : bandPts('right', 1);
+    const bot = top.map(pt => [pt[0], pt[1] + H]);   // straight down to the plaza
+    // wall base (plaza level may sit below canvas for huge bowls; clip is fine)
+    const gTop = side === 'near' ? P(-OU, OV) : P(OU, -OV), gBot = side === 'near' ? P(OU, OV) : P(OU, OV);
+    poly([top[0], top[1], gBot, gTop], side === 'near' ? '#d8d2c4' : '#b9b2a2');
+    // school-color band under the rim
+    const band = (f0, f1, col) => { const lerp = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+      poly([lerp(top[0], gTop, f0), lerp(top[1], gBot, f0), lerp(top[1], gBot, f1), lerp(top[0], gTop, f1)], col); };
+    band(0, .16, shade(col1, -.05));
+    band(.16, .21, '#f5d57a');
+    // arched windows / colonnade
+    const nA = Math.round(9 + 13 * gr);
+    for (let i = 0; i < nA; i++) { const f = (i + .5) / nA;
+      const cxp = top[0][0] + (top[1][0] - top[0][0]) * f; let cyp = top[0][1] + (top[1][1] - top[0][1]) * f;
+      const gy = (side === 'near' ? gTop[1] + (gBot[1] - gTop[1]) * f : gTop[1] + (gBot[1] - gTop[1]) * f);
+      const ah = Math.max(4, (gy - cyp) * .58), aw = Math.max(2.2, 4.2 * sc); cyp = cyp + (gy - cyp) * .24;
+      x.fillStyle = 'rgba(38,48,64,.88)';
+      x.beginPath(); x.moveTo(cxp - aw / 2, cyp + ah); x.lineTo(cxp - aw / 2, cyp + ah * .35);
+      x.arc(cxp, cyp + ah * .35, aw / 2, Math.PI, 0); x.lineTo(cxp + aw / 2, cyp + ah); x.closePath(); x.fill();
+      x.fillStyle = 'rgba(255,233,163,.55)'; x.fillRect(cxp - aw / 2 + 1, cyp + ah * .45, aw - 2, 2); }
+    // gates
+    [.22, .5, .78].forEach(f => { const cxp = top[0][0] + (top[1][0] - top[0][0]) * f;
+      const cyp = top[0][1] + (top[1][1] - top[0][1]) * f;
+      const gy = gTop[1] + (gBot[1] - gTop[1]) * f;
+      x.fillStyle = shade(col1, -.22); const gh = Math.max(5, (gy - cyp) * .30); x.fillRect(cxp - 4 * sc, gy - gh - 1, 8 * sc, gh); });
+    line(top[0], top[1], '#f5d57a', 2.2); };
+  // rim ring highlight (far + left edges; front rim drawn by facade)
+  line(bandPts('far', 1)[0], bandPts('far', 1)[1], 'rgba(245,213,122,.9)', 2);
+  line(bandPts('left', 1)[0], bandPts('left', 1)[1], 'rgba(245,213,122,.7)', 2);
+  // ---- crowd: packed house in school colors, denser in a bigger/fuller bowl ----
+  const cols = [col2, shade(col1, .18), shade(col2, -.08), col2, shade(col1, .32), '#e8e2d4', col1, shade(col2, -.2)];
+  const crowdN = Math.round((1300 + 2600 * gr) * fillP);
+  const dot = 1.05 + .55 * sc;
   for (let n = 0; n < crowdN; n++) { const side = rr(); let pt;
-    if (side < .40) { const f = Math.pow(rr(), .8), w = 52 + f * D * .4; let u = -w + rr() * 2 * w;
-      if (f > .68 && Math.abs(u) < 32) u = (u < 0 ? -1 : 1) * (32 + rr() * (w - 32));   // keep the press box clear
-      pt = P(u, -26 - f * D, H * f); }
-    else if (side < .80) { const f = Math.pow(rr(), .8), w = 52 + f * D * .4;
-      pt = P(-w + rr() * 2 * w, 26 + f * D, H * f); }
-    else if (side < .90) { const f = Math.pow(rr(), .8), w = 26 + f * D * .55;
-      pt = P(-52 - f * D * .62, -w + rr() * 2 * w, H * f); }
-    else { const f = Math.pow(rr(), .8), w = 26 + f * D * .55;
-      pt = P(52 + f * D * .62, -w + rr() * 2 * w, H * f); }
-    x.fillStyle = cols[Math.floor(rr() * cols.length)]; x.fillRect(pt[0] - 1, pt[1] - 1, 2.1, 2.1); }
-  // light towers
-  [[-62, -38], [62, -38], [-62, 38], [62, 38]].forEach(([u, v]) => { const base = P(u, v), top2 = P(u, v, 34);
-    x.strokeStyle = '#e5e7eb'; x.lineWidth = 1.6; x.beginPath(); x.moveTo(base[0], base[1]); x.lineTo(top2[0], top2[1]); x.stroke();
-    x.fillStyle = '#fff8c9'; x.fillRect(top2[0] - 6, top2[1] - 3, 12, 4); });
-  // campus buildings filling the grounds
-  const bldg = (u, v, w, dep, h, col, roof) => {
-    poly([P(u, v, h), P(u + w, v, h), P(u + w, v + dep, h), P(u, v + dep, h)], roof);
-    poly([P(u, v + dep, h), P(u + w, v + dep, h), P(u + w, v + dep), P(u, v + dep)], col);
-    poly([P(u + w, v, h), P(u + w, v + dep, h), P(u + w, v + dep), P(u + w, v)], col);
-    x.fillStyle = '#ffe9a3';
-    for (let wy = 0; wy < Math.floor(h / 4); wy++) for (let wx = 0; wx < Math.floor(w / 5); wx++)
-      if (rr() > .35) { const pt = P(u + 3 + wx * 5, v + dep, h - 3 - wy * 4); x.fillRect(pt[0] - 1.6, pt[1] - 1.6, 3.2, 3.2); } };
-  bldg(-128, 84, 30, 18, 13, '#9c4a38', '#6b7280');
-  bldg(-122, 58, 24, 16, 10, '#b08968', '#7d3b2c');
-  bldg(-104, 104, 26, 14, 16, '#8a6d4b', '#5d5347');
-  bldg(64, 64, 28, 18, 12, '#9c4a38', '#6b7280');
-  // clock tower
-  bldg(-112, 78, 9, 9, 26, '#9c4a38', '#3d4a5f');
-  // trees
-  for (let n = 0; n < 40; n++) { const tx = rr() * 340, ty = 56 + rr() * 128;
-    if (tx > 24 && tx < 316 && ty > 36 && ty < 168) continue;
-    x.fillStyle = '#14532d'; x.beginPath(); x.moveTo(tx, ty - 9); x.lineTo(tx - 3.4, ty); x.lineTo(tx + 3.4, ty); x.fill();
-    x.fillStyle = '#7dd87d'; x.beginPath(); x.arc(tx, ty - 6, 2.6, 0, 7); x.fill(); }
+    const f = .06 + .94 * Math.pow(rr(), .82), h = H * Math.pow(f, .92) - 1;
+    if (side < .38) { const w = 52 + f * D * .62; let u = -w + rr() * 2 * w;
+      if (f > .8 && Math.abs(u) < pbW + 2) u = (u < 0 ? -1 : 1) * (pbW + 2 + rr() * Math.max(1, w - pbW - 2));
+      pt = P(u, -26 - f * D, h); }
+    else if (side < .76) { const w = 52 + f * D * .62; pt = P(-w + rr() * 2 * w, 26 + f * D, h); }
+    else if (side < .88) { const w = 26 + f * D; pt = P(-52 - f * D * .62, -w + rr() * 2 * w, h); }
+    else { const w = 26 + f * D; pt = P(52 + f * D * .62, -w + rr() * 2 * w, h); }
+    x.fillStyle = cols[Math.floor(rr() * cols.length)];
+    x.beginPath(); x.arc(pt[0], pt[1], dot * .62, 0, 7); x.fill(); }
+  facade('right'); facade('near');
+  // scoreboard beyond the right end zone, taller as capacity grows
+  { const sbU = OU + 13, sbH = H + 20 + 24 * gr, sbW = 12 + 12 * gr;
+    const base = P(sbU, -14), top = P(sbU, -14, sbH);
+    line([base[0] - 4, base[1]], [top[0] - 4, top[1] + 12], '#4b5563', 2.4);
+    line([base[0] + 4, base[1]], [top[0] + 4, top[1] + 12], '#4b5563', 2.4);
+    x.fillStyle = '#1c2430'; x.fillRect(top[0] - sbW, top[1] - sbW * .72, sbW * 2, sbW * 1.05);
+    x.strokeStyle = shade(col1, .15); x.lineWidth = 2.4; x.strokeRect(top[0] - sbW, top[1] - sbW * .72, sbW * 2, sbW * 1.05);
+    x.fillStyle = shade(col1, .1); x.fillRect(top[0] - sbW + 3, top[1] - sbW * .72 + 3, sbW * 2 - 6, sbW * .34);
+    x.fillStyle = '#f5d57a'; x.font = 'bold ' + Math.max(7, sbW * .42) + 'px sans-serif'; x.textAlign = 'center';
+    x.fillText('★', top[0], top[1] - sbW * .72 + sbW * .34);
+    x.fillStyle = '#e8f1f7'; x.font = 'bold ' + Math.max(6, sbW * .34) + 'px sans-serif';
+    x.fillText(seats.toLocaleString(), top[0], top[1] + sbW * .16); }
+  // ---- light towers at the corners, taller with capacity ----
+  [[-OU - 7, -OV - 5], [OU + 7, -OV - 5], [-OU - 9, OV + 11], [OU + 9, OV + 11]].forEach(([u, v]) => {
+    const base = P(u, v), lh = H + 16 + 20 * gr, top = P(u, v, lh);
+    line(base, top, '#e5e7eb', 2); line([base[0] - 3, base[1]], top, 'rgba(180,188,198,.8)', 1.2);
+    x.fillStyle = 'rgba(255,248,201,.30)'; x.beginPath(); x.arc(top[0], top[1] - 2, 11 + 7 * gr, 0, 7); x.fill();
+    x.fillStyle = '#2b3442'; x.fillRect(top[0] - 8 - 4 * gr, top[1] - 6, 16 + 8 * gr, 7);
+    x.fillStyle = '#fff8c9';
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++)
+      x.fillRect(top[0] - 6.5 - 4 * gr + i * (4.4 + 2.4 * gr), top[1] - 5 + j * 3.4, 3, 2.4); });
+  // flags on the rim in school colors
+  for (let i = -3; i <= 3; i++) { const pt = P(i * (OU / 3.4), -OV, H);
+    line(pt, [pt[0], pt[1] - 9 - 5 * gr], '#e5e7eb', 1.3);
+    x.fillStyle = i % 2 ? col2 : col1;
+    x.beginPath(); x.moveTo(pt[0], pt[1] - 9 - 5 * gr);
+    x.lineTo(pt[0] + 7 + 3 * gr, pt[1] - 6.5 - 5 * gr); x.lineTo(pt[0], pt[1] - 4 - 5 * gr); x.closePath(); x.fill(); }
+  // foreground trees framing the miniature
+  tree(14, 182, 1.25); tree(34, 188, 1); tree(326, 184, 1.2); tree(306, 189, .95);
 }
 // ---------- Simbot View (owner Dec 22, 2026): old-school video-game highlights under the box score ----------
 // Games played from tonight on carry real highlight events in box.ev (sim.js records scoring plays,
@@ -2232,7 +2326,7 @@ const pages = {
           <p class="mute" style="margin-top:8px">Scouting them? Take away the edge, go after the soft spot, and don't let their star beat you.</p>`; })()}</div></div>
       <div class="card"><h2>Coaching staff</h2>${['HC', 'OC', 'DC', 'RC', 'SC', 'ST'].map(k => S[k] ? `<p style="margin:5px 0"><span class="mute">${k}</span> <b>${CL(t.id, k, S[k].name)}</b> <span class="mute">${S[k].ovr} ovr${S[k].off ? ' · ' + esc(S[k].off) : ''}${S[k].def ? ' · ' + esc(S[k].def) : ''}</span></p>` : '').join('')}
         ${d.hc ? `<p class="mute">Head coach ${esc(d.hc.n)}: this season ${d.hc.sw || 0}-${d.hc.sl || 0} · career ${d.hc.cw}-${d.hc.cl} (${d.hc.cw + d.hc.cl ? Math.round(100 * d.hc.cw / (d.hc.cw + d.hc.cl)) : 0}% wins) · ${d.hc.ti || 0} national title${d.hc.ti === 1 ? '' : 's'} · ${d.hc.cc || 0} conference title${d.hc.cc === 1 ? '' : 's'}</p>` : ''}
-        <div style="text-align:center;margin-top:10px"><canvas id="stad3d" width="340" height="190" style="max-width:100%" data-seats="${t.seats || t.capacity || 20000}" data-fill="${Math.min(98, 45 + t.stars * 8 + (t.w || 0) * 2)}" data-state="${esc(t.state || '')}" data-color="${esc((t.colors || [])[0] || '#6d28a8')}" data-color2="${esc((t.colors || [])[1] || '#ffffff')}" data-name="${esc(t.name || '')}"></canvas>
+        <div style="text-align:center;margin-top:10px"><canvas id="stad3d" width="680" height="380" style="width:340px;max-width:100%;height:auto" data-seats="${t.seats || t.capacity || 20000}" data-fill="${Math.min(98, 45 + t.stars * 8 + (t.w || 0) * 2)}" data-state="${esc(t.state || '')}" data-color="${esc((t.colors || [])[0] || '#6d28a8')}" data-color2="${esc((t.colors || [])[1] || '#ffffff')}" data-name="${esc(t.name || '')}"></canvas>
         <div class="mute" style="font-size:13px">${esc(t.stadium || t.name + ' Stadium')} · ${(t.seats || t.capacity || 0).toLocaleString()} seats</div></div>
         <div style="border-top:1px solid #333;margin-top:12px;padding-top:10px"><h3 style="margin:4px 0">🏟️ Home field advantage</h3>${(() => { const hg = (g || []).filter(x => x.home === t.id && x.att); const att = hg.length ? Math.round(hg.reduce((a, x) => a + x.att, 0) / hg.length) : 0;
         const fill = t.seats ? Math.min(100, Math.round(100 * att / t.seats)) : 0;
@@ -2416,7 +2510,7 @@ const pages = {
           <div style="background:#1a1a1a;border-radius:6px;height:14px;margin:8px 0 4px"><div style="width:${fill}%;height:14px;border-radius:6px;background:${adv[1]}"></div></div>
           <div class="mute" style="font-size:13px">${att ? att.toLocaleString() + ' avg fans' : 'No home games yet'} · ${t.seats.toLocaleString()} seats · <b>${fill}% full</b>${mood ? ' · Fan mood: ' + esc(mood.txt) + ' (' + mood.score + '/100)' : ''}</div>
           <p class="mute" style="margin-top:6px">${adv[2]}</p>
-          <div style="text-align:center;margin-top:10px"><canvas id="stad3d" width="340" height="190" style="max-width:100%" data-seats="${t.seats}" data-fill="${att ? fill : ''}" data-state="${esc(t.state || '')}" data-color="${esc((t.colors || [])[0] || '#6d28a8')}" data-color2="${esc((t.colors || [])[1] || '#ffffff')}" data-name="${esc(t.name || '')}"></canvas>
+          <div style="text-align:center;margin-top:10px"><canvas id="stad3d" width="680" height="380" style="width:340px;max-width:100%;height:auto" data-seats="${t.seats}" data-fill="${att ? fill : ''}" data-state="${esc(t.state || '')}" data-color="${esc((t.colors || [])[0] || '#6d28a8')}" data-color2="${esc((t.colors || [])[1] || '#ffffff')}" data-name="${esc(t.name || '')}"></canvas>
           <div class="mute" style="font-size:13px">${esc(t.stadium || 'Your stadium')} · ${t.seats.toLocaleString()} seats — the bowl grows as you expand</div></div>
           </div>`; })()}`; })()}</div>
       <div class="card"><h2>🏆 Season outlook</h2>${(() => { const rem = (d.schedule || []).filter(([rd, o]) => o != null && rd > LEAGUE.round);
