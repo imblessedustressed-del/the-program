@@ -1625,7 +1625,7 @@ const pages = {
       <p>💎 <b>Psst — the Sam Bradford Easter egg.</b> Sam Bradford was a 3-star nobody out of Oklahoma who became a Heisman winner running one of the greatest offenses ever. Every recruiting class here hides two kids like him: 3-star quarterbacks whose stars lie. You will not find them by sorting by overall — scout them. Put 3-star QBs on your board, bring them on a visit, and read the staff notes; fully scout the ones whose tape looks better than their stars. The real ones develop like Heisman winners, and they dream of staying home. The program that finds one changes its history.</p>
       <p>💎 <b>Psst — four more hidden gems.</b> Bradford is not alone out there. Every class also hides one overlooked running back, one small-town receiver, one edge rusher nobody blocked, and one corner quarterbacks learn to avoid — two on offense, two on defense, all of them 2- or 3-star kids whose stars lie. Same rules as Bradford: sorting by overall will not find them, scouting will. Visit the ones whose tape looks better than their stars, fully scout the ones your staff keeps circling, and keep them home if you can. They will not win the big trophy by themselves — they just become the kind of players programs are built around.</p>
       <p>🧱 <b>Psst — the Boise Blueprint.</b> Stay at a Group of Six program and keep winning year after year, and you can establish what Boise State built: a grit program. It takes seasons, not one run — level by level, overlooked recruits start believing you'll develop them, your kids get better, your town fills the stadium, and your players stop leaving. Five-stars still chase blue bloods, and nobody becomes a powerhouse in three years. Earn it. Your progress shows in Program identity on your school page.</p>
-      <h3>8. The MFL Draft and Bell Kiper</h3><p>From game day 8, <b>Bell Kiper's Top 20</b> tracks the best draft prospects. In the offseason the <b>MFL Draft</b> runs live, pick by pick — seniors and declared juniors, 7 rounds. Bell is not always right, and his final board gets graded against the real picks. Putting guys in the draft is a recruiting pitch all by itself.</p>
+      <h3>8. The MFL Draft and Bell Kiper</h3><p>From game day 8, <b>Bell Kiper's Top 20</b> tracks the best draft prospects. In the offseason the <b>MFL Draft</b> results post in full — seniors and declared juniors, 7 rounds. Bell is not always right, and his final board gets graded against the real picks. Putting guys in the draft is a recruiting pitch all by itself.</p>
       <h3>9. Settle it on the field</h3><p>Think your program is better than another AD's? <b>Challenge them</b> — home-and-home or a neutral site — from Program decisions. Talk is cheap in league chat. The schedule is forever.</p>
       <p class="mute">Deep but not too deep. Your decisions save right away and count from the next game day. Welcome to The Program.</p></div>`;
   },
@@ -2263,7 +2263,7 @@ const pages = {
           ['Portal recruiting', 'last day to Pursue transfers — they sign tomorrow; quarterfinals'],
           ['Signing day', 'all transfer + high-school recruits sign; semifinals'],
           ['Title games + job offers', 'champions crowned, books close, AD offers arrive'],
-          ['New season setup + MFL Draft', 'carousel settles, portal moves land, rosters age, new schedule + recruiting class, and the MFL Draft runs live pick by pick']];
+          ['New season setup + MFL Draft', 'carousel settles, portal moves land, rosters age, new schedule + recruiting class, and the MFL Draft results post in full']];
         const schedPick = (d.sched && d.sched.next) || localStorage.getItem('schedPick' + LEAGUE.season);
         const offers = (MGR && MGR.offers) || [];
         return `<div class="card" style="border:2px solid #f5d57a66;margin-bottom:14px"><h2>🗓️ What's next this offseason — Day ${cur} of 6</h2>
@@ -2466,7 +2466,7 @@ const pages = {
       let target = want; for (let i = 0; i < 2; i++) { const q = parts(new Date(target)); target += want - Date.UTC(q.year, q.month - 1, q.day, q.hour, q.minute, q.second); }
       const tick = () => { if (!document.body.contains(el)) return clearInterval(pages._draftClock);
         const rem = target - Date.now();
-        if (rem <= 0) { el.textContent = '🔴 Draft night is here — tune in live!'; return; }
+        if (rem <= 0) { el.textContent = '🏈 Draft results post as soon as the Day 6 run lands!'; return; }
         const s = Math.floor(rem / 1000), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60, pad = n => String(n).padStart(2, '0');
         el.textContent = `${d} day${d === 1 ? '' : 's'} ${pad(h)}:${pad(m)}:${pad(ss)}`; };
       tick(); pages._draftClock = setInterval(tick, 1000); })();
@@ -2672,7 +2672,7 @@ const pages = {
     const sel = sessionStorage.draftTeam || '';
     const pending = LEAGUE.phase !== 'regular' && (!db || db.season < LEAGUE.season);   // next draft not published yet
     const fresh = db && !pending;
-    const replayAt = +(sessionStorage.draftReplay || 0), showAll = sessionStorage.draftShowAll === '1';
+    const replayAt = +(sessionStorage.draftReplay || 0), showAll = sessionStorage.draftShowAll !== '0'; // owner Dec 22: skip the live reveal, results show at once (Replay still plays pick by pick)
     const start = db ? (replayAt > new Date(db.at).getTime() ? replayAt : new Date(db.at).getTime()) : 0;
     const elapsed = db ? Math.max(0, (Date.now() - start) / 1000) : 0;
     // pacing: pick 1 at 10s, round 1 every 12s, rounds 2-3 every 6s, rounds 4-7 every 3s (~19 min)
@@ -2701,7 +2701,7 @@ const pages = {
       const cur = LEAGUE.phase === 'off' ? 6 : LEAGUE.phase === 'post' ? Math.min(6, (LEAGUE.pday || 0) + 1) : 0;
       return `<div class="card" style="border:2px solid #c9a227"><h2>🏈 MFL Draft ${LEAGUE.phase === 'regular' ? '— this offseason' : 'night'}</h2>
       <p id="draftPageClock" style="font:700 clamp(22px,4vw,34px) Oswald;color:#f5d57a;margin:6px 0">Counting down…</p>
-      <p class="mute">Day 6 at <b>8:00 PM Central</b> — 32 MFL clubs, 7 rounds, live pick by pick right here. Seniors and declared juniors. Keep this page open; it starts by itself.</p></div>`; })();
+      <p class="mute">Day 6 at <b>8:00 PM Central</b> — 32 MFL clubs, 7 rounds. Seniors and declared juniors. Full results post here the moment the Day 6 run lands — no waiting on a live reveal.</p></div>`; })();
     app.innerHTML = `${stage}${countdown}
       <div class="card"><h2>🏈 Bell Kiper's Draft Watch — Top 20</h2>
       ${kp ? `<p class="mute">Bell Kiper's board for the upcoming MFL Draft, updated every game day from game day 8. Seniors and draft-ready juniors, graded like the pros grade them — quarterbacks and edge rushers rise, specialists wait.</p>
@@ -2720,7 +2720,7 @@ ${done && kf ? (() => { const byName = new Map(db.picks.map(x => [x.name + x.sch
       : '<p class="mute">The first MFL Draft happens this offseason. Seniors and declared juniors, 7 rounds — the #1 pick and the whole top 10 will live here.</p>'}</div>`;
     scrollTo(0, y);
     const d = $('#dteam'); if (d) d.onchange = () => { sessionStorage.draftTeam = d.value; pages.draft(); };
-    const rp = $('#dreplay'); if (rp) rp.onclick = () => { sessionStorage.draftReplay = Date.now(); sessionStorage.draftShowAll = ''; pages.draft(); };
+    const rp = $('#dreplay'); if (rp) rp.onclick = () => { sessionStorage.draftReplay = Date.now(); sessionStorage.draftShowAll = '0'; pages.draft(); };
     const al = $('#dall'); if (al) al.onclick = () => { sessionStorage.draftShowAll = '1'; pages.draft(); };
     // tick: live reveal + countdown; if the board hasn't published yet, poll for it
     let polls = 0;
@@ -2734,7 +2734,7 @@ ${done && kf ? (() => { const byName = new Map(db.picks.map(x => [x.name + x.sch
         const p = parts(new Date()), want = Date.UTC(p.year, p.month - 1, p.day + ahead, 20, 0, 0);
         let target = want; for (let i = 0; i < 2; i++) { const q = parts(new Date(target)); target += want - Date.UTC(q.year, q.month - 1, q.day, q.hour, q.minute, q.second); }
         const rem = target - Date.now();
-        el.textContent = rem <= 0 ? '🔴 Draft night is here — the first pick is coming…' : (() => { const s = Math.floor(rem / 1000), dd = Math.floor(s / 86400), pad = n => String(n).padStart(2, '0'); return `${dd} day${dd === 1 ? '' : 's'} ${pad(Math.floor(s % 86400 / 3600))}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}`; })();
+        el.textContent = rem <= 0 ? '🏈 Draft results post as soon as the Day 6 run lands…' : (() => { const s = Math.floor(rem / 1000), dd = Math.floor(s / 86400), pad = n => String(n).padStart(2, '0'); return `${dd} day${dd === 1 ? '' : 's'} ${pad(Math.floor(s % 86400 / 3600))}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}`; })();
       }
       if (!done && ++polls % 15 === 0) { const before = LEAGUE.stats.draftBoard && LEAGUE.stats.draftBoard.at; await loadCore(); if ((LEAGUE.stats.draftBoard && LEAGUE.stats.draftBoard.at) !== before && location.hash === '#draft') pages.draft(); }
     }, 1000);
@@ -2933,7 +2933,7 @@ ${done && kf ? (() => { const byName = new Map(db.picks.map(x => [x.name + x.sch
     <div class="card"><h2>Messages</h2>${[...threads].map(([o, x]) => `<p style="margin:6px 0"><a href="#dm-${o}"><b>${esc((NM.get(o) || {}).name || 'AD')}</b></a>${x.unread ? ` <span class="pill" style="background:#c8102e">${x.unread} new</span>` : ''}${blocked.has(o) ? ' <span class="mute">(blocked)</span>' : ''}<br><span class="mute">${esc(x.last.body.slice(0, 70))}</span></p>`).join('') || '<p class="mute">No messages yet. Tap ✉ next to an AD to write one.</p>'}</div>
       <div class="card"><h2>League news</h2>${(news || []).map(n => `<p style="margin:4px 0"><span class="mute">S${n.season}</span> ${esc(n.txt)}</p>`).join('') || '<p class="mute">Nothing yet.</p>'}</div>
       <div class="card" style="border:2px solid #c9a227"><h2>📱 Get the free phone app</h2><p class="mute">Play on the go — no app store, no cost. On your phone open <b>theprogramcfb.com</b>, tap ⋮ (or Share on iPhone) → <b>Add to Home screen / Install app</b>. It installs like a real app.</p></div><div class="card" style="border:2px solid #c9a227"><h2>☕ Support The Program</h2><p class="mute">Help keep The Program free — support is greatly appreciated and goes to upgrading the game and getting into the app stores.</p><p><a href="https://ko-fi.com/theprogramcfb" target="_blank" rel="noopener"><button>Support on Ko-fi</button></a></p></div><div class="card"><h2>Invite a friend</h2><p class="mute">Anyone can join free at this link — no code needed. Send it to a friend and they can sign up and take a program.</p><p><input id="invlink" readonly value="https://theprogramcfb.com/" style="width:100%;padding:8px"></p><button id="mk">Copy invite link</button> <span id="invmsg" class="mute"></span></div>
-      <div class="card" style="border-color:#5a4614"><h2>🏈 MFL Draft coming soon</h2><p id="draftcd" style="font:700 22px Oswald;margin:6px 0">Counting down…</p><p class="mute">Seniors and declared juniors, 7 rounds, live pick by pick in the offseason. <a href="#draft">Bell Kiper's Top 20 →</a></p></div>
+      <div class="card" style="border-color:#5a4614"><h2>🏈 MFL Draft coming soon</h2><p id="draftcd" style="font:700 22px Oswald;margin:6px 0">Counting down…</p><p class="mute">Seniors and declared juniors, 7 rounds, full results in the offseason. <a href="#draft">Bell Kiper's Top 20 →</a></p></div>
       <div class="card"><h2>🐛 Report a bug</h2><p class="mute">Beta testing: found something broken or weird? Tell Bobby here — what page, what you tapped, what happened. Reports land in the commissioner's inbox at the next game day run.</p><p><textarea id="bugtxt" rows="3" maxlength="1000" placeholder="e.g. Recruiting page: my board emptied after I offered a visit" style="width:100%;padding:8px"></textarea></p><button id="bugsend">Send bug report</button> <span id="bugmsg" class="mute"></span></div>
       ${MGR.name === 'Bobby W' ? `<div class="card" style="border-color:#f5d57a"><h2>🏈 Commissioner: run game day</h2><p class="mute">Only you see this. Opens the game-day runner — tap <b>Run workflow</b> there and games play.</p><p><a href="https://github.com/imblessedustressed-del/the-program/actions/workflows/gameday.yml" target="_blank" rel="noopener"><button>▶ Run game day now</button></a></p></div>` : ''}
       ${MGR.name === 'Bobby W' ? `<div class="card" style="border-color:#7a1f1f"><h2>📋 Commissioner bug inbox</h2>${(() => { const B = (LEAGUE.stats && LEAGUE.stats.bugs) || [], open = B.filter(b => b.status !== 'done'); return open.length ? open.slice().reverse().map(b => `<p style="margin:8px 0"><b>#${b.id}</b> <span class="mute">${esc(b.by)}${b.team != null ? ' · ' + esc(T(b.team).name) : ''} · season ${b.season} round ${b.round}${b.page ? ' · ' + esc(b.page) : ''}</span><br>${esc(b.text)} <button class="ghost" data-bugdone="${b.id}">Mark fixed</button></p>`).join('') : '<p class="mute">No open bug reports. Clean sheet.</p>'; })()}</div>` : ''}</div></div><div class="dc2" style="margin-top:16px"><div><div class="hd"># league-chat</div><div class="ms" id="ms"><p class="mute">Loading…</p></div><div class="in"><input id="ci" maxlength="500" placeholder="Message #league-chat"><button id="cs">Send</button></div></div><div class="side"><div class="hd">Athletic directors — ${(mgrs || []).length}</div>${(mgrs || []).map(m => `<div class="r2">${av(m.user_id, m.name)}<div style="min-width:0"><div style="font-weight:600;color:${col(m.user_id)}">${esc(m.name)}${m.user_id === ME.id ? ' <span class="mute">(you)</span>' : ''}</div><div class="mute" style="font-size:12px">${m.team != null ? tname(m.team) : 'job hunting'}</div></div></div>`).join('')}</div></div>`;
