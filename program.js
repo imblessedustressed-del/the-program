@@ -89,7 +89,7 @@ function newProgram(school) {
 // Each has a "fair" market price; going higher sells fewer, lower sells more.
 const FAIR = p => ({ ticket: p.ticket, merch: 60 + p.stars * 12, conc: p.division === 'FCS' ? 6 : 9, park: p.division === 'FCS' ? 10 : 10 + p.stars * 4 });
 const PR = p => { const f = FAIR(p), x = k => ((p.prices && p.prices[k]) || f[k]) / f[k];
-  return { f, x, tDemand: clamp(1.6 - .6 * x('ticket'), .45, 1.3), conc: f.conc * x('conc') * clamp(1.8 - .8 * x('conc'), .15, 1.4),
+  return { f, x, tDemand: clamp(1.35 - .35 * x('ticket'), .55, 1.18), conc: f.conc * x('conc') * clamp(1.8 - .8 * x('conc'), .15, 1.4),
     park: f.park * x('park') * clamp(1.5 - .5 * x('park'), .2, 1.3) / 2.8, merch: x('merch') * clamp(2.4 - 1.4 * x('merch'), .1, 1.6), ticket: f.ticket * x('ticket') }; };
 // Fan mood (owner, Dec 12, 2026: "set your prices too high, fans get mad, especially if you're not winning"):
 // how far tickets/parking/food/jerseys sit above fair, weighted by tickets, and much worse when losing.
@@ -108,21 +108,33 @@ function recPrices(p, fill0) {
   // our pick must not make fans mad: price the anger (empty seats now) into the ticket scan,
   // using a .500 record so the pick stays safe for a team that starts losing
   const angerAt = x => Math.max(0, x * .6 + (r.park / f.park) * .1 + (r.conc / f.conc) * .15 + (r.merch / f.merch) * .15 - 1.1) * 220;
-  r.ticket = best('ticket', xs, x => Math.min(1, fill0 * clamp(1.6 - .6 * x, .45, 1.3) * (1 - Math.min(.25, angerAt(x) / 200))) * (f.ticket * x + per.conc + per.park));
+  r.ticket = best('ticket', xs, x => Math.min(1, fill0 * clamp(1.35 - .35 * x, .55, 1.18) * (1 - Math.min(.25, angerAt(x) / 200))) * (f.ticket * x + per.conc + per.park));
   const now = PR(p);
   return { fair: f, rec: r, cur: { ticket: Math.round(now.ticket), merch: Math.round(f.merch * now.x('merch')), conc: +(f.conc * now.x('conc')).toFixed(2), park: Math.round(f.park * now.x('park')) } };
 }
 function gameAttendance(p, rec, opp, noise = true) {
   const games = rec.w + rec.l, pct = games ? rec.w / games : .5;
-  let fill = ({6:.97,5:.93,4:.85,3:.72,2:.58,1:.45}[p.stars]||.6) + (p.hype - 50) / 400               // last year's buzz and the program's name
+  // Demand is people who want in, measured against the ORIGINAL bowl (p.capacity).
+  // Owner Dec 23, 2026: Oklahoma expanded 80,126 -> 95,126, 100% hype, home opener
+  // vs UMass drew only ~80,060. Root cause was the old expansion penalty
+  // (att * sqrt(capacity/seats)) shrinking every crowd back toward the old bowl,
+  // plus hype weighing too little and a weak visitor weighing too much. A 100%-hype
+  // major program fills at/near capacity even vs a weak Easy opponent (trims a
+  // little, not 15k seats); low hype / losing / small programs still draw poorly.
+  let demand = ({6:.97,5:.93,4:.85,3:.72,2:.58,1:.45}[p.stars]||.6) + (p.hype - 50) / 250  // name + buzz: 100 hype is a real sellout push
     + (pct - .5) * .55 * Math.min(1, games / 3) // this season: win and more people come
     + (rec.l === 0 && games >= 3 ? .06 : 0)   // still unbeaten
-    + (opp ? (opp.stars - 3) * .03 + (opp.hype - 50) / 1000 : 0) + gritLvl(p) * .015; // big-name visitor; a grit program's town shows up (max +7.5 pts of fill)
-  fill = clamp((fill + (noise ? (R() - .5) * .06 : 0)) * PR(p).tDemand * (1 - Math.min(.25, fanMood(p, rec.w, rec.l).anger / 200)), .15, 1);
-  const att = Math.round(p.seats * fill);
-  // Dec 22 audit: expansion has diminishing returns -- doubling seats does not
-  // double the crowd, so building to 130k is not an infinite money printer.
-  return p.capacity && p.seats > p.capacity ? Math.round(att * Math.sqrt(p.capacity / p.seats)) : att;
+    + (games === 0 ? .03 : 0)                 // home opener excitement
+    + (opp ? (opp.stars - 3) * .018 + (opp.hype - 50) / 1500 : 0) + gritLvl(p) * .015; // big-name visitor helps; cupcake trims a little
+  demand = clamp((demand + (noise ? (R() - .5) * .05 : 0)) * PR(p).tDemand * (1 - Math.min(.25, fanMood(p, rec.w, rec.l).anger / 200)), .12, 1.18);
+  const orig = p.capacity || p.seats, extra = Math.max(0, p.seats - orig);
+  // Expansion still has diminishing returns -- new seats only fill when the buzz
+  // is real (hype 100: ~all of them, 85: ~80%, 70: ~60%, 50: ~1/3, 30: almost
+  // none), so building to 130k is not an infinite money printer. But demand over
+  // 100% of the old bowl spills into the new seats instead of being thrown away.
+  const extraRate = clamp((p.hype - 25) / 75, 0, 1);
+  const att = orig * Math.min(demand, 1) + extra * extraRate * Math.min(demand, 1.05);
+  return Math.min(p.seats, Math.round(att));
 }
 // Operating costs (Dec 22 audit): the old flat ~$25M ops let blue bloods bank
 // ~$200M a year until money stopped mattering. Real big-program athletic
