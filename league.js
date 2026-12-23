@@ -110,7 +110,9 @@ function setNonConf(L, t, level) {
   const fits = x => x !== t && !met.has(x) && x.conference !== t.conference && (level === 'cupcake' ? x.division === 'FCS' : x.division === 'FBS' && (level === 'hard' ? x.stars >= 4 : x.stars <= 2));
   for (let r = 0; r < 3; r++) { const R = L.schedule[r], gi = R.findIndex(([h, a]) => h === t || a === t); if (gi < 0) continue;
     const opp = R[gi][0] === t ? R[gi][1] : R[gi][0]; if (fits(opp)) continue;
-    let best = null; R.forEach(([h, a], j) => { if (j === gi) return; for (const [x, y] of [[h, a], [a, h]]) if (fits(x) && !met.has(y) && y !== opp) { const sc = level === 'hard' ? x.stars : -x.stars; if (!best || sc > best.sc) best = { j, x, y, sc }; } });
+    if (EV.isRival(t, opp)) continue;   // protected rivalry (owner, Dec 23, 2026): Easy/Cupcake never swaps it away
+    let best = null; R.forEach(([h, a], j) => { if (j === gi) return; if (EV.isRival(h, a)) return;   // ...and never breaks someone else's
+      for (const [x, y] of [[h, a], [a, h]]) if (fits(x) && !met.has(y) && y !== opp) { const sc = level === 'hard' ? x.stars : -x.stars; if (!best || sc > best.sc) best = { j, x, y, sc }; } });
     if (!best) continue; met.delete(opp); met.add(best.x); R[gi] = level === 'hard' && R[gi][1] === t ? [best.x, t] : [t, best.x]; R[best.j] = [best.y, opp]; }
 }
 function newSeason(L) {
@@ -133,7 +135,9 @@ function newSeason(L) {
       if (gi < 0 || gj < 0) continue;
       if (gi === gj) { R[gi] = [home, away]; placed = true; }
       else { const o1 = R[gi][0] === home ? R[gi][1] : R[gi][0], o2 = R[gj][0] === away ? R[gj][1] : R[gj][0];
-        if (o1 === o2) continue; R[gi] = [home, away]; R[gj] = [o1, o2]; placed = true; }
+        if (o1 === o2) continue;
+        if (EV.isRival(home, o1) || EV.isRival(away, o2)) continue;   // protected rivalries survive series swaps too
+        R[gi] = [home, away]; R[gj] = [o1, o2]; placed = true; }
       if (placed && sr.site === 'neutral') L.neutralGames.push(r + '|' + home.i);
     }
     sr.placed = placed ? 1 : 0;

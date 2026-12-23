@@ -3,21 +3,12 @@
 // discipline incidents, redshirts, contract extensions, coordinator promotion, NCAA violations, academics (APR),
 // rivalry games, neutral-site games, bowl bans.
 'use strict';
-const P = require('./program'), CA = require('./carousel');
+const P = require('./program'), CA = require('./carousel'), { RIVALS, isRival } = require('./rivals');
 let x = 9191; const R = () => (x = (x * 16807) % 2147483647) / 2147483647;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const P4 = ['SEC', 'Big Ten', 'ACC', 'Big 12'], G5 = ['American', 'Mountain West', 'Sun Belt', 'MAC', 'CUSA', 'Pac-12'];
 const ROLE = { HC: 'head coach', OC: 'offensive coordinator', DC: 'defensive coordinator', SC: 'strength coach', RC: 'recruiting coordinator', ST: 'special teams coach' };
-// real rivalries (both schools must be in the league)
-const RIVALS = [['Alabama', 'Auburn'], ['Ohio State', 'Michigan'], ['Texas', 'Texas A&M'], ['Texas', 'Oklahoma'], ['Florida', 'Florida State'], ['Florida', 'Georgia'], ['Georgia', 'Georgia Tech'], ['Clemson', 'South Carolina'],
-  ['USC', 'UCLA'], ['USC', 'Notre Dame'], ['Oregon', 'Oregon State'], ['Washington', 'Washington State'], ['Michigan', 'Michigan State'], ['Minnesota', 'Wisconsin'], ['Iowa', 'Iowa State'], ['Kansas', 'Kansas State'],
-  ['Oklahoma', 'Oklahoma State'], ['Ole Miss', 'Mississippi State'], ['LSU', 'Arkansas'], ['Tennessee', 'Kentucky'], ['Tennessee', 'Vanderbilt'], ['North Carolina', 'NC State'], ['North Carolina', 'Duke'], ['Virginia', 'Virginia Tech'],
-  ['Pittsburgh', 'West Virginia'], ['Penn State', 'Pittsburgh'], ['Indiana', 'Purdue'], ['Illinois', 'Northwestern'], ['Arizona', 'Arizona State'], ['Utah', 'BYU'], ['Colorado', 'Colorado State'], ['Stanford', 'California'],
-  ['Army', 'Navy'], ['Air Force', 'Army'], ['Miami', 'Florida State'], ['Louisville', 'Kentucky'], ['Cincinnati', 'Louisville'], ['Boise State', 'Fresno State'], ['Nevada', 'UNLV'], ['New Mexico', 'New Mexico State'],
-  ['Baylor', 'TCU'], ['Texas Tech', 'TCU'], ['Houston', 'Rice'], ['Memphis', 'UAB'], ['Toledo', 'Bowling Green'], ['Miami (OH)', 'Ohio'], ['Appalachian State', 'Georgia Southern'], ['Hawaii', 'Wyoming'],
-  ['North Dakota State', 'South Dakota State'], ['North Dakota State', 'North Dakota'], ['Montana', 'Montana State'], ['Harvard', 'Yale'], ['Grambling State', 'Southern'], ['Lehigh', 'Lafayette'], ['James Madison', 'Old Dominion']];
-const rivalKey = new Set(RIVALS.flatMap(([a, b]) => [a + '|' + b, b + '|' + a]));
-const isRival = (a, b) => rivalKey.has(a.name + '|' + b.name);
+// real rivalries live in rivals.js (shared with schedule generation, which protects them annually)
 
 // ---------- actions from the AD ----------
 function apply(L, t, a) {

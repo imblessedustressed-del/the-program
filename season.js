@@ -1,6 +1,6 @@
 // A full season: staffs, schedule (12 games, 3 a week), rankings, 24-team playoffs (FBS and FCS), bowls, money.
 'use strict';
-const SIM = require('./sim'), RS = require('./roster'), P = require('./program'), RC = require('./recruit');
+const SIM = require('./sim'), RS = require('./roster'), P = require('./program'), RC = require('./recruit'), RV = require('./rivals');
 let x = 1; const R = () => (x = (x * 16807) % 2147483647) / 2147483647;
 const seed = v => { x = v % 2147483646 + 1; SIM.setSeed(v); P.setSeed(v + 7); RC.setSeed(v + 13); require('./ad').setSeed(v + 29); };
 const OP = Object.keys(SIM.OPLANS), DP = Object.keys(SIM.DPLANS);
@@ -95,6 +95,96 @@ function schedule(T, byes) {
     games.push(...pairUp(spare, (a, b) => a.division === b.division && a.conference !== b.conference).g);
     rounds.push(games);
   }
+  // Protected rivalries (owner, Dec 23, 2026: "make sure other programs keep
+  // their core rivalry games every year will play each other every year" +
+  // Oklahoma-Texas always the Red River game, week 6 / their SEC opener).
+  // Before this, RIVALS only fed hype/news and the scheduler ignored it:
+  // OU-Texas happened 22 of 40 simulated years, never in week 6, and only
+  // ~43% of listed rivalries occurred at all. Now every pair in rivals.js is
+  // forced into the schedule by swapping opponents inside one round
+  // (a-x, b-y -> a-b, x-y): same-conference pairs in a conference round
+  // (4-11), everyone else in a non-conference round (0-3), Oklahoma-Texas
+  // pinned to round 4, the first conference round -- the bye step below
+  // gives both a week-5 bye so Red River lands in week 6 as their SEC
+  // opener. Swaps are scored to avoid breaking another protected pair,
+  // creating a rematch, or putting a same-conference game in a
+  // non-conference round; passes repeat until every pair is on the slate.
+  const earlySEC = (u, v, r) => r < 4 && ((u.name === 'Oklahoma' || u.name === 'Texas') && v.conference === 'SEC' && v.name !== 'Oklahoma' && v.name !== 'Texas'
+    || (v.name === 'Oklahoma' || v.name === 'Texas') && u.conference === 'SEC' && u.name !== 'Oklahoma' && u.name !== 'Texas');
+  { const byName = new Map(T.map(t => [t.name, t]));
+    const pairs = RV.RIVALS.map(([a, b]) => [byName.get(a), byName.get(b)]).filter(([a, b]) => a && b);
+    const isOU = ([a, b]) => (a.name === 'Oklahoma' && b.name === 'Texas') || (a.name === 'Texas' && b.name === 'Oklahoma');
+    const sameConf = (a, b) => a.division === b.division && a.conference === b.conference && a.conference !== 'Independent';
+    const metCount = () => { const m = new Map(); for (const g of rounds) for (const [h, a] of g) m.set(key(h.i, a.i), (m.get(key(h.i, a.i)) || 0) + 1); return m; };
+    const present = (a, b) => rounds.some(g => g.some(([x, y]) => (x === a && y === b) || (x === b && y === a)));
+    const force = (a, b, onlyRound) => {
+      const candRounds = onlyRound != null ? [onlyRound] : sameConf(a, b) ? [4, 5, 6, 7, 8, 9, 10, 11] : [0, 1, 2, 3];
+      const met = metCount(); let best = null;
+      for (const r of shuffle(candRounds.slice())) { const g = rounds[r];
+        const ai = g.findIndex(([x, y]) => x === a || y === a), bi = g.findIndex(([x, y]) => x === b || y === b);
+        if (ai < 0 || bi < 0 || ai === bi) continue;
+        const x = g[ai][0] === a ? g[ai][1] : g[ai][0], y = g[bi][0] === b ? g[bi][1] : g[bi][0];
+        if (x === y) continue;
+        let pen = R() * .5;
+        if (RV.isRival(a, x) || RV.isRival(b, y) || RV.isRival(x, y)) pen += 2000;   // break none, and don't recreate one elsewhere (duplicate)         // never break another protected pair
+        if ((met.get(key(x.i, y.i)) || 0) > 0) pen += 500;             // x-y would be a rematch
+        // Keep every school's conference-game count and the guarantee-game
+        // count where the draw put them: penalize any swap that changes
+        // how many conference / cross-division games the four schools play.
+        const confDelta = Math.abs(sameConf(a, b) - sameConf(a, x)) + Math.abs(sameConf(a, b) - sameConf(b, y)) + Math.abs(sameConf(x, y) - sameConf(a, x)) + Math.abs(sameConf(x, y) - sameConf(b, y));
+        const guarDelta = Math.abs(((a.division !== b.division) + (x.division !== y.division)) - ((a.division !== x.division) + (b.division !== y.division)));
+        pen += confDelta * 400 + guarDelta * 200;
+        if (r >= 4 && !sameConf(x, y)) pen += 1000;              // no non-conference donor games in conference rounds
+        if (r < 4 && sameConf(x, y)) pen += 1000;               // no conference games in non-conference rounds
+        // Oklahoma/Texas play no SEC game before Red River (round 4)
+        if (earlySEC(a, b, r) || earlySEC(x, y, r)) pen += 10000;
+        if (!best || pen < best.pen) best = { r, ai, bi, x, y, pen };
+      }
+      if (!best) return false;
+      const g = rounds[best.r];
+      g[best.ai] = R() < .5 ? [a, b] : [b, a];
+      g[best.bi] = R() < .5 ? [best.x, best.y] : [best.y, best.x];
+      return true;
+    };
+    const ou = pairs.find(isOU); if (ou) force(ou[0], ou[1], 4);        // Red River: first conference round, always
+    const ordered = pairs.filter(p => !isOU(p)).sort((p, q) => (sameConf(p[0], p[1]) ? 1 : 0) - (sameConf(q[0], q[1]) ? 1 : 0));
+    for (let pass = 0; pass < 8; pass++) { let missing = 0;
+      for (const [a, b] of ordered) if (!present(a, b)) { missing++; force(a, b); }
+      if (!missing) break;
+    }
+    // A forced pair may duplicate a meeting the random draw already had
+    // (Oklahoma-Texas is forced to round 4 regardless). Keep the right
+    // occurrence -- round 4 for Red River, conference rounds for
+    // same-conference pairs, non-conference rounds otherwise -- and swap
+    // the extra meeting away inside its own round.
+    for (const [a, b] of pairs) {
+      const occ = []; rounds.forEach((g, r) => g.forEach(([x, y], i) => { if ((x === a && y === b) || (x === b && y === a)) occ.push([r, i]); }));
+      if (occ.length < 2) continue;
+      const keepR = isOU([a, b]) ? 4 : sameConf(a, b) ? occ.find(([r]) => r >= 4)?.[0] : occ.find(([r]) => r < 4)?.[0];
+      for (const [r, i] of occ) { if (r === keepR) continue; const g = rounds[r], met = metCount(); let best = null;
+        for (let j = 0; j < g.length; j++) { if (j === i) continue; const [x, y] = g[j];
+          if (RV.isRival(x, y)) continue;
+          for (const cand of [[[a, x], [b, y]], [[a, y], [b, x]]]) {
+            if (cand.some(([u, v]) => u === v || RV.isRival(u, v) || earlySEC(u, v, r))) continue;
+            const pen = cand.reduce((n, [u, v]) => n + ((met.get(key(u.i, v.i)) || 0) > 0 ? 500 : 0) + (r >= 4 && !sameConf(u, v) ? 1000 : 0), 0) + R();
+            if (!best || pen < best.pen) best = { j, cand, pen };
+          } }
+        if (best) { g[i] = best.cand[0]; g[best.j] = best.cand[1]; }
+        else { // three-game rotation fallback: a-b, x-y, p-q -> a-x, b-p, y-q (and permutations)
+          outer: for (let j = 0; j < g.length; j++) { if (j === i || RV.isRival(g[j][0], g[j][1])) continue;
+            for (let k2 = 0; k2 < g.length; k2++) { if (k2 === i || k2 === j || RV.isRival(g[k2][0], g[k2][1])) continue;
+              const [x, y] = g[j], [p, q] = g[k2];
+              for (const cand of [[[a, x], [b, p], [y, q]], [[a, x], [b, q], [y, p]], [[a, y], [b, p], [x, q]], [[a, y], [b, q], [x, p]]]) {
+                if (cand.some(([u, v]) => u === v || RV.isRival(u, v) || earlySEC(u, v, r))) continue;
+                const pen = cand.reduce((n, [u, v]) => n + ((met.get(key(u.i, v.i)) || 0) > 0 ? 500 : 0), 0);
+                if (!best || pen < best.pen) best = { j, k2, cand, pen };
+                if (!pen) break outer;
+              } } }
+          if (best) { g[i] = best.cand[0]; g[best.j] = best.cand[1]; g[best.k2] = best.cand[2]; }
+        }
+      }
+    }
+  }
   // Notre Dame (owner, Dec 16, 2026): independent, no conference, a schedule of rivals
   // like real life. Force the classic slate every season by swapping opponents.
   { const nd = T.find(t => t.name === 'Notre Dame');
@@ -109,17 +199,30 @@ function schedule(T, byes) {
           if (ni < 0 || ri < 0 || ni === ri) continue;
           const nOpp = g[ni][0] === nd ? g[ni][1] : g[ni][0], rOpp = g[ri][0] === rv ? g[ri][1] : g[ri][0];
           if (has(nd, rv)) continue;
+          if (RV.isRival(nd, nOpp) || RV.isRival(rv, rOpp) || earlySEC(nOpp, rOpp, r) || (r >= 4 && nOpp.division !== rOpp.division)) continue;   // never break a protected rivalry for the rotating slate
           g[ni] = R() < .5 ? [nd, rv] : [rv, nd]; g[ri] = R() < .5 ? [nOpp, rOpp] : [rOpp, nOpp]; ndRounds.add(r); done = true; }
       } } }
   // rematch repair: if any pairing repeats, swap opponents inside that round
   for (let pass = 0; pass < 60; pass++) {
     const seen = new Set(); let fixed = false;
-    for (const g of rounds) for (let i = 0; i < g.length; i++) {
+    // which occurrence of each protected pair is the keeper (round 4 for
+    // Red River, conference rounds for same-conference, else non-conference)
+    const keep = new Set(), occ = new Map();
+    rounds.forEach((g, r) => g.forEach(game => { if (!RV.isRival(game[0], game[1])) return;
+      const k = key(game[0].i, game[1].i); if (!occ.has(k)) occ.set(k, []); occ.get(k).push([r, game]); }));
+    for (const list of occ.values()) { const [r0, g0] = list[0];
+      const sameC = g0[0].division === g0[1].division && g0[0].conference === g0[1].conference && g0[0].conference !== 'Independent';
+      const ou = [g0[0].name, g0[1].name].sort().join('|') === 'Oklahoma|Texas';
+      const pick = ou ? list.find(([r]) => r === 4) : sameC ? list.find(([r]) => r >= 4) : list.find(([r]) => r < 4);
+      keep.add((pick || list[0])[1]); }
+    for (const [r, g] of rounds.entries()) for (let i = 0; i < g.length; i++) {
       const [h, a] = g[i], k = key(h.i, a.i);
-      if (!seen.has(k)) { seen.add(k); continue; }
+      if (!seen.has(k) && !(RV.isRival(h, a) && !keep.has(g[i]))) { seen.add(k); continue; }
+      if (RV.isRival(h, a) && keep.has(g[i])) continue;   // protected keeper stays; duplicate elsewhere gets repaired
       for (let j = 0; j < g.length && !fixed; j++) { if (j === i) continue; const [x, y] = g[j];
+        if (RV.isRival(x, y)) continue;   // don't break a protected pair to fix a rematch
         for (const cand of [[[h, x], [a, y]], [[h, y], [a, x]]]) {
-          if (cand.some(([u, v]) => u === v || seen.has(key(u.i, v.i)))) continue;
+          if (cand.some(([u, v]) => u === v || RV.isRival(u, v) || earlySEC(u, v, r) || (r >= 4 && u.division !== v.division) || seen.has(key(u.i, v.i)))) continue;
           g[i] = cand[0]; g[j] = cand[1]; fixed = true; break;
         } }
       if (fixed) break;
@@ -132,9 +235,19 @@ function schedule(T, byes) {
   // 12 games in 14 weeks, so every team gets two byes, spread through the middle of the season by conference.
   const PAIRS = [[3, 7], [4, 8], [5, 9], [6, 10]], grp = new Map();
   { const cs = shuffle(Object.keys(conf).sort()); cs.forEach((c, k) => { for (const x of conf[c]) grp.set(x, PAIRS[k % 4]); }); }
+  // Red River (owner, Dec 23, 2026): Oklahoma and Texas take their first bye
+  // in week 5, so their round-4 meeting (first conference round, forced
+  // above) lands in week 6 as both schools' SEC opener, every year. Their
+  // bye weeks (5 and 10) are reserved so no shifted game fills them, and no
+  // other Oklahoma/Texas game may shift into week 6.
+  const redRiver = T.filter(t => t.name === 'Oklahoma' || t.name === 'Texas');
+  for (const t of redRiver) grp.set(t, [4, 8]);
   const out = Array.from({ length: 14 }, () => []), busy = new Map(T.map(x => [x, new Set()])), at = (x, r) => { const [b1, b2] = grp.get(x); return r + (r >= b1) + (r >= b2); };
+  for (const t of redRiver) { busy.get(t).add(4); busy.get(t).add(9); }
   rounds.forEach((g, r) => g.forEach(([a, b]) => { let w = Math.max(at(a, r), at(b, r));
-    if (busy.get(a).has(w) || busy.get(b).has(w)) { let best = -1; for (let k = 0; k < 14; k++) if (!busy.get(a).has(k) && !busy.get(b).has(k) && (best < 0 || Math.abs(k - w) < Math.abs(best - w))) best = k; if (best >= 0) w = best; }
+    if (busy.get(a).has(w) || busy.get(b).has(w)) { let best = -1; for (let k = 0; k < 14; k++) { if (busy.get(a).has(k) || busy.get(b).has(k)) continue;
+        if (k === 5 && (redRiver.includes(a) || redRiver.includes(b))) continue;   // week 6 is Red River only
+        if (best < 0 || Math.abs(k - w) < Math.abs(best - w)) best = k; } if (best >= 0) w = best; }
     busy.get(a).add(w); busy.get(b).add(w); out[w].push([a, b]); }));
   return out;
 }
