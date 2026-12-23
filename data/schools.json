@@ -6,7 +6,7 @@
   "conference": "Big 12",
   "city": "Orlando",
   "state": "FL",
-  "stadium": "The Bounce House",
+  "stadium": "The Bounce House Stadium",
   "capacity": 44206,
   "colors": [
    "#000000",
@@ -36,7 +36,7 @@
   "conference": "CUSA",
   "city": "Las Cruces",
   "state": "NM",
-  "stadium": "The Desert Pit",
+  "stadium": "The Desert Pit Stadium",
   "capacity": 28853,
   "colors": [
    "#861F41",
@@ -51,7 +51,7 @@
   "conference": "American",
   "city": "San Antonio",
   "state": "TX",
-  "stadium": "The Alamo",
+  "stadium": "The Alamo Stadium",
   "capacity": 64000,
   "colors": [
    "#0C2340",
@@ -66,7 +66,7 @@
   "conference": "Big Ten",
   "city": "Seattle",
   "state": "WA",
-  "stadium": "The Greatest Setting in College Football",
+  "stadium": "The Greatest Setting in College Football Stadium",
   "capacity": 70083,
   "colors": [
    "#4B2E83",
@@ -81,7 +81,7 @@
   "conference": "Pac-12",
   "city": "Boise",
   "state": "ID",
-  "stadium": "The Smurf Turf",
+  "stadium": "The Smurf Turf Stadium",
   "capacity": 36387,
   "colors": [
    "#0033A0",
@@ -96,7 +96,7 @@
   "conference": "ACC",
   "city": "Winston-Salem",
   "state": "NC",
-  "stadium": "The Pulpit",
+  "stadium": "The Pulpit Stadium",
   "capacity": 31500,
   "colors": [
    "#000000",
@@ -111,7 +111,7 @@
   "conference": "Mountain West",
   "city": "Paradise",
   "state": "NV",
-  "stadium": "The Death Star",
+  "stadium": "The Death Star Stadium",
   "capacity": 65000,
   "colors": [
    "#CF0A2C",
@@ -141,7 +141,7 @@
   "conference": "ACC",
   "city": "Boston",
   "state": "MA",
-  "stadium": "The Heights",
+  "stadium": "The Heights Stadium",
   "capacity": 44500,
   "colors": [
    "#8A100B",
@@ -171,7 +171,7 @@
   "conference": "CUSA",
   "city": "Lynchburg",
   "state": "VA",
-  "stadium": "The Bill",
+  "stadium": "The Bill Stadium",
   "capacity": 25000,
   "colors": [
    "#0A254E",
@@ -186,7 +186,7 @@
   "conference": "Big Ten",
   "city": "Eugene",
   "state": "OR",
-  "stadium": "The Duck Pond",
+  "stadium": "The Duck Pond Stadium",
   "capacity": 54000,
   "colors": [
    "#154733",
@@ -201,7 +201,7 @@
   "conference": "American",
   "city": "Greenville",
   "state": "NC",
-  "stadium": "The Pirate's Cove",
+  "stadium": "The Pirate's Cove Stadium",
   "capacity": 51000,
   "colors": [
    "#592A8A",
@@ -216,7 +216,7 @@
   "conference": "Big Ten",
   "city": "College Township",
   "state": "PA",
-  "stadium": "Happy Valley",
+  "stadium": "Happy Valley Stadium",
   "capacity": 106572,
   "colors": [
    "#041E42",
@@ -246,7 +246,7 @@
   "conference": "Big 12",
   "city": "Manhattan",
   "state": "KS",
-  "stadium": "The House That Bill Built",
+  "stadium": "The House That Bill Built Stadium",
   "capacity": 50000,
   "colors": [
    "#512888",
@@ -261,7 +261,7 @@
   "conference": "American",
   "city": "West Point",
   "state": "NY",
-  "stadium": "The Hudson Fortress",
+  "stadium": "The Hudson Fortress Stadium",
   "capacity": 30000,
   "colors": [
    "#000000",
@@ -276,7 +276,7 @@
   "conference": "ACC",
   "city": "Tallahassee",
   "state": "FL",
-  "stadium": "The Doak",
+  "stadium": "The Doak Stadium",
   "capacity": 67277,
   "colors": [
    "#782F40",
@@ -291,7 +291,7 @@
   "conference": "ACC",
   "city": "Atlanta",
   "state": "GA",
-  "stadium": "The Flats",
+  "stadium": "The Flats Stadium",
   "capacity": 51913,
   "colors": [
    "#003057",
@@ -306,7 +306,7 @@
   "conference": "Big 12",
   "city": "Stillwater",
   "state": "OK",
-  "stadium": "The House That Boone Built",
+  "stadium": "The House That Boone Built Stadium",
   "capacity": 52305,
   "colors": [
    "#FF7300",
@@ -321,7 +321,7 @@
   "conference": "Sun Belt",
   "city": "Harrisonburg",
   "state": "VA",
-  "stadium": "The Bridge",
+  "stadium": "The Bridge Stadium",
   "capacity": 24877,
   "colors": [
    "#450084",
@@ -336,7 +336,7 @@
   "conference": "Mountain West",
   "city": "DeKalb",
   "state": "IL",
-  "stadium": "The Huskie Pound",
+  "stadium": "The Huskie Pound Stadium",
   "capacity": 28211,
   "colors": [
    "#C8102E",
@@ -351,7 +351,7 @@
   "conference": "ACC",
   "city": "Durham",
   "state": "NC",
-  "stadium": "The Devil's Den",
+  "stadium": "The Devil's Den Stadium",
   "capacity": 35018,
   "colors": [
    "#003087",
@@ -366,7 +366,7 @@
   "conference": "Sun Belt",
   "city": "Conway",
   "state": "SC",
-  "stadium": "The Surf Turf",
+  "stadium": "The Surf Turf Stadium",
   "capacity": 21000,
   "colors": [
    "#006F71",
@@ -381,7 +381,7 @@
   "conference": "CUSA",
   "city": "Jacksonville",
   "state": "AL",
-  "stadium": "The Gamecock Coop",
+  "stadium": "The Gamecock Coop Stadium",
   "capacity": 22500,
   "colors": [
    "#CC0000",
@@ -396,7 +396,7 @@
   "conference": "Sun Belt",
   "city": "Lafayette",
   "state": "LA",
-  "stadium": "The Cajun Swamp",
+  "stadium": "The Cajun Swamp Stadium",
   "capacity": 30000,
   "colors": [
    "#CE181E",
@@ -411,7 +411,7 @@
   "conference": "ACC",
   "city": "Berkeley",
   "state": "CA",
-  "stadium": "Strawberry Canyon",
+  "stadium": "Strawberry Canyon Stadium",
   "capacity": 62467,
   "colors": [
    "#003262",
@@ -426,7 +426,7 @@
   "conference": "Big Ten",
   "city": "Madison",
   "state": "WI",
-  "stadium": "The Camp",
+  "stadium": "The Camp Stadium",
   "capacity": 76057,
   "colors": [
    "#C5050C",
@@ -441,7 +441,7 @@
   "conference": "ACC",
   "city": "Charlottesville",
   "state": "VA",
-  "stadium": "Hooville",
+  "stadium": "Hooville Stadium",
   "capacity": 61500,
   "colors": [
    "#232D4B",
@@ -456,7 +456,7 @@
   "conference": "Sun Belt",
   "city": "Hattiesburg",
   "state": "MS",
-  "stadium": "The Rock",
+  "stadium": "The Rock Stadium",
   "capacity": 36000,
   "colors": [
    "#000000",
@@ -471,7 +471,7 @@
   "conference": "Big 12",
   "city": "Tucson",
   "state": "AZ",
-  "stadium": "The Desert Den",
+  "stadium": "The Desert Den Stadium",
   "capacity": 50782,
   "colors": [
    "#CC0033",
@@ -486,7 +486,7 @@
   "conference": "Mountain West",
   "city": "San Jose",
   "state": "CA",
-  "stadium": "The Silicon Shield",
+  "stadium": "The Silicon Shield Stadium",
   "capacity": 18203,
   "colors": [
    "#0055A2",
@@ -501,7 +501,7 @@
   "conference": "Sun Belt",
   "city": "Jonesboro",
   "state": "AR",
-  "stadium": "The Vault",
+  "stadium": "The Vault Stadium",
   "capacity": 30406,
   "colors": [
    "#CC092F",
@@ -561,7 +561,7 @@
   "conference": "American",
   "city": "Denton",
   "state": "TX",
-  "stadium": "The Eagle Wing",
+  "stadium": "The Eagle Wing Stadium",
   "capacity": 30100,
   "colors": [
    "#00853E",
@@ -576,7 +576,7 @@
   "conference": "Big 12",
   "city": "Lawrence",
   "state": "KS",
-  "stadium": "The Booth",
+  "stadium": "The Booth Stadium",
   "capacity": 41525,
   "colors": [
    "#0051BA",
@@ -591,7 +591,7 @@
   "conference": "SEC",
   "city": "Starkville",
   "state": "MS",
-  "stadium": "The Cowbell Cathedral",
+  "stadium": "The Cowbell Cathedral Stadium",
   "capacity": 60311,
   "colors": [
    "#660000",
@@ -606,7 +606,7 @@
   "conference": "CUSA",
   "city": "Newark",
   "state": "DE",
-  "stadium": "The Tub",
+  "stadium": "The Tub Stadium",
   "capacity": 18500,
   "colors": [
    "#00539F",
@@ -621,7 +621,7 @@
   "conference": "MAC",
   "city": "Kent",
   "state": "OH",
-  "stadium": "The Flash Point",
+  "stadium": "The Flash Point Stadium",
   "capacity": 25319,
   "colors": [
    "#002664",
@@ -636,7 +636,7 @@
   "conference": "SEC",
   "city": "Fayetteville",
   "state": "AR",
-  "stadium": "The Ozark Hill",
+  "stadium": "The Ozark Hill Stadium",
   "capacity": 76212,
   "colors": [
    "#9D2235",
@@ -651,7 +651,7 @@
   "conference": "MAC",
   "city": "Bowling Green",
   "state": "OH",
-  "stadium": "The Doyt",
+  "stadium": "The Doyt Stadium",
   "capacity": 33572,
   "colors": [
    "#FE5000",
@@ -666,7 +666,7 @@
   "conference": "CUSA",
   "city": "Huntsville",
   "state": "TX",
-  "stadium": "The Piney Woods",
+  "stadium": "The Piney Woods Stadium",
   "capacity": 14000,
   "colors": [
    "#F56A00",
@@ -681,7 +681,7 @@
   "conference": "Mountain West",
   "city": "USAF Academy",
   "state": "CO",
-  "stadium": "The Thin Air",
+  "stadium": "The Thin Air Stadium",
   "capacity": 39441,
   "colors": [
    "#003087",
@@ -711,7 +711,7 @@
   "conference": "SEC",
   "city": "Columbia",
   "state": "MO",
-  "stadium": "The Zou",
+  "stadium": "The Zou Stadium",
   "capacity": 65000,
   "colors": [
    "#F1B82D",
@@ -726,7 +726,7 @@
   "conference": "CUSA",
   "city": "Kennesaw",
   "state": "GA",
-  "stadium": "The Fraction",
+  "stadium": "The Fraction Stadium",
   "capacity": 10200,
   "colors": [
    "#FDBB30",
@@ -741,7 +741,7 @@
   "conference": "SEC",
   "city": "Nashville",
   "state": "TN",
-  "stadium": "The Harbor",
+  "stadium": "The Harbor Stadium",
   "capacity": 40350,
   "colors": [
    "#000000",
@@ -756,7 +756,7 @@
   "conference": "Big 12",
   "city": "Boulder",
   "state": "CO",
-  "stadium": "The Flatirons",
+  "stadium": "The Flatirons Stadium",
   "capacity": 50183,
   "colors": [
    "#000000",
@@ -771,7 +771,7 @@
   "conference": "ACC",
   "city": "Clemson",
   "state": "SC",
-  "stadium": "The Valley of Death",
+  "stadium": "The Valley of Death Stadium",
   "capacity": 81500,
   "colors": [
    "#F56600",
@@ -786,7 +786,7 @@
   "conference": "Big 12",
   "city": "Tempe",
   "state": "AZ",
-  "stadium": "The Inferno",
+  "stadium": "The Inferno Stadium",
   "capacity": 53599,
   "colors": [
    "#8C1D40",
@@ -801,7 +801,7 @@
   "conference": "MAC",
   "city": "Oxford",
   "state": "OH",
-  "stadium": "The Cradle of Coaches",
+  "stadium": "The Cradle of Coaches Stadium",
   "capacity": 30087,
   "colors": [
    "#C3142D",
@@ -831,7 +831,7 @@
   "conference": "ACC",
   "city": "University Park",
   "state": "TX",
-  "stadium": "The Hilltop",
+  "stadium": "The Hilltop Stadium",
   "capacity": 32000,
   "colors": [
    "#0033A0",
@@ -876,7 +876,7 @@
   "conference": "Sun Belt",
   "city": "Mobile",
   "state": "AL",
-  "stadium": "The Gulf Jungle",
+  "stadium": "The Gulf Jungle Stadium",
   "capacity": 25450,
   "colors": [
    "#00205B",
@@ -891,7 +891,7 @@
   "conference": "ACC",
   "city": "Miami Gardens",
   "state": "FL",
-  "stadium": "The Eye of the Storm",
+  "stadium": "The Eye of the Storm Stadium",
   "capacity": 64767,
   "colors": [
    "#F47321",
@@ -906,7 +906,7 @@
   "conference": "MAC",
   "city": "Sacramento",
   "state": "CA",
-  "stadium": "The Hive",
+  "stadium": "The Hive Stadium",
   "capacity": 21195,
   "colors": [
    "#043927",
@@ -921,7 +921,7 @@
   "conference": "CUSA",
   "city": "Bowling Green",
   "state": "KY",
-  "stadium": "The Houch",
+  "stadium": "The Houch Stadium",
   "capacity": 22113,
   "colors": [
    "#C8102E",
@@ -936,7 +936,7 @@
   "conference": "American",
   "city": "Boca Raton",
   "state": "FL",
-  "stadium": "Owlcatraz",
+  "stadium": "Owlcatraz Stadium",
   "capacity": 30000,
   "colors": [
    "#003366",
@@ -951,7 +951,7 @@
   "conference": "Big Ten",
   "city": "Minneapolis",
   "state": "MN",
-  "stadium": "The Bank",
+  "stadium": "The Bank Stadium",
   "capacity": 50805,
   "colors": [
    "#7A0019",
@@ -966,7 +966,7 @@
   "conference": "MAC",
   "city": "Akron",
   "state": "OH",
-  "stadium": "The Tire Pit",
+  "stadium": "The Tire Pit Stadium",
   "capacity": 30000,
   "colors": [
    "#041E42",
@@ -981,7 +981,7 @@
   "conference": "ACC",
   "city": "Syracuse",
   "state": "NY",
-  "stadium": "The Loud House",
+  "stadium": "The Loud House Stadium",
   "capacity": 42784,
   "colors": [
    "#F76900",
@@ -996,7 +996,7 @@
   "conference": "Big 12",
   "city": "Ames",
   "state": "IA",
-  "stadium": "The Jack",
+  "stadium": "The Jack Stadium",
   "capacity": 61500,
   "colors": [
    "#C8102E",
@@ -1026,7 +1026,7 @@
   "conference": "Sun Belt",
   "city": "Huntington",
   "state": "WV",
-  "stadium": "The Joan",
+  "stadium": "The Joan Stadium",
   "capacity": 30475,
   "colors": [
    "#00B140",
@@ -1041,7 +1041,7 @@
   "conference": "Sun Belt",
   "city": "Ruston",
   "state": "LA",
-  "stadium": "The Joe",
+  "stadium": "The Joe Stadium",
   "capacity": 28562,
   "colors": [
    "#002F8B",
@@ -1056,7 +1056,7 @@
   "conference": "Big 12",
   "city": "Houston",
   "state": "TX",
-  "stadium": "The Cage",
+  "stadium": "The Cage Stadium",
   "capacity": 39700,
   "colors": [
    "#C8102E",
@@ -1071,7 +1071,7 @@
   "conference": "CUSA",
   "city": "Murfreesboro",
   "state": "TN",
-  "stadium": "The Boro",
+  "stadium": "The Boro Stadium",
   "capacity": 27303,
   "colors": [
    "#0066CC",
@@ -1086,7 +1086,7 @@
   "conference": "Mountain West",
   "city": "Laramie",
   "state": "WY",
-  "stadium": "The War",
+  "stadium": "The War Stadium",
   "capacity": 29811,
   "colors": [
    "#492F24",
@@ -1101,7 +1101,7 @@
   "conference": "Big 12",
   "city": "Lubbock",
   "state": "TX",
-  "stadium": "The Jones",
+  "stadium": "The Jones Stadium",
   "capacity": 60229,
   "colors": [
    "#CC0000",
@@ -1116,7 +1116,7 @@
   "conference": "MAC",
   "city": "Mount Pleasant",
   "state": "MI",
-  "stadium": "The Chippewa Cauldron",
+  "stadium": "The Chippewa Cauldron Stadium",
   "capacity": 35127,
   "colors": [
    "#6A0032",
@@ -1131,7 +1131,7 @@
   "conference": "ACC",
   "city": "Chapel Hill",
   "state": "NC",
-  "stadium": "The Pines",
+  "stadium": "The Pines Stadium",
   "capacity": 50500,
   "colors": [
    "#7BAFD4",
@@ -1146,7 +1146,7 @@
   "conference": "Sun Belt",
   "city": "Boone",
   "state": "NC",
-  "stadium": "The Rock on the Mountain",
+  "stadium": "The Rock on the Mountain Stadium",
   "capacity": 30000,
   "colors": [
    "#000000",
@@ -1161,7 +1161,7 @@
   "conference": "Big Ten",
   "city": "Iowa City",
   "state": "IA",
-  "stadium": "Home of the Wave",
+  "stadium": "Home of the Wave Stadium",
   "capacity": 69250,
   "colors": [
    "#FFCD00",
@@ -1176,7 +1176,7 @@
   "conference": "Sun Belt",
   "city": "Norfolk",
   "state": "VA",
-  "stadium": "The Castle",
+  "stadium": "The Castle Stadium",
   "capacity": 21944,
   "colors": [
    "#003057",
@@ -1206,7 +1206,7 @@
   "conference": "SEC",
   "city": "College Station",
   "state": "TX",
-  "stadium": "Home of the 12th Man",
+  "stadium": "Home of the 12th Man Stadium",
   "capacity": 102733,
   "colors": [
    "#500000",
@@ -1221,7 +1221,7 @@
   "conference": "ACC",
   "city": "Louisville",
   "state": "KY",
-  "stadium": "The Oven",
+  "stadium": "The Oven Stadium",
   "capacity": 60800,
   "colors": [
    "#AD0000",
@@ -1236,7 +1236,7 @@
   "conference": "ACC",
   "city": "Blacksburg",
   "state": "VA",
-  "stadium": "The Terrordome",
+  "stadium": "The Terrordome Stadium",
   "capacity": 65632,
   "colors": [
    "#630031",
@@ -1251,7 +1251,7 @@
   "conference": "Big 12",
   "city": "Provo",
   "state": "UT",
-  "stadium": "Under the Y",
+  "stadium": "Under the Y Stadium",
   "capacity": 62073,
   "colors": [
    "#002E5D",
@@ -1266,7 +1266,7 @@
   "conference": "American",
   "city": "Philadelphia",
   "state": "PA",
-  "stadium": "The Linc",
+  "stadium": "The Linc Stadium",
   "capacity": 67594,
   "colors": [
    "#9D2235",
@@ -1281,7 +1281,7 @@
   "conference": "Big Ten",
   "city": "Los Angeles",
   "state": "CA",
-  "stadium": "The Grand Old Lady",
+  "stadium": "The Grand Old Lady Stadium",
   "capacity": 77500,
   "colors": [
    "#990000",
@@ -1296,7 +1296,7 @@
   "conference": "Mountain West",
   "city": "Reno",
   "state": "NV",
-  "stadium": "The Silver Den",
+  "stadium": "The Silver Den Stadium",
   "capacity": 27000,
   "colors": [
    "#003366",
@@ -1326,7 +1326,7 @@
   "conference": "Pac-12",
   "city": "Pullman",
   "state": "WA",
-  "stadium": "The Palouse",
+  "stadium": "The Palouse Stadium",
   "capacity": 32952,
   "colors": [
    "#981E32",
@@ -1341,7 +1341,7 @@
   "conference": "American",
   "city": "Charlotte",
   "state": "NC",
-  "stadium": "The Gold Mine",
+  "stadium": "The Gold Mine Stadium",
   "capacity": 15314,
   "colors": [
    "#005035",
@@ -1356,7 +1356,7 @@
   "conference": "Big 12",
   "city": "Waco",
   "state": "TX",
-  "stadium": "The Palace on the Brazos",
+  "stadium": "The Palace on the Brazos Stadium",
   "capacity": 45140,
   "colors": [
    "#154734",
@@ -1371,7 +1371,7 @@
   "conference": "Big Ten",
   "city": "Bloomington",
   "state": "IN",
-  "stadium": "Hep's Rock",
+  "stadium": "Hep's Rock Stadium",
   "capacity": 53524,
   "colors": [
    "#990000",
@@ -1386,7 +1386,7 @@
   "conference": "Big Ten",
   "city": "Lincoln",
   "state": "NE",
-  "stadium": "Sea of Red",
+  "stadium": "Sea of Red Stadium",
   "capacity": 85458,
   "colors": [
    "#E41C38",
@@ -1401,7 +1401,7 @@
   "conference": "Pac-12",
   "city": "Logan",
   "state": "UT",
-  "stadium": "The Aggie Barn",
+  "stadium": "The Aggie Barn Stadium",
   "capacity": 25513,
   "colors": [
    "#0F2439",
@@ -1416,7 +1416,7 @@
   "conference": "Big Ten",
   "city": "Ann Arbor",
   "state": "MI",
-  "stadium": "The Big House",
+  "stadium": "The Big House Stadium",
   "capacity": 107601,
   "colors": [
    "#00274C",
@@ -1431,7 +1431,7 @@
   "conference": "Big 12",
   "city": "Morgantown",
   "state": "WV",
-  "stadium": "Almost Heaven",
+  "stadium": "Almost Heaven Stadium",
   "capacity": 60000,
   "colors": [
    "#002855",
@@ -1461,7 +1461,7 @@
   "conference": "SEC",
   "city": "Knoxville",
   "state": "TN",
-  "stadium": "Rocky Top",
+  "stadium": "Rocky Top Stadium",
   "capacity": 101915,
   "colors": [
    "#FF8200",
@@ -1476,7 +1476,7 @@
   "conference": "Big 12",
   "city": "Cincinnati",
   "state": "OH",
-  "stadium": "The Nip",
+  "stadium": "The Nip Stadium",
   "capacity": 38088,
   "colors": [
    "#E00122",
@@ -1491,7 +1491,7 @@
   "conference": "Independent",
   "city": "Notre Dame",
   "state": "IN",
-  "stadium": "The House That Rockne Built",
+  "stadium": "The House That Rockne Built Stadium",
   "capacity": 77622,
   "colors": [
    "#0C2340",
@@ -1506,7 +1506,7 @@
   "conference": "Big Ten",
   "city": "Columbus",
   "state": "OH",
-  "stadium": "The Horseshoe",
+  "stadium": "The Horseshoe Stadium",
   "capacity": 102780,
   "colors": [
    "#BB0000",
@@ -1521,7 +1521,7 @@
   "conference": "SEC",
   "city": "Auburn",
   "state": "AL",
-  "stadium": "The Loveliest Village",
+  "stadium": "The Loveliest Village Stadium",
   "capacity": 88043,
   "colors": [
    "#0C2340",
@@ -1536,7 +1536,7 @@
   "conference": "MAC",
   "city": "Athens",
   "state": "OH",
-  "stadium": "Bobcat's Lair",
+  "stadium": "Bobcat's Lair Stadium",
   "capacity": 24000,
   "colors": [
    "#00694E",
@@ -1551,7 +1551,7 @@
   "conference": "CUSA",
   "city": "Miami",
   "state": "FL",
-  "stadium": "The Panther Cage",
+  "stadium": "The Panther Cage Stadium",
   "capacity": 20000,
   "colors": [
    "#081E3F",
@@ -1566,7 +1566,7 @@
   "conference": "Independent",
   "city": "East Hartford",
   "state": "CT",
-  "stadium": "The Rent",
+  "stadium": "The Rent Stadium",
   "capacity": 38000,
   "colors": [
    "#000E2F",
@@ -1581,7 +1581,7 @@
   "conference": "American",
   "city": "Birmingham",
   "state": "AL",
-  "stadium": "The Furnace",
+  "stadium": "The Furnace Stadium",
   "capacity": 47100,
   "colors": [
    "#1E6B52",
@@ -1596,7 +1596,7 @@
   "conference": "American",
   "city": "Tampa",
   "state": "FL",
-  "stadium": "Ray Jay",
+  "stadium": "Ray Jay Stadium",
   "capacity": 65857,
   "colors": [
    "#006747",
@@ -1611,7 +1611,7 @@
   "conference": "Pac-12",
   "city": "Corvallis",
   "state": "OR",
-  "stadium": "The Beaver Dam",
+  "stadium": "The Beaver Dam Stadium",
   "capacity": 35548,
   "colors": [
    "#DC4405",
@@ -1626,7 +1626,7 @@
   "conference": "American",
   "city": "Houston",
   "state": "TX",
-  "stadium": "The Owl's Nest",
+  "stadium": "The Owl's Nest Stadium",
   "capacity": 47000,
   "colors": [
    "#00205B",
@@ -1641,7 +1641,7 @@
   "conference": "Big 12",
   "city": "Salt Lake City",
   "state": "UT",
-  "stadium": "The Wasatch Wall",
+  "stadium": "The Wasatch Wall Stadium",
   "capacity": 51444,
   "colors": [
    "#CC0000",
@@ -1656,7 +1656,7 @@
   "conference": "CUSA",
   "city": "Springfield",
   "state": "MO",
-  "stadium": "The Ozark Den",
+  "stadium": "The Ozark Den Stadium",
   "capacity": 17500,
   "colors": [
    "#5E0009",
@@ -1686,7 +1686,7 @@
   "conference": "Big Ten",
   "city": "West Lafayette",
   "state": "IN",
-  "stadium": "The Boiler Room",
+  "stadium": "The Boiler Room Stadium",
   "capacity": 61441,
   "colors": [
    "#000000",
@@ -1701,7 +1701,7 @@
   "conference": "Big Ten",
   "city": "Evanston",
   "state": "IL",
-  "stadium": "The Lake House",
+  "stadium": "The Lake House Stadium",
   "capacity": 35000,
   "colors": [
    "#4E2A84",
@@ -1716,7 +1716,7 @@
   "conference": "MAC",
   "city": "Ypsilanti",
   "state": "MI",
-  "stadium": "The Factory",
+  "stadium": "The Factory Stadium",
   "capacity": 26188,
   "colors": [
    "#006633",
@@ -1731,7 +1731,7 @@
   "conference": "SEC",
   "city": "Tuscaloosa",
   "state": "AL",
-  "stadium": "The Capstone",
+  "stadium": "The Capstone Stadium",
   "capacity": 100077,
   "colors": [
    "#9E1B32",
@@ -1746,7 +1746,7 @@
   "conference": "SEC",
   "city": "Athens",
   "state": "GA",
-  "stadium": "Between the Hedges",
+  "stadium": "Between the Hedges Stadium",
   "capacity": 93033,
   "colors": [
    "#BA0C2F",
@@ -1761,7 +1761,7 @@
   "conference": "MAC",
   "city": "Muncie",
   "state": "IN",
-  "stadium": "The Cardinal Nest",
+  "stadium": "The Cardinal Nest Stadium",
   "capacity": 22500,
   "colors": [
    "#BA0C2F",
@@ -1776,7 +1776,7 @@
   "conference": "Big Ten",
   "city": "College Park",
   "state": "MD",
-  "stadium": "The Shell",
+  "stadium": "The Shell Stadium",
   "capacity": 46185,
   "colors": [
    "#E03A3E",
@@ -1791,7 +1791,7 @@
   "conference": "Big Ten",
   "city": "Piscataway",
   "state": "NJ",
-  "stadium": "The Birthplace",
+  "stadium": "The Birthplace Stadium",
   "capacity": 52454,
   "colors": [
    "#CC0033",
@@ -1821,7 +1821,7 @@
   "conference": "American",
   "city": "Tulsa",
   "state": "OK",
-  "stadium": "The Golden Eye",
+  "stadium": "The Golden Eye Stadium",
   "capacity": 30000,
   "colors": [
    "#002D72",
@@ -1836,7 +1836,7 @@
   "conference": "Pac-12",
   "city": "San Diego",
   "state": "CA",
-  "stadium": "The Aztec Temple",
+  "stadium": "The Aztec Temple Stadium",
   "capacity": 35000,
   "colors": [
    "#A6192E",
@@ -1851,7 +1851,7 @@
   "conference": "Pac-12",
   "city": "Fort Collins",
   "state": "CO",
-  "stadium": "The Fort",
+  "stadium": "The Fort Stadium",
   "capacity": 41000,
   "colors": [
    "#1E4D2B",
@@ -1866,7 +1866,7 @@
   "conference": "Big Ten",
   "city": "East Lansing",
   "state": "MI",
-  "stadium": "The Woodshed",
+  "stadium": "The Woodshed Stadium",
   "capacity": 74866,
   "colors": [
    "#18453B",
@@ -1881,7 +1881,7 @@
   "conference": "ACC",
   "city": "Stanford",
   "state": "CA",
-  "stadium": "The Farm",
+  "stadium": "The Farm Stadium",
   "capacity": 50424,
   "colors": [
    "#8C1515",
@@ -1896,7 +1896,7 @@
   "conference": "SEC",
   "city": "Gainesville",
   "state": "FL",
-  "stadium": "The Swamp",
+  "stadium": "The Swamp Stadium",
   "capacity": 88548,
   "colors": [
    "#0021A5",
@@ -1926,7 +1926,7 @@
   "conference": "SEC",
   "city": "Baton Rouge",
   "state": "LA",
-  "stadium": "Death Valley",
+  "stadium": "Death Valley Stadium",
   "capacity": 102321,
   "colors": [
    "#461D7C",
@@ -1941,7 +1941,7 @@
   "conference": "MAC",
   "city": "Amherst",
   "state": "NY",
-  "stadium": "The Lake Effect",
+  "stadium": "The Lake Effect Stadium",
   "capacity": 25013,
   "colors": [
    "#005BBB",
@@ -1956,7 +1956,7 @@
   "conference": "Mountain West",
   "city": "Albuquerque",
   "state": "NM",
-  "stadium": "The High Desert",
+  "stadium": "The High Desert Stadium",
   "capacity": 39224,
   "colors": [
    "#BA0C2F",
@@ -1971,7 +1971,7 @@
   "conference": "Pac-12",
   "city": "Fresno",
   "state": "CA",
-  "stadium": "The Red Wave",
+  "stadium": "The Red Wave Stadium",
   "capacity": 40727,
   "colors": [
    "#DB0032",
@@ -1986,7 +1986,7 @@
   "conference": "SEC",
   "city": "Oxford",
   "state": "MS",
-  "stadium": "The Magnolia Grove",
+  "stadium": "The Magnolia Grove Stadium",
   "capacity": 64038,
   "colors": [
    "#CE1126",
@@ -2001,7 +2001,7 @@
   "conference": "Sun Belt",
   "city": "Troy",
   "state": "AL",
-  "stadium": "The Vet",
+  "stadium": "The Vet Stadium",
   "capacity": 30470,
   "colors": [
    "#8A2432",
@@ -2016,7 +2016,7 @@
   "conference": "MAC",
   "city": "Kalamazoo",
   "state": "MI",
-  "stadium": "The Bronco Stable",
+  "stadium": "The Bronco Stable Stadium",
   "capacity": 36361,
   "colors": [
    "#6C4023",
@@ -2031,7 +2031,7 @@
   "conference": "MAC",
   "city": "Hadley",
   "state": "MA",
-  "stadium": "The Junkyard",
+  "stadium": "The Junkyard Stadium",
   "capacity": 17000,
   "colors": [
    "#881C1C",
@@ -2046,7 +2046,7 @@
   "conference": "ACC",
   "city": "Raleigh",
   "state": "NC",
-  "stadium": "A Den for the Pack",
+  "stadium": "A Den for the Pack Stadium",
   "capacity": 56919,
   "colors": [
    "#CC0000",
@@ -2061,7 +2061,7 @@
   "conference": "SEC",
   "city": "Columbia",
   "state": "SC",
-  "stadium": "The Cockpit",
+  "stadium": "The Cockpit Stadium",
   "capacity": 77559,
   "colors": [
    "#73000A",
@@ -2076,7 +2076,7 @@
   "conference": "SWAC",
   "city": "Baton Rouge",
   "state": "LA",
-  "stadium": "The Bluff",
+  "stadium": "The Bluff Stadium",
   "capacity": 28500,
   "colors": [
    "#5C9CCE",
@@ -2091,7 +2091,7 @@
   "conference": "Missouri Valley",
   "city": "Grand Forks",
   "state": "ND",
-  "stadium": "The Red River Roost",
+  "stadium": "The Red River Roost Stadium",
   "capacity": 12283,
   "colors": [
    "#009A44",
@@ -2106,7 +2106,7 @@
   "conference": "CAA",
   "city": "Orono",
   "state": "ME",
-  "stadium": "The Frozen Den",
+  "stadium": "The Frozen Den Stadium",
   "capacity": 10000,
   "colors": [
    "#003263",
@@ -2121,7 +2121,7 @@
   "conference": "Southern",
   "city": "Lexington",
   "state": "VA",
-  "stadium": "The Shenandoah Parade Ground",
+  "stadium": "The Shenandoah Parade Ground Stadium",
   "capacity": 10000,
   "colors": [
    "#AE122A",
@@ -2136,7 +2136,7 @@
   "conference": "MEAC",
   "city": "Dover",
   "state": "DE",
-  "stadium": "The Capital Hive",
+  "stadium": "The Capital Hive Stadium",
   "capacity": 7000,
   "colors": [
    "#C8102E",
@@ -2151,7 +2151,7 @@
   "conference": "UAC",
   "city": "Abilene",
   "state": "TX",
-  "stadium": "The Big Country",
+  "stadium": "The Big Country Stadium",
   "capacity": 12000,
   "colors": [
    "#4F2170",
@@ -2166,7 +2166,7 @@
   "conference": "CAA",
   "city": "Hampton",
   "state": "VA",
-  "stadium": "The Pirate Harbor",
+  "stadium": "The Pirate Harbor Stadium",
   "capacity": 12000,
   "colors": [
    "#0067AC",
@@ -2181,7 +2181,7 @@
   "conference": "NEC",
   "city": "Pittsburgh",
   "state": "PA",
-  "stadium": "The Bluff Top",
+  "stadium": "The Bluff Top Stadium",
   "capacity": 2200,
   "colors": [
    "#041E42",
@@ -2196,7 +2196,7 @@
   "conference": "NEC",
   "city": "New Britain",
   "state": "CT",
-  "stadium": "The Devil's Workshop",
+  "stadium": "The Devil's Workshop Stadium",
   "capacity": 5500,
   "colors": [
    "#1B49A2",
@@ -2211,7 +2211,7 @@
   "conference": "SWAC",
   "city": "Montgomery",
   "state": "AL",
-  "stadium": "The Hornet's Nest",
+  "stadium": "The Hornet's Nest Stadium",
   "capacity": 26500,
   "colors": [
    "#000000",
@@ -2241,7 +2241,7 @@
   "conference": "CAA",
   "city": "Buies Creek",
   "state": "NC",
-  "stadium": "The Oasis",
+  "stadium": "The Oasis Stadium",
   "capacity": 5000,
   "colors": [
    "#F47920",
@@ -2256,7 +2256,7 @@
   "conference": "CAA",
   "city": "Smithfield",
   "state": "RI",
-  "stadium": "The Bulldog Kennel",
+  "stadium": "The Bulldog Kennel Stadium",
   "capacity": 4400,
   "colors": [
    "#000000",
@@ -2271,7 +2271,7 @@
   "conference": "NEC",
   "city": "Brookville",
   "state": "NY",
-  "stadium": "The Sound",
+  "stadium": "The Sound Stadium",
   "capacity": 6000,
   "colors": [
    "#69B3E7",
@@ -2286,7 +2286,7 @@
   "conference": "CAA",
   "city": "Albany",
   "state": "NY",
-  "stadium": "The Purple Empire",
+  "stadium": "The Purple Empire Stadium",
   "capacity": 8500,
   "colors": [
    "#46166B",
@@ -2301,7 +2301,7 @@
   "conference": "UAC",
   "city": "Florence",
   "state": "AL",
-  "stadium": "The Shoals Den",
+  "stadium": "The Shoals Den Stadium",
   "capacity": 10000,
   "colors": [
    "#46166B",
@@ -2316,7 +2316,7 @@
   "conference": "Big Sky",
   "city": "Bozeman",
   "state": "MT",
-  "stadium": "The Gallatin Gate",
+  "stadium": "The Gallatin Gate Stadium",
   "capacity": 20767,
   "colors": [
    "#00205B",
@@ -2331,7 +2331,7 @@
   "conference": "SWAC",
   "city": "Tallahassee",
   "state": "FL",
-  "stadium": "The Rattler Pit",
+  "stadium": "The Rattler Pit Stadium",
   "capacity": 19633,
   "colors": [
    "#F47321",
@@ -2346,7 +2346,7 @@
   "conference": "Pioneer",
   "city": "Valparaiso",
   "state": "IN",
-  "stadium": "The Lighthouse",
+  "stadium": "The Lighthouse Stadium",
   "capacity": 5000,
   "colors": [
    "#613318",
@@ -2361,7 +2361,7 @@
   "conference": "Ivy",
   "city": "Providence",
   "state": "RI",
-  "stadium": "The Ivy Den",
+  "stadium": "The Ivy Den Stadium",
   "capacity": 20000,
   "colors": [
    "#4E3629",
@@ -2376,7 +2376,7 @@
   "conference": "Ohio Valley",
   "city": "North Charleston",
   "state": "SC",
-  "stadium": "The Lowcountry",
+  "stadium": "The Lowcountry Stadium",
   "capacity": 4000,
   "colors": [
    "#002649",
@@ -2391,7 +2391,7 @@
   "conference": "Pioneer",
   "city": "Indianapolis",
   "state": "IN",
-  "stadium": "The Hound Run",
+  "stadium": "The Hound Run Stadium",
   "capacity": 5500,
   "colors": [
    "#13294B",
@@ -2406,7 +2406,7 @@
   "conference": "CAA",
   "city": "Fairfield",
   "state": "CT",
-  "stadium": "The Shoreline Post",
+  "stadium": "The Shoreline Post Stadium",
   "capacity": 4000,
   "colors": [
    "#CE1141",
@@ -2421,7 +2421,7 @@
   "conference": "SWAC",
   "city": "Lorman",
   "state": "MS",
-  "stadium": "The Delta Bottoms",
+  "stadium": "The Delta Bottoms Stadium",
   "capacity": 22500,
   "colors": [
    "#46166B",
@@ -2436,7 +2436,7 @@
   "conference": "Patriot",
   "city": "Lewisburg",
   "state": "PA",
-  "stadium": "The Bison Bend",
+  "stadium": "The Bison Bend Stadium",
   "capacity": 13100,
   "colors": [
    "#E87722",
@@ -2466,7 +2466,7 @@
   "conference": "Patriot",
   "city": "Washington",
   "state": "DC",
-  "stadium": "The Potomac Bluff",
+  "stadium": "The Potomac Bluff Stadium",
   "capacity": 3750,
   "colors": [
    "#041E42",
@@ -2481,7 +2481,7 @@
   "conference": "Patriot",
   "city": "Hamilton",
   "state": "NY",
-  "stadium": "The Raider Ridge",
+  "stadium": "The Raider Ridge Stadium",
   "capacity": 10221,
   "colors": [
    "#821019",
@@ -2496,7 +2496,7 @@
   "conference": "Missouri Valley",
   "city": "Vermillion",
   "state": "SD",
-  "stadium": "The Coyote Bluffs",
+  "stadium": "The Coyote Bluffs Stadium",
   "capacity": 10000,
   "colors": [
    "#AD0000",
@@ -2511,7 +2511,7 @@
   "conference": "Missouri Valley",
   "city": "Brookings",
   "state": "SD",
-  "stadium": "The Jackrabbit Warren",
+  "stadium": "The Jackrabbit Warren Stadium",
   "capacity": 19340,
   "colors": [
    "#0033A0",
@@ -2526,7 +2526,7 @@
   "conference": "SWAC",
   "city": "Daytona Beach",
   "state": "FL",
-  "stadium": "The Daytona Den",
+  "stadium": "The Daytona Den Stadium",
   "capacity": 10000,
   "colors": [
    "#6F263D",
@@ -2541,7 +2541,7 @@
   "conference": "Pioneer",
   "city": "Des Moines",
   "state": "IA",
-  "stadium": "The Blue Oval",
+  "stadium": "The Blue Oval Stadium",
   "capacity": 14557,
   "colors": [
    "#004477",
@@ -2556,7 +2556,7 @@
   "conference": "Independent",
   "city": "North Andover",
   "state": "MA",
-  "stadium": "The Merrimack Harbor",
+  "stadium": "The Merrimack Harbor Stadium",
   "capacity": 3500,
   "colors": [
    "#003768",
@@ -2571,7 +2571,7 @@
   "conference": "Patriot",
   "city": "Richmond",
   "state": "VA",
-  "stadium": "The River Web",
+  "stadium": "The River Web Stadium",
   "capacity": 8400,
   "colors": [
    "#990000",
@@ -2616,7 +2616,7 @@
   "conference": "SWAC",
   "city": "Grambling",
   "state": "LA",
-  "stadium": "The Grambling Jungle",
+  "stadium": "The Grambling Jungle Stadium",
   "capacity": 19600,
   "colors": [
    "#000000",
@@ -2631,7 +2631,7 @@
   "conference": "Southland",
   "city": "Commerce",
   "state": "TX",
-  "stadium": "The Lion's Prairie",
+  "stadium": "The Lion's Prairie Stadium",
   "capacity": 11582,
   "colors": [
    "#00386C",
@@ -2646,7 +2646,7 @@
   "conference": "Ohio Valley",
   "city": "Boiling Springs",
   "state": "NC",
-  "stadium": "The Springs",
+  "stadium": "The Springs Stadium",
   "capacity": 8500,
   "colors": [
    "#BB0000",
@@ -2661,7 +2661,7 @@
   "conference": "UAC",
   "city": "Conway",
   "state": "AR",
-  "stadium": "The Bear Pit",
+  "stadium": "The Bear Pit Stadium",
   "capacity": 10000,
   "colors": [
    "#4F2D7F",
@@ -2676,7 +2676,7 @@
   "conference": "Southern",
   "city": "Chattanooga",
   "state": "TN",
-  "stadium": "The Lookout",
+  "stadium": "The Lookout Stadium",
   "capacity": 20668,
   "colors": [
    "#00386B",
@@ -2691,7 +2691,7 @@
   "conference": "Patriot",
   "city": "Easton",
   "state": "PA",
-  "stadium": "The Leopard's Lair",
+  "stadium": "The Leopard's Lair Stadium",
   "capacity": 13132,
   "colors": [
    "#98002E",
@@ -2706,7 +2706,7 @@
   "conference": "Patriot",
   "city": "Worcester",
   "state": "MA",
-  "stadium": "The Crossroads",
+  "stadium": "The Crossroads Stadium",
   "capacity": 23500,
   "colors": [
    "#602D89",
@@ -2721,7 +2721,7 @@
   "conference": "UAC",
   "city": "Clarksville",
   "state": "TN",
-  "stadium": "The Mansion",
+  "stadium": "The Mansion Stadium",
   "capacity": 10000,
   "colors": [
    "#C41E3A",
@@ -2751,7 +2751,7 @@
   "conference": "Southland",
   "city": "San Antonio",
   "state": "TX",
-  "stadium": "The Mission",
+  "stadium": "The Mission Stadium",
   "capacity": 6000,
   "colors": [
    "#CB333B",
@@ -2781,7 +2781,7 @@
   "conference": "Patriot",
   "city": "Bethlehem",
   "state": "PA",
-  "stadium": "The Steel Nest",
+  "stadium": "The Steel Nest Stadium",
   "capacity": 16000,
   "colors": [
    "#653600",
@@ -2811,7 +2811,7 @@
   "conference": "Missouri Valley",
   "city": "Normal",
   "state": "IL",
-  "stadium": "The Redbird Roost",
+  "stadium": "The Redbird Roost Stadium",
   "capacity": 13391,
   "colors": [
    "#CE1126",
@@ -2841,7 +2841,7 @@
   "conference": "Ohio Valley",
   "city": "Martin",
   "state": "TN",
-  "stadium": "The Skyhawk Roost",
+  "stadium": "The Skyhawk Roost Stadium",
   "capacity": 7500,
   "colors": [
    "#0E1C3C",
@@ -2856,7 +2856,7 @@
   "conference": "Ohio Valley",
   "city": "St. Charles",
   "state": "MO",
-  "stadium": "The Linden Grove",
+  "stadium": "The Linden Grove Stadium",
   "capacity": 6000,
   "colors": [
    "#000000",
@@ -2871,7 +2871,7 @@
   "conference": "Southland",
   "city": "Natchitoches",
   "state": "LA",
-  "stadium": "The Cane River Pit",
+  "stadium": "The Cane River Pit Stadium",
   "capacity": 15971,
   "colors": [
    "#492F92",
@@ -2901,7 +2901,7 @@
   "conference": "Big Sky",
   "city": "Hillsboro",
   "state": "OR",
-  "stadium": "The Viking Longhouse",
+  "stadium": "The Viking Longhouse Stadium",
   "capacity": 7600,
   "colors": [
    "#154734",
@@ -2931,7 +2931,7 @@
   "conference": "Ohio Valley",
   "city": "Cape Girardeau",
   "state": "MO",
-  "stadium": "The Cape Roost",
+  "stadium": "The Cape Roost Stadium",
   "capacity": 11015,
   "colors": [
    "#C8102E",
@@ -2946,7 +2946,7 @@
   "conference": "MEAC",
   "city": "Baltimore",
   "state": "MD",
-  "stadium": "The Harbor Den",
+  "stadium": "The Harbor Den Stadium",
   "capacity": 10000,
   "colors": [
    "#0033A1",
@@ -2961,7 +2961,7 @@
   "conference": "Southland",
   "city": "Houston",
   "state": "TX",
-  "stadium": "The Bayou Den",
+  "stadium": "The Bayou Den Stadium",
   "capacity": 5000,
   "colors": [
    "#00559F",
@@ -2976,7 +2976,7 @@
   "conference": "Big Sky",
   "city": "Pocatello",
   "state": "ID",
-  "stadium": "The Bengal Cave",
+  "stadium": "The Bengal Cave Stadium",
   "capacity": 12000,
   "colors": [
    "#F47920",
@@ -2991,7 +2991,7 @@
   "conference": "NEC",
   "city": "Moon Township",
   "state": "PA",
-  "stadium": "The Patriot Post",
+  "stadium": "The Patriot Post Stadium",
   "capacity": 3000,
   "colors": [
    "#14234B",
@@ -3006,7 +3006,7 @@
   "conference": "CAA",
   "city": "Towson",
   "state": "MD",
-  "stadium": "The Tiger Hollow",
+  "stadium": "The Tiger Hollow Stadium",
   "capacity": 11198,
   "colors": [
    "#FFBB00",
@@ -3021,7 +3021,7 @@
   "conference": "Southern",
   "city": "Charleston",
   "state": "SC",
-  "stadium": "The Cadet Grounds",
+  "stadium": "The Cadet Grounds Stadium",
   "capacity": 13800,
   "colors": [
    "#3975B7",
@@ -3036,7 +3036,7 @@
   "conference": "CAA",
   "city": "Stony Brook",
   "state": "NY",
-  "stadium": "The Long Island Den",
+  "stadium": "The Long Island Den Stadium",
   "capacity": 12300,
   "colors": [
    "#990000",
@@ -3051,7 +3051,7 @@
   "conference": "CAA",
   "city": "West Long Branch",
   "state": "NJ",
-  "stadium": "The Jersey Shore Nest",
+  "stadium": "The Jersey Shore Nest Stadium",
   "capacity": 4000,
   "colors": [
    "#041E42",
@@ -3066,7 +3066,7 @@
   "conference": "SWAC",
   "city": "Normal",
   "state": "AL",
-  "stadium": "The Hill",
+  "stadium": "The Hill Stadium",
   "capacity": 21000,
   "colors": [
    "#660000",
@@ -3081,7 +3081,7 @@
   "conference": "Southland",
   "city": "Thibodaux",
   "state": "LA",
-  "stadium": "The Bayou Post",
+  "stadium": "The Bayou Post Stadium",
   "capacity": 10500,
   "colors": [
    "#C8102E",
@@ -3096,7 +3096,7 @@
   "conference": "CAA",
   "city": "Kingston",
   "state": "RI",
-  "stadium": "The Ram Pasture",
+  "stadium": "The Ram Pasture Stadium",
   "capacity": 5180,
   "colors": [
    "#75B2DD",
@@ -3111,7 +3111,7 @@
   "conference": "Ivy",
   "city": "Hanover",
   "state": "NH",
-  "stadium": "The Hanover Pines",
+  "stadium": "The Hanover Pines Stadium",
   "capacity": 11000,
   "colors": [
    "#00693E",
@@ -3126,7 +3126,7 @@
   "conference": "Missouri Valley",
   "city": "Terre Haute",
   "state": "IN",
-  "stadium": "The Sycamore Grove",
+  "stadium": "The Sycamore Grove Stadium",
   "capacity": 12464,
   "colors": [
    "#00669A",
@@ -3141,7 +3141,7 @@
   "conference": "UAC",
   "city": "Stephenville",
   "state": "TX",
-  "stadium": "The Texan Corral",
+  "stadium": "The Texan Corral Stadium",
   "capacity": 24000,
   "colors": [
    "#4F2D7F",
@@ -3156,7 +3156,7 @@
   "conference": "SWAC",
   "city": "Jackson",
   "state": "MS",
-  "stadium": "The Tiger Capital",
+  "stadium": "The Tiger Capital Stadium",
   "capacity": 60492,
   "colors": [
    "#002147",
@@ -3171,7 +3171,7 @@
   "conference": "Big Sky",
   "city": "San Luis Obispo",
   "state": "CA",
-  "stadium": "The Corral",
+  "stadium": "The Corral Stadium",
   "capacity": 11075,
   "colors": [
    "#154734",
@@ -3186,7 +3186,7 @@
   "conference": "Southern",
   "city": "Macon",
   "state": "GA",
-  "stadium": "The Macon Den",
+  "stadium": "The Macon Den Stadium",
   "capacity": 10200,
   "colors": [
    "#F76800",
@@ -3201,7 +3201,7 @@
   "conference": "Southland",
   "city": "Lake Charles",
   "state": "LA",
-  "stadium": "The Bayou Corral",
+  "stadium": "The Bayou Corral Stadium",
   "capacity": 17410,
   "colors": [
    "#005CA9",
@@ -3231,7 +3231,7 @@
   "conference": "Big Sky",
   "city": "Greeley",
   "state": "CO",
-  "stadium": "The High Plains Den",
+  "stadium": "The High Plains Den Stadium",
   "capacity": 8533,
   "colors": [
    "#013C65",
@@ -3246,7 +3246,7 @@
   "conference": "Ohio Valley",
   "city": "Charleston",
   "state": "IL",
-  "stadium": "The Panther Pit",
+  "stadium": "The Panther Pit Stadium",
   "capacity": 10000,
   "colors": [
    "#004B83",
@@ -3261,7 +3261,7 @@
   "conference": "MEAC",
   "city": "Durham",
   "state": "NC",
-  "stadium": "The Bull City Nest",
+  "stadium": "The Bull City Nest Stadium",
   "capacity": 10000,
   "colors": [
    "#880023",
@@ -3306,7 +3306,7 @@
   "conference": "Big Sky",
   "city": "Moscow",
   "state": "ID",
-  "stadium": "The Vandal Vault",
+  "stadium": "The Vandal Vault Stadium",
   "capacity": 16000,
   "colors": [
    "#B5985A",
@@ -3321,7 +3321,7 @@
   "conference": "Southern",
   "city": "Greenville",
   "state": "SC",
-  "stadium": "The Paladin Keep",
+  "stadium": "The Paladin Keep Stadium",
   "capacity": 16000,
   "colors": [
    "#582C83",
@@ -3336,7 +3336,7 @@
   "conference": "SWAC",
   "city": "Prairie View",
   "state": "TX",
-  "stadium": "The Prairie Den",
+  "stadium": "The Prairie Den Stadium",
   "capacity": 15000,
   "colors": [
    "#4F2683",
@@ -3351,7 +3351,7 @@
   "conference": "UAC",
   "city": "Pensacola",
   "state": "FL",
-  "stadium": "The Argonaut Harbor",
+  "stadium": "The Argonaut Harbor Stadium",
   "capacity": 4000,
   "colors": [
    "#004C97",
@@ -3366,7 +3366,7 @@
   "conference": "Southern",
   "city": "Homewood",
   "state": "AL",
-  "stadium": "The Homewood Den",
+  "stadium": "The Homewood Den Stadium",
   "capacity": 6700,
   "colors": [
    "#002469",
@@ -3381,7 +3381,7 @@
   "conference": "Pioneer",
   "city": "Morehead",
   "state": "KY",
-  "stadium": "The Foothill Roost",
+  "stadium": "The Foothill Roost Stadium",
   "capacity": 10000,
   "colors": [
    "#005EB8",
@@ -3411,7 +3411,7 @@
   "conference": "Southland",
   "city": "Beaumont",
   "state": "TX",
-  "stadium": "The Cardinal Bayou",
+  "stadium": "The Cardinal Bayou Stadium",
   "capacity": 16000,
   "colors": [
    "#C8102E",
@@ -3426,7 +3426,7 @@
   "conference": "NEC",
   "city": "West Haven",
   "state": "CT",
-  "stadium": "The Sound Wall",
+  "stadium": "The Sound Wall Stadium",
   "capacity": 5000,
   "colors": [
    "#0C2340",
@@ -3441,7 +3441,7 @@
   "conference": "CAA",
   "city": "Elon",
   "state": "NC",
-  "stadium": "The Firebird Roost",
+  "stadium": "The Firebird Roost Stadium",
   "capacity": 11250,
   "colors": [
    "#73000A",
@@ -3456,7 +3456,7 @@
   "conference": "SWAC",
   "city": "Itta Bena",
   "state": "MS",
-  "stadium": "The Devil's Delta",
+  "stadium": "The Devil's Delta Stadium",
   "capacity": 10000,
   "colors": [
    "#006747",
@@ -3471,7 +3471,7 @@
   "conference": "Pioneer",
   "city": "Davidson",
   "state": "NC",
-  "stadium": "The Wildcat Hollow",
+  "stadium": "The Wildcat Hollow Stadium",
   "capacity": 6000,
   "colors": [
    "#AC1A2F",
@@ -3501,7 +3501,7 @@
   "conference": "Ivy",
   "city": "New York",
   "state": "NY",
-  "stadium": "The Harlem Heights",
+  "stadium": "The Harlem Heights Stadium",
   "capacity": 17000,
   "colors": [
    "#B9D9EB",
@@ -3516,7 +3516,7 @@
   "conference": "Big Sky",
   "city": "Cheney",
   "state": "WA",
-  "stadium": "The Scorched Earth",
+  "stadium": "The Scorched Earth Stadium",
   "capacity": 8600,
   "colors": [
    "#A10022",
@@ -3531,7 +3531,7 @@
   "conference": "UAC",
   "city": "Richmond",
   "state": "KY",
-  "stadium": "The Colonel's Fort",
+  "stadium": "The Colonel's Fort Stadium",
   "capacity": 20000,
   "colors": [
    "#861F41",
@@ -3546,7 +3546,7 @@
   "conference": "Missouri Valley",
   "city": "Murray",
   "state": "KY",
-  "stadium": "The Starting Gate",
+  "stadium": "The Starting Gate Stadium",
   "capacity": 16800,
   "colors": [
    "#002148",
@@ -3561,7 +3561,7 @@
   "conference": "Missouri Valley",
   "city": "Carbondale",
   "state": "IL",
-  "stadium": "The Saluki Run",
+  "stadium": "The Saluki Run Stadium",
   "capacity": 15276,
   "colors": [
    "#720000",
@@ -3576,7 +3576,7 @@
   "conference": "NEC",
   "city": "Erie",
   "state": "PA",
-  "stadium": "The Erie Shore",
+  "stadium": "The Erie Shore Stadium",
   "capacity": 2300,
   "colors": [
    "#0A4130",
@@ -3591,7 +3591,7 @@
   "conference": "Ivy",
   "city": "Ithaca",
   "state": "NY",
-  "stadium": "The Gorge",
+  "stadium": "The Gorge Stadium",
   "capacity": 21500,
   "colors": [
    "#B31B1B",
@@ -3606,7 +3606,7 @@
   "conference": "Independent",
   "city": "Bridgeview",
   "state": "IL",
-  "stadium": "The Southside Den",
+  "stadium": "The Southside Den Stadium",
   "capacity": 20000,
   "colors": [
    "#006233",
@@ -3636,7 +3636,7 @@
   "conference": "SWAC",
   "city": "Pine Bluff",
   "state": "AR",
-  "stadium": "The Golden Bluff",
+  "stadium": "The Golden Bluff Stadium",
   "capacity": 16000,
   "colors": [
    "#000000",
@@ -3651,7 +3651,7 @@
   "conference": "Pioneer",
   "city": "DeLand",
   "state": "FL",
-  "stadium": "The Hatter's Brim",
+  "stadium": "The Hatter's Brim Stadium",
   "capacity": 6000,
   "colors": [
    "#006747",
@@ -3696,7 +3696,7 @@
   "conference": "Southland",
   "city": "Hammond",
   "state": "LA",
-  "stadium": "The Lion's Pinewood",
+  "stadium": "The Lion's Pinewood Stadium",
   "capacity": 7408,
   "colors": [
    "#006341",
@@ -3711,7 +3711,7 @@
   "conference": "Pioneer",
   "city": "Poughkeepsie",
   "state": "NY",
-  "stadium": "The Hudson Den",
+  "stadium": "The Hudson Den Stadium",
   "capacity": 5000,
   "colors": [
    "#C8102E",
@@ -3726,7 +3726,7 @@
   "conference": "Pioneer",
   "city": "San Diego",
   "state": "CA",
-  "stadium": "The Torero Ring",
+  "stadium": "The Torero Ring Stadium",
   "capacity": 6000,
   "colors": [
    "#002868",
@@ -3756,7 +3756,7 @@
   "conference": "Southern",
   "city": "Cookeville",
   "state": "TN",
-  "stadium": "The Cumberland Roost",
+  "stadium": "The Cumberland Roost Stadium",
   "capacity": 16500,
   "colors": [
    "#4F2984",
@@ -3786,7 +3786,7 @@
   "conference": "Missouri Valley",
   "city": "Cedar Falls",
   "state": "IA",
-  "stadium": "The Panther Hollow",
+  "stadium": "The Panther Hollow Stadium",
   "capacity": 16000,
   "colors": [
    "#4B116F",
@@ -3801,7 +3801,7 @@
   "conference": "UAC",
   "city": "Carrollton",
   "state": "GA",
-  "stadium": "The Wolf Hollow",
+  "stadium": "The Wolf Hollow Stadium",
   "capacity": 10000,
   "colors": [
    "#0656A5",
@@ -3831,7 +3831,7 @@
   "conference": "NEC",
   "city": "Staten Island",
   "state": "NY",
-  "stadium": "The Seahawk Shore",
+  "stadium": "The Seahawk Shore Stadium",
   "capacity": 3300,
   "colors": [
    "#00483A",
@@ -3861,7 +3861,7 @@
   "conference": "NEC",
   "city": "Easton",
   "state": "MA",
-  "stadium": "The Stone Hill Roost",
+  "stadium": "The Stone Hill Roost Stadium",
   "capacity": 2400,
   "colors": [
    "#2F2975",
@@ -3876,7 +3876,7 @@
   "conference": "Big Sky",
   "city": "Missoula",
   "state": "MT",
-  "stadium": "The Mecca of the FCS",
+  "stadium": "The Mecca of the FCS Stadium",
   "capacity": 25200,
   "colors": [
    "#70003C",
@@ -3891,7 +3891,7 @@
   "conference": "Pioneer",
   "city": "Dayton",
   "state": "OH",
-  "stadium": "The Flight Deck",
+  "stadium": "The Flight Deck Stadium",
   "capacity": 11000,
   "colors": [
    "#CE1141",
@@ -3921,7 +3921,7 @@
   "conference": "MEAC",
   "city": "Norfolk",
   "state": "VA",
-  "stadium": "The Spartan Harbor",
+  "stadium": "The Spartan Harbor Stadium",
   "capacity": 30000,
   "colors": [
    "#007A53",
@@ -3936,7 +3936,7 @@
   "conference": "Southern",
   "city": "Johnson City",
   "state": "TN",
-  "stadium": "The Mountain Cove",
+  "stadium": "The Mountain Cove Stadium",
   "capacity": 7694,
   "colors": [
    "#041E42",
@@ -3951,7 +3951,7 @@
   "conference": "MEAC",
   "city": "Washington",
   "state": "DC",
-  "stadium": "The Mecca",
+  "stadium": "The Mecca Stadium",
   "capacity": 10000,
   "colors": [
    "#003A63",
