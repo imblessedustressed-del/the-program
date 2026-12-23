@@ -1659,7 +1659,7 @@ const pages = {
       <p>💎 <b>Psst — the Sam Bradford Easter egg.</b> Sam Bradford was a 3-star nobody out of Oklahoma who became a Heisman winner running one of the greatest offenses ever. Every recruiting class here hides two kids like him: 3-star quarterbacks whose stars lie. You will not find them by sorting by overall — scout them. Put 3-star QBs on your board, bring them on a visit, and read the staff notes; fully scout the ones whose tape looks better than their stars. The real ones develop like Heisman winners, and they dream of staying home. The program that finds one changes its history.</p>
       <p>💎 <b>Psst — four more hidden gems.</b> Bradford is not alone out there. Every class also hides one overlooked running back, one small-town receiver, one edge rusher nobody blocked, and one corner quarterbacks learn to avoid — two on offense, two on defense, all of them 2- or 3-star kids whose stars lie. Same rules as Bradford: sorting by overall will not find them, scouting will. Visit the ones whose tape looks better than their stars, fully scout the ones your staff keeps circling, and keep them home if you can. They will not win the big trophy by themselves — they just become the kind of players programs are built around.</p>
       <p>🧱 <b>Psst — the Boise Blueprint.</b> Stay at a Group of Six program and keep winning year after year, and you can establish what Boise State built: a grit program. It takes seasons, not one run — level by level, overlooked recruits start believing you'll develop them, your kids get better, your town fills the stadium, and your players stop leaving. Five-stars still chase blue bloods, and nobody becomes a powerhouse in three years. Earn it. Your progress shows in Program identity on your school page.</p>
-      <h3>8. The MFL Draft and Bell Kiper</h3><p>From game day 8, <b>Bell Kiper's Top 20</b> tracks the best draft prospects. In the offseason the <b>MFL Draft</b> results post in full — seniors and declared juniors, 7 rounds. Bell is not always right, and his final board gets graded against the real picks. Putting guys in the draft is a recruiting pitch all by itself.</p>
+      <h3>8. The MFL Draft and Bell Kiper</h3><p>All season, <b>Bell Kiper's Top 20</b> tracks the best draft prospects — a preseason board that updates every game day. In the offseason the <b>MFL Draft</b> results post in full — seniors and declared juniors, 7 rounds. Bell is not always right, and his final board gets graded against the real picks. Putting guys in the draft is a recruiting pitch all by itself.</p>
       <h3>9. Settle it on the field</h3><p>Think your program is better than another AD's? <b>Challenge them</b> — home-and-home or a neutral site — from Program decisions. Talk is cheap in league chat. The schedule is forever.</p>
       <p class="mute">Deep but not too deep. Your decisions save right away and count from the next game day. Welcome to The Program.</p></div>`;
   },
@@ -1827,7 +1827,7 @@ const pages = {
       <p style="margin:6px 0">📍 The show hunts ranked-vs-ranked, unbeaten-vs-unbeaten, and rivalry blood. Small schools with a story get visited too.</p>
       <p class="mute" style="margin:8px 0 0">Signs, crowds, and chaos — the biggest stage in the country, twice a day.</p></div></div>` : ''}
       <div class="card"><h2>Around the nation</h2>${(last || []).map(g => `<p style="margin:4px 0">${tname(g.away)} ${g.aws}, ${tname(g.home)} ${g.hs} <a href="#game-${g.id}">Box</a> <span class="mute">${g.att.toLocaleString()}</span></p>`).join('') || '<p class="mute">No games yet. Game day 1 is next.</p>'}<p><a href="#scores">All scores →</a></p></div>
-      ${LEAGUE.stats.kiper ? `<div class="card"><h2>🏈 Bell Kiper's Top 20</h2>${LEAGUE.stats.kiper.slice(0, 10).map((x, i) => `<p style="margin:4px 0">${i + 1}. ${PL(x.t, x.name)} <span class="mute">${x.pos} · ${esc(x.school)}</span></p>`).join('')}<p><a href="#draft">Full Top 20 and the MFL Draft →</a></p></div>` : ''}
+      ${LEAGUE.stats.kiper ? `<div class="card"><h2>🏈 Bell Kiper's Season ${LEAGUE.season} Top 20</h2>${LEAGUE.stats.kiper.slice(0, 10).map((x, i) => `<p style="margin:4px 0">${i + 1}. ${PL(x.t, x.name)} <span class="mute">${x.pos} · ${esc(x.school)}</span></p>`).join('')}<p><a href="#draft">Full Top 20 and the MFL Draft →</a></p></div>` : ''}
       <div class="card"><h2>League news</h2>${(news || []).map(n => `<p style="margin:4px 0">${esc(n.txt)}</p>`).join('') || '<p class="mute">Nothing yet.</p>'}</div></div>`;
   },
   async stats() {
@@ -1980,7 +1980,7 @@ const pages = {
     // draft stock
     const kp = (LEAGUE.stats || {}).kiper || [], kRank = kp.findIndex(x => x.t === tid && x.name === nm) + 1;
     const draftGrade = ovr + ({ QB: 5, DE: 4, CB: 3.5, WR: 3, OL: 4.5, DT: 2, TE: 2.5, LB: 0.5, S: 1.5, RB: 1.5, K: -4, P: -4 }[pos] || 0) + (t.division === 'FCS' ? -5 : 0);
-    const draftTxt = kRank ? `Bell Kiper has him <b>#${kRank}</b> on his Top 20 board right now.` : yr === 'FR' || yr === 'SO' ? 'Not draft-eligible yet — scouts are just writing his name down.' : draftGrade >= 95 ? 'First-round buzz. Scouts see a Sunday starter.' : draftGrade >= 90 ? 'Day-two pick if the season finishes strong.' : draftGrade >= 85 ? 'Mid-round grade — a strong postseason moves him up.' : draftGrade >= 80 ? 'Late-round / priority free agent range.' : 'Camp invite range today — production has to change the grade.';
+    const draftTxt = kRank ? `Bell Kiper has him <b>#${kRank}</b> on his Season ${LEAGUE.season} Top 20 board right now.` : yr === 'FR' || yr === 'SO' ? 'Not draft-eligible yet — scouts are just writing his name down.' : draftGrade >= 95 ? 'First-round buzz. Scouts see a Sunday starter.' : draftGrade >= 90 ? 'Day-two pick if the season finishes strong.' : draftGrade >= 85 ? 'Mid-round grade — a strong postseason moves him up.' : draftGrade >= 80 ? 'Late-round / priority free agent range.' : 'Camp invite range today — production has to change the grade.';
     const draftMeter = clamp(Math.round((draftGrade - 62) * 2.6), 3, 98);
     // awards scan
     const honors = [];
@@ -2724,10 +2724,26 @@ const pages = {
     // (it used to spoil every pick), and the page refreshes itself if it was open
     // before the Day 6 run published the board.
     clearInterval(pages._draft);
-    const db = LEAGUE.stats.draftBoard, kp = LEAGUE.stats.kiper, kf = LEAGUE.stats.kiperFinal, decl = LEAGUE.stats.declared || [];
+    // Season reset (owner Dec 23): the page defaults to THIS season -- Kiper board +
+    // projected order/needs + countdown -- and last season's final draft is history
+    // behind the selector, never shown as current. A stale selector pick from last
+    // year can't trap the page on the old draft (same guard as Awards).
+    const S = LEAGUE.stats || {}, dbAll = S.draftBoard, kp = S.kiper, decl = S.declared || [], proj = S.draftProj;
+    const pastMap = new Map();
+    for (const h of S.draftHistory || []) if (h && h.board && h.season < LEAGUE.season) pastMap.set(h.season, h);
+    if (dbAll && dbAll.season < LEAGUE.season && !pastMap.has(dbAll.season))
+      pastMap.set(dbAll.season, { season: dbAll.season, board: dbAll, kiperFinal: S.kiperFinal || null });
+    const past = [...pastMap.values()].sort((a, b) => b.season - a.season);
+    const curDb = dbAll && dbAll.season === LEAGUE.season ? dbAll : null;
+    const viewPick = sessionStorage.dsel === String(LEAGUE.season) ? +(sessionStorage.dseason || LEAGUE.season) : LEAGUE.season;
+    const viewPast = viewPick !== LEAGUE.season ? past.find(x => x.season === viewPick) || null : null;
+    const db = viewPast ? viewPast.board : curDb;
+    let kf = viewPast ? viewPast.kiperFinal : curDb ? S.kiperFinal : null;
+    if (kf && kf[0] && kf[0].season && db && kf[0].season !== db.season) kf = null;   // never grade this draft with last year's final board
     const sel = sessionStorage.draftTeam || '';
-    const pending = LEAGUE.phase !== 'regular' && (!db || db.season < LEAGUE.season);   // next draft not published yet
-    const fresh = db && !pending;
+    const pending = !viewPast && LEAGUE.phase !== 'regular' && !curDb;   // this season's draft not published yet
+    const fresh = !!db;
+    const seasonSel = past.length ? `<div class="row" style="margin-bottom:10px"><select id="dseason"><option value="${LEAGUE.season}" ${!viewPast ? 'selected' : ''}>Season ${LEAGUE.season} — current</option>${past.map(x => `<option value="${x.season}" ${viewPast && viewPast.season === x.season ? 'selected' : ''}>Season ${x.season} — past draft</option>`).join('')}</select></div>` : '';
     const replayAt = +(sessionStorage.draftReplay || 0), showAll = sessionStorage.draftShowAll !== '0'; // owner Dec 22: skip the live reveal, results show at once (Replay still plays pick by pick)
     const start = db ? (replayAt > new Date(db.at).getTime() ? replayAt : new Date(db.at).getTime()) : 0;
     const elapsed = db ? Math.max(0, (Date.now() - start) / 1000) : 0;
@@ -2753,29 +2769,31 @@ const pages = {
       <div style="height:8px;background:#262626;border-radius:99px;margin-top:8px"><div style="height:8px;border-radius:99px;background:#c9a227;width:${Math.round(shown / db.picks.length * 100)}%"></div></div>
       ${live && bestAvail.length ? `<p style="margin:12px 0 0" class="mute">Best available: ${bestAvail.map(x => `<b style="color:#fff">${esc(x.pos)} ${esc(x.name)}</b> (${esc(x.school)})`).join(' · ')}</p>` : ''}
       <p style="margin:12px 0 0"><button class="ghost" id="dreplay">↺ Replay from pick 1</button> ${live ? '<button class="ghost" id="dall">Show all results</button>' : ''}</p></div>`;
-    const countdown = db && fresh ? '' : (() => {
+    const countdown = viewPast || curDb ? '' : (() => {
       const cur = LEAGUE.phase === 'off' ? 6 : LEAGUE.phase === 'post' ? Math.min(6, (LEAGUE.pday || 0) + 1) : 0;
-      return `<div class="card" style="border:2px solid #c9a227"><h2>🏈 MFL Draft ${LEAGUE.phase === 'regular' ? '— this offseason' : 'night'}</h2>
+      return `<div class="card" style="border:2px solid #c9a227"><h2>🏈 Season ${LEAGUE.season} MFL Draft ${LEAGUE.phase === 'regular' ? '— this offseason' : 'night'}</h2>
       <p id="draftPageClock" style="font:700 clamp(22px,4vw,34px) Oswald;color:#f5d57a;margin:6px 0">Counting down…</p>
       <p class="mute">Day 6 at <b>8:00 PM Central</b> — 32 MFL clubs, 7 rounds. Seniors and declared juniors. Full results post here the moment the Day 6 run lands — no waiting on a live reveal.</p></div>`; })();
-    app.innerHTML = `${stage}${countdown}
-      <div class="card"><h2>🏈 Bell Kiper's Draft Watch — Top 20</h2>
-      ${kp ? `<p class="mute">Bell Kiper's board for the upcoming MFL Draft, updated every game day from game day 8. Seniors and draft-ready juniors, graded like the pros grade them — quarterbacks and edge rushers rise, specialists wait.</p>
+    const kiperCard = viewPast ? '' : `<div class="card"><h2>🏈 Bell Kiper's Draft Watch — Season ${LEAGUE.season} Top 20</h2>
+      ${kp ? `<p class="mute">${LEAGUE.phase === 'regular' && !(LEAGUE.round > 0) ? 'Preseason board' : LEAGUE.phase === 'regular' && LEAGUE.round < 8 ? 'Early-season board' : 'Bell Kiper\'s board'} for the Season ${LEAGUE.season} MFL Draft, updated every game day. Seniors and draft-ready juniors, graded like the pros grade them — quarterbacks and edge rushers rise, specialists wait.</p>
       <div class="scroll"><table><tr><th>#</th><th>Player</th><th>Pos</th><th>Yr</th><th>School</th><th class="r">OVR</th><th>Season</th></tr>
       ${kp.map((x, i) => `<tr><td><b>${i + 1}</b></td><td>${PL(x.t, x.name)}</td><td>${x.pos}</td><td>${YRL(x.yr, x.rs)}</td><td>${tname(x.t)}</td><td class="r">${x.ovr}</td><td class="mute">${statLine(x.pos, x.ss)}</td></tr>`).join('')}</table></div>`
-      : '<p class="mute">Bell Kiper\'s board opens after game day 8, once the scouts have seen enough football.</p>'}</div>
-      ${decl.length && !done ? `<div class="card"><h2>📣 Declared early — juniors in the draft</h2><p class="mute">These juniors gave up their last year to chase the MFL. Declaring is a gamble: go undrafted and the college career is still over.</p>
+      : `<p class="mute">Bell Kiper's Season ${LEAGUE.season} board publishes at the next game-day run and updates every game day after that.</p>`}</div>
+      ${!curDb && proj && proj.season === LEAGUE.season && proj.clubs ? `<div class="card"><h2>📋 Season ${LEAGUE.season} projected draft order</h2><p class="mute">Where the 32 MFL clubs pick this offseason and what they need most. Trade-ups on draft night can shuffle the top of the board.</p><div class="scroll"><table><tr><th>Pick</th><th>MFL club</th><th>Biggest need</th><th>Also needs</th></tr>${proj.clubs.map((c, i) => `<tr><td><b>${i + 1}</b></td><td><span class="dot" style="background:${esc(c.color || '#888')}"></span>${esc(c.name)}</td><td>${esc(c.need)}</td><td class="mute">${esc(c.need2)}</td></tr>`).join('')}</table></div></div>` : ''}
+      ${!viewPast && decl.length && !done && LEAGUE.phase !== 'regular' ? `<div class="card"><h2>📣 Declared early — juniors in the draft</h2><p class="mute">These juniors gave up their last year to chase the MFL. Declaring is a gamble: go undrafted and the college career is still over.</p>
       <div class="scroll"><table><tr><th>Player</th><th>Pos</th><th>School</th><th class="r">OVR</th></tr>
-      ${decl.map(x => `<tr><td>${PL(x.t, x.name)}</td><td>${x.pos}</td><td>${tname(x.t)}</td><td class="r">${x.ovr}</td></tr>`).join('')}</table></div></div>` : ''}
-      <div class="card"><h2>MFL Draft ${db ? '— Season ' + db.season + (live ? ' · live' : ' results') : ''}</h2>
+      ${decl.map(x => `<tr><td>${PL(x.t, x.name)}</td><td>${x.pos}</td><td>${tname(x.t)}</td><td class="r">${x.ovr}</td></tr>`).join('')}</table></div></div>` : ''}`;
+    app.innerHTML = `${seasonSel}${stage}${countdown}${kiperCard}
+      <div class="card"><h2>MFL Draft ${db ? '— Season ' + db.season + (viewPast ? ' past draft' : live ? ' · live' : ' results') : '— Season ' + LEAGUE.season}</h2>
 ${done && kf ? (() => { const byName = new Map(db.picks.map(x => [x.name + x.school, x.pick])); const rows = kf.map(k => ({ ...k, pick: byName.get(k.name + k.school) || null })); const hits = rows.filter(r => r.pick && Math.abs(r.pick - r.rank) <= 5).length; const r1 = rows.filter(r => r.pick && r.pick <= 32).length; return `<div class="card"><h2>Bell Kiper's final board vs the real draft</h2><p class="mute">Kiper is not always right. He put ${r1} of his top 20 in the first round and nailed ${hits} within five picks.</p><div class="scroll"><table><tr><th>Kiper</th><th>Player</th><th>Pos</th><th>School</th><th class="r">Actually picked</th></tr>${rows.map(r => `<tr><td><b>${r.rank}</b></td><td>${esc(r.name)}</td><td>${r.pos}</td><td>${tname(r.t)}</td><td class="r">${r.pick ? '#' + r.pick + (r.pick < r.rank ? ' ⬆️' : r.pick > r.rank + 10 ? ' ⬇️' : '') : 'undrafted 😬'}</td></tr>`).join('')}</table></div></div>`; })() : ''}
       ${db ? `<p class="mute">${live ? 'Round 1 goes a pick every 12 seconds, then it speeds up. Stay on this page and watch it unfold.' : 'Every senior and declared junior, 7 rounds, pick by pick.'} Filter by school to see your guys.</p>
       <p><select id="dteam"><option value="">All schools</option>${TEAMS.map(t => `<option value="${t.id}" ${sel === String(t.id) ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></p>
       <div class="scroll"><table><tr><th>Pick</th><th>Rd</th><th>MFL club</th><th>Player</th><th>Pos</th><th>Yr</th><th>School</th><th class="r">OVR</th></tr>
       ${picks.map(x => `<tr${latest && x.pick === latest.pick ? ' style="background:#f5d57a33"' : x.pick <= 10 ? ' style="background:#f5d57a18"' : ''}><td><b>${x.pick}</b></td><td>${x.round}</td><td><span class="dot" style="background:${esc(x.mflColor || '#888')}"></span>${esc(x.mfl || '')}${x.via ? ' <span class="mute">(via trade)</span>' : ''}</td><td><b>${esc(x.name)}</b>${x.kiper ? ` <span class="mute">Kiper #${x.kiper}</span>` : ''}</td><td>${x.pos}</td><td>${YRL(x.yr, x.rs)}</td><td>${tname(x.t)}</td><td class="r">${x.ovr}</td></tr>`).join('') || '<tr><td colspan="8" class="mute">No picks in yet for that school.</td></tr>'}</table></div>`
-      : '<p class="mute">The first MFL Draft happens this offseason. Seniors and declared juniors, 7 rounds — the #1 pick and the whole top 10 will live here.</p>'}</div>`;
+      : `<p class="mute">The Season ${LEAGUE.season} MFL Draft happens this offseason. Seniors and declared juniors, 7 rounds — the #1 pick and the whole top 10 will live here.${past.length ? ' Last season\'s draft is in the selector at the top of this page.' : ''}</p>`}</div>`;
     scrollTo(0, y);
     const d = $('#dteam'); if (d) d.onchange = () => { sessionStorage.draftTeam = d.value; pages.draft(); };
+    const ds = $('#dseason'); if (ds) ds.onchange = () => { sessionStorage.dseason = ds.value; sessionStorage.dsel = String(LEAGUE.season); sessionStorage.draftShowAll = '1'; pages.draft(); };
     const rp = $('#dreplay'); if (rp) rp.onclick = () => { sessionStorage.draftReplay = Date.now(); sessionStorage.draftShowAll = '0'; pages.draft(); };
     const al = $('#dall'); if (al) al.onclick = () => { sessionStorage.draftShowAll = '1'; pages.draft(); };
     // tick: live reveal + countdown; if the board hasn't published yet, poll for it
@@ -2792,7 +2810,7 @@ ${done && kf ? (() => { const byName = new Map(db.picks.map(x => [x.name + x.sch
         const rem = target - Date.now();
         el.textContent = rem <= 0 ? '🏈 Draft results post as soon as the Day 6 run lands…' : (() => { const s = Math.floor(rem / 1000), dd = Math.floor(s / 86400), pad = n => String(n).padStart(2, '0'); return `${dd} day${dd === 1 ? '' : 's'} ${pad(Math.floor(s % 86400 / 3600))}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}`; })();
       }
-      if (!done && ++polls % 15 === 0) { const before = LEAGUE.stats.draftBoard && LEAGUE.stats.draftBoard.at; await loadCore(); if ((LEAGUE.stats.draftBoard && LEAGUE.stats.draftBoard.at) !== before && location.hash === '#draft') pages.draft(); }
+      if (!viewPast && !curDb && (LEAGUE.phase !== 'regular' || !kp) && ++polls % 15 === 0) { const before = JSON.stringify([dbAll && dbAll.at, !!kp]); await loadCore(); const S2 = LEAGUE.stats || {}; if (JSON.stringify([S2.draftBoard && S2.draftBoard.at, !!S2.kiper]) !== before && location.hash === '#draft') pages.draft(); }
     }, 1000);
   },
   async prospect(id) {

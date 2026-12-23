@@ -103,7 +103,7 @@ function stats(L) {
   const recClass = { FBS: rc.filter(x => x.d === 'FBS').slice(0, 50), FCS: rc.filter(x => x.d === 'FCS').slice(0, 25), all: Object.fromEntries(['FBS', 'FCS'].flatMap(d => rc.filter(x => x.d === d).map((x, i) => [x.t, i + 1]))) };
   const portal = []; for (const t of L.teams) for (const p of t.roster) if (p.portal) portal.push({ n: p.name, pos: p.pos, yr: p.yr, rs: p.redshirted ? 2 : p.rs ? 1 : 0, stars: p.stars, ovr: p.ovr, from: t.i, lead: p.portalLead ?? null, to: p.portalTo ?? null, nil: p.portalNil || Math.round(Math.max(4e4, Math.pow(Math.max(0, p.ovr - 64), 2) * 3800)) });
   portal.sort((a, b) => b.ovr - a.ovr);
-  return { season: L.season, pday: L.pday || 0, nr: L.schedule.length, portal: portal.slice(0, 400), challenges: (L.challenges || []).slice(-30), bugs: (L.bugs || []).slice(-100), lastSeen: L.lastSeen || {}, series: (L.series || []).filter(x => x.season >= L.season), next, bracket, recClass, lead, teams, coaches, watch: require('../awards').watch(L), heisBallot: L.round >= 10 && L.phase === 'regular' ? { finalists: require('../awards').watch(L).slice(0, 3), votes: Object.keys(L.heisVotes || {}).length } : null, watchFcs: require('../awards').watchFcs(L), preFcs, draftBoard: L.draftBoard || null, kiperFinal: L.kiperFinal || null,
+  return { season: L.season, pday: L.pday || 0, nr: L.schedule.length, portal: portal.slice(0, 400), challenges: (L.challenges || []).slice(-30), bugs: (L.bugs || []).slice(-100), lastSeen: L.lastSeen || {}, series: (L.series || []).filter(x => x.season >= L.season), next, bracket, recClass, lead, teams, coaches, watch: require('../awards').watch(L), heisBallot: L.round >= 10 && L.phase === 'regular' ? { finalists: require('../awards').watch(L).slice(0, 3), votes: Object.keys(L.heisVotes || {}).length } : null, watchFcs: require('../awards').watchFcs(L), preFcs, draftBoard: L.draftBoard || null, kiperFinal: L.kiperFinal || null, draftHistory: L.draftHistory || [], draftProj: require('../events').draftProjection(L),
     allTime: (() => { const champs = new Set(); if (L.phase !== 'regular') { const by = {}; for (const t of L.teams) if (t.conference && t.conference !== 'Independent') (by[t.conference] = by[t.conference] || []).push(t);
         const pc0 = (w, l) => w + l ? w / (w + l) : 0; for (const ts of Object.values(by)) champs.add(ts.slice().sort((a, b) => pc0(b.cw, b.cl) - pc0(a.cw, a.cl) || b.cw - a.cw || pc0(b.w, b.l) - pc0(a.w, a.l) || (a.rank || 999) - (b.rank || 999))[0]); }
       const calc = div => L.teams.filter(t => t.division === div).map(t => { const R = REAL[t.name] || {}, H = t.history || [], cur = H.some(x => x.s === L.season);
@@ -115,12 +115,16 @@ function stats(L) {
       return { FBS: calc('FBS'), FCS: calc('FCS') }; })(),
     declared: (() => { const out = []; for (const t of L.teams) for (const d of t.draft || []) if (!d.kept) out.push({ name: d.name, pos: d.pos, ovr: d.ovr, t: t.i, school: t.name });
       return out.sort((a, b) => b.ovr - a.ovr).slice(0, 40); })(),   // early entries, published Day 5 so draft night has a build-up
-    kiper: (L.round >= 8 || L.phase !== 'regular') ? (() => { const PV = { QB: 5, DE: 4, CB: 3.5, WR: 3, OL: 4.5, DT: 2, TE: 2.5, LB: 0.5, S: 1.5, RB: 1.5, K: -4, P: -4 }; const pool = [];
-      for (const t of L.teams) for (const p of t.roster) if (p.yr === 'SR' || (p.yr === 'JR' && p.ovr >= 84)) {
+    // Bell Kiper's board runs all season now (owner Dec 23: reset for the new season):
+    // preseason board from seniors + draft-ready juniors, updated every game day as
+    // production lands; once juniors declare (Day 5) only declared juniors stay on it.
+    kiper: (() => { const PV = { QB: 5, DE: 4, CB: 3.5, WR: 3, OL: 4.5, DT: 2, TE: 2.5, LB: 0.5, S: 1.5, RB: 1.5, K: -4, P: -4 }; const pool = [];
+      const declared = new Set(); for (const t of L.teams) for (const d of t.draft || []) if (!d.kept) declared.add(t.i + '|' + d.name);
+      for (const t of L.teams) for (const p of t.roster) if (p.yr === 'SR' || (p.yr === 'JR' && (declared.size ? declared.has(t.i + '|' + p.name) : p.ovr >= 84))) {
         const ss = p.ss || {}, stat = Math.min(5, ((ss.py||0)/1100) + ((ss.ptd||0)/10) + ((ss.ry||0)/450) + ((ss.recy||0)/450) + ((ss.sk||0)/3.5) + ((ss.defint||0)/2.5) + ((ss.tk||0)/45) + ((ss.tfl||0)/8) + (((ss.rtd||0)+(ss.rectd||0))/7));
         pool.push({ name: p.name, pos: p.pos, ovr: p.ovr, yr: p.yr, rs: p.redshirted ? 2 : p.rs ? 1 : 0, t: t.i, school: t.name, ss, g: p.ovr + (PV[p.pos] || 0) + stat + (t.division === 'FCS' ? -5 : 0) + (p.yr === 'JR' ? 1.2 : 0) }); // Kiper moves weekly, same scale the MFL clubs grade on (Dec 22 audit)
       }
-      return pool.sort((a, b) => b.g - a.g).slice(0, 20); })() : null, pre: pre || (L.preAwards && L.preAwards.season === L.season ? L.preAwards.data : null) };
+      return pool.sort((a, b) => b.g - a.g).slice(0, 20); })(), pre: pre || (L.preAwards && L.preAwards.season === L.season ? L.preAwards.data : null) };
 }
 // College G-Day: the next game day's biggest matchup by AP rank (then the computer)
 function gday(L) {

@@ -128,8 +128,25 @@ const MFL = [['Austin', 'Armadillos', '#bf5700'], ['Baltimore', 'Harbor', '#1c2f
   ['Portland', 'Cascades', '#004c3f'], ['Sacramento', 'Gold', '#ba0c2f'], ['Salt Lake', 'Peaks', '#002a5c'], ['San Antonio', 'Vaqueros', '#8c6a2f'],
   ['Seattle', 'Orcas', '#002244']];
 const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 10000) / 10000; };
+// draft order (the unseen MFL season: reshuffled yearly) + each club's needs.
+// Deterministic from season+seed, so the in-season projection below is the real
+// order/needs draft night will use (only the trade-ups are decided that night).
+function mflClubs(S, seed) {
+  const NEEDW = [['QB', .2], ['OL', .16], ['DE', .14], ['CB', .12], ['WR', .12], ['DT', .08], ['LB', .07], ['S', .05], ['TE', .04], ['RB', .02]];
+  const pickNeed = r => { let a = 0; for (const [pos, w] of NEEDW) { a += w; if (r < a) return pos; } return 'OL'; };
+  return MFL.map(([city, nick, color]) => ({ name: city + ' ' + nick, city, nick, color,
+    need: pickNeed(hash('need' + S + (seed || 0) + city)), need2: pickNeed(hash('need2' + S + (seed || 0) + city)), took: {} }))
+    .sort((a, b) => hash('order' + S + (seed || 0) + a.city) - hash('order' + S + (seed || 0) + b.city));
+}
+function draftProjection(L) {   // published all season: projected order + club needs for this season's draft
+  return { season: L.season, clubs: mflClubs(L.season, L.seed).map(c => ({ name: c.name, color: c.color, need: c.need, need2: c.need2 })) };
+}
 function offseason(L, news) {
   const S = L.season;
+  // archive last season's draft before overwriting it, so past drafts stay reachable
+  if (L.draftBoard && L.draftBoard.season !== S)
+    L.draftHistory = [...(L.draftHistory || []).filter(x => x.season !== L.draftBoard.season),
+      { season: L.draftBoard.season, board: L.draftBoard, kiperFinal: L.kiperFinal || null }].slice(-5);
   { // MFL draft: seniors + declared juniors, 7 rounds, 32 franchises picking by need
     const pool = [];
     for (const t of L.teams) {
@@ -142,14 +159,9 @@ function offseason(L, news) {
     }
     pool.sort((a, b) => b.g - a.g);
     L.kiperFinal = [...pool].sort((a, b) => b.k - a.k).slice(0, 20)
-      .map((p, i) => ({ rank: i + 1, name: p.name, pos: p.pos, yr: p.yr, rs: p.rs || 0, ovr: p.ovr, school: p.school, t: p.t }));
+      .map((p, i) => ({ rank: i + 1, season: S, name: p.name, pos: p.pos, yr: p.yr, rs: p.rs || 0, ovr: p.ovr, school: p.school, t: p.t }));
     const kiperRank = new Map(L.kiperFinal.map(x => [x.name + '|' + x.school, x.rank]));
-    // draft order (the unseen MFL season: reshuffled yearly) + each club's needs
-    const NEEDW = [['QB', .2], ['OL', .16], ['DE', .14], ['CB', .12], ['WR', .12], ['DT', .08], ['LB', .07], ['S', .05], ['TE', .04], ['RB', .02]];
-    const pickNeed = r => { let a = 0; for (const [pos, w] of NEEDW) { a += w; if (r < a) return pos; } return 'OL'; };
-    const clubs = MFL.map(([city, nick, color]) => ({ name: city + ' ' + nick, city, nick, color,
-      need: pickNeed(hash('need' + S + (L.seed || 0) + city)), need2: pickNeed(hash('need2' + S + (L.seed || 0) + city)), took: {} }))
-      .sort((a, b) => hash('order' + S + (L.seed || 0) + a.city) - hash('order' + S + (L.seed || 0) + b.city));
+    const clubs = mflClubs(S, L.seed);
     const slots = clubs.map(c => ({ club: c, via: null }));
     // trade-ups: a quarterback-needy club outside the top 6 jumps a club that doesn't need one
     let trades = 0;
@@ -201,4 +213,4 @@ function offseason(L, news) {
   }
 }
 const banned = (t, S) => t.ban === S;
-module.exports = { apply, likesBonus, beforeGames, gameMoney, afterGame, afterDay, seasonEnd, offseason, banned, isRival, RIVALS, setSeed: v => { x = v % 2147483646 + 1; } };
+module.exports = { apply, likesBonus, beforeGames, gameMoney, afterGame, afterDay, seasonEnd, offseason, draftProjection, banned, isRival, RIVALS, setSeed: v => { x = v % 2147483646 + 1; } };
