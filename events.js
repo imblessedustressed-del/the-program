@@ -136,13 +136,13 @@ function offseason(L, news) {
       const declared = new Set((t.draft || []).filter(d => !d.kept).map(d => d.name));
       for (const p of t.roster) if (p.yr === 'SR' || declared.has(p.name)) {
         const g = grade(p, t);
-        pool.push({ name: p.name, pos: p.pos, ovr: p.ovr, yr: p.yr, t: t.i, school: t.name, conf: t.conference, div: t.division,
+        pool.push({ name: p.name, pos: p.pos, ovr: p.ovr, yr: p.yr, rs: p.redshirted ? 2 : p.rs ? 1 : 0, t: t.i, school: t.name, conf: t.conference, div: t.division,
           ss: p.ss || null, g, k: g + (hash('kiper' + S + p.name + t.name) - .5) * 7 });   // Kiper's own board: close, not exact
       }
     }
     pool.sort((a, b) => b.g - a.g);
     L.kiperFinal = [...pool].sort((a, b) => b.k - a.k).slice(0, 20)
-      .map((p, i) => ({ rank: i + 1, name: p.name, pos: p.pos, yr: p.yr, ovr: p.ovr, school: p.school, t: p.t }));
+      .map((p, i) => ({ rank: i + 1, name: p.name, pos: p.pos, yr: p.yr, rs: p.rs || 0, ovr: p.ovr, school: p.school, t: p.t }));
     const kiperRank = new Map(L.kiperFinal.map(x => [x.name + '|' + x.school, x.rank]));
     // draft order (the unseen MFL season: reshuffled yearly) + each club's needs
     const NEEDW = [['QB', .2], ['OL', .16], ['DE', .14], ['CB', .12], ['WR', .12], ['DT', .08], ['LB', .07], ['S', .05], ['TE', .04], ['RB', .02]];
@@ -172,11 +172,11 @@ function offseason(L, news) {
         if (sc > bestScore) { bestScore = sc; best = i; } }
       if (best < 0) best = 0;
       const p = avail.splice(best, 1)[0]; club.took[p.pos] = (club.took[p.pos] || 0) + 1;
-      picks.push({ pick: n, round, name: p.name, pos: p.pos, ovr: p.ovr, yr: p.yr, t: p.t, school: p.school, conf: p.conf, div: p.div,
+      picks.push({ pick: n, round, name: p.name, pos: p.pos, ovr: p.ovr, yr: p.yr, rs: p.rs || 0, t: p.t, school: p.school, conf: p.conf, div: p.div,
         ss: p.ss, mfl: club.name, mflColor: club.color, via: round === 1 ? slot.via : null, kiper: kiperRank.get(p.name + '|' + p.school) || null });
     }
     L.draftBoard = { season: S, at: new Date().toISOString(), order: slots.map(s => s.club.name), picks,
-      best: pool.slice(0, 60).map(p => ({ name: p.name, pos: p.pos, yr: p.yr, ovr: p.ovr, school: p.school, t: p.t })) };
+      best: pool.slice(0, 60).map(p => ({ name: p.name, pos: p.pos, yr: p.yr, rs: p.rs || 0, ovr: p.ovr, school: p.school, t: p.t })) };
     // putting guys in the draft is a recruiting pitch (buzz feeds recruit likes)
     const bySchool = {}; for (const p of picks) { const b = bySchool[p.t] = bySchool[p.t] || { n: 0, r1: 0 }; b.n++; if (p.round === 1) b.r1++; }
     for (const t of L.teams) { const b = bySchool[t.i]; if (b) t.buzz = Math.min(.45, (t.buzz || 0) + Math.min(.12, b.n * .015 + b.r1 * .03)); }

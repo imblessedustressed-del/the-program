@@ -52,7 +52,7 @@ const teamRow = (t, L) => ({
     tvExp: Math.round(t.tvExp || 0), tvLast: t.tvLast || null, grit: t.grit ? { lvl: t.grit.lvl || 0, pts: Math.round(t.grit.pts || 0), streak: t.grit.streak || 0, years: t.grit.years || 0, name: P.GRIT_NAMES[t.grit.lvl || 0] } : null, delegate: t.delegate || null, off: t.off, def: t.def, oplan: t.oplan || 'Balanced', dplan: t.dplan || 'Balanced', tempo: t.tempo || 'Traditional huddle', hype: Math.round(t.hype), prestige: Math.round(t.prestige),
     facilities: Math.round(t.facilities), nil: Math.round(t.nil), payCap: P.payCap(t, L.season), nilMax: P.nilMax(t, L.season), cash: Math.round(t.cash), banked: { gate: Math.round(t.ticketRev || 0), conc: Math.round(t.concRev || 0), merch: Math.round(t.merchRev || 0), out: Math.round((t.nilSpend || 0) + (t.salarySpend || 0) + (t.opsSpend || 0)) }, ticket: Math.round(t.ticket), brand: t.brand,
     staff: Object.fromEntries(Object.entries(t.staff).map(([k, c]) => [k, c && { id: c.id, name: c.name, ovr: c.ovr, age: c.age, recruit: c.recruit, develop: c.develop, calls: c.calls, off: c.off, def: c.def, salary: c.salary, years: c.years, interim: c.interim ? 1 : 0, sw: c.sw || 0, sl: c.sl || 0, cw: c.cw || 0, cl: c.cl || 0, titles: c.titles || 0, ccTitles: c.ccTitles || 0, pers: c.pers || null }])),
-    roster: t.roster.map(p => [p.name, p.pos, p.yr, p.stars, p.ovr, p.inj || 0, (a => RS.ATTR.map(k => a[k]))(RS.attrs(p)), p.ds ?? null, ...bio(p.name, p.pos, t.state), p.ss || null, p.car || [], p.heisman || 0, p.sb || 0, p.hg || 0]),
+    roster: t.roster.map(p => [p.name, p.pos, p.yr, p.stars, p.ovr, p.inj || 0, (a => RS.ATTR.map(k => a[k]))(RS.attrs(p)), p.ds ?? null, ...bio(p.name, p.pos, t.state), p.ss || null, p.car || [], p.heisman || 0, p.sb || 0, p.hg || 0, p.redshirted ? 2 : p.rs ? 1 : 0]),
     schedule: (L.schedule || []).map((r, i) => { const g = r.find(([h, a]) => h === t || a === t); return g ? [i + 1, (g[0] === t ? g[1] : g[0]).i, g[0] === t ? 1 : 0] : [i + 1, null, 0]; }),
     books: t.books ? Object.fromEntries(Object.entries(t.books).map(([k, v]) => [k, typeof v === 'number' ? Math.round(v) : v])) : null,
     history: t.history, signed: (t.signed || []).map(r => r.id), board: t.human ? t.recruitActs || [] : undefined,
@@ -64,7 +64,7 @@ const teamRow = (t, L) => ({
 function stats(L) {
   const P = []; for (const t of L.teams) for (const p of t.roster) if (p.ss) P.push([p, t]);
   const top = (f, n = 50, min = () => true) => P.filter(([p, t]) => min(p.ss, t) && f(p.ss) > 0).sort((a, b) => f(b[0].ss) - f(a[0].ss)).slice(0, n)
-    .map(([p, t]) => ({ n: p.name, pos: p.pos, yr: p.yr, t: t.i, d: t.division, s: p.ss }));
+    .map(([p, t]) => ({ n: p.name, pos: p.pos, yr: p.yr, rs: p.redshirted ? 2 : p.rs ? 1 : 0, t: t.i, d: t.division, s: p.ss }));
   const lead = {
     pass: top(s => s.py, 50), passTD: top(s => s.ptd, 30), rate: top(s => s.att ? (s.py + 20 * s.ptd - 45 * s.int) / s.att : 0, 30, (s, t) => s.att >= 15 * Math.max(1, t.games.length)),
     rush: top(s => s.ry, 50), rushTD: top(s => s.rtd, 30), rec: top(s => s.recy, 50), recN: top(s => s.rec, 30), recTD: top(s => s.rectd, 30),
@@ -76,7 +76,7 @@ function stats(L) {
   let pre = null;
   if (!played) {   // preseason: on paper, the best players on the best teams
     const C = []; for (const t of L.teams) if (t.division === 'FBS') for (const p of t.roster) C.push({ p, t, sc: p.ovr * 1.6 + t.stars * 4 + ({ QB: 14, RB: 9, WR: 7, TE: 2 }[p.pos] || (['DE', 'LB', 'CB'].includes(p.pos) ? 3 : -40)) + (p.yr === 'SR' || p.yr === 'JR' ? 3 : 0) });
-    const line = c => ({ n: c.p.name, pos: c.p.pos, yr: c.p.yr, t: c.t.i, ovr: c.p.ovr });
+    const line = c => ({ n: c.p.name, pos: c.p.pos, yr: c.p.yr, rs: c.p.redshirted ? 2 : c.p.rs ? 1 : 0, t: c.t.i, ovr: c.p.ovr });
     const slots = { QB: 1, RB: 2, WR: 3, TE: 1, OL: 5, DE: 2, DT: 2, LB: 3, CB: 3, S: 2, K: 1, P: 1 }, aa = {};
     const pick = (pool, ok = () => true, skip) => { const o = {}; for (const ps in slots) { const s = pool.filter(c => c.p.pos === ps && ok(c.p) && !(skip && skip.has(c.p))).sort((a, b) => b.p.ovr - a.p.ovr || b.t.stars - a.t.stars).slice(0, slots[ps]); if (skip) s.forEach(c => skip.add(c.p)); o[ps] = s.map(line); } return o; };
     const used = new Set(); Object.assign(aa, pick(C, undefined, used)); const aa2 = pick(C, undefined, used), aafr = pick(C, p => p.yr === 'FR');
@@ -88,7 +88,7 @@ function stats(L) {
   }
   // FCS preseason picks, published all season so the FCS tab has its bottom link like FBS
   const preFcs = (() => { const C = []; for (const t of L.teams) if (t.division === 'FCS') for (const q of t.roster) C.push({ p: q, t, sc: q.ovr * 1.6 + t.stars * 4 + ({ QB: 14, RB: 9, WR: 7, TE: 2 }[q.pos] || (['DE', 'LB', 'CB'].includes(q.pos) ? 3 : -40)) + (q.yr === 'SR' || q.yr === 'JR' ? 3 : 0) });
-    const line = c => ({ n: c.p.name, pos: c.p.pos, yr: c.p.yr, t: c.t.i, ovr: c.p.ovr });
+    const line = c => ({ n: c.p.name, pos: c.p.pos, yr: c.p.yr, rs: c.p.redshirted ? 2 : c.p.rs ? 1 : 0, t: c.t.i, ovr: c.p.ovr });
     const slots = { QB: 1, RB: 2, WR: 3, TE: 1, OL: 5, DE: 2, DT: 2, LB: 3, CB: 3, S: 2, K: 1, P: 1 };
     const pick = (pool, ok = () => true, skip) => { const o = {}; for (const ps in slots) { const s2 = pool.filter(c => c.p.pos === ps && ok(c.p) && !(skip && skip.has(c.p))).sort((a, b) => b.p.ovr - a.p.ovr || b.t.stars - a.t.stars).slice(0, slots[ps]); if (skip) s2.forEach(c => skip.add(c.p)); o[ps] = s2.map(line); } return o; };
     const used = new Set(), aa = pick(C, undefined, used), aa2 = pick(C, undefined, used), aafr = pick(C, q => q.yr === 'FR');
@@ -101,7 +101,7 @@ function stats(L) {
   const RP = { 5: 100, 4: 60, 3: 30, 2: 12, 1: 4 }, rc = L.teams.filter(t => t.signed && t.signed.length).map(t => { const s = t.signed.slice().sort((a, b) => b.ovr - a.ovr);
     return { t: t.i, d: t.division, n: s.length, s5: s.filter(r => r.stars === 5).length, s4: s.filter(r => r.stars === 4).length, s3: s.filter(r => r.stars === 3).length, avg: +(s.reduce((a, r) => a + r.stars, 0) / s.length).toFixed(2), pts: Math.round(s.reduce((a, r, i) => a + (RP[r.stars] + r.ovr / 10) * Math.pow(.97, i), 0)) }; }).sort((a, b) => b.pts - a.pts);
   const recClass = { FBS: rc.filter(x => x.d === 'FBS').slice(0, 50), FCS: rc.filter(x => x.d === 'FCS').slice(0, 25), all: Object.fromEntries(['FBS', 'FCS'].flatMap(d => rc.filter(x => x.d === d).map((x, i) => [x.t, i + 1]))) };
-  const portal = []; for (const t of L.teams) for (const p of t.roster) if (p.portal) portal.push({ n: p.name, pos: p.pos, yr: p.yr, stars: p.stars, ovr: p.ovr, from: t.i, lead: p.portalLead ?? null, to: p.portalTo ?? null, nil: p.portalNil || Math.round(Math.max(4e4, Math.pow(Math.max(0, p.ovr - 64), 2) * 3800)) });
+  const portal = []; for (const t of L.teams) for (const p of t.roster) if (p.portal) portal.push({ n: p.name, pos: p.pos, yr: p.yr, rs: p.redshirted ? 2 : p.rs ? 1 : 0, stars: p.stars, ovr: p.ovr, from: t.i, lead: p.portalLead ?? null, to: p.portalTo ?? null, nil: p.portalNil || Math.round(Math.max(4e4, Math.pow(Math.max(0, p.ovr - 64), 2) * 3800)) });
   portal.sort((a, b) => b.ovr - a.ovr);
   return { season: L.season, pday: L.pday || 0, nr: L.schedule.length, portal: portal.slice(0, 400), challenges: (L.challenges || []).slice(-30), bugs: (L.bugs || []).slice(-100), lastSeen: L.lastSeen || {}, series: (L.series || []).filter(x => x.season >= L.season), next, bracket, recClass, lead, teams, coaches, watch: require('../awards').watch(L), heisBallot: L.round >= 10 && L.phase === 'regular' ? { finalists: require('../awards').watch(L).slice(0, 3), votes: Object.keys(L.heisVotes || {}).length } : null, watchFcs: require('../awards').watchFcs(L), preFcs, draftBoard: L.draftBoard || null, kiperFinal: L.kiperFinal || null,
     allTime: (() => { const champs = new Set(); if (L.phase !== 'regular') { const by = {}; for (const t of L.teams) if (t.conference && t.conference !== 'Independent') (by[t.conference] = by[t.conference] || []).push(t);
@@ -118,7 +118,7 @@ function stats(L) {
     kiper: (L.round >= 8 || L.phase !== 'regular') ? (() => { const PV = { QB: 5, DE: 4, CB: 3.5, WR: 3, OL: 4.5, DT: 2, TE: 2.5, LB: 0.5, S: 1.5, RB: 1.5, K: -4, P: -4 }; const pool = [];
       for (const t of L.teams) for (const p of t.roster) if (p.yr === 'SR' || (p.yr === 'JR' && p.ovr >= 84)) {
         const ss = p.ss || {}, stat = Math.min(5, ((ss.py||0)/1100) + ((ss.ptd||0)/10) + ((ss.ry||0)/450) + ((ss.recy||0)/450) + ((ss.sk||0)/3.5) + ((ss.defint||0)/2.5) + ((ss.tk||0)/45) + ((ss.tfl||0)/8) + (((ss.rtd||0)+(ss.rectd||0))/7));
-        pool.push({ name: p.name, pos: p.pos, ovr: p.ovr, yr: p.yr, t: t.i, school: t.name, ss, g: p.ovr + (PV[p.pos] || 0) + stat + (t.division === 'FCS' ? -5 : 0) + (p.yr === 'JR' ? 1.2 : 0) }); // Kiper moves weekly, same scale the MFL clubs grade on (Dec 22 audit)
+        pool.push({ name: p.name, pos: p.pos, ovr: p.ovr, yr: p.yr, rs: p.redshirted ? 2 : p.rs ? 1 : 0, t: t.i, school: t.name, ss, g: p.ovr + (PV[p.pos] || 0) + stat + (t.division === 'FCS' ? -5 : 0) + (p.yr === 'JR' ? 1.2 : 0) }); // Kiper moves weekly, same scale the MFL clubs grade on (Dec 22 audit)
       }
       return pool.sort((a, b) => b.g - a.g).slice(0, 20); })() : null, pre: pre || (L.preAwards && L.preAwards.season === L.season ? L.preAwards.data : null) };
 }

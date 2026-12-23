@@ -25,7 +25,7 @@ function score(p, t) {
 function award(L) {
   x = (L.seed || 1) * 7 + L.season * 131;
   const C = []; for (const t of L.teams) if (t.division === 'FBS') for (const p of t.roster) if (p.ss) C.push({ p, t, sc: score(p, t) });
-  const line = c => ({ n: c.p.name, pos: c.p.pos, yr: c.p.yr, t: c.t.i, rec: `${c.t.w}-${c.t.l}`, s: { ...(c.p.ss || {}) }, ovr: c.p.ovr });
+  const line = c => ({ n: c.p.name, pos: c.p.pos, yr: c.p.yr, rs: c.p.redshirted ? 2 : c.p.rs ? 1 : 0, t: c.t.i, rec: `${c.t.w}-${c.t.l}`, s: { ...(c.p.ss || {}) }, ovr: c.p.ovr });
   const best = (f, n = 1) => C.filter(f).sort((a, b) => b.sc - a.sc).slice(0, n);
   // Theismann: three finalists invited to New York, 870 computer voters rank them (3-2-1),
   // plus the human ADs' ballots (owner, Dec 16, 2026): each AD ballot counts as 25 voters,
@@ -73,10 +73,10 @@ function award(L) {
 }
 function watch(L) {   // Heisman watch during the season
   const C = []; for (const t of L.teams) if (t.division === 'FBS') for (const p of t.roster) if (p.ss) C.push({ p, t, sc: score(p, t) });
-  return C.sort((a, b) => b.sc - a.sc).slice(0, 5).map(c => ({ n: c.p.name, pos: c.p.pos, yr: c.p.yr, t: c.t.i, rec: `${c.t.w}-${c.t.l}`, s: { ...c.p.ss } }));
+  return C.sort((a, b) => b.sc - a.sc).slice(0, 5).map(c => ({ n: c.p.name, pos: c.p.pos, yr: c.p.yr, rs: c.p.redshirted ? 2 : c.p.rs ? 1 : 0, t: c.t.i, rec: `${c.t.w}-${c.t.l}`, s: { ...c.p.ss } }));
 }
 function watchFcs(L) {   // Payton Award watch: the FCS version of the Theismann race
   const C = []; for (const t of L.teams) if (t.division === 'FCS') for (const p of t.roster) if (p.ss) C.push({ p, t, sc: score(p, t) });
-  return C.sort((a, b) => b.sc - a.sc).slice(0, 5).map(c => ({ n: c.p.name, pos: c.p.pos, yr: c.p.yr, t: c.t.i, rec: `${c.t.w}-${c.t.l}`, s: { ...c.p.ss } }));
+  return C.sort((a, b) => b.sc - a.sc).slice(0, 5).map(c => ({ n: c.p.name, pos: c.p.pos, yr: c.p.yr, rs: c.p.redshirted ? 2 : c.p.rs ? 1 : 0, t: c.t.i, rec: `${c.t.w}-${c.t.l}`, s: { ...c.p.ss } }));
 }
 module.exports = { award, watch, watchFcs };
