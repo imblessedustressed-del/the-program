@@ -77,6 +77,8 @@ function load(S) {
   RC.markBradford(cls); RC.markHiddenGems(cls);   // hidden-gem easter eggs: this class hides its gems too, before signing day
   const L = { ...S, pool, teams: T, cls, schedule };
   if (L.phase === 'regular') { L.bracket = null; if (!(L.round >= 8)) L.cfpOrder = null; }   // last season's seeded field must not carry into a new regular season / reseed itself
+  if (L.preAwards && L.preAwards.season !== L.season) L.preAwards = null;   // preseason picks are this year's only
+  if (L.phase === 'regular' && (L.round || 0) < 10) L.heisVotes = {};   // AD ballots open after game day 10; any earlier votes are last season's
   if (L.phase === 'post' && !L.pday) seedPost(L); return L;
 }
 
@@ -129,7 +131,7 @@ function newSeason(L) {
     sr.placed = placed ? 1 : 0;
   }
   for (const t of T) t.banNow = t.ban === L.season;
-  L.round = 0; L.phase = 'regular'; L.bracket = null; L.cfpOrder = null; L.pday = 0;
+  L.round = 0; L.phase = 'regular'; L.bracket = null; L.cfpOrder = null; L.pday = 0; L.heisVotes = {}; L.preAwards = null;   // awards reset: fresh ballot + preseason picks for the new year
   for (const t of T) t.power = 0; L.polls = null; rankAll(L); PO.update(L);
 }
 
