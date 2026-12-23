@@ -73,6 +73,11 @@ function load(S) {
     if (frac > 0 && (t.paidSpend || 0) > 0) { const credit = P.otherIncome(t, t.w || 0) * frac - (t.otherRev || 0);
       if (credit > 0) { t.otherRev = (t.otherRev || 0) + credit; t.paidRev = (t.paidRev || 0) + credit; t.cash = (t.cash || 0) + credit; } } }
   { const ok = T.find(t => t.name === 'Oklahoma'); if (ok && !ok.rsFixDec19) { ok.rsFixDec19 = 1; for (const nm of ['Jalen Harris', 'Kobe Jenkins']) { const p = ok.roster.find(q => q.name === nm); if (p && !p.redshirted && ((p.ss && p.ss.gp) || 0) <= 5) p.rs = 1; } } }   // owner Dec 18: retroactive redshirts that missed, if eligible
+  { const ok = T.find(t => t.name === 'Oklahoma');   // commissioner edit Dec 22, 2026: Haskins + Ingram to 84, Ingram 10 years younger (one time)
+    if (ok && !ok.commishStaffDec22) { ok.commishStaffDec22 = 1;
+      const bump = (c, name) => { if (!c || c.name !== name || c.ovr >= 84) return; const d = 84 - c.ovr; c.ovr = 84; for (const f of ['recruit', 'develop', 'calls']) if (c[f]) c[f] = Math.min(99, c[f] + d); c.ask = P.askingSalary(c); };
+      bump(ok.staff.RC, 'Dabo Haskins'); bump(ok.staff.DC, 'Sonny Ingram');
+      if (ok.staff.DC && ok.staff.DC.name === 'Sonny Ingram') ok.staff.DC.age = 53; } }
   if (!S.recOvrFixDec22 && S.season === 1 && S.day > 0) { S.recOvrFixDec22 = 1; for (const r of cls) r.ovr += r.stars <= 3 ? 2 : r.stars === 4 ? 1 : 0; } // Dec 22 audit: current class onto new scale before signing; stars/commitments untouched
   RC.markBradford(cls); RC.markHiddenGems(cls);   // hidden-gem easter eggs: this class hides its gems too, before signing day
   const L = { ...S, pool, teams: T, cls, schedule };
