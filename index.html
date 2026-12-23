@@ -158,7 +158,7 @@ async function loadCore() {
     sb.from('teams').select('id,name,nickname,division,conference,stars,colors,city,state,stadium,seats,w,l,cw,cl,rank,manager'),
     sb.from('managers').select('*').eq('user_id', ME.id).maybeSingle()]);
   LEAGUE = L; if (L && L.polls && L.polls.season && L.polls.season !== L.season) L.polls = null; if (L && L.stats && L.pday == null) L.pday = L.stats.pday || 0; TEAMS = teams || []; MGR = m;
-  { const ou = TEAMS.find(t => t.name === 'Oklahoma'); if (ou) ou.stadium = 'Palace on the Prairie Stadium'; }   // owner Dec 23, 2026: Bobby named his stadium (also in data/schools.json, republished every run; this shows it before the next run)
+  try { const sc = await (await fetch('data/schools.json')).json(); const sm = new Map(sc.map(x => [x.school, x.stadium])); for (const t of TEAMS) if (sm.has(t.name)) t.stadium = sm.get(t.name); } catch (e) { const ou = TEAMS.find(t => t.name === 'Oklahoma'); if (ou) ou.stadium = 'Palace on the Prairie Stadium'; }   // owner Dec 23, 2026: every stadium has a nickname (data/schools.json, republished every run; this shows them before the next run)
   ticker(); sb.rpc('ad_touch').then(() => {}, () => {});   // one program per person: network check (hashed)
   if (MGR) { const now = Date.now(); LEAGUE.stats = LEAGUE.stats || {}; LEAGUE.stats.lastSeen = LEAGUE.stats.lastSeen || {}; LEAGUE.stats.lastSeen[ME.id] = new Date(now).toISOString();   // you are logged in right now; show it without waiting for the next run
     const k = 'seenAt' + ME.id, kt = 'seenTry' + ME.id;
@@ -170,7 +170,7 @@ async function loadCore() {
   unreadBadge(); clearInterval(window._ub); window._ub = setInterval(unreadBadge, 30000);
   if (!document.getElementById('mailcss')) { const s = document.createElement('style'); s.id = 'mailcss'; s.textContent = 'nav a.mail{background:#c8102e!important;color:#fff!important;border-radius:6px;animation:mailp 1.6s ease-in-out infinite}@keyframes mailp{0%,100%{box-shadow:0 0 0 0 rgba(200,16,46,.7)}50%{box-shadow:0 0 12px 4px rgba(200,16,46,.9)}}'; document.head.appendChild(s); }
   TEAM = MGR && MGR.team != null ? (await sb.from('teams').select('*').eq('id', MGR.team).single()).data : null;
-  if (TEAM && TEAM.name === 'Oklahoma') TEAM.stadium = 'Palace on the Prairie Stadium';
+  if (TEAM) { const tt = TEAMS.find(t => t.id === TEAM.id); if (tt && tt.stadium) TEAM.stadium = tt.stadium; }
 }
 function offerCard() {   // job offers after the season (owner, Dec 12, 2026)
   const of = MGR && MGR.offers; if (!of || !of.length || !app.firstElementChild) return;
