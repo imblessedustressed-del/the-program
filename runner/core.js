@@ -193,6 +193,20 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     }
     await db.from('actions').update({ status: 'done', result: r }).eq('id', a.id);
   }
+  // last-login timestamps (owner, Dec 23, 2026): site heartbeat sends the actual login/load time
+  // (payload.seen, throttled client-side to one per 15 min); any pending action, league-chat line or DM
+  // also proves the AD was on. Processed BEFORE the inactivity policy so a returning AD is never
+  // auto-delegated/removed on stale data. Stored in L.lastSeen (saved in state, published in stats),
+  // which is what the 48h no-team / 48h auto-delegate / season-end inactivity rules below read.
+  L.lastSeen = L.lastSeen || {};
+  const touchSeen = (uid, t) => { if (!uid) return; const ms = typeof t === 'number' ? t : Date.parse(t || ''); if (!ms || ms < Date.now() - 60 * 86400e3) return;
+    const iso = new Date(Math.min(ms, Date.now())).toISOString(); if (!L.lastSeen[uid] || iso > L.lastSeen[uid]) L.lastSeen[uid] = iso; };
+  for (const a of acts || []) touchSeen(a.user_id, a.payload && a.payload.seen ? a.payload.seen : a.created_at);
+  try { const { data: chatRows } = await db.from('chat').select('user_id,at').order('id', { ascending: false }).limit(500);
+    for (const c of chatRows || []) touchSeen(c.user_id, c.at);
+    const { data: dmRows } = await db.from('dms').select('sender,at').order('id', { ascending: false }).limit(500);
+    for (const d of dmRows || []) touchSeen(d.sender, d.at); } catch (e) { /* activity merge is best-effort; heartbeat still counts */ }
+  for (const a of (acts || []).filter(a => a.payload && a.payload.seen)) await db.from('actions').update({ status: 'done', result: 'seen' }).eq('id', a.id);
   // policy (Bobby, Dec 18): no team picked in 48h = account removed; team AD inactive 48h = auto-delegated to staff
   L.firstSeen = L.firstSeen || {};
   for (const m of [...(mgrs || [])]) {
@@ -205,12 +219,6 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     } else if (m.team != null && L.teams[m.team] && Date.now() - seen > 48 * 3600e3) {
       L.teams[m.team].delegate = { recruit: 1, plan: 1, prices: 1, depth: 1 }; L.teams[m.team].autoDelegate = 1;
     }
-  }
-  // last-active heartbeat (owner, Dec 16, 2026): the site sends one a day per AD
-  L.lastSeen = L.lastSeen || {};
-  for (const a of (acts || []).filter(a => a.payload && a.payload.seen)) {
-    L.lastSeen[a.user_id] = new Date().toISOString();
-    await db.from('actions').update({ status: 'done', result: 'seen' }).eq('id', a.id);
   }
   for (const m of [...(mgrs || [])]) { const tm = m.team != null && L.teams[m.team]; if (tm && tm.autoDelegate && L.lastSeen[m.user_id] && Date.now() - Date.parse(L.lastSeen[m.user_id]) <= 48 * 3600e3) { delete tm.delegate; delete tm.autoDelegate; } }   // returning AD takes his program back
   // bug reports (beta): any AD can report; Bobby reads them in his commissioner inbox
