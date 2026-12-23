@@ -306,7 +306,15 @@ const COLORED_TURF = { 'Boise State': ['#174fc4', '#1f63e6', '#0b2f7a'], 'Easter
   'Coastal Carolina': ['#0f766e', '#14b8a6', '#083f3a'], 'Eastern Michigan': ['#5f6873', '#7d8791', '#3f454d'],
   'Central Arkansas': ['#6d28a8', '#9ca3af', '#4c1d95'], 'New Haven': ['#1d4ed8', '#2f6bf0', '#0c2340'] };
 function drawStadium() { const c = document.getElementById('stad3d'); if (!c) return; const x = c.getContext('2d');
-  const seats = +c.dataset.seats || 20000, fillP = (+c.dataset.fill || 0) / 100;
+  const seats = +c.dataset.seats || 20000;
+  // Crowd in the picture (owner Dec 22, 2026: upgraded Oklahoma Stadium looked bare at
+  // 95,126 seats -- "fill it with white and red dots", "make it look like the other
+  // stadiums"). My Program passes the real fill, which is 0% before the first home game,
+  // and that drew zero crowd dots while other schools' pages (synthetic fill) looked
+  // packed. So: no home games yet (empty data-fill) draws a ready-for-kickoff house, and
+  // a real fill still shows in the picture but never drops to bare -- fuller = denser.
+  const fillRaw = c.dataset.fill === '' || c.dataset.fill == null ? null : (+c.dataset.fill || 0) / 100;
+  const fillP = fillRaw == null ? .90 : Math.min(1, .62 + .38 * fillRaw);
   const sc = .70 + Math.min(1, seats / 110000) * .20;
   const tiers = seats > 70000 ? 4 : seats > 45000 ? 3 : seats > 22000 ? 2 : 1;
   let sd = 23; const rr = () => (sd = (sd * 1103515245 + 12345) % 2147483648) / 2147483648;
@@ -402,14 +410,25 @@ function drawStadium() { const c = document.getElementById('stad3d'); if (!c) re
   poly([P(-52 - D * .4, 26 + D, H), P(52 + D * .4, 26 + D, H), P(52 + D * .4, 26 + D), P(-52 - D * .4, 26 + D)], '#cfd3d8');
   x.fillStyle = '#a33b2e';
   for (let i = 0; i < 5; i++) { const a = P(-40 + i * 20, 26 + D, H * .55); x.fillRect(a[0] - 5, a[1], 10, H * .45); }
-  // crowd dots
-  const cols = ['#ffffff', '#f5d57a', '#dfe9f5', '#e74c3c'];
-  for (let n = 0; n < 1300 * fillP; n++) { const side = rr(); let pt;
-    if (side < .42) { const f = rr(); pt = P(-52 + rr() * 104, -26 - f * D, H * f); }
-    else if (side < .84) { const f = rr(); pt = P(-52 + rr() * 104, 26 + f * D, H * f); }
-    else if (side < .92) { const f = rr(); pt = P(-52 - f * D * .55, -26 + rr() * 52, H * f); }
-    else { const f = rr(); pt = P(52 + f * D * .55, -26 + rr() * 52, H * f); }
-    x.fillStyle = cols[Math.floor(rr() * cols.length)]; x.fillRect(pt[0], pt[1], 1.7, 1.7); }
+  // crowd dots: a packed house in school colors (Oklahoma = cream + crimson), denser
+  // the bigger the bowl and the fuller it really is, covering every stand incl. corners
+  const col1 = c.dataset.color || '#6d28a8', col2 = c.dataset.color2 || '#ffffff';
+  const bright = h => { const n = parseInt(String(h).replace('#', ''), 16); if (isNaN(n)) return h;
+    const mix = v => Math.round(v + (255 - v) * .25);
+    return 'rgb(' + mix(n >> 16 & 255) + ',' + mix(n >> 8 & 255) + ',' + mix(n & 255) + ')'; };
+  const cols = [col2, bright(col1), '#ffffff', col2, col1, bright(col1), '#f5d57a'];
+  const crowdN = Math.round((950 + Math.min(1, seats / 110000) * 1250) * fillP);
+  for (let n = 0; n < crowdN; n++) { const side = rr(); let pt;
+    if (side < .40) { const f = Math.pow(rr(), .8), w = 52 + f * D * .4; let u = -w + rr() * 2 * w;
+      if (f > .68 && Math.abs(u) < 32) u = (u < 0 ? -1 : 1) * (32 + rr() * (w - 32));   // keep the press box clear
+      pt = P(u, -26 - f * D, H * f); }
+    else if (side < .80) { const f = Math.pow(rr(), .8), w = 52 + f * D * .4;
+      pt = P(-w + rr() * 2 * w, 26 + f * D, H * f); }
+    else if (side < .90) { const f = Math.pow(rr(), .8), w = 26 + f * D * .55;
+      pt = P(-52 - f * D * .62, -w + rr() * 2 * w, H * f); }
+    else { const f = Math.pow(rr(), .8), w = 26 + f * D * .55;
+      pt = P(52 + f * D * .62, -w + rr() * 2 * w, H * f); }
+    x.fillStyle = cols[Math.floor(rr() * cols.length)]; x.fillRect(pt[0] - 1, pt[1] - 1, 2.1, 2.1); }
   // light towers
   [[-62, -38], [62, -38], [-62, 38], [62, 38]].forEach(([u, v]) => { const base = P(u, v), top2 = P(u, v, 34);
     x.strokeStyle = '#e5e7eb'; x.lineWidth = 1.6; x.beginPath(); x.moveTo(base[0], base[1]); x.lineTo(top2[0], top2[1]); x.stroke();
@@ -2198,7 +2217,7 @@ const pages = {
           <p class="mute" style="margin-top:8px">Scouting them? Take away the edge, go after the soft spot, and don't let their star beat you.</p>`; })()}</div></div>
       <div class="card"><h2>Coaching staff</h2>${['HC', 'OC', 'DC', 'RC', 'SC', 'ST'].map(k => S[k] ? `<p style="margin:5px 0"><span class="mute">${k}</span> <b>${CL(t.id, k, S[k].name)}</b> <span class="mute">${S[k].ovr} ovr${S[k].off ? ' · ' + esc(S[k].off) : ''}${S[k].def ? ' · ' + esc(S[k].def) : ''}</span></p>` : '').join('')}
         ${d.hc ? `<p class="mute">Head coach ${esc(d.hc.n)}: this season ${d.hc.sw || 0}-${d.hc.sl || 0} · career ${d.hc.cw}-${d.hc.cl} (${d.hc.cw + d.hc.cl ? Math.round(100 * d.hc.cw / (d.hc.cw + d.hc.cl)) : 0}% wins) · ${d.hc.ti || 0} national title${d.hc.ti === 1 ? '' : 's'} · ${d.hc.cc || 0} conference title${d.hc.cc === 1 ? '' : 's'}</p>` : ''}
-        <div style="text-align:center;margin-top:10px"><canvas id="stad3d" width="340" height="190" style="max-width:100%" data-seats="${t.seats || t.capacity || 20000}" data-fill="${Math.min(98, 45 + t.stars * 8 + (t.w || 0) * 2)}" data-state="${esc(t.state || '')}" data-color="${esc((t.colors || [])[0] || '#6d28a8')}" data-name="${esc(t.name || '')}"></canvas>
+        <div style="text-align:center;margin-top:10px"><canvas id="stad3d" width="340" height="190" style="max-width:100%" data-seats="${t.seats || t.capacity || 20000}" data-fill="${Math.min(98, 45 + t.stars * 8 + (t.w || 0) * 2)}" data-state="${esc(t.state || '')}" data-color="${esc((t.colors || [])[0] || '#6d28a8')}" data-color2="${esc((t.colors || [])[1] || '#ffffff')}" data-name="${esc(t.name || '')}"></canvas>
         <div class="mute" style="font-size:13px">${esc(t.stadium || t.name + ' Stadium')} · ${(t.seats || t.capacity || 0).toLocaleString()} seats</div></div>
         <div style="border-top:1px solid #333;margin-top:12px;padding-top:10px"><h3 style="margin:4px 0">🏟️ Home field advantage</h3>${(() => { const hg = (g || []).filter(x => x.home === t.id && x.att); const att = hg.length ? Math.round(hg.reduce((a, x) => a + x.att, 0) / hg.length) : 0;
         const fill = t.seats ? Math.min(100, Math.round(100 * att / t.seats)) : 0;
@@ -2382,7 +2401,7 @@ const pages = {
           <div style="background:#1a1a1a;border-radius:6px;height:14px;margin:8px 0 4px"><div style="width:${fill}%;height:14px;border-radius:6px;background:${adv[1]}"></div></div>
           <div class="mute" style="font-size:13px">${att ? att.toLocaleString() + ' avg fans' : 'No home games yet'} · ${t.seats.toLocaleString()} seats · <b>${fill}% full</b>${mood ? ' · Fan mood: ' + esc(mood.txt) + ' (' + mood.score + '/100)' : ''}</div>
           <p class="mute" style="margin-top:6px">${adv[2]}</p>
-          <div style="text-align:center;margin-top:10px"><canvas id="stad3d" width="340" height="190" style="max-width:100%" data-seats="${t.seats}" data-fill="${fill}" data-state="${esc(t.state || '')}" data-color="${esc((t.colors || [])[0] || '#6d28a8')}" data-name="${esc(t.name || '')}"></canvas>
+          <div style="text-align:center;margin-top:10px"><canvas id="stad3d" width="340" height="190" style="max-width:100%" data-seats="${t.seats}" data-fill="${att ? fill : ''}" data-state="${esc(t.state || '')}" data-color="${esc((t.colors || [])[0] || '#6d28a8')}" data-color2="${esc((t.colors || [])[1] || '#ffffff')}" data-name="${esc(t.name || '')}"></canvas>
           <div class="mute" style="font-size:13px">${esc(t.stadium || 'Your stadium')} · ${t.seats.toLocaleString()} seats — the bowl grows as you expand</div></div>
           </div>`; })()}`; })()}</div>
       <div class="card"><h2>🏆 Season outlook</h2>${(() => { const rem = (d.schedule || []).filter(([rd, o]) => o != null && rd > LEAGUE.round);
