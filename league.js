@@ -75,7 +75,9 @@ function load(S) {
   { const ok = T.find(t => t.name === 'Oklahoma'); if (ok && !ok.rsFixDec19) { ok.rsFixDec19 = 1; for (const nm of ['Jalen Harris', 'Kobe Jenkins']) { const p = ok.roster.find(q => q.name === nm); if (p && !p.redshirted && ((p.ss && p.ss.gp) || 0) <= 5) p.rs = 1; } } }   // owner Dec 18: retroactive redshirts that missed, if eligible
   if (!S.recOvrFixDec22 && S.season === 1 && S.day > 0) { S.recOvrFixDec22 = 1; for (const r of cls) r.ovr += r.stars <= 3 ? 2 : r.stars === 4 ? 1 : 0; } // Dec 22 audit: current class onto new scale before signing; stars/commitments untouched
   RC.markBradford(cls); RC.markHiddenGems(cls);   // hidden-gem easter eggs: this class hides its gems too, before signing day
-  const L = { ...S, pool, teams: T, cls, schedule }; if (L.phase === 'post' && !L.pday) seedPost(L); return L;
+  const L = { ...S, pool, teams: T, cls, schedule };
+  if (L.phase === 'regular') { L.bracket = null; if (!(L.round >= 8)) L.cfpOrder = null; }   // last season's seeded field must not carry into a new regular season / reseed itself
+  if (L.phase === 'post' && !L.pday) seedPost(L); return L;
 }
 
 // ---------- new league ----------
@@ -127,7 +129,7 @@ function newSeason(L) {
     sr.placed = placed ? 1 : 0;
   }
   for (const t of T) t.banNow = t.ban === L.season;
-  L.round = 0; L.phase = 'regular';
+  L.round = 0; L.phase = 'regular'; L.bracket = null; L.cfpOrder = null; L.pday = 0;
   for (const t of T) t.power = 0; L.polls = null; rankAll(L); PO.update(L);
 }
 
