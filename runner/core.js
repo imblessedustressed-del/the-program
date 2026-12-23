@@ -247,13 +247,14 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     // offseason still run once a day in the evening, so the playoffs take their five days
     // and everything offseason completes in that stretch.
     const slot = sh.getHours() < 12 ? 'am' : 'pm';
+    if (!L.night || L.night.d !== day) L.night = { d: day, am: 0, pm: 0 };
     if (auto) {
-      if (!L.night || L.night.d !== day) L.night = { d: day, am: 0, pm: 0 };
       if (L.night.done >= 1 && L.night.pm == null) L.night.pm = 1;   // old one-a-night record
       if (L.night[slot]) play = false;
       if (slot === 'am' && L.phase !== 'regular') play = false;
     }
-    if (play) { const reg = L.phase === 'regular'; games.push(...LG.step(L)); if (reg) L.wkN = (L.wkN || 0) + 1; if (auto) L.night[slot] = 1; }
+    if (play) { const reg = L.phase === 'regular'; games.push(...LG.step(L)); if (reg) L.wkN = (L.wkN || 0) + 1; L.night[slot] = 1;   // a manual commissioner run counts as that slot too, so the auto run can't play a second day the same night (Dec 22 double run)
+    }
     else return { ok: true, skipped: 'done for this slot', slot, night: L.night };
     if (auto) note.push(`game slot ${slot} done`);
   }
