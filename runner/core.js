@@ -195,11 +195,12 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
   // New-AD welcome package (owner, Dec 24, 2026, standing until he says
   // further): first time an AD holds a team, his program is lifted to a C
   // overall with coaches to match (if below) plus a $10M signing bonus.
-  // Once per AD ever (L.welcomePkg), never Bobby. First deploy seeds
-  // L.welcomeSeen with ADs the runner has already seen holding teams
-  // (firstSeen set by an earlier run -- Coach Weather, Jorge Pickens, who
-  // already got their commissioner bumps) so only genuinely new ADs --
-  // including today's new player, not yet seen by a run -- collect.
+  // Once per AD ever (L.welcomePkg), never Bobby. Owner clarified same
+  // evening: recent new ADs count too -- Coach Weather (James Madison) and
+  // Jorge Pickens (VMI), already commissioner-boosted, still get their $10M
+  // once, as does CLemPTT (New Mexico). So on first deploy, ADs first seen
+  // on/after Dec 24, 2026 (or not yet seen by a run) collect; only ADs
+  // seen holding teams before that are seeded L.welcomeSeen unpaid.
   // A job-hunting AD is not marked seen until he actually holds a team,
   // so picking a school days later still pays. Runs before the policy
   // loop below sets firstSeen, and before games play.
@@ -208,7 +209,7 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     L.welcomePkg = L.welcomePkg || {}; L.welcomeSeen = L.welcomeSeen || {}; L.firstSeen = L.firstSeen || {};
     for (const m of mgrs || []) {
       if (m.team == null || !L.teams[m.team] || L.welcomePkg[m.user_id] || L.welcomeSeen[m.user_id] != null) continue;
-      if (m.name === 'Bobby W' || (baseline && L.firstSeen[m.user_id])) { L.welcomeSeen[m.user_id] = m.team; continue; }
+      if (m.name === 'Bobby W' || (baseline && L.firstSeen[m.user_id] && L.firstSeen[m.user_id] < '2026-12-24')) { L.welcomeSeen[m.user_id] = m.team; continue; }
       const t = L.teams[m.team], r = LG.welcomePackage(t);
       L.welcomePkg[m.user_id] = { team: m.team, season: L.season, at: new Date().toISOString(), before: r.before, after: r.after };
       L.welcomeSeen[m.user_id] = m.team;
