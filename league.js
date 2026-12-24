@@ -19,7 +19,7 @@ function save(L) {
     })),
     cls: L.cls.map(r => ({ ...r, interest: [...r.interest].map(([t, v]) => [t.i, Math.round(v)]), visited: [...r.visited].map(ti), committed: ti(r.committed) })),
     news: L.news.slice(-5),   // owner Dec 23: league news keeps only the last five, everything else cleaned out last: L.last, pday: L.pday, bracket: L.bracket, post: L.post, polls: L.polls, cfpOrder: L.cfpOrder, awards: L.awards, preAwards: L.preAwards,
-    recOvrFixDec22: L.recOvrFixDec22 || null, realignDec23: L.realignDec23 || null, byeFixDec24: L.byeFixDec24 || null, purgeInactiveDec24: L.purgeInactiveDec24 || null, realignNewsPending: L.realignNewsPending || null, neutralGames: L.neutralGames || [], challenges: L.challenges || [], series: L.series || [], lastSeen: L.lastSeen || {}, firstSeen: L.firstSeen || {}, portalSeason: L.portalSeason || null, nfl: L.nfl || null, champ: L.champ ?? null, fcsChamp: L.fcsChamp ?? null, classes: L.classes || null, draftBoard: L.draftBoard || null, kiperFinal: L.kiperFinal || null, draftHistory: L.draftHistory || [], bugs: L.bugs || [], heisVotes: L.heisVotes || {}, preFcsCache: L.preFcsCache || null,
+    recOvrFixDec22: L.recOvrFixDec22 || null, realignDec23: L.realignDec23 || null, byeFixDec24: L.byeFixDec24 || null, perfectionDec24: L.perfectionDec24 || null, purgeInactiveDec24: L.purgeInactiveDec24 || null, realignNewsPending: L.realignNewsPending || null, neutralGames: L.neutralGames || [], challenges: L.challenges || [], series: L.series || [], lastSeen: L.lastSeen || {}, firstSeen: L.firstSeen || {}, portalSeason: L.portalSeason || null, nfl: L.nfl || null, champ: L.champ ?? null, fcsChamp: L.fcsChamp ?? null, classes: L.classes || null, draftBoard: L.draftBoard || null, kiperFinal: L.kiperFinal || null, draftHistory: L.draftHistory || [], bugs: L.bugs || [], heisVotes: L.heisVotes || {}, preFcsCache: L.preFcsCache || null,
   };
 }
 const SKIP = new Set(['board', 'bonus', 'staff', 'games', 'signed']);
@@ -138,15 +138,32 @@ function load(S, opts = {}) {
   // deferRealign guard, edge publish never does this work. Played games
   // stand; conference records recomputed. Runs once, Thu 8 PM run load,
   // before game day 4 plays.
-  if (!opts.deferRealign && S.realignDec23 && !S.byeFixDec24 && S.season === 2 && S.phase === 'regular' && S.round === 3) {
+  // Perfection 2.0 realignment (owner, Dec 24, 2026 afternoon): Bobby chose
+  // the Perfection 2.0 map over the Dec 23 geographic map -- nostalgic
+  // conferences (Dixie, Midwest, Old Atlantic, Heartland (owner chose Heartland over Red River for the Oklahoma/Texas group), Great Lakes,
+  // Liberty, Gulf South, Rocky Mountain, Atlantic South, Pacific Coast),
+  // NO divisions, memberships exactly as schools.json now lists them (138
+  // FBS; FCS unchanged). Conferences already switched above from
+  // schools.json; here the remaining schedule regenerates (9 conference
+  // games -- every league is even-sized now, so nobody gets the 8-game
+  // odd-league deal -- byes spread never consecutive, 43 major rivalries
+  // pinned final Week 14, protected rivalries annual) and conference
+  // records recompute from played games vs new mates. This supersedes the
+  // byeFixDec24 repair scheduled for the same Thu 8 PM run (same
+  // regeneration, new memberships), so both flags set together. Guarded by
+  // S.perfectionDec24, deferRealign-guarded: GitHub runner only, never the
+  // edge worker. Played games stand. TV pool (Season 3, by stars) and the
+  // playoff/bowl pool read t.conference, so both adapt on their own.
+  if (!opts.deferRealign && S.realignDec23 && !S.perfectionDec24 && S.season === 2 && S.phase === 'regular' && S.round >= 3 && S.round <= 6) {
     SE.seed(20261224);
-    const remaining = SE.rescheduleRemaining(T, 3);
+    const remaining = SE.rescheduleRemaining(T, S.round);
     if (remaining) {
-      schedule = [...schedule.slice(0, 3), ...remaining];
-      for (const t of T) { t.cw = 0; t.cl = 0;
+      schedule = [...schedule.slice(0, S.round), ...remaining];
+      for (const t of T) { t.cw = 0; t.cl = 0; t.invite = null; t.joining = null;
         for (const g of t.games) if (g.opp && t.division === g.opp.division && t.conference === g.opp.conference && t.conference !== 'Independent')
           (g.us > g.them ? t.cw++ : t.cl++); }
-      S.byeFixDec24 = 1;
+      S.neutralGames = [];
+      S.perfectionDec24 = 1; S.byeFixDec24 = 1; realignNewsPending = 2;
     }
   }
   const L = { ...S, pool, teams: T, cls, schedule, realignNewsPending };

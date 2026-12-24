@@ -36,11 +36,11 @@ function staffBonus(st) {
 // with the pay cap, performance kicker on top (tvKicker below). Starts Season 3
 // -- Season 2 books are already banking the old flat deal, so no money moves
 // mid-season. Calibrated so total TV money is unchanged at Season 3 prices:
-// FBS $36.7M/brand point (~$5.69B), FCS $0.79M/point (~$102M). Blue bloods
+// FBS $22M/school base + $17.2M/brand point (~$5.71B), FCS $0.35M + $0.445M/point (~$102M). Blue bloods
 // subsidize their mates like real life but finally get paid more than a 1-star
 // in the same league; earn a star and your check (and your mates') grows.
 // The old flat per-conference table only seeds a brand-new league's Seasons 1-2.
-const TV = { 'Heartland Conference': 55e6, 'Atlantic South Conference': 50e6, 'Pacific Coast Conference': 47e6, 'Red River Conference': 45e6, 'Deep South Conference': 43e6, 'Great Lakes Conference': 38e6, 'Mid-South Conference': 36e6, 'Northeast Conference': 34e6, 'Rocky Mountain Conference': 32e6, 'Appalachian Atlantic Conference': 30e6, 'Independent': 6e6 };
+const TV = { 'Midwest Conference': 52e6, 'Dixie Conference': 50e6, 'Heartland Conference': 48e6, 'Pacific Coast Conference': 47e6, 'Old Atlantic Conference': 40e6, 'Liberty Conference': 38e6, 'Great Lakes Conference': 36e6, 'Rocky Mountain Conference': 34e6, 'Atlantic South Conference': 33e6, 'Gulf South Conference': 32e6, 'Independent': 6e6 };   // Perfection 2.0 seed values (owner Dec 24); Season 3+ repriced by stars
 const BRAND_PTS = { 6: 2.2, 5: 1.7, 4: 1.3, 3: 1.0, 2: 0.8, 1: 0.6 };
 const brandPts = p => BRAND_PTS[clamp(Math.round(p.stars || 1), 1, 6)];
 function repriceTv(teams, season = 3) {
@@ -50,7 +50,16 @@ function repriceTv(teams, season = 3) {
   const pools = {};
   for (const [key, ts] of Object.entries(by)) {
     const pts = ts.reduce((a, t) => a + brandPts(t), 0);
-    const pool = pts * (ts[0].division === 'FCS' ? .79e6 : 36.7e6) * growth;
+    // Perfection 2.0 fairness recalibration (owner Dec 24 afternoon): the new
+    // memberships stack Dixie/Midwest with brands and leave Great Lakes /
+    // Atlantic South / Gulf South with almost none, so a pure points pool
+    // paid Kent State $25.7M against a $21.7M revenue share and put 6 FBS
+    // schools in the red at 6-6. Every conference's inventory has a base
+    // value before brands price the upside: pool = base per school + brand
+    // points, calibrated to the SAME totals (FBS ~$5.70B, FCS ~$102M).
+    // Loaded leagues still lead, small leagues can carry the revenue share.
+    const pool = (ts[0].division === 'FCS' ? ts.length * .35e6 + pts * .445e6
+                                            : ts.length * 22e6 + pts * 17.2e6) * growth;
     for (const t of ts) {
       t.tvPool = Math.round(pool);
       t.tvEqual = Math.round(.75 * pool / ts.length);
@@ -96,13 +105,13 @@ function postPool(entries) {   // entries: [{t, s}] every team with its season l
 // Dec 24 economy audit: was flat/cliffed (every FCS school $6.5M, 5-star FBS $0
 // while 4-star got $2.5M). Smooth by size now, and FCS -- where 73 of 128 were
 // in the red at 6-6 -- leans hardest on the school, smallest programs most.
-const schoolSupport = p => p.division === 'FCS' ? (9.2 - p.stars * .35) * 1e6 : Math.max(0, 8.5 - p.stars * 1.45) * 1e6;
+const schoolSupport = p => p.division === 'FCS' ? (9.2 - p.stars * .35) * 1e6 : Math.max(0, 9.5 - p.stars * 1.3) * 1e6;   // Dec 24 Perfection 2.0: gentler slope -- a 4-star in a small-pool conference (James Madison, Atlantic South) was the one FBS school red at 6-6
 // Sponsorships (Dec 24 audit): was linear in stars only -- every 6-star got the
 // identical check regardless of crowd, and FCS sponsors ($159M total) paid more
 // than FCS TV ($102M). Sponsors buy eyeballs: brand curve + actual fans in seats,
 // hype and winning on top. FBS total calibrated ~unchanged ($653M -> ~$658M at
 // 6-6); FCS scaled to its real market, offset by university support above.
-const sponsIncome = (p, wins, fans) => (2.6e6 + .8e6 * brandPts(p) ** 2 + (fans || p.seats * 4.5) * 3)
+const sponsIncome = (p, wins, fans) => (3.2e6 + .8e6 * brandPts(p) ** 2 + (fans || p.seats * 4.5) * 3)
   * (.55 + p.hype / 110) * (1 + ((wins || 0) - 6) * .07) * (p.division === 'FCS' ? .16 : 1);
 // Revenue sharing (Dec 24 audit): the $20.5M was frozen forever while the cap
 // grew 3%/yr, so NIL headroom silently ate the players' share. Both index at

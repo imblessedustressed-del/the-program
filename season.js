@@ -173,7 +173,7 @@ function repairSchedule(rounds, T, opts = {}) {
 // schools' Big 12 opener (unless one of them already played a Big 12 school in
 // the first two game days, which cannot be unplayed).
 function rescheduleRemaining(T, round) {
-  if (round !== 2 && round !== 3) return null;   // round 3: Dec 24 bye-spread repair, same regeneration from week 4
+  if (round < 2 || round > 6) return null;   // round 3: Dec 24 Perfection 2.0 realignment (supersedes bye-spread repair), regeneration from week 4; later rounds tolerated if a run slips
   const key = (a, b) => a < b ? a + '|' + b : b + '|' + a;
   const isConf = (h, a) => h.division === a.division && h.conference === a.conference && h.conference !== 'Independent';
   const playedPairs = new Set(), playedConf = new Map(T.map(t => [t, 0])),
@@ -186,7 +186,7 @@ function rescheduleRemaining(T, round) {
     if (t.division !== g.opp.division) playedCross.set(t, playedCross.get(t) + 1);
   }
   let best = null, bestScore = 1e18;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 5; attempt++) {
     const fresh = schedule(T, true, { repairIters: 3000 });
     const rounds = fresh.slice(round).map(g => g.map(x => x.slice()));
     // conference targets: 9 for FBS; in odd-sized leagues one team plays 8 --
@@ -224,9 +224,9 @@ function rescheduleRemaining(T, round) {
       for (const [a, b] of RV.MAJOR_RIVALS) { const A = bn.get(a), B = bn.get(b); if (!A || !B) continue;
         const w = rounds.findIndex(g => g.some(([h, x]) => (h === A && x === B) || (h === B && x === A)));
         if (w >= 0 && round + w !== 13) score += 20000; }   // major rivalries pinned to the final week
-      for (const t of [ou, tx]) { let prevBye = false;
+      for (const t of T) { let prevBye = false;   // byes spread, never consecutive -- every team, not just OU/Texas
         for (const g of rounds) { const bye = !g.some(([h, a]) => h === t || a === t);
-          if (bye && prevBye) score += 100000; prevBye = bye; } } }
+          if (bye && prevBye) score += (t === ou || t === tx) ? 100000 : 20000; prevBye = bye; } } }
     for (const t of T) { score += Math.abs(conf.get(t) - targetConf.get(t)) * 400;
       const n = home.get(t); if (n < 5 || n > 7) score += 100; }
     for (const v of seen.values()) if (v > 1) score += (v - 1) * 5000;
@@ -244,7 +244,7 @@ function rescheduleRemaining(T, round) {
 // small FCS leagues). Odd-sized FBS conferences (ACC 15, CUSA/Pac-12 13, American 11) cannot
 // give every team exactly 9 -- 9 x odd is an odd degree sum -- so one team per odd league
 // plays 8 conference / 4 non-conference and everyone else plays 9/3. ----------
-function schedule(T, byes, opts = {}) {
+function scheduleOnce(T, byes, opts = {}) {
   const rounds = [], met = new Set(), key = (a, b) => a < b ? a + '|' + b : b + '|' + a;
   const greedy = (list, ok) => { const g = [], left = shuffle(list.slice()); let bad = 0;
     while (left.length > 1) { const a = left.shift(); let j = left.findIndex(b => ok(a, b) && !met.has(key(a.i, b.i))); if (j < 0) j = left.findIndex(b => !met.has(key(a.i, b.i))); if (j < 0) { j = 0; bad += 10; } g.push([a, left.splice(j, 1)[0]]); }
@@ -486,6 +486,42 @@ function schedule(T, byes, opts = {}) {
   return bestOut;
 }
 
+// Perfection 2.0 (owner Dec 24, 2026): every FBS conference is even-sized
+// now (10-18), so 9 conference games for EVERYBODY is mathematically on --
+// no odd-league 8-game team. One draw's repair can still strand a pair at 8
+// (cross-conference major rivalries in the final week steal a conference
+// slot), so draw a few slates and keep the best-scoring one; a perfect
+// slate exits immediately. Runs in the GitHub runner / Day 6 setup only.
+function schedule(T, byes, opts = {}) {
+  const tries = opts.tries || 6;
+  let best = null, bestScore = 1e18;
+  for (let k = 0; k < tries; k++) {
+    const rounds = scheduleOnce(T, byes, opts);
+    const byName = new Map(T.map(t => [t.name, t])), key = (a, b) => a < b ? a + '|' + b : b + '|' + a;
+    const seen = new Map(), conf = new Map(T.map(t => [t, 0])), home = new Map(T.map(t => [t, 0]));
+    const isConf = (h, a) => h.division === a.division && h.conference === a.conference && h.conference !== 'Independent';
+    for (const g of rounds) for (const [h, a] of g) {
+      seen.set(key(h.i, a.i), (seen.get(key(h.i, a.i)) || 0) + 1); home.set(h, home.get(h) + 1);
+      if (isConf(h, a)) { conf.set(h, conf.get(h) + 1); conf.set(a, conf.get(a) + 1); } }
+    let score = 0;
+    for (const t of T) if (t.division === 'FBS') score += Math.abs(conf.get(t) - 9) * 400;
+    for (const v of seen.values()) if (v > 1) score += (v - 1) * 5000;
+    for (const [a, b] of RV.RIVALS) { const A = byName.get(a), B = byName.get(b);
+      if (A && B && !seen.has(key(A.i, B.i))) score += 5000; }
+    const finalWk = rounds.length - 1;
+    for (const [a, b] of RV.MAJOR_RIVALS) { const A = byName.get(a), B = byName.get(b); if (!A || !B) continue;
+      const w = rounds.findIndex(g => g.some(([h, x]) => (h === A && x === B) || (h === B && x === A)));
+      if (w !== finalWk) score += 20000; }
+    for (const t of T) { let prev = false;
+      for (const g of rounds) { const bye = !g.some(([h, a]) => h === t || a === t);
+        if (bye && prev) score += 20000; prev = bye; }
+      const n = home.get(t); if (n < 5 || n > 7) score += 100; }
+    if (score < bestScore) { bestScore = score; best = rounds; }
+    if (!bestScore) break;
+  }
+  return best;
+}
+
 // ---------- rankings: record + strength of schedule + margin, iterated ----------
 function rank(T) {
   let pw = new Map(T.map(t => [t, 0]));
@@ -513,7 +549,7 @@ function play(home, away, opts = {}) {
   home.tvExp = (home.tvExp || 0) * .82 + tvPts * (a > b ? 1.25 : 1);
   away.tvExp = (away.tvExp || 0) * .82 + tvPts * (b > a ? 1.25 : 1);
   // networks, legally distinct (owner, Dec 16, 2026): ESPNN, ESPNN2, Box, ABZ, conference TV
-  const confNet = c => ({ 'Heartland Conference': 'Heartland TV', 'Deep South Conference': 'Deep South TV', 'Atlantic South Conference': 'Atlantic South TV', 'Red River Conference': 'Red River TV', 'Pacific Coast Conference': 'Pacific Coast TV', 'Mid-South Conference': 'Mid-South TV', 'Rocky Mountain Conference': 'Rocky Mountain TV', 'Appalachian Atlantic Conference': 'Appalachian Atlantic TV', 'Great Lakes Conference': 'Great Lakes TV', 'Northeast Conference': 'Northeast TV' })[c] || 'Local TV';
+  const confNet = c => ({ 'Dixie Conference': 'Dixie TV', 'Midwest Conference': 'Midwest TV', 'Old Atlantic Conference': 'Old Atlantic TV', 'Heartland Conference': 'Heartland TV', 'Great Lakes Conference': 'Great Lakes TV', 'Liberty Conference': 'Liberty TV', 'Gulf South Conference': 'Gulf South TV', 'Rocky Mountain Conference': 'Rocky Mountain TV', 'Atlantic South Conference': 'Atlantic South TV', 'Pacific Coast Conference': 'Pacific Coast TV' })[c] || 'Local TV';   // Perfection 2.0 names (owner Dec 24)
   const pickNet = (arr) => arr[Math.abs([...(home.name + away.name)].reduce((h, ch) => h * 31 + ch.charCodeAt(0), 7)) % arr.length];
   const net = tv === 'National' ? pickNet(['ESPNN', 'ABZ', 'Box'])
     : tv === 'Regional' ? pickNet(['ESPNN2', confNet(home.conference), 'Box Sports'])

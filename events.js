@@ -64,7 +64,7 @@ function gameMoney(L, h, a, conf, neutral) {   // guarantee games and neutral si
   // visitor the same as a 3-star host, and every neutral site paid $3M.
   // Real checks scale with the buyer's brand and gate.
   if (neutral) { const pay = h.division === 'FCS' ? .5e6 + P.brandPts(h) * .3e6 : 1.8e6 + P.brandPts(h) * 1.1e6; h.cash += pay; }
-  if (!conf && !neutral && (a.division === 'FCS' || h.stars - a.stars >= 2)) { const g = a.division === 'FCS' ? .35e6 + h.stars * .09e6 : .7e6 + h.stars * .15e6; a.cash += g; h.cash -= g; }
+  if (!conf && !neutral && (a.division === 'FCS' || h.stars - a.stars >= 2)) { const g = a.division === 'FCS' ? .45e6 + h.stars * .09e6 : 1e6 + h.stars * .15e6; a.cash += g; h.cash -= g; }   // Dec 24 Perfection 2.0 fairness: guarantee checks a real payday for the little guy who travels (OU pays an FCS visitor ~$1.0M, a small FBS visitor ~$1.9M)
 }
 function afterGame(L, h, a, r, news) {
   if (!isRival(h, a)) return;

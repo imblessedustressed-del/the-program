@@ -293,7 +293,7 @@ function portalEnter(T, log) {
   for (const t of T) {
     const d = RS.depth(t.roster);
     let startersOut = 0, totalOut = 0;
-    for (const pos in d) d[pos].forEach((p, i) => {
+    for (const pos in RS.POS) d[pos].forEach((p, i) => {   // RS.POS, not d: depth() also carries _line (OL spots)
       if (p.yr === 'SR' || p.portal) return;            // seniors graduate; they don't transfer
       // Dec 22 audit: real portal has starters and stars in it -- a buried backup
       // is the common case, but a starter chasing NIL/playing time/scheme fit, or
@@ -363,7 +363,7 @@ function trimRoster(T, cap = 85, log) {
   for (const t of T) {
     while (t.roster.length > cap) {
       const d = RS.depth(t.roster, t), starters = new Set();
-      for (const pos in d) d[pos].slice(0, RS.POS[pos][1]).forEach(p => starters.add(p));
+      for (const pos in RS.POS) d[pos].slice(0, RS.POS[pos][1]).forEach(p => starters.add(p));
       const counts = {}; for (const p of t.roster) counts[p.pos] = (counts[p.pos] || 0) + 1;
       const prot = p => (p.newSignee || p.sb || p.hg || p.portalNil) ? 2 : p.walkon ? 0 : 1;
       const cand = t.roster.filter(p => !starters.has(p) && !p.portal && counts[p.pos] > Math.max(2, RS.POS[p.pos][1] + 1))

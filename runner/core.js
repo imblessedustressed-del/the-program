@@ -184,8 +184,10 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     if (m.team == null && (m.rep || 0) < 80) { m.rep = 80; await db.from('managers').update({ rep: 80 }).eq('user_id', m.user_id); }
     else if (m.team != null && (m.rep || 0) >= 80 && !(m.history && m.history.length)) { m.rep = 0; await db.from('managers').update({ rep: 0 }).eq('user_id', m.user_id); }
   }
-  if (L.realignNewsPending) { L.realignNewsPending = null;   // geographic realignment announcement (owner, Dec 23, 2026)
-    L.news.push({ s: L.season, txt: '🗺️ Conference realignment: college football goes geographic. Oklahoma and Texas headline the new Red River Conference, nine conference games a year, and the major rivalries -- Red River, the Iron Bowl and the rest -- play last, in the final week, every season. New conferences and schedules are live now.' }); }
+  if (L.realignNewsPending) { const perfection = L.realignNewsPending === 2; L.realignNewsPending = null;   // realignment announcement (owner, Dec 23-24, 2026)
+    L.news.push({ s: L.season, txt: perfection
+      ? '🗺️ Perfection 2.0 realignment is live: ten nostalgic conferences, no divisions -- Dixie, Midwest, Old Atlantic, Heartland, Great Lakes, Liberty, Gulf South, Rocky Mountain, Atlantic South and Pacific Coast. Oklahoma, Texas, Texas A&M, Oklahoma State, Tulsa, Arkansas, Nebraska and Missouri headline the 18-team Heartland. Nine conference games a year, byes spread out, and the major rivalries play last, in the final week, every season.'
+      : '🗺️ Conference realignment: college football goes geographic. Oklahoma and Texas headline the new Red River Conference, nine conference games a year, and the major rivalries -- Red River, the Iron Bowl and the rest -- play last, in the final week, every season. New conferences and schedules are live now.' }); }
   const n0 = L.news.length;
   // decisions
   const { data: acts } = await db.from('actions').select('*').eq('status', 'pending').order('id');
