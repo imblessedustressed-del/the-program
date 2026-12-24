@@ -81,6 +81,16 @@ function load(S, opts = {}) {
       const bump = (c, name) => { if (!c || c.name !== name || c.ovr >= 84) return; const d = 84 - c.ovr; c.ovr = 84; for (const f of ['recruit', 'develop', 'calls']) if (c[f]) c[f] = Math.min(99, c[f] + d); c.ask = P.askingSalary(c); };
       bump(ok.staff.RC, 'Dabo Haskins'); bump(ok.staff.DC, 'Sonny Ingram');
       if (ok.staff.DC && ok.staff.DC.name === 'Sonny Ingram') ok.staff.DC.age = 53; } }
+  { const jm = T.find(t => t.name === 'James Madison');   // commissioner edit Dec 24, 2026: new AD Coach Weather -- program bumped to B- (4-star tier), staff to 80ish (one time)
+    if (jm && !jm.commishBumpDec24) { jm.commishBumpDec24 = 1;
+      jm.stars = Math.max(jm.stars || 0, 4); jm.prestige = Math.max(jm.prestige || 0, 55);
+      jm.brand = Math.max(jm.brand || 0, 4); jm.hype = Math.max(jm.hype || 0, 60);
+      jm.facilities = Math.max(jm.facilities || 0, 70);
+      const target = { HC: 82, OC: 80, DC: 80, RC: 80, SC: 80, ST: 80 };
+      for (const k in target) { const c = jm.staff[k]; if (!c || c.ovr >= target[k]) continue;
+        const d = target[k] - c.ovr; c.ovr = target[k];
+        for (const f of ['recruit', 'develop', 'calls']) if (c[f]) c[f] = Math.min(99, c[f] + d);
+        c.ask = P.askingSalary(c); } } }
   if (!S.recOvrFixDec22 && S.season === 1 && S.day > 0) { S.recOvrFixDec22 = 1; for (const r of cls) r.ovr += r.stars <= 3 ? 2 : r.stars === 4 ? 1 : 0; } // Dec 22 audit: current class onto new scale before signing; stars/commitments untouched
   RC.markBradford(cls); RC.markHiddenGems(cls);   // hidden-gem easter eggs: this class hides its gems too, before signing day
   // Geographic realignment migration (owner, Dec 23, 2026, mid-season): Season 2
