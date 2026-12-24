@@ -635,7 +635,7 @@ function offseason(T, skipPortal) {
       else if (mind === 'Inconsistent') gain += (R() - .5) * 2;
       else if (mind === 'Late bloomer') gain += (p.yr === 'JR' || p.yr === 'SR') ? .6 : -.3;
       p.noPost = 0; p.ovr = Math.max(40, Math.min(ceil, Math.round(p.ovr + gain))); if (p.run) p.run = Math.min(ceil, p.run + 1); p.inj = 0; }
-    for (const r of t.signed || []) t.roster.push(RC.toPlayer(r));
+    for (const r of t.signed || []) t.roster.push(RC.toPlayer(r, t));
     t.signed = [];
   }
   offseason.portal = skipPortal ? 0 : RC.portal(T, offseason.log = []);

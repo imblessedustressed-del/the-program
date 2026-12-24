@@ -12,7 +12,75 @@ const YEARS = ['FR', 'SO', 'JR', 'SR'];
 function makePlayer(R, pos, stars, yr) {
   const [lo, hi] = STAR_OVR[stars];
   const ovr = Math.min(99, Math.round(lo + R() * (hi - lo) + yr * (3 + R() * 2)));
-  return { name: FIRST[Math.floor(R() * FIRST.length)] + ' ' + LAST[Math.floor(R() * LAST.length)], pos, yr: YEARS[yr], stars, ovr, run: pos === 'QB' ? Math.round(ovr - 15 + R() * 25) : undefined, inj: 0 };
+  const p = { name: FIRST[Math.floor(R() * FIRST.length)] + ' ' + LAST[Math.floor(R() * LAST.length)], pos, yr: YEARS[yr], stars, ovr, run: pos === 'QB' ? Math.round(ovr - 15 + R() * 25) : undefined, inj: 0 };
+  if (pos === 'OL') p.spot = spotFor(p, R);
+  return p;
+}
+
+// ---------- offensive line spots (owner, Dec 24, 2026) ----------
+// No more generic OL: every lineman has a real spot -- LT, LG, C, RG, RT.
+// pos stays 'OL' inside the engine (draft/portal/stats plumbing), spot is
+// the truth everywhere a human looks. Natural spot comes off his body and
+// ratings: pass-block feet to tackle (blindside LT first), road graders to
+// guard, the line caller (awareness) to center. Playing out of spot costs
+// overall -- a guard kicked to LT is a liability, a tackle sliding inside
+// is fine, anybody but a natural center snapping costs the calls.
+const OL_SPOTS = ['LT', 'LG', 'C', 'RG', 'RT'];
+const OL_NAME = { LT: 'Left tackle', LG: 'Left guard', C: 'Center', RG: 'Right guard', RT: 'Right tackle' };
+const SPOT_W = { LT: 1.15, LG: 1, C: 1.1, RG: 1, RT: 1.08 };   // blindside and the calls matter most
+function spotScore(p, spot) {
+  const a = attrs(p);
+  return { LT: a.PBK * 2 + a.AGI + a.ACC, RT: a.PBK * 1.6 + a.RBK + a.STR * .6,
+    LG: a.RBK * 1.6 + a.STR + a.AGI * .6, RG: a.RBK * 1.8 + a.STR * 1.2,
+    C: a.AWR * 2 + a.RBK + a.PBK * .6 }[spot];
+}
+function spotFor(p, R) {   // a new lineman's natural spot, weighted like real classes (tackles first)
+  if (R) { const x = R(); return x < .22 ? 'LT' : x < .44 ? 'RT' : x < .63 ? 'LG' : x < .82 ? 'RG' : 'C'; }
+  return OL_SPOTS.slice().sort((a, b) => spotScore(p, b) - spotScore(p, a))[0];
+}
+const ADJ = { LT: ['LG'], LG: ['LT', 'C'], C: ['LG', 'RG'], RG: ['C', 'RT'], RT: ['RG'] };
+function fitPen(p, spot) {   // overall points lost playing this spot instead of his own
+  const nat = p.spot || spotFor(p); if (nat === spot) return 0;
+  if (spot === 'C') return 4;                                  // snapping + making the calls is its own job
+  if (nat === 'C') return spot === 'LT' || spot === 'RT' ? 5 : 2;
+  const tack = s => s === 'LT' || s === 'RT';
+  if (tack(nat) && tack(spot)) return 3;                       // flipping sides
+  if (!tack(nat) && !tack(spot)) return 3;                     // guard to guard
+  if (tack(nat)) return 2;                                     // tackle slides inside: fine
+  return spot === 'LT' ? 6 : 5;                                // guard kicked outside: trouble, blindside worst
+}
+const effOvr = (p, spot) => p.ovr - fitPen(p, spot);
+// assign a whole roster's linemen to spots, balanced ~3 deep each, best fits first
+function assignSpots(roster) {
+  const ol = roster.filter(p => p.pos === 'OL' && !p.spot);
+  if (!ol.length) return;
+  const quota = {}; OL_SPOTS.forEach(s => quota[s] = Math.ceil(roster.filter(p => p.pos === 'OL').length / 5));
+  for (const p of roster) if (p.pos === 'OL' && p.spot) quota[p.spot]--;
+  const pairs = [];
+  for (const p of ol) for (const s of OL_SPOTS) pairs.push([spotScore(p, s) + p.ovr, p, s]);
+  pairs.sort((a, b) => b[0] - a[0]);
+  for (const [, p, s] of pairs) if (!p.spot && quota[s] > 0) { p.spot = s; quota[s]--; }
+  for (const p of ol) if (!p.spot) p.spot = spotFor(p);
+}
+// the starting five, LT..RT: the AD's own five if he set them (t.oline names),
+// holes (injury/redshirt) filled by the best fit left; otherwise staff picks
+// the best-fitting five. Bench comes back too, best first.
+function line(roster, oline) {
+  const ok = roster.filter(p => p.pos === 'OL' && !p.inj && !p.rs && !p.noPost);
+  const five = [null, null, null, null, null], used = new Set();
+  if (oline) oline.forEach((nm, i) => { const p = ok.find(q => q.name === nm && !used.has(q)); if (p && i < 5) { five[i] = p; used.add(p); } });
+  // staff fill: the best-fitting combination for the open spots (weighted --
+  // blindside and center count most), searched over the top candidates
+  const open = [0, 1, 2, 3, 4].filter(i => !five[i]);
+  if (open.length) { const cand = ok.filter(p => !used.has(p)).sort((a, b) => b.ovr - a.ovr).slice(0, 10);
+    let best = null, bestScore = -1e9;
+    const search = (k, chosen, score) => { if (k === open.length) { if (score > bestScore) { bestScore = score; best = chosen.slice(); } return; }
+      for (const p of cand) { if (chosen.includes(p)) continue;
+        search(k + 1, [...chosen, p], score + SPOT_W[OL_SPOTS[open[k]]] * effOvr(p, OL_SPOTS[open[k]])); } };
+    search(0, [], 0);
+    if (best) best.forEach((p, k) => { five[open[k]] = p; used.add(p); }); }
+  const bench = ok.filter(p => !used.has(p)).sort((a, b) => ((a.ds ?? 1000) - (b.ds ?? 1000)) || b.ovr - a.ovr);
+  return { five, bench };
 }
 
 // program stars (1-6) set the recruiting class mix
@@ -23,12 +91,23 @@ function makeRoster(R, programStars) {
     let x = R(), s = 1; for (let k = 0; k < 5; k++) { if (x < mix[k]) { s = k + 1; break; } x -= mix[k]; }
     roster.push(makePlayer(R, pos, s, Math.floor(R() * 4)));
   }
+  for (const p of roster) if (p.pos === 'OL') delete p.spot;   // fresh roster: assign balanced by fit, not by dice
+  assignSpots(roster);
   return roster;
 }
 
 // depth chart = healthy players, in the AD's own order where he set one (p.ds), otherwise by overall
-function depth(roster) {
+function depth(roster, team) {
   const d = {}; for (const pos in POS) d[pos] = roster.filter((p) => p.pos === pos && !p.inj && !p.rs && !p.noPost).sort((a, b) => ((a.ds ?? 1000) - (b.ds ?? 1000)) || b.ovr - a.ovr);
+  const L = line(roster, team && team.oline);   // OL depth = the five spots LT..RT, then the bench (next man up)
+  d.OL = [...L.five.filter(Boolean), ...L.bench]; d._line = L;
+  // emergency depth (owner, Dec 24): an ATH buried elsewhere is the next man
+  // up at a thin spot -- two QBs and no QB recruit, the athlete takes snaps
+  // before a 40-overall nobody does. Only when the room can't field starters.
+  for (const pos in POS) { if (pos === 'OL' || d[pos].length >= POS[pos][1]) continue;
+    const emg = roster.filter(p => p.ath && p.pos !== pos && !p.inj && !p.rs && !p.noPost)
+      .sort((a, b) => ((b.fits || []).includes(pos) - (a.fits || []).includes(pos)) || projOvr(b, pos) - projOvr(a, pos));
+    for (const p of emg) { if (d[pos].length >= POS[pos][1]) break; d[pos].push(p); } }
   return d;
 }
 
@@ -52,21 +131,45 @@ function profile(p) {
 }
 function attrs(p) { const o = profile(p), a = {}; for (const k of ATTR) a[k] = Math.max(15, Math.min(99, p.ovr + o[k])); return a; }
 const avg = (a, n) => { const s = a.slice(0, n); return s.length ? s.reduce((t, p) => t + p.ovr, 0) / s.length : 40; };
+// ---------- athletes & position changes (owner, Dec 24, 2026) ----------
+// An ATH is a kid who could play two or three spots. Any player can change
+// positions -- his ratings travel with him, so the projection is honest --
+// but learning a new job costs overall: ATHs convert cheap (-2), a normal
+// move costs -4, and the first season there he is still learning.
+function projOvr(p, pos) {
+  if (pos === p.pos) return p.ovr;
+  const a = attrs(p), w = W[pos]; if (!w) return 40;
+  let sw = 0, sm = 0; for (const k in w) { sw += w[k]; sm += w[k] * a[k]; }
+  return Math.round(sm / sw);
+}
+function fits(p) {   // projected overall at every other spot, best first
+  return Object.keys(POS).filter(pos => pos !== p.pos && pos !== 'K' && pos !== 'P')
+    .map(pos => ({ pos, ovr: projOvr(p, pos) })).sort((a, b) => b.ovr - a.ovr);
+}
+function convert(p, to) {
+  if (!POS[to] || to === p.pos) return null;
+  const pen = p.ath ? 2 : 4;
+  const from = p.pos, ovr = Math.max(40, projOvr(p, to) - pen);
+  p.pos = to; p.ovr = ovr; p.conv = 1; delete p.ds;
+  if (to === 'OL') p.spot = spotFor(p); else delete p.spot;
+  if (to === 'QB' && p.run == null) p.run = Math.max(40, ovr - 18);
+  return { from, to, ovr, pen };
+}
 // team ratings the game engine uses, from the starters (the top starter counts a bit more at skill spots)
-function ratings(roster) {
-  const d = depth(roster);
+function ratings(roster, team) {
+  const d = depth(roster, team);
   return {
-    qb: d.QB[0] ? d.QB[0].ovr : 40, qbRun: d.QB[0] ? d.QB[0].run : 40,
+    qb: d.QB[0] ? (d.QB[0].pos === 'QB' ? d.QB[0].ovr : Math.max(40, projOvr(d.QB[0], 'QB') - 6)) : 40, qbRun: d.QB[0] ? (d.QB[0].run ?? 55) : 40,
     rb: d.RB[0] ? d.RB[0].ovr * .75 + avg(d.RB, 2) * .25 : 40,
     wr: avg(d.WR, 3) * .75 + (d.TE[0] ? d.TE[0].ovr : 40) * .25,
-    ol: avg(d.OL, 5), dl: avg([...d.DE.slice(0, 2), ...d.DT.slice(0, 2)], 4), lb: avg(d.LB, 3), db: avg([...d.CB.slice(0, 3), ...d.S.slice(0, 2)], 5), k: d.K[0] ? d.K[0].ovr : 40,
+    ol: (() => { const f = d._line.five; let sw = 0, sm = 0; f.forEach((p, i) => { const w = SPOT_W[OL_SPOTS[i]]; sw += w; sm += w * (p ? effOvr(p, OL_SPOTS[i]) : 40); }); return sw ? sm / sw : 40; })(), dl: avg([...d.DE.slice(0, 2), ...d.DT.slice(0, 2)], 4), lb: avg(d.LB, 3), db: avg([...d.CB.slice(0, 3), ...d.S.slice(0, 2)], 5), k: d.K[0] ? d.K[0].ovr : 40,
   };
 }
 function returner(roster, pick) {
   const ok = roster.filter(p => !p.inj && ['RB', 'WR', 'CB', 'S'].includes(p.pos));
   return (pick && ok.find(p => p.name === pick)) || ok.sort((a, b) => attrs(b).SPD - attrs(a).SPD)[0] || null;
 }
-module.exports = { returner, makeRoster, makePlayer, depth, ratings, POS, ATTR, W, attrs, traits };
+module.exports = { returner, makeRoster, makePlayer, depth, ratings, POS, ATTR, W, attrs, traits, OL_SPOTS, OL_NAME, SPOT_W, spotFor, spotScore, fitPen, effOvr, assignSpots, line, projOvr, fits, convert };
 
 // ---------- intangibles: pros & cons (owner, Dec 16, 2026) ----------
 // Deep but not too deep: every player has 2 pros and 1 con (elite 3 pros, raw kids 2 cons),

@@ -33,6 +33,8 @@ function makeClass(T) {
   });
   list.sort((a, b) => b.stars - a.stars || b.ovr - a.ovr);
   list.forEach((r, i) => r.id = i);
+  for (const r of list) if (r.pos === 'OL') r.spot = RS.spotFor(r, R);   // every line recruit has a spot (LT/LG/C/RG/RT)
+  markAthletes(list);
   markBradford(list);
   markHiddenGems(list);
   return list;
@@ -72,6 +74,34 @@ function markHiddenGems(cls) {
   }
   return found;
 }
+// Athletes (owner, Dec 24): ~5% of skill recruits are ATHs -- a primary spot
+// plus two projected fits. He signs where the team needs him most and can
+// change positions cheaply for playing time. Deterministic by hash so the
+// site can show the same fits without a new database column.
+const ATH_POOL = ['QB', 'RB', 'WR', 'WR', 'CB', 'S', 'LB', 'TE'];
+function athFits(r) {   // three projected spots off his hash -- the site derives the same list
+  const out = []; let h = gemHash(r, 'ath');
+  while (out.length < 3) { const p = ATH_POOL[Math.floor(h * ATH_POOL.length) % ATH_POOL.length];
+    if (!out.includes(p)) out.push(p); h = (h * 7.13 + .37) % 1; }
+  return out; }
+function markAthletes(cls) {
+  for (const r of cls) { if (r.ath || !ATH_POOL.includes(r.pos) || r.sb || r.hg) continue;
+    if (gemHash(r, 'athmark') < .05) { r.ath = 1; r.fits = athFits(r); r.pos = r.fits[0]; } }
+  return cls.filter(r => r.ath);
+}
+// CPU staffs move a buried ATH to a thin room (owner, Dec 24) -- and only ATHs,
+// only when the thin room is below its minimum and he projects close to his ovr.
+function cpuAthMoves(T, log) {
+  let n = 0;
+  for (const t of T) { if (t.human) continue;
+    for (const pos in RS.POS) { const have = t.roster.filter(p => p.pos === pos && !p.portal).length;
+      if (have >= Math.max(2, RS.POS[pos][1] + 1)) continue;
+      const cand = t.roster.filter(p => p.ath && p.pos !== pos && !p.portal && t.roster.filter(q => q.pos === p.pos).length > RS.POS[p.pos][1] + 1)
+        .sort((a, b) => RS.projOvr(b, pos) - RS.projOvr(a, pos))[0];
+      if (cand && RS.projOvr(cand, pos) >= cand.ovr - 8) { const mv = RS.convert(cand, pos); n++;
+        if (log) log.push(`${t.name} moves athlete ${cand.name} ${mv.from} -> ${pos} (${mv.ovr})`); } } }
+  return n;
+}
 function markBradford(cls) {
   if (cls.some(r => r.sb)) return cls.filter(r => r.sb);
   const cand = cls.filter(r => r.pos === 'QB' && r.stars === 3 && r.ovr >= 61 && r.ovr <= 69)
@@ -90,7 +120,7 @@ function likes(r, t) {
   const home = r.state === t.state ? .35 + (r.sb ? .25 : r.hg ? .15 : 0) : 0;   // hidden gems dream of the home-state school (Bradford most of all)
   const nil = .42 * Math.sqrt(Math.min(1, (t.nil || 0) / 21.5e6)) * (r.stars / 5 + .25);   // Dec 24 audit: NIL vs the uniform $21.5M cap, diminishing -- a rich collective helps, it does not buy the class
   const fac = (t.facilities - 50) / 200 - (t.facilities < 40 ? .15 : 0) - (t.cash < 0 ? .2 : 0);   // run-down buildings and money trouble cost you recruits
-  const ahead = t.roster.filter(p => p.pos === r.pos && p.yr !== 'SR' && p.ovr >= r.ovr - 6).length;   // recruit AI: notices a stacked depth chart, especially young talent ahead of him
+  const ahead = t.roster.filter(p => p.pos === r.pos && (r.pos !== 'OL' || !r.spot || (p.spot || RS.spotFor(p)) === r.spot) && p.yr !== 'SR' && p.ovr >= r.ovr - 6).length;   // recruit AI: notices a stacked depth chart at HIS spot -- a left tackle does not fear three guards
   const room = ahead === 0 ? .3 : ahead === 1 ? .05 : ahead === 2 ? -.25 : -.5;
   const ev = Math.min(.4, (t.shady || 0) / 3e6) + ((t.acad ?? 70) > 80 ? .08 : 0) - (t.banNow ? .15 : 0);   // shady money, academics, NCAA ban (events.js)
   const pl = Math.min(.3, (pipe(t)[r.state] || 0) / 100 * .3);
@@ -241,7 +271,14 @@ function signingDay(T, cls, log) {
     for (const r of left) { if (t.signed.length >= 20) break; sign(r, t, null); }
   }
 }
-const toPlayer = r => ({ newSignee: 1, name: r.name, pos: r.pos, yr: 'FR', stars: r.stars, ovr: r.ovr, sb: r.sb || undefined, hg: r.hg || undefined, run: r.pos === 'QB' ? (r.sb ? r.ovr - 12 : Math.round(r.ovr - 15 + R() * 25)) : undefined, inj: 0 });   // Bradford: pocket passer, not a runner
+const toPlayer = (r, t) => {   // an ATH signs where his new team is thinnest among his fits
+  let pos = r.pos;
+  if (r.ath && t && r.fits) pos = r.fits.slice().sort((a, b) =>
+    (t.roster.filter(p => p.pos === a).length / RS.POS[a][0]) - (t.roster.filter(p => p.pos === b).length / RS.POS[b][0]))[0];
+  return { newSignee: 1, name: r.name, pos, spot: pos === 'OL' ? (r.spot || RS.spotFor(r)) : undefined,
+    ath: r.ath || undefined, fits: r.fits || undefined, yr: 'FR', stars: r.stars, ovr: r.ovr,
+    sb: r.sb || undefined, hg: r.hg || undefined,
+    run: pos === 'QB' ? (r.sb ? r.ovr - 12 : Math.round(r.ovr - 15 + R() * 25)) : undefined, inj: 0 }; };   // Bradford: pocket passer, not a runner
 function classRank(T) { // 247-style points: the best 20 commits
   return T.map(t => ({ t, pts: t.signed.map(r => r.ovr + r.stars * 10).sort((a, b) => b - a).slice(0, 20).reduce((a, b) => a + b, 0) })).sort((a, b) => b.pts - a.pts);
 }
@@ -277,7 +314,7 @@ function portalBid(T, log, final) {   // schools recruit portal players; nights 
   const pool = [];
   for (const t of T) for (const p of t.roster) if (p.portal && p.portalTo == null) pool.push(p);
   pool.sort((a, b) => b.ovr - a.ovr);
-  const info = new Map(), calc = t => { const d = RS.depth(t.roster), m = {}; for (const pos in RS.POS) { const n = RS.POS[pos][1]; m[pos] = { len: t.roster.filter(p => p.pos === pos && !p.portal).length, weak: d[pos].length < n ? -1 : d[pos][n - 1].ovr }; } info.set(t, m); };
+  const info = new Map(), calc = t => { const d = RS.depth(t.roster, t), m = {}; for (const pos in RS.POS) { const n = RS.POS[pos][1]; m[pos] = { len: t.roster.filter(p => p.pos === pos && !p.portal).length, weak: d[pos].length < n ? -1 : d[pos][n - 1].ovr }; } info.set(t, m); };
   for (const t of T) calc(t);
   for (const t of T) for (const p of t.roster) if (p.portalTo != null && T[p.portalTo]) info.get(T[p.portalTo])[p.pos].len++;   // pending arrivals hold a spot
   const signedCount = new Map();
@@ -287,7 +324,7 @@ function portalBid(T, log, final) {   // schools recruit portal players; nights 
       const estCost = Math.max(4e4, Math.pow(Math.max(0, p.ovr - 64), 2) * 3800);
       const afford = !(t.division === 'FCS' && (estCost > 1.2e6 || (t.portalNilSpend || 0) + estCost > 1.6e6)) && !(p.ovr >= 80 && estCost > (t.nilLeft || 0) + Math.max(0, t.cash || 0) * .25);
       const roomFor = afford && (signedCount.get(t) || 0) < 10 && m.len < RS.POS[p.pos][0] + 3 && (m.len < RS.POS[p.pos][0] + 1 || p.ovr > m.weak + 3) && t.roster.length + (signedCount.get(t) || 0) < 88 && m.weak < p.ovr;
-      if (roomFor) { const pursued = ((t.portalBids || []).includes(p.fromI + '|' + p.name + '|' + p.pos) || (t.portalBids || []).includes(p.fromI + '|' + p.name));
+      if (roomFor) { const pursued = ((t.portalBids || []).includes(p.fromI + '|' + p.name + '|' + (p.pos === 'OL' ? (p.spot || 'OL') : p.pos)) || (t.portalBids || []).includes(p.fromI + '|' + p.name + '|' + p.pos) || (t.portalBids || []).includes(p.fromI + '|' + p.name));
         // Dec 22 audit: Pursue is a strong push, not a purchase -- bonus cut from
         // 2.5 (near-guaranteed) to 1.1, and the kid's own noise/contest is bigger.
         const v = t.stars + Math.min(2, t.nil / 10e6) + .15 * Math.min(5, (t.grit && t.grit.lvl) || 0) + R() * 1.5 + (p.portalLead === t.i ? .4 : 0) + (pursued ? 1.1 : 0)
@@ -300,7 +337,7 @@ function portalBid(T, log, final) {   // schools recruit portal players; nights 
       p.portalNil = cost;
       const fromNil = Math.min(best.nilLeft || 0, cost); best.nilLeft = (best.nilLeft || 0) - fromNil;
       best.cash = (best.cash || 0) - (cost - fromNil); best.portalNilSpend = (best.portalNilSpend || 0) + cost;
-      if (log && p.ovr >= 80) log.push(`Portal: ${p.pos} ${p.name} (${p.ovr}) ${p.from} -> ${best.name} ($${(cost / 1e6).toFixed(1)}M NIL)`); }
+      if (log && p.ovr >= 80) log.push(`Portal: ${p.pos === 'OL' ? (p.spot || 'OL') : p.pos} ${p.name} (${p.ovr}) ${p.from} -> ${best.name} ($${(cost / 1e6).toFixed(1)}M NIL)`); }
     else if (best) p.portalLead = best.i;
     else if (final) { p.portal = 0; delete p.from; delete p.fromI; delete p.portalLead; }   // no takers: he stays
   }
@@ -325,7 +362,7 @@ function trimRoster(T, cap = 85, log) {
   let cut = 0;
   for (const t of T) {
     while (t.roster.length > cap) {
-      const d = RS.depth(t.roster), starters = new Set();
+      const d = RS.depth(t.roster, t), starters = new Set();
       for (const pos in d) d[pos].slice(0, RS.POS[pos][1]).forEach(p => starters.add(p));
       const counts = {}; for (const p of t.roster) counts[p.pos] = (counts[p.pos] || 0) + 1;
       const prot = p => (p.newSignee || p.sb || p.hg || p.portalNil) ? 2 : p.walkon ? 0 : 1;
@@ -340,4 +377,4 @@ function trimRoster(T, cap = 85, log) {
   return cut;
 }
 function portal(T, log) { portalEnter(T, log); portalBid(T, log, true); return portalMove(T, log, true); }   // legacy one-shot (offseason fallback)
-module.exports = { markBradford, markHiddenGems, HIDDEN_GEMS, gemHash, sbHash, pipe, setSeed: v => { x = v % 2147483646 + 1; }, makeClass, recruitDay, signingDay, toPlayer, classRank, portal, portalEnter, portalBid, portalMove, trimRoster, likes, points };
+module.exports = { markBradford, markHiddenGems, markAthletes, athFits, cpuAthMoves, HIDDEN_GEMS, gemHash, sbHash, pipe, setSeed: v => { x = v % 2147483646 + 1; }, makeClass, recruitDay, signingDay, toPlayer, classRank, portal, portalEnter, portalBid, portalMove, trimRoster, likes, points };

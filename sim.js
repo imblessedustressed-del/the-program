@@ -223,15 +223,15 @@ function newTeamStats() { return { pts: 0, plays: 0, yds: 0, passA: 0, passC: 0,
 function playGame(home, away, opts = {}) {
   const DEFK = new Set(['dl', 'lb', 'db']);
   // game-day form, coaching staff (team.bonus = {off, def} from program.staffBonus) and home field (+1 rating, about 2.5 points; none at a neutral site)
-  const form = (t, home) => { const b = t.bonus || { off: 0, def: 0 }, hf = home && !opts.neutral ? 1 : 0; const f = gauss() * 2.5, base = t.roster ? RS.ratings(t.roster) : t.r, r = {}; for (const k in base) r[k] = base[k] + f + gauss() * 1.2 + (DEFK.has(k) ? b.def : b.off) + hf; const offAdj = {}; for (const k in base) offAdj[k] = r[k] - base[k]; return { ...t, r, f: f + hf, offAdj }; };   // NOTE: t.off is the scheme name -- never overwrite it
+  const form = (t, home) => { const b = t.bonus || { off: 0, def: 0 }, hf = home && !opts.neutral ? 1 : 0; const f = gauss() * 2.5, base = t.roster ? RS.ratings(t.roster, t) : t.r, r = {}; for (const k in base) r[k] = base[k] + f + gauss() * 1.2 + (DEFK.has(k) ? b.def : b.off) + hf; const offAdj = {}; for (const k in base) offAdj[k] = r[k] - base[k]; return { ...t, r, f: f + hf, offAdj }; };   // NOTE: t.off is the scheme name -- never overwrite it
   const T = [form(home, 1), form(away, 0)];
   const PS = new Map(); // player -> stat line
   const ps = (p) => { if (!PS.has(p)) PS.set(p, { cmp: 0, att: 0, py: 0, ptd: 0, int: 0, car: 0, ry: 0, rtd: 0, rec: 0, recy: 0, rectd: 0, sk: 0, defint: 0, tk: 0, solo: 0, tfl: 0, pbu: 0, fga: 0, fgm: 0, fgLong: 0, xpa: 0, xpm: 0, punts: 0, puntY: 0, in20: 0, pan: 0, ska: 0, pen: 0, passLong: 0, rushLong: 0, recLong: 0 }); return PS.get(p); };
-  const D = [0, 1].map((i) => T[i].roster ? RS.depth(T[i].roster) : null);
+  const D = [0, 1].map((i) => T[i].roster ? RS.depth(T[i].roster, T[i]) : null);
   // a receiving back is rare: it takes an elite overall AND elite hands (CTH) at once
   for (const i of [0, 1]) { const rb = D[i] && D[i].RB[0]; T[i].rbElite = rb ? clamp((RS.attrs(rb).CTH - 80) / 10, 0, 1) * clamp((rb.ovr - 82) / 8, 0, 1) : 0; }
   const injuries = [];
-  const hurt = (i, p, mul = 1) => { if (!p || p.inj) return; const mind = RS.traits(p).mind; if (R() > .006 * mul * (mind === 'Injury prone' ? 1.9 : mind === 'Workhorse' ? .55 : 1)) return; p.inj = 1 + Math.floor(R() * R() * 6); injuries.push(`${p.name} (${T[i].abbr} ${p.pos}) hurt, out ${p.inj} wk`); D[i] = RS.depth(T[i].roster); const nr = RS.ratings(T[i].roster); for (const k in nr) T[i].r[k] = nr[k] + ((T[i].offAdj && T[i].offAdj[k]) || T[i].f); };   // keep staff bonus + form after injury
+  const hurt = (i, p, mul = 1) => { if (!p || p.inj) return; const mind = RS.traits(p).mind; if (R() > .006 * mul * (mind === 'Injury prone' ? 1.9 : mind === 'Workhorse' ? .55 : 1)) return; p.inj = 1 + Math.floor(R() * R() * 6); injuries.push(`${p.name} (${T[i].abbr} ${p.pos === 'OL' ? (p.spot || 'OL') : p.pos}) hurt, out ${p.inj} wk`); D[i] = RS.depth(T[i].roster, T[i]); const nr = RS.ratings(T[i].roster, T[i]); for (const k in nr) T[i].r[k] = nr[k] + ((T[i].offAdj && T[i].offAdj[k]) || T[i].f); };   // keep staff bonus + form after injury
   const pickFrom = (od, mix) => { let x = R(); for (const [pos, w] of mix) { if ((x -= w) <= 0) { const a = od[pos]; if (!a) return a; const m = Math.min(a.length, pos === 'OL' ? 6 : 4), x2 = R(); return a[pos === 'OL' ? Math.floor(x2 * m) : x2 < .38 ? 0 : x2 < .68 ? Math.min(1, m - 1) : x2 < .88 ? Math.min(2, m - 1) : Math.min(3, m - 1)]; } } return od.LB && od.LB[0]; };
   // rotations: starters rest, backups get real snaps in packages (owner check Dec 17)
   const rot = (a, w) => { if (!a || !a.length) return null; let x = R(); for (let k = 0; k < Math.min(a.length, w.length); k++) { if ((x -= w[k]) <= 0) return a[k]; } return a[Math.min(a.length - 1, w.length - 1)]; };
@@ -240,14 +240,16 @@ function playGame(home, away, opts = {}) {
     const a = pickFrom(od, mix); if (!a) return; const A = ps(a); A.tk++;
     if (yds <= -2 || (yds < 0 && R() < .5)) A.tfl++;
     if (R() < .78) A.solo++; else { const b = pickFrom(od, mix); if (b && b !== a) ps(b).tk++; else A.solo++; } return a; };
+  const spotPick = (d, w) => { let x = R(); for (let k = 0; k < Math.min(5, d.OL.length); k++) { if ((x -= w[k]) <= 0) return d.OL[k]; } return d.OL[4] || d.OL[0]; };
   const pancakes = (d, yds, ti) => { if (!d || !d.OL) return; const n = yds >= 15 ? (R() < .6 ? 2 : 1) : yds >= 5 ? (R() < .7 ? 1 : 0) : R() < .12 ? 1 : 0;
-    for (let k = 0; k < n; k++) { const o = R() < .95 || !d.OL[5] ? d.OL[Math.floor(R() * Math.min(5, d.OL.length))] : d.OL[5]; if (o) { ps(o).pan++; hurt(ti, o, .18); } } };   // OL plays ~95% of snaps -- and can get hurt like everyone else (Dec 22) };
+    for (let k = 0; k < n; k++) { const o = R() < .95 || !d.OL[5] ? spotPick(d, [.18, .22, .20, .22, .18]) : d.OL[5]; if (o) { ps(o).pan++; hurt(ti, o, .18); } } };   // interior mauls in the run game; OL plays ~95% of snaps (Dec 22/24) };
   const credit = (i, r) => {
     const d = D[i], od = D[1 - i]; if (!d) return;
     const qb = (g.q >= 4 && Math.abs(g.score[i] - g.score[1 - i]) >= 28 && d.QB[1]) ? d.QB[1] : d.QB[0];   // QB plays every snap -- except garbage time in a blowout
     if (r.sack) { const s = R() < .7 ? d && od && [...od.DE.slice(0, 2), ...od.DT.slice(0, 2)][Math.floor(R() * 4)] : od && od.LB[Math.floor(R() * 3)];
       if (s) { const S = ps(s); S.sk++; S.tk++; S.solo++; S.tfl++; }
-      const o = d.OL && d.OL[Math.floor(R() * Math.min(5, d.OL.length))]; if (o) { ps(o).ska++; hurt(i, o, .3); } hurt(i, qb, .45); if (s) hurt(1 - i, s, .35); return { def: s && s.name, qb: qb && qb.name }; }
+      const o = d.OL && spotPick(d, [.30, .16, .14, .16, .24]); if (o) { ps(o).ska++; hurt(i, o, .3); }   // blindside LT gives up the most sacks, center the fewest
+      hurt(i, qb, .45); if (s) hurt(1 - i, s, .35); return { def: s && s.name, qb: qb && qb.name }; }
     if (r.pass) {
       const q = ps(qb); q.att++; if (r.int) { q.int++; const t = R() < .8 ? [...od.CB.slice(0, 3), ...od.S.slice(0, 2)][Math.floor(R() * 5)] : od.LB[Math.floor(R() * 3)]; if (t) ps(t).defint++; return { def: t && t.name, qb: qb && qb.name }; }
       if (!r.comp) { if (od && R() < .45) { const b = R() < .22 ? pickFrom(od, [['DE', .6], ['DT', .4]]) : pickFrom(od, [['CB', .5], ['S', .3], ['LB', .2]]);

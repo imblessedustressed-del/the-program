@@ -93,6 +93,17 @@ function load(S, opts = {}) {
         c.ask = P.askingSalary(c); } } }
   if (!S.recOvrFixDec22 && S.season === 1 && S.day > 0) { S.recOvrFixDec22 = 1; for (const r of cls) r.ovr += r.stars <= 3 ? 2 : r.stars === 4 ? 1 : 0; } // Dec 22 audit: current class onto new scale before signing; stars/commitments untouched
   RC.markBradford(cls); RC.markHiddenGems(cls);   // hidden-gem easter eggs: this class hides its gems too, before signing day
+  // Offensive line spots + athletes (owner, Dec 24, 2026): every existing
+  // lineman gets his spot by body/ratings, balanced 3-deep; every line
+  // recruit gets a spot; ~5% of skill recruits and a couple of young skill
+  // players per roster are ATHs who can change positions cheaply.
+  for (const t of T) { RS.assignSpots(t.roster);
+    if (!t.athMarkDec24) { t.athMarkDec24 = 1;
+      const cand = t.roster.filter(p => ['QB','RB','WR','TE','LB','CB','S'].includes(p.pos) && p.yr !== 'SR')
+        .sort((a, b) => RC.gemHash({ name: a.name, state: t.state, id: 0 }, 'athroster') - RC.gemHash({ name: b.name, state: t.state, id: 0 }, 'athroster'));
+      cand.slice(0, 2).forEach(p => { p.ath = 1; p.fits = RC.athFits(p); }); } }
+  for (const r of cls) if (r.pos === 'OL' && !r.spot) r.spot = RS.OL_SPOTS[Math.floor(RC.gemHash(r, 'olspot') * 5) % 5];
+  RC.markAthletes(cls);
   // Geographic realignment migration (owner, Dec 23, 2026, mid-season): Season 2
   // is two game days in. Conferences already switched above from schools.json;
   // here the remaining schedule is regenerated (9 conference games, Red River
@@ -217,12 +228,24 @@ function apply(L, acts) {
     if (a.kind === 'plans') { if (a.oplan && !(t.lockO && t.lockO.s === L.season)) t.oplan = a.oplan; if (a.dplan) t.dplan = a.dplan; if (a.tempo) t.tempo = a.tempo; t.planManual = L.round; }
     else if (a.kind === 'recruit') t.recruitActs = (a.list || []).slice(0, 25).filter(x => ['offer', 'visit', 'nil'].includes(x.how));
     else if (a.delegate) { t.delegate = { recruit: !!(a.delegate.recruit), plan: !!(a.delegate.plan), prices: !!(a.delegate.prices), depth: !!(a.delegate.depth) }; }
+    else if (a.posChange) {   // move a player (ATHs cheap, anyone allowed) -- learning a new job costs overall
+      const p = t.roster.find(q => q.name === a.posChange.name);
+      const mv = p && RS.convert(p, a.posChange.to);
+      if (!mv) { out.push([a.id, 'cannot move him there']); continue; }
+      if (t.oline) t.oline = t.oline.filter(nm => nm !== p.name);
+      L.news.push({ s: L.season, txt: `${t.name} moves ${p.ath ? 'athlete ' : ''}${p.name} ${mv.from} -> ${mv.to === 'OL' ? p.spot : mv.to} (${mv.ovr})` }); }
     else if (a.portalBid) { t.portalBids = t.portalBids || []; const k = a.portalBid.from + '|' + a.portalBid.name + (a.portalBid.pos ? '|' + a.portalBid.pos : ''); if (!t.portalBids.includes(k)) t.portalBids.push(k); }
     else if (a.kind === 'sched' && !a.challenge && !a.challengeReply) { if (!SCHED_LEVELS.includes(a.level) || !schedRule(t).ok(a.level)) { out.push([a.id, 'not allowed']); continue; } t.schedNext = a.level; }
     else if (a.kind === 'prices') { const f = P.FAIR(t), pr = {}; for (const k of ['ticket', 'merch', 'conc', 'park']) { const v = +a[k]; if (v > 0) pr[k] = Math.max(f[k] * .3, Math.min(f[k] * 3, v)); } t.prices = { ...(t.prices || {}), ...pr }; }
     else if (a.kind === 'nil') { const old = t.nil || 0; t.nil = Math.max(0, Math.min(40e6, +a.amount || 0)); if (t.nilLeft != null && t.nil > (t.nilHi || old)) { t.nilLeft += (t.nil - Math.max(old, t.nilHi || old)) * .5; t.nilHi = t.nil; } }
     else if (a.kind === 'facilities') { const amt = Math.max(0, Math.min(t.cash, +a.amount || 0, Math.max(0, 100 - t.facilities) * 1.2e6)); t.cash -= amt; t.facilities = Math.min(100, t.facilities + amt / 1.2e6); }
     else if (a.kind === 'depth' && (a.pos === 'KR' || a.pos === 'PR')) { const k = a.pos.toLowerCase(); if (a.auto) delete t[k]; else t[k] = (a.order || [])[0]; }
+    else if (a.kind === 'depth' && a.pos === 'OL') {   // the AD sets his starting five, LT..RT (first five names), bench order after
+      const pl = t.roster.filter(p => p.pos === 'OL'); for (const p of pl) delete p.ds;
+      if (a.auto) delete t.oline;
+      else { const names = (a.order || []).filter(n => pl.some(p => p.name === n));
+        t.oline = names.slice(0, 5);
+        names.slice(5).forEach((n, k) => { const p = pl.find(p => p.name === n); if (p) p.ds = k; }); } }
     else if (a.kind === 'depth') {   // the AD sets his own depth chart at a position, or hands it back to the staff
       const pl = t.roster.filter(p => p.pos === a.pos); for (const p of pl) delete p.ds;
       if (!a.auto) (a.order || []).forEach((n, k) => { const p = pl.find(p => p.name === n && !p._u); if (p) { p.ds = k; p._u = 1; } });
@@ -269,7 +292,7 @@ function delegateOps(L) {
   for (const t of L.teams) { if (!t.human || !t.delegate) continue; const d = t.delegate;
     if (d.prices) { const g = t.w + t.l, fill0 = Math.min(1.2, .42 + t.hype / 200 + (g ? (t.w / g - .5) * .55 * Math.min(1, g / 3) : 0));
       t.prices = { ...P.recPrices(t, fill0).rec }; }
-    if (d.plan && t.planManual == null) { const r = require('./roster').ratings(t.roster);
+    if (d.plan && t.planManual == null) { const r = require('./roster').ratings(t.roster, t);
       t.oplan = r.qb >= r.rb + 4 ? 'Air It Out' : r.rb >= r.qb + 4 ? 'Ground and Pound' : 'Balanced';
       const stp = (require('./sim').OFF[t.off] || {}).tempo || 27; t.tempo = stp <= 22 ? 'Blistering (no huddle)' : stp <= 24 ? 'Fast' : stp >= 32 ? 'Slow (eat the clock)' : 'Traditional huddle';
       t.dplan = r.db >= r.dl + 4 ? 'Press Man' : r.dl >= r.db + 4 ? 'Bring the Heat' : 'Balanced'; }
@@ -340,6 +363,7 @@ function step(L) {
         t.opsSpend = (t.opsSpend || 0) + P.opsCost(t, projInc) / rounds;
         t.otherRev = (t.otherRev || 0) + P.otherIncome(t, t.w) / rounds; P.settleCash(t); } }
     EV.afterDay(L, evNews); L.news.push(...evNews.map(txt => ({ s: L.season, txt })));
+    RC.cpuAthMoves(T, []);   // CPU staffs plug thin rooms with buried athletes
     RC.recruitDay(T, L.cls, L.round, null, []);
     L.round++; L.day++;
     if (L.round >= L.schedule.length) L.phase = 'post';
@@ -461,7 +485,7 @@ function seedPost(L) {
   return B;
 }
 // projected strength before anyone has played: the roster's starters, the staff, the program
-function projected(t) { const r = RS.ratings(t.roster), b = P.staffBonus(t.staff); return (r.qb * 1.5 + r.rb * .7 + r.wr + r.ol * 1.3 + r.dl * 1.2 + r.lb * .8 + r.db * 1.2) / 7.7 + (b.off + b.def) / 2 + t.stars * .6; }
+function projected(t) { const r = RS.ratings(t.roster, t), b = P.staffBonus(t.staff); return (r.qb * 1.5 + r.rb * .7 + r.wr + r.ol * 1.3 + r.dl * 1.2 + r.lb * .8 + r.db * 1.2) / 7.7 + (b.off + b.def) / 2 + t.stars * .6; }
 function fcsScore(t) {
   let sos = 0, qw = 0, bl = 0, margin = 0;
   for (const g of t.games) { const o = g.opp; if (!o) continue;

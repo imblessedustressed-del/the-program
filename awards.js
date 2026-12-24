@@ -32,7 +32,7 @@ function score(p, t) {
 function award(L) {
   x = (L.seed || 1) * 7 + L.season * 131;
   const C = []; for (const t of L.teams) if (t.division === 'FBS') for (const p of t.roster) if (p.ss) C.push({ p, t, sc: score(p, t) });
-  const line = c => ({ n: c.p.name, pos: c.p.pos, yr: c.p.yr, rs: c.p.redshirted ? 2 : c.p.rs ? 1 : 0, t: c.t.i, rec: `${c.t.w}-${c.t.l}`, s: { ...(c.p.ss || {}) }, ovr: c.p.ovr });
+  const line = c => ({ n: c.p.name, pos: c.p.pos === 'OL' ? (c.p.spot || 'OL') : c.p.pos, yr: c.p.yr, rs: c.p.redshirted ? 2 : c.p.rs ? 1 : 0, t: c.t.i, rec: `${c.t.w}-${c.t.l}`, s: { ...(c.p.ss || {}) }, ovr: c.p.ovr });
   const best = (f, n = 1) => C.filter(f).sort((a, b) => b.sc - a.sc).slice(0, n);
   // Theismann: three finalists invited to New York, 870 computer voters rank them (3-2-1),
   // plus the human ADs' ballots (owner, Dec 16, 2026): each AD ballot counts as 25 voters,
@@ -57,7 +57,13 @@ function award(L) {
   const slots = { QB: 1, RB: 2, WR: 3, TE: 1, OL: 5, DE: 2, DT: 2, LB: 3, CB: 3, S: 2, K: 1, P: 1 };
   const team = (teams, ok = () => true, skip = new Set()) => { const o = {};
     for (const p in slots) { const pool = []; for (const t of teams) for (const q of t.roster) if (q.pos === p && ok(q) && !skip.has(q)) pool.push({ p: q, t, sc: (q.ss ? score(q, t) : 0) + q.ovr * 1.2 });
-      const pick = pool.sort((a, b) => b.sc - a.sc).slice(0, slots[p]); pick.forEach(c => skip.add(c.p)); o[p] = pick.map(line); }
+      pool.sort((a, b) => b.sc - a.sc);
+      let pick;
+      if (p === 'OL') { pick = [];   // All-America line is a real line: one LT, LG, C, RG, RT
+        for (const spot of ['LT', 'LG', 'C', 'RG', 'RT']) { const c = pool.find(x => (x.p.spot || 'LT') === spot && !pick.includes(x)); if (c) pick.push(c); }
+        for (const c of pool) { if (pick.length >= 5) break; if (!pick.includes(c)) pick.push(c); } }
+      else pick = pool.slice(0, slots[p]);
+      pick.forEach(c => skip.add(c.p)); o[p] = pick.map(line); }
     return o; };
   const FBS = L.teams.filter(t => t.division === 'FBS'), used = new Set();
   const AA = team(FBS, undefined, used), AA2 = team(FBS, undefined, used), AAFR = team(FBS, q => q.yr === 'FR');
