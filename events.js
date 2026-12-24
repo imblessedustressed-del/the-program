@@ -6,7 +6,7 @@
 const P = require('./program'), CA = require('./carousel'), { RIVALS, isRival } = require('./rivals');
 let x = 9191; const R = () => (x = (x * 16807) % 2147483647) / 2147483647;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const P4 = ['SEC', 'Big Ten', 'ACC', 'Big 12'], G5 = ['American', 'Mountain West', 'Sun Belt', 'MAC', 'CUSA', 'Pac-12'];
+const P4 = ['Deep South Conference', 'Heartland Conference', 'Atlantic South Conference', 'Red River Conference', 'Pacific Coast Conference'], G5 = ['Mid-South Conference', 'Rocky Mountain Conference', 'Appalachian Atlantic Conference', 'Great Lakes Conference', 'Northeast Conference'];
 const ROLE = { HC: 'head coach', OC: 'offensive coordinator', DC: 'defensive coordinator', SC: 'strength coach', RC: 'recruiting coordinator', ST: 'special teams coach' };
 // real rivalries live in rivals.js (shared with schedule generation, which protects them annually)
 
@@ -86,13 +86,10 @@ function seasonEnd(L, news) {
         && R() < clamp(.16 + (p.ovr - 82) * .1 + (t.division === 'FCS' ? -.05 : 0), .08, .92))
       .map(p => ({ name: p.name, pos: p.pos, ovr: p.ovr, cost: Math.round((300e3 + Math.max(0, p.ovr - 82) * 175e3) / 1e4) * 1e4 }));
     if (!t.human) continue;
-    // conference realignment: two good years and a bigger conference calls
-    const h = t.history.slice(-2), good = h.length === 2 && h.every(x => (x.rank && x.rank <= 30) || x.po);
-    if (good && t.division === 'FCS') t.invite = { s: S, conf: G5[Math.floor(R() * G5.length)], div: 'FBS' };
-    else if (good && t.division === 'FBS' && !P4.includes(t.conference)) t.invite = { s: S, conf: P4[Math.floor(R() * P4.length)], div: 'FBS' };
-    if (t.invite && t.invite.s === S) news.push(`📨 ${t.name} is invited to join the ${t.invite.conf}`);
+    // Conference invites are off (owner, Dec 23, 2026): the geographic conferences are the
+    // map now -- a random invite would start undoing it. Programs climb by stars, not by moving.
     // booster mega-donor with strings attached
-    if (R() < .35) { const plans = ['Air It Out', 'Ground and Pound', 'No-Huddle Attack', 'Go For It']; t.donor = { s: S, amount: Math.round((3 + t.stars * 2 + R() * 4) * 1e6 * (t.division === 'FCS' ? .25 : ['SEC','Big Ten','ACC','Big 12'].includes(t.conference) ? 1 : .7)), plan: plans[Math.floor(R() * plans.length)] };
+    if (R() < .35) { const plans = ['Air It Out', 'Ground and Pound', 'No-Huddle Attack', 'Go For It']; t.donor = { s: S, amount: Math.round((3 + t.stars * 2 + R() * 4) * 1e6 * (t.division === 'FCS' ? .25 : ['Deep South Conference','Heartland Conference','Atlantic South Conference','Red River Conference','Pacific Coast Conference'].includes(t.conference) ? 1 : .7)), plan: plans[Math.floor(R() * plans.length)] };
       news.push(`💰 A big booster offers ${t.name} $${(t.donor.amount / 1e6).toFixed(0)}M if the team runs ${t.donor.plan} next season`); }
   }
 }

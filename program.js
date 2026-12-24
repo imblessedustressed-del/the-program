@@ -30,10 +30,14 @@ function staffBonus(st) {
 }
 
 // ---------- money ----------
-// Conference TV / media per school per year (approx. real 2025-26 distributions)
-const TV = { 'SEC': 72e6, 'Big Ten': 75e6, 'ACC': 44e6, 'Big 12': 32e6, 'Pac-12': 12e6, 'American': 7e6, 'Mountain West': 6e6, 'Sun Belt': 4e6, 'MAC': 3e6, 'CUSA': 2.5e6, 'Independent': 6e6 };
-const P4 = new Set(['SEC', 'Big Ten', 'ACC', 'Big 12']);
-const G6 = new Set(['American', 'Sun Belt', 'MAC', 'CUSA', 'Mountain West', 'Pac-12']);
+// Conference TV / media per school per year. Geographic realignment (owner, Dec 23, 2026):
+// deals re-priced by the new memberships' strength -- five power conferences (SEC, Big Ten,
+// ACC, Big 12, Pac-12 restored) and five Group of Five leagues whose deals reflect their
+// headliners (Michigan/Ohio State lift the MAC, Penn State lifts CUSA, Tennessee/Arkansas/
+// Missouri lift the American). Parity is the point of the map, so the gap is narrower.
+const TV = { 'Heartland Conference': 55e6, 'Atlantic South Conference': 48e6, 'Pacific Coast Conference': 44e6, 'Red River Conference': 42e6, 'Deep South Conference': 40e6, 'Great Lakes Conference': 28e6, 'Mid-South Conference': 26e6, 'Northeast Conference': 24e6, 'Rocky Mountain Conference': 22e6, 'Appalachian Atlantic Conference': 20e6, 'Independent': 6e6 };
+const P4 = new Set(['Deep South Conference', 'Heartland Conference', 'Atlantic South Conference', 'Red River Conference', 'Pacific Coast Conference']);
+const G6 = new Set(['Mid-South Conference', 'Appalachian Atlantic Conference', 'Great Lakes Conference', 'Northeast Conference', 'Rocky Mountain Conference']);
 // Boise Blueprint easter egg (owner Dec 22, 2026: "how they built their program through grit...
 // allow our players to establish the Boise State Easter egg if they choose to lead the group of
 // six team year after year"): a human AD who stays at a Group of Six school and keeps winning
@@ -76,7 +80,7 @@ function startNil(s) { return s.division === 'FCS' ? 1e5 + s.stars * 1e5 : ({ 6:
 // starting bank account: about a quarter of a normal year's income, once the staff is hired
 function startCash(p) { return Math.round(seasonBooks(p, { home: 6, wins: 6, losses: 6, playoffWins: 0 }).income * .25 / 1e5) * 1e5; }
 function newProgram(school) {
-  const b = BASE[school.stars], tv = school.division === 'FCS' ? .8e6 : (school.school === 'Notre Dame' ? 25e6 : TV[school.conference] || 3e6);
+  const b = BASE[school.stars], tv = school.division === 'FCS' ? .8e6 : (TV[school.conference] || 3e6);
   // Dec 22 audit: FCS is its own world financially -- a 5-star FCS program is a giant
   // in FCS, not a Power 4 budget. Scale its booster/merch/ticket base to FCS reality.
   const dm = school.division === 'FCS' ? { boost: .12, merch: .15, ticket: .6 } : { boost: 1, merch: 1, ticket: 1 };
@@ -251,7 +255,7 @@ function otherIncome(p, wins) {
 }
 // Player-pay salary cap (owner, Dec 16, 2026): analyzed every year, grows 3% a season.
 // Keeps the field even while blue bloods stay blue bloods: P4 cap > Group of Six > FCS.
-const P4SET = new Set(['SEC', 'Big Ten', 'ACC', 'Big 12']);
+const P4SET = new Set(['Deep South Conference', 'Heartland Conference', 'Atlantic South Conference', 'Red River Conference', 'Pacific Coast Conference']);
 function payCap(p, season = 1) { const base = p.division === 'FCS' ? 3.5e6 : P4SET.has(p.conference) ? 42e6 : 24e6;
   return Math.round(base * Math.pow(1.03, Math.max(0, season - 1))); }
 function nilMax(p, season = 1) { const share = P4SET.has(p.conference) ? 20.5e6 : 0; return Math.max(0, payCap(p, season) - share); }

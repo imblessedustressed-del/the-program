@@ -66,7 +66,7 @@ const RIVALS = [
   ['Villanova', 'Delaware'], ['Maine', 'New Hampshire'], ['Albany', 'Stony Brook'],
   ['Hampton', 'Norfolk State'], ['Howard', 'Morgan State'],
   ['North Carolina Central', 'South Carolina State'], ['North Carolina A&T', 'Elon'],
-  ['Grambling State', 'Southern'], ['Jackson State', 'Alcorn State'],
+  ['Grambling State', 'Southern Appalachian Conference'], ['Jackson State', 'Alcorn State'],
   ['Florida A&M', 'Bethune-Cookman'], ['Alabama A&M', 'Alabama State'],
   ['Prairie View A&M', 'Texas Southern'],
   ['Furman', 'Wofford'], ['Chattanooga', 'East Tennessee State'], ['The Citadel', 'VMI'],

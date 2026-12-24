@@ -53,12 +53,12 @@ function aiOffseason(t, pool, log, carouselDone) {
 // only what the books can carry under the cap. Never spend the reserve.
 function invest(t, log) {
   const b = t.books || { income: 0, spend: 0, fill: 0, nil: t.nil || 0, tax: 0 };
-  const reserve = Math.max(b.spend * .22, b.income * .12, t.division === 'FCS' ? 1.5e6 : ['SEC','Big Ten','ACC','Big 12'].includes(t.conference) ? 10e6 : 4e6);
+  const reserve = Math.max(b.spend * .22, b.income * .12, t.division === 'FCS' ? 1.5e6 : ['Deep South Conference','Heartland Conference','Atlantic South Conference','Red River Conference','Pacific Coast Conference'].includes(t.conference) ? 10e6 : 4e6);
   let spare = t.cash - reserve;
   // NIL: funded from annual headroom, not by raiding cash; stay under cap (no luxury tax)
   const headroom = b.income - (b.spend - (b.nil || 0) - (b.tax || 0));
   const nilTierCap = t.division === 'FCS' ? Math.min(P.nilMax(t, t.seasonNum || 1), .7e6 + t.stars * .3e6)
-    : ['SEC','Big Ten','ACC','Big 12'].includes(t.conference) ? P.nilMax(t, t.seasonNum || 1)
+    : ['Deep South Conference','Heartland Conference','Atlantic South Conference','Red River Conference','Pacific Coast Conference'].includes(t.conference) ? P.nilMax(t, t.seasonNum || 1)
     : Math.min(P.nilMax(t, t.seasonNum || 1), 6e6 + t.stars * 2e6);
   const nilTarget = Math.min(nilTierCap, Math.max(0, headroom * .85));
   t.nil = clamp(nilTarget < t.nil * .7 ? nilTarget : t.nil * .4 + nilTarget * .6, 0, nilTierCap);
@@ -67,7 +67,7 @@ function invest(t, log) {
   // and only when ticket+concession payback is sane. At most 55% of spare in one year.
   const fill = b.fill || 0;
   if (fill >= .92 && !t.build && t.seats < 130000) {
-    const per = ['SEC','Big Ten','ACC','Big 12'].includes(t.conference) ? 9000 : t.division === 'FCS' ? 5000 : 6500;
+    const per = ['Deep South Conference','Heartland Conference','Atlantic South Conference','Red River Conference','Pacific Coast Conference'].includes(t.conference) ? 9000 : t.division === 'FCS' ? 5000 : 6500;
     const pr = P.PR(t), annual = (pr.ticket + pr.conc + pr.park) * 6 * .9 * Math.sqrt(Math.min(1, (t.capacity || t.seats) / t.seats));   // per new seat per year, diminishing returns
     let seats = Math.round(Math.min(15000, 130000 - t.seats, t.seats * (fill - .87)) / 500) * 500;
     seats = Math.min(seats, Math.floor(spare * .55 / per / 500) * 500);
@@ -80,7 +80,7 @@ function invest(t, log) {
   // Facilities: toward a sustainable target for the program's level, capped per year.
   const target = 45 + t.stars * 8;
   if (t.facilities < target && spare > 0) {
-    const facCost = t.division === 'FCS' ? .35e6 : ['SEC','Big Ten','ACC','Big 12'].includes(t.conference) ? 1.2e6 : .8e6;
+    const facCost = t.division === 'FCS' ? .35e6 : ['Deep South Conference','Heartland Conference','Atlantic South Conference','Red River Conference','Pacific Coast Conference'].includes(t.conference) ? 1.2e6 : .8e6;
     const spend = Math.min(spare * .35, (target - t.facilities) * facCost, Math.max(t.division === 'FCS' ? .6e6 : 2e6, b.income * .08));
     t.facilities = clamp(t.facilities + spend / facCost, 0, 100); t.cash -= spend; spare -= spend;
   }
@@ -124,10 +124,10 @@ function agePool(pool, T) {
 }
 
 // ---------- the human AD ----------
-// Starts with no reputation: only 1-3 star FBS programs or any FCS school will hire him.
+// Owner Dec 23, 2026: new ADs can select ANY team they want (except one a human already runs).
 const JOB_REP = { 1: 0, 2: 0, 3: 0, 4: 35, 5: 60, 6: 80 };
 function newAD(name) { return { name, rep: 0, school: null, seasons: 0, heat: 0, history: [] }; }
-function jobOpenings(ad, T) { return T.filter(t => !t.human && (t.division === 'FCS' || ad.rep >= JOB_REP[t.stars])); }
+function jobOpenings(ad, T) { return T.filter(t => !t.human); }
 function takeJob(ad, t) { if (ad.school) ad.school.human = 0; t.human = 1; ad.school = t; ad.heat = 0; ad.seasons = 0; }
 // after each season: reputation grows with winning above expectations, making money and climbing stars; hot seat if not
 function adSeason(ad) {

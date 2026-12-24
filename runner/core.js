@@ -43,7 +43,7 @@ const teamRow = (t, L) => ({
       return { incident: t.incident || null, draft: t.draft || null, donor: t.donor || null, invite: t.invite || null, joining: t.joining || null, build: t.build || null, acad: Math.round(t.acad ?? 70), pipe: t.pipe || { [t.state]: 35 + t.stars * 8 }, tvExp: Math.round(t.tvExp || 0), tvLast: t.tvLast || null, shady: t.shady || 0,
         ban: !!t.banNow, lockO: t.lockO || null, rivals: EV.RIVALS.filter(p => p.includes(t.name)).map(p => p[0] === t.name ? p[1] : p[0]), neutral: sch,
         fr: t.roster.filter(p => !p.redshirted).map(p => [p.name, p.pos, p.ovr, p.rs ? 1 : 0, p.yr, (p.ss && p.ss.gp) || 0]), ext: Object.fromEntries(Object.entries(t.staff).map(([k, c]) => [k, c && c.ext === L.season ? 1 : 0])),
-        seatCost: ['SEC', 'Big Ten', 'ACC', 'Big 12'].includes(t.conference) ? 9000 : t.division === 'FCS' ? 5000 : 6500 }; })(),
+        seatCost: ['Deep South Conference', 'Heartland Conference', 'Atlantic South Conference', 'Red River Conference', 'Pacific Coast Conference'].includes(t.conference) ? 9000 : t.division === 'FCS' ? 5000 : 6500 }; })(),
     prices: (() => { const g = t.w + t.l, fill0 = .42 + t.hype / 200 + (g ? (t.w / g - .5) * .55 * Math.min(1, g / 3) : 0); return { ...P.recPrices(t, Math.min(1.2, fill0)), mood: P.fanMood(t, t.w, t.l), last: t.lastMood || null }; })(),
     proj: (() => { const g = t.w + t.l, w = g ? Math.round(12 * t.w / g) : 6, home = (L.schedule || []).filter(r => r.some(([h]) => h === t)).length || 6, b = P.seasonBooks(t, { home, wins: w, losses: 12 - w, playoffWins: 0 });   // this season's books at the current pace
       return Object.fromEntries(Object.entries(b).map(([k, v]) => [k, typeof v === 'number' ? Math.round(v) : v])); })(),
@@ -155,6 +155,16 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
   const { data: mgrs } = await db.from('managers').select('*');
   const byTeam = new Map((mgrs || []).filter(m => m.team != null).map(m => [m.team, m]));
   for (const t of L.teams) t.human = byTeam.has(t.i) ? 1 : 0;
+  // Owner Dec 23, 2026: new ADs can select any team. The take_job RPC still
+  // gates 4-6 star schools behind reputation, so job-hunting ADs are lifted
+  // to 80 each run (any school passes) and reset to 0 once they hold a job
+  // with no seasons played -- reputation is then earned normally.
+  for (const m of (mgrs || [])) {
+    if (m.team == null && (m.rep || 0) < 80) { m.rep = 80; await db.from('managers').update({ rep: 80 }).eq('user_id', m.user_id); }
+    else if (m.team != null && (m.rep || 0) >= 80 && !(m.history && m.history.length)) { m.rep = 0; await db.from('managers').update({ rep: 0 }).eq('user_id', m.user_id); }
+  }
+  if (L.realignNewsPending) { L.realignNewsPending = null;   // geographic realignment announcement (owner, Dec 23, 2026)
+    L.news.push({ s: L.season, txt: '🗺️ Conference realignment: college football goes geographic. Oklahoma and Texas headline the new Red River Conference, nine conference games a year, and the Red River game is week 6 every season. New conferences and schedules are live now.' }); }
   const n0 = L.news.length;
   // decisions
   const { data: acts } = await db.from('actions').select('*').eq('status', 'pending').order('id');

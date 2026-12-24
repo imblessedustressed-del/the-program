@@ -19,7 +19,7 @@ function save(L) {
     })),
     cls: L.cls.map(r => ({ ...r, interest: [...r.interest].map(([t, v]) => [t.i, Math.round(v)]), visited: [...r.visited].map(ti), committed: ti(r.committed) })),
     news: L.news.slice(-5),   // owner Dec 23: league news keeps only the last five, everything else cleaned out last: L.last, pday: L.pday, bracket: L.bracket, post: L.post, polls: L.polls, cfpOrder: L.cfpOrder, awards: L.awards, preAwards: L.preAwards,
-    recOvrFixDec22: L.recOvrFixDec22 || null, neutralGames: L.neutralGames || [], challenges: L.challenges || [], series: L.series || [], lastSeen: L.lastSeen || {}, firstSeen: L.firstSeen || {}, portalSeason: L.portalSeason || null, nfl: L.nfl || null, champ: L.champ ?? null, fcsChamp: L.fcsChamp ?? null, classes: L.classes || null, draftBoard: L.draftBoard || null, kiperFinal: L.kiperFinal || null, draftHistory: L.draftHistory || [], bugs: L.bugs || [], heisVotes: L.heisVotes || {},
+    recOvrFixDec22: L.recOvrFixDec22 || null, realignDec23: L.realignDec23 || null, realignNewsPending: L.realignNewsPending || null, neutralGames: L.neutralGames || [], challenges: L.challenges || [], series: L.series || [], lastSeen: L.lastSeen || {}, firstSeen: L.firstSeen || {}, portalSeason: L.portalSeason || null, nfl: L.nfl || null, champ: L.champ ?? null, fcsChamp: L.fcsChamp ?? null, classes: L.classes || null, draftBoard: L.draftBoard || null, kiperFinal: L.kiperFinal || null, draftHistory: L.draftHistory || [], bugs: L.bugs || [], heisVotes: L.heisVotes || {},
   };
 }
 const SKIP = new Set(['board', 'bonus', 'staff', 'games', 'signed']);
@@ -45,7 +45,7 @@ function load(S) {
     if (nd && !nd.defTrim) { const RS = require('./roster'), d = RS.depth(nd.roster); for (const [ps, n] of [['DE', 2], ['DT', 2], ['LB', 3], ['CB', 3], ['S', 2]]) (d[ps] || []).slice(0, n).forEach(p => p.ovr -= 1); nd.defTrim = 1; } }
   { const STARFIX = { Baylor: 3, 'Iowa State': 3, 'Oklahoma State': 3, 'Mississippi State': 3, Missouri: 4, 'North Carolina': 3, 'NC State': 3, Minnesota: 3 };
     for (const t of T) if (STARFIX[t.name] && !t.starFix1) { t.stars = STARFIX[t.name]; t.starFix1 = 1; } }   // owner, Dec 16, 2026
-  { const SC = new Map(require("./data/schools.json").map(x => [x.school, x])); for (const t of T) { const x = SC.get(t.name); if (x) { t.nickname = x.nickname; t.stadium = x.stadium; } } }
+  { const SC = new Map(require("./data/schools.json").map(x => [x.school, x])); for (const t of T) { const x = SC.get(t.name); if (x) { t.nickname = x.nickname; t.stadium = x.stadium; t.conference = x.conference; if (t.division === 'FBS') t.tv = P.TV[x.conference] || t.tv; } } }   // geographic conferences (owner Dec 23, 2026): schools.json is the source, enforced every load
   { const SC = new Map(require("./data/schools.json").map(x => [x.school, x])); for (const t of T) if (t.division === 'FCS' && !t.fcsStarFix1) { const x = SC.get(t.name); if (x) { t.stars = x.stars; t.prestige = Math.max(t.prestige || 0, x.stars * 15); t.brand = Math.max(t.brand || 0, x.stars); } t.fcsStarFix1 = 1; } } // owner Dec 18: FCS prestige matches real life
   for (const t of T) if (!t.finFixDec22) { t.finFixDec22 = 1;   // Dec 22 audit: live FCS budgets onto FCS scale, once
     if (t.division === 'FCS') { t.boostBase *= .12; t.merchBase *= .15; t.ticket = Math.round(t.ticket * .6);
@@ -83,7 +83,27 @@ function load(S) {
       if (ok.staff.DC && ok.staff.DC.name === 'Sonny Ingram') ok.staff.DC.age = 53; } }
   if (!S.recOvrFixDec22 && S.season === 1 && S.day > 0) { S.recOvrFixDec22 = 1; for (const r of cls) r.ovr += r.stars <= 3 ? 2 : r.stars === 4 ? 1 : 0; } // Dec 22 audit: current class onto new scale before signing; stars/commitments untouched
   RC.markBradford(cls); RC.markHiddenGems(cls);   // hidden-gem easter eggs: this class hides its gems too, before signing day
-  const L = { ...S, pool, teams: T, cls, schedule };
+  // Geographic realignment migration (owner, Dec 23, 2026, mid-season): Season 2
+  // is two game days in. Conferences already switched above from schools.json;
+  // here the remaining schedule is regenerated (9 conference games, Red River
+  // week 6) and conference records recomputed from games already played --
+  // a played game against a new conference mate counts as a conference game.
+  // Guarded by S.realignDec23 so it runs exactly once, at the Thu 8 AM runner
+  // load, before that game day plays. Slot markers are untouched.
+  let realignNewsPending = S.realignNewsPending || null;
+  if (!S.realignDec23 && S.season === 2 && S.phase === 'regular' && S.round === 2) {
+    SE.seed(20261223);
+    const remaining = SE.rescheduleRemaining(T, 2);
+    if (remaining) {
+      schedule = [...schedule.slice(0, 2), ...remaining];
+      for (const t of T) { t.cw = 0; t.cl = 0; t.invite = null; t.joining = null;
+        for (const g of t.games) if (g.opp && t.division === g.opp.division && t.conference === g.opp.conference && t.conference !== 'Independent')
+          (g.us > g.them ? t.cw++ : t.cl++); }
+      S.neutralGames = [];
+      S.realignDec23 = 1; realignNewsPending = 1;
+    }
+  }
+  const L = { ...S, pool, teams: T, cls, schedule, realignNewsPending };
   if (L.phase === 'regular') { L.bracket = null; if (!(L.round >= 8)) L.cfpOrder = null; }   // last season's seeded field must not carry into a new regular season / reseed itself
   if (L.preAwards && L.preAwards.season !== L.season) L.preAwards = null;   // preseason picks are this year's only
   if (L.phase === 'regular' && (L.round || 0) < 10) L.heisVotes = {};   // AD ballots open after game day 10; any earlier votes are last season's
@@ -377,7 +397,7 @@ function seedPost(L) {
   const T = L.teams, B = L.bracket = {};
   const all = rankAll(L), fcs = all.filter(t => t.division === 'FCS' && !t.banNow);
   const fbs = (L.cfpOrder && L.cfpOrder.length ? L.cfpOrder.map(i => T[i]) : PO.committee(L).order).filter(t => t && !t.banNow);
-  { const G6 = new Set(['American', 'Sun Belt', 'MAC', 'CUSA', 'Mountain West', 'Pac-12']), pc = (w, l) => w + l ? w / (w + l) : 0, best = {};
+  { const G6 = new Set(['Mid-South Conference', 'Appalachian Atlantic Conference', 'Great Lakes Conference', 'Northeast Conference', 'Rocky Mountain Conference']), pc = (w, l) => w + l ? w / (w + l) : 0, best = {};
     for (const t of fbs) if (G6.has(t.conference)) { const b = best[t.conference]; if (!b || pc(t.cw, t.cl) > pc(b.cw, b.cl) || (pc(t.cw, t.cl) === pc(b.cw, b.cl) && t.cw > b.cw)) best[t.conference] = t; }
     const g6top = fbs.slice(0, 25).filter(t => G6.has(t.conference));
     if (g6top.length >= 2) { for (const t of g6top.slice(0, 2)) if (fbs.indexOf(t) >= 24) { fbs.splice(fbs.indexOf(t), 1); fbs.splice(23, 0, t); L.news.push({ s: L.season, txt: `${t.name} is locked into the playoff as one of two ranked Group of Six teams` }); } }
