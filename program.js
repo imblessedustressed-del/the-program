@@ -69,7 +69,21 @@ function repriceTv(teams, season = 3) {
 const tvKicker = (ranked, playoff) => Math.min(1.15, .90 + ranked * .03 + playoff * .01);
 // university support (student fees / school money), by program size -- small programs
 // lean on it, blue bloods do not. Stars, not conference, decide.
-const schoolSupport = p => p.division === 'FCS' ? 6.5e6 : p.stars <= 2 ? 7e6 : p.stars === 3 ? 5e6 : p.stars === 4 ? 2.5e6 : 0;
+// Dec 24 economy audit: was flat/cliffed (every FCS school $6.5M, 5-star FBS $0
+// while 4-star got $2.5M). Smooth by size now, and FCS -- where 73 of 128 were
+// in the red at 6-6 -- leans hardest on the school, smallest programs most.
+const schoolSupport = p => p.division === 'FCS' ? (9.2 - p.stars * .35) * 1e6 : Math.max(0, 8.5 - p.stars * 1.45) * 1e6;
+// Sponsorships (Dec 24 audit): was linear in stars only -- every 6-star got the
+// identical check regardless of crowd, and FCS sponsors ($159M total) paid more
+// than FCS TV ($102M). Sponsors buy eyeballs: brand curve + actual fans in seats,
+// hype and winning on top. FBS total calibrated ~unchanged ($653M -> ~$658M at
+// 6-6); FCS scaled to its real market, offset by university support above.
+const sponsIncome = (p, wins, fans) => (2.6e6 + .8e6 * brandPts(p) ** 2 + (fans || p.seats * 4.5) * 3)
+  * (.55 + p.hype / 110) * (1 + ((wins || 0) - 6) * .07) * (p.division === 'FCS' ? .16 : 1);
+// Revenue sharing (Dec 24 audit): the $20.5M was frozen forever while the cap
+// grew 3%/yr, so NIL headroom silently ate the players' share. Both index at
+// 3% now, like the real House cap (~22% of revenue, recalculated yearly).
+const revShare = (p, season = 1) => p.division === 'FCS' ? 0 : Math.round(20.5e6 * Math.pow(1.03, Math.max(0, season - 1)));
 // Boise Blueprint easter egg (owner Dec 22, 2026: "how they built their program through grit...
 // allow our players to establish the Boise State Easter egg if they choose to lead the group of
 // six team year after year"; reworked Dec 23 when the owner abolished Group of Five/Six --
@@ -213,15 +227,15 @@ function seasonBooks(p, s) {
   const pr = PR(p), tickets = s.ticketRev != null ? s.ticketRev : att.reduce((a, b) => a + b, 0) * pr.ticket;
   const boost = (p.boostBase * (.6 + p.hype / 125) * (1 + (s.wins >= 10 ? .15 : 0))) * (.8 + (s.wins || 0) * .033);   // boosters give more during a winning year (FCS bases are FCS-scale: newProgram + load migration)
   const merch = s.merchRev != null ? s.merchRev : p.merchBase * (.5 + p.hype / 100) * pr.merch;
-  const post = ((s.inPlayoff ? 4e6 + s.playoffWins * 4e6 : 0) + (s.bowl ? 1.5e6 : 0)) * (p.division === 'FCS' ? .2 : 1);
+  const post = ((s.inPlayoff ? 4e6 + s.playoffWins * 4e6 : 0) + (s.bowl ? 1.5e6 : 0)) * (p.division === 'FCS' ? .2 : 1) * Math.pow(1.03, Math.max(0, (s.season || 1) - 1));   // bowl/playoff payouts index with the cap, not frozen
   const school = schoolSupport(p);
   // game day: concessions and parking per fan in the seats; sponsors pay more for winners and big names
   const fans = att.reduce((a, b) => a + b, 0), conc = s.concRev != null ? s.concRev : fans * (pr.conc + pr.park);
-  const spons = (6e5 + p.stars * 1.2e6) * (.55 + p.hype / 110) * (1 + ((s.wins || 0) - 6) * .07) * (p.division === 'FCS' ? .3 : 1);
+  const spons = sponsIncome(p, s.wins, fans);
   const income = tickets + p.tv * (p.tvMul || 1) + boost + merch + post + school + conc + spons;
   const salaries = s.salarySpend != null ? s.salarySpend : Object.values(p.staff).reduce((a, c) => a + (c ? c.salary : 0), 0);
   const ops = opsCost(p, income);   // formulaic, not AD-controlled: always recompute so accrued estimates true up at settlement (Dec 22 audit)
-  const share = p.division === 'FCS' ? 0 : 20.5e6;                   // revenue sharing paid straight to players (House settlement), every FBS school
+  const share = revShare(p, s.season || 1);                   // revenue sharing paid straight to players (House settlement), every FBS school, indexed 3%/yr
   const nil = s.nilSpend != null ? s.nilSpend : p.nil;
   const cap = payCap(p, s.season || 1);
   const capOver = Math.max(0, share + nil - cap);
@@ -287,7 +301,7 @@ function settleCash(p) {
 // in game-day slices so cash moves all season instead of one lump after the title game.
 function otherIncome(p, wins) {
   const boost = (p.boostBase * (.6 + p.hype / 125) * (1 + (wins >= 10 ? .15 : 0))) * (.8 + (wins || 0) * .033);
-  const spons = (6e5 + p.stars * 1.2e6) * (.55 + p.hype / 110) * (1 + ((wins || 0) - 6) * .07) * (p.division === 'FCS' ? .3 : 1);
+  const spons = sponsIncome(p, wins);
   const school = schoolSupport(p);
   return p.tv * (p.tvMul || 1) + boost + spons + school;
 }
@@ -296,5 +310,5 @@ function otherIncome(p, wins) {
 // season. $42M total = $20.5M revenue share + up to $21.5M NIL. FCS keeps its own cap.
 function payCap(p, season = 1) { const base = p.division === 'FCS' ? 3.5e6 : 42e6;
   return Math.round(base * Math.pow(1.03, Math.max(0, season - 1))); }
-function nilMax(p, season = 1) { const share = p.division === 'FCS' ? 0 : 20.5e6; return Math.max(0, payCap(p, season) - share); }
-module.exports = { opsCost, payCap, nilMax, settleCash, otherIncome, fanMood, recPrices, FAIR, PR, startNil, startCash, gameAttendance, ROLES, makeCoach, coachPool, askingSalary, staffBonus, newProgram, seasonBooks, endSeason, hire, setSeed, TV, BRAND_PTS, brandPts, repriceTv, tvKicker, GRIT_NAMES, GRIT_PTS, GRIT_YEARS, gritLvl, updateGrit };
+function nilMax(p, season = 1) { return Math.max(0, payCap(p, season) - revShare(p, season)); }
+module.exports = { opsCost, payCap, nilMax, revShare, sponsIncome, schoolSupport, settleCash, otherIncome, fanMood, recPrices, FAIR, PR, startNil, startCash, gameAttendance, ROLES, makeCoach, coachPool, askingSalary, staffBonus, newProgram, seasonBooks, endSeason, hire, setSeed, TV, BRAND_PTS, brandPts, repriceTv, tvKicker, GRIT_NAMES, GRIT_PTS, GRIT_YEARS, gritLvl, updateGrit };

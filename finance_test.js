@@ -100,3 +100,20 @@ for (const s of schools) for (const fill of [.42, .65, .92, 1.2]) {
 }
 
 console.log('finance_test: all checks passed');
+
+// Dec 24 economy audit: revenue share indexes with cap, sponsors buy eyeballs,
+// university support smooth, FCS not starving at .500
+{ const ou = mk('Oklahoma'), jmu = mk('James Madison'), kent = mk('Kent State');
+  assert.strictEqual(P.revShare(ou, 1), 20.5e6);
+  assert.ok(Math.abs(P.revShare(ou, 10) / 20.5e6 - Math.pow(1.03, 9)) < .001, 'share indexes 3%/yr');
+  assert.ok(Math.abs((P.revShare(ou, 5) + P.nilMax(ou, 5)) - P.payCap(ou, 5)) < 2, 'share + NIL max = cap');
+  assert.ok(P.sponsIncome(ou, 6, 570000) > P.sponsIncome(ou, 6, 200000), 'sponsors pay for crowds');
+  assert.ok(P.sponsIncome(ou, 10) > P.sponsIncome(ou, 6) && P.sponsIncome(jmu, 6) > P.sponsIncome(kent, 6), 'sponsors pay for winning/brand');
+  assert.ok(P.schoolSupport(kent) > P.schoolSupport(jmu) && P.schoolSupport(jmu) > P.schoolSupport(ou), 'support smooth by size');
+  const all = schools.map(s => mk(s.school)); P.repriceTv(all, 3);
+  const fcs = all.filter(t => t.division === 'FCS');
+  const red = fcs.filter(t => P.seasonBooks(t, { home: 6, wins: 6, losses: 6, season: 3 }).net < 0).length;
+  assert.ok(red < 65, 'FCS red at 6-6 down from 73: ' + red);
+  const fbs = all.filter(t => t.division === 'FBS');
+  assert.strictEqual(fbs.filter(t => P.seasonBooks(t, { home: 6, wins: 6, losses: 6, season: 3 }).net < 0).length, 0, 'no FBS red at 6-6');
+}

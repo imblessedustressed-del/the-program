@@ -60,8 +60,11 @@ function beforeGames(L, news) {
     else { p.inj = Math.max(p.inj || 0, 2); if (loud) news.push(`${t.name} suspends ${p.pos} ${p.name} for two games`); } }
 }
 function gameMoney(L, h, a, conf, neutral) {   // guarantee games and neutral sites
-  if (neutral) { const pay = h.division === 'FCS' ? .8e6 : 3e6; h.cash += pay; }
-  if (!conf && !neutral && (a.division === 'FCS' || h.stars - a.stars >= 2)) { const g = a.division === 'FCS' ? .5e6 : 1.2e6; a.cash += g; h.cash -= g; }
+  // Dec 24 audit: guarantee/neutral money was flat -- Oklahoma paid an FCS
+  // visitor the same as a 3-star host, and every neutral site paid $3M.
+  // Real checks scale with the buyer's brand and gate.
+  if (neutral) { const pay = h.division === 'FCS' ? .5e6 + P.brandPts(h) * .3e6 : 1.8e6 + P.brandPts(h) * 1.1e6; h.cash += pay; }
+  if (!conf && !neutral && (a.division === 'FCS' || h.stars - a.stars >= 2)) { const g = a.division === 'FCS' ? .35e6 + h.stars * .09e6 : .7e6 + h.stars * .15e6; a.cash += g; h.cash -= g; }
 }
 function afterGame(L, h, a, r, news) {
   if (!isRival(h, a)) return;
