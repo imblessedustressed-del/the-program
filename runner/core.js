@@ -145,11 +145,17 @@ function gday(L) {
   return g && { round: L.round + 1, home: g[0].i, away: g[1].i, hr: ap.get(g[0].i) || null, ar: ap.get(g[1].i) || null, stadium: g[0].stadium, city: g[0].city, state: g[0].state, seats: g[0].seats };
 }
 async function chunked(db, table, rows, n = 500, opts) {
-  for (let i = 0; i < rows.length; i += n) { const { error } = await db.from(table).upsert(rows.slice(i, i + n), opts); if (error) throw new Error(table + ': ' + error.message); }
+  // Dec 24 #67: one 67-row teams upsert (huge detail JSON) hit the DB
+  // statement timeout and killed the rest of publish. Small chunks, and a
+  // timed-out chunk splits in half and retries instead of dying.
+  const put = async part => { const { error } = await db.from(table).upsert(part, opts); if (!error) return;
+    if (part.length > 1 && /timeout|canceling statement/i.test(error.message || '')) { const h = Math.ceil(part.length / 2); await put(part.slice(0, h)); return put(part.slice(h)); }
+    throw new Error(table + ': ' + error.message); };
+  for (let i = 0; i < rows.length; i += n) await put(rows.slice(i, i + n));
 }
 
 const GAME_DAYS = [0, 1, 2, 3, 4, 5, 6];   // regular season: Mon, Wed, Fri, Sat (4 a week = 12 games in 3 weeks); postseason and offseason run every day
-async function run(db, { init = false, publish = false, auto = false, repoll = false, phase = null } = {}) {
+async function run(db, { init = false, publish = false, auto = false, repoll = false, phase = null, migrateOnly = false } = {}) {
   // Dec 24, 2026: edge publish split into phases (apply/main/recruits/coaches),
   // each its own edge invocation with a fresh ~2s CPU budget. One publish doing
   // migration + stats + 266 team rows + 6k recruits + 2k coaches died with
@@ -308,6 +314,10 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     await publishNews();
     return { ok: true, phase: L.phase, season: L.season, round: L.round, games: 0, actions: res.length, ms: Date.now() - t0, note, publishPhase: 'apply' };
   }
+  if (migrateOnly) {   // GitHub-side heal (Dec 24 #67): full load runs migrations
+    // (perfection schedule etc.) that edge publish defers, then save -- no game played.
+    if ((error = (await db.rpc('runner_state_put', { body: JSON.stringify(LG.save(L)) })).error)) throw error;
+    return { ok: true, migrateOnly: true, season: L.season, round: L.round, perfection: !!L.perfectionDec24, ms: Date.now() - t0, note }; }
   const phaseBefore = L.phase, seasonBefore = L.season;
   // four regular-season game days every week (Mon-Sun, Central): Saturday's run plays as many as it takes to make four
   const games = [];
@@ -356,6 +366,7 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     if (!have || !have.length) { const { error: e } = await db.from('games').insert(pg); if (e) throw e; note.push(pg.length + ' games from the game-day worker'); }
     else note.push('games already published, skipped duplicate insert');
     delete L.pendingGames; }
+  if (publish) L.publishPending = phase === 'coaches' ? null : 1;   // cleared only by last phase; a dead phase leaves it set so next run heals publish-only
   const ST = doMain ? stats(L) : null; if (ST && ST.pre && !L.teams.some(t => t.games.length)) L.preAwards = { season: L.season, data: ST.pre };
   const S = LG.save(L);
   if ((error = (await db.rpc('runner_state_put', { body: JSON.stringify(S) })).error)) throw error;
@@ -363,7 +374,7 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
   if (doTeams) { L._schedRows = new Map(L.teams.map(t => [t, (L.schedule || []).map((r, i) => [i + 1, null, 0])]));
     (L.schedule || []).forEach((r, i) => { for (const [h, a] of r) { L._schedRows.get(h)[i] = [i + 1, a.i, 1]; L._schedRows.get(a)[i] = [i + 1, h.i, 0]; } });
     const q = Math.ceil(L.teams.length / 4), slice = phase === 'teams' ? L.teams.slice(0, q) : phase === 'teams2' ? L.teams.slice(q, 2*q) : phase === 'teams3' ? L.teams.slice(2*q, 3*q) : phase === 'teams4' ? L.teams.slice(3*q) : L.teams;
-    await chunked(db, 'teams', slice.map(t => ({ ...teamRow(t, L), manager: byTeam.get(t.i) ? byTeam.get(t.i).user_id : null })), 100); delete L._schedRows; }
+    await chunked(db, 'teams', slice.map(t => ({ ...teamRow(t, L), manager: byTeam.get(t.i) ? byTeam.get(t.i).user_id : null })), 8); delete L._schedRows; }
   if (doMain && !publish) delete L.pendingGames;
   if (games.length) { const { error: e } = await db.from('games').insert(games.map(g => ({ season: g.season, round: g.round, home: g.home, away: g.away, hs: g.hs, aws: g.as, att: g.att, conf: g.conf, ot: g.ot, box: g.box, post: g.post || null, div: g.div || null }))); if (e) throw e; }
   if (doRecruits && init) await db.from('recruits').delete().gte('season', 0);
@@ -372,9 +383,9 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     const top = [...r.interest].sort((a, b) => b[1] - a[1]).slice(0, 5); const sum = top.reduce((a, x) => a + x[1], 0) || 1;
     const [ht, wt, town] = bio(r.name, r.pos, r.state);
     return { ht, wt, town: town.split(', ')[0] + ', ' + r.state, season: L.season, id: r.id, name: r.name, pos: r.ath ? 'ATH' : r.pos === 'OL' ? (r.spot || 'OL') : r.pos, stars: r.stars, ovr: r.ovr, state: r.state, committed: r.committed ? r.committed.i : null, top: top.map(([t, v]) => [t.i, Math.round(100 * v / sum)]) };
-  }), 1000);
+  }), 250);
   if (doCoaches) { await db.from('coaches').delete().gte('id', 0);
-    await chunked(db, 'coaches', L.pool.map(c => ({ id: c.id, taken: !!c.taken, data: { name: c.name, role: c.role, ovr: c.ovr, age: c.age, recruit: c.recruit, develop: c.develop, calls: c.calls, off: c.off, def: c.def, ask: c.ask, pers: c.pers, firedFrom: c.firedFrom || null, firedSeason: c.firedSeason || null } })), 1000); }
+    await chunked(db, 'coaches', L.pool.map(c => ({ id: c.id, taken: !!c.taken, data: { name: c.name, role: c.role, ovr: c.ovr, age: c.age, recruit: c.recruit, develop: c.develop, calls: c.calls, off: c.off, def: c.def, ask: c.ask, pers: c.pers, firedFrom: c.firedFrom || null, firedSeason: c.firedSeason || null } })), 250); }
   if (doMain) await publishNews();
   return { ok: true, phase: L.phase, season: L.season, round: L.round, games: games.length, actions: res.length, ms: Date.now() - t0, note, publishPhase: phase };
 }

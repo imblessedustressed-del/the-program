@@ -10,13 +10,17 @@ const GAME_DAYS = [0, 1, 2, 3, 4, 5, 6];
 const rpc = async (fn, body) => { const r = await fetch(`${URL0}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: ANON, 'content-type': 'application/json' }, body: JSON.stringify(body) }); const t = await r.text(); if (!r.ok) throw new Error(fn + ' ' + r.status + ' ' + t.slice(0, 300)); return t ? JSON.parse(t) : null; };
 const edge = async q => { const r = await fetch(`${URL0}/functions/v1/runner${q}`, { method: 'POST', headers: { 'x-runner-key': K } }); const t = await r.text(); console.log('edge', q, r.status, t.slice(0, 300)); if (!r.ok) throw new Error('edge ' + r.status); return JSON.parse(t); };
 const publishAll = async () => {
-  await edge('?publish=1');                 // main: stats/league/games/news
-  await edge('?publish=1&init=1');          // teams quarters (init is phase encoding only, core guards it)
-  await edge('?publish=1&init=1&auto=1');
-  await edge('?publish=1&init=1&repoll=1');
-  await edge('?publish=1&init=1&auto=1&repoll=1');
-  await edge('?publish=1&repoll=1');        // recruits
-  await edge('?publish=1&auto=1&repoll=1'); // coaches
+  // Dec 24 #67: teams2 statement timeout stopped publishAll cold -- recruits/
+  // coaches never ran, standings half-stale. Every phase now runs even if an
+  // earlier one dies; failed phases retry once at the end (all idempotent).
+  const phases = ['?publish=1', '?publish=1&init=1', '?publish=1&init=1&auto=1',
+    '?publish=1&init=1&repoll=1', '?publish=1&init=1&auto=1&repoll=1',
+    '?publish=1&repoll=1', '?publish=1&auto=1&repoll=1'];
+  let failed = [];
+  for (const q of phases) { try { await edge(q); } catch (e) { console.log('publish phase failed, will retry:', q, e.message); failed.push(q); } }
+  if (failed.length) { const again = failed; failed = [];
+    for (const q of again) { try { await edge(q); } catch (e) { failed.push(q); } } }
+  if (failed.length) throw new Error('publish phases still failing: ' + failed.join(' '));
 };
 (async () => {
   const force = process.argv.includes('--force');
@@ -24,11 +28,29 @@ const publishAll = async () => {
   // scheduled run even though its slot is already marked played -- check
   // pendingGames BEFORE the slot check, and never play over it.
   { const peek0 = JSON.parse(await rpc('runner_fetch', { k: K }));
-    if (peek0.pendingGames && peek0.pendingGames.length) {
-      console.log('unpublished round in state:', peek0.pendingGames.length, 'games, season', peek0.season, 'round', peek0.round, '-- publish only, no new game day');
+    // Heal triggers: unpublished round, a publish that died mid-phases
+    // (publishPending, cleared only by the last coaches phase), or the
+    // one-time Dec 24 #67 partial publish (round 4 scores in, teams2 timed
+    // out, recruits/coaches never ran, schedule migration maybe unlanded).
+    const heal67 = peek0.season === 2 && peek0.round === 4 && !peek0.healDec24;
+    if ((peek0.pendingGames && peek0.pendingGames.length) || peek0.publishPending || heal67) {
+      console.log('heal publish only: pending', (peek0.pendingGames || []).length, 'publishPending', !!peek0.publishPending, 'heal67', heal67, 'season', peek0.season, 'round', peek0.round);
       await edge('?publish=1&auto=1');   // apply phase (preserves pendingGames)
+      // GitHub-side full load so deferred migrations (Perfection schedule,
+      // JMU bump, OL/ATH) actually land in state before publish -- edge
+      // publish loads light/deferred and never runs them. No game played.
+      const state0 = await rpc('runner_fetch', { k: K });
+      (0, eval)(fs.readFileSync(__dirname + '/../runner-bundle.js', 'utf8') + ';globalThis.RUNNER=RUNNER;');
+      let saved0 = null;
+      const MGRS0 = await rpc('runner_managers', { k: K }) || [];
+      const q0 = t => { const c = { select() { return c }, eq() { return c }, neq() { return c }, in() { return c }, order() { return c }, limit() { return c }, is() { return c }, or() { return c }, not() { return c }, gte() { return c }, lt() { return c }, maybeSingle() { return c },
+        insert() { return c }, upsert() { return c }, update() { return c }, delete() { return c }, then(res) { res({ data: t === 'managers' ? MGRS0 : [], error: null }) } }; return c; };
+      const db0 = { from: q0, rpc: async (n, a) => n === 'runner_state_get' ? { data: state0, error: null } : n === 'runner_state_put' ? (saved0 = a.body, { data: null, error: null }) : { data: null, error: null } };
+      console.log('migrateOnly', JSON.stringify(await RUNNER.run(db0, { migrateOnly: true })).slice(0, 300));
+      if (saved0) { const S0 = JSON.parse(saved0); S0.healDec24 = 1; S0.publishPending = 1;
+        await rpc('runner_store', { k: K, body: JSON.stringify(S0) }); }
       await publishAll();
-      return console.log('pending round published');
+      return console.log('heal publish complete, no game day played');
     } }
   const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' })), wd = now.getDay();
   // Game slots: 8:00 AM and 8:00 PM Central (core.js shifts the clock back 8 hours, so 8 AM-7:59 PM = 'am', 8 PM-7:59 AM = 'pm').
@@ -52,7 +74,7 @@ const publishAll = async () => {
   const r = await RUNNER.run(db, { auto: !force });
   console.log('step', JSON.stringify(r).slice(0, 300));
   if (!saved) return console.log('nothing to play');
-  const S = JSON.parse(saved); S.pendingGames = games; for(let i=0;;i++){try{await rpc('runner_store',{k:K,body:JSON.stringify(S)});break}catch(e){if(i>=4)throw e;console.log('store retry',i+1,e.message);await new Promise(r=>setTimeout(r,15000*(i+1)))}}
+  const S = JSON.parse(saved); S.pendingGames = games; S.publishPending = 1; for(let i=0;;i++){try{await rpc('runner_store',{k:K,body:JSON.stringify(S)});break}catch(e){if(i>=4)throw e;console.log('store retry',i+1,e.message);await new Promise(r=>setTimeout(r,15000*(i+1)))}}
   if (mgrOps.length) console.log('managers updates', await rpc('runner_mgr_apply', { k: K, ops: mgrOps.map(o => ({ p: o.p, uid: o.uid, clearOffers: !!o.clearOffers })) }));
   await publishAll();
 })().catch(e => { console.error(e); process.exit(1); });

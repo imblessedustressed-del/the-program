@@ -172,7 +172,7 @@ function repairSchedule(rounds, T, opts = {}) {
 // 5-7, every protected rivalry still on the slate, Red River week 6 as both
 // schools' Big 12 opener (unless one of them already played a Big 12 school in
 // the first two game days, which cannot be unplayed).
-function rescheduleRemaining(T, round) {
+function rescheduleRemaining(T, round, prevBye) {
   if (round < 2 || round > 6) return null;   // round 3: Dec 24 Perfection 2.0 realignment (supersedes bye-spread repair), regeneration from week 4; later rounds tolerated if a run slips
   const key = (a, b) => a < b ? a + '|' + b : b + '|' + a;
   const isConf = (h, a) => h.division === a.division && h.conference === a.conference && h.conference !== 'Independent';
@@ -224,9 +224,9 @@ function rescheduleRemaining(T, round) {
       for (const [a, b] of RV.MAJOR_RIVALS) { const A = bn.get(a), B = bn.get(b); if (!A || !B) continue;
         const w = rounds.findIndex(g => g.some(([h, x]) => (h === A && x === B) || (h === B && x === A)));
         if (w >= 0 && round + w !== 13) score += 20000; }   // major rivalries pinned to the final week
-      for (const t of T) { let prevBye = false;   // byes spread, never consecutive -- every team, not just OU/Texas
+      for (const t of T) { let pb = !!(prevBye && prevBye.has(t));   // byes spread, never consecutive (incl. vs the week already played)
         for (const g of rounds) { const bye = !g.some(([h, a]) => h === t || a === t);
-          if (bye && prevBye) score += (t === ou || t === tx) ? 100000 : 20000; prevBye = bye; } } }
+          if (bye && pb) score += (t === ou || t === tx) ? 100000 : 20000; pb = bye; } } }
     for (const t of T) { score += Math.abs(conf.get(t) - targetConf.get(t)) * 400;
       const n = home.get(t); if (n < 5 || n > 7) score += 100; }
     for (const v of seen.values()) if (v > 1) score += (v - 1) * 5000;
