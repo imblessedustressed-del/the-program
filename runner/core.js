@@ -192,6 +192,30 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     else if (m.team != null && (m.rep || 0) >= 80 && !(m.history && m.history.length)) { m.rep = 0; await db.from('managers').update({ rep: 0 }).eq('user_id', m.user_id); }
   }
   const n0 = L.news.length;
+  // New-AD welcome package (owner, Dec 24, 2026, standing until he says
+  // further): first time an AD holds a team, his program is lifted to a C
+  // overall with coaches to match (if below) plus a $10M signing bonus.
+  // Once per AD ever (L.welcomePkg), never Bobby. First deploy seeds
+  // L.welcomeSeen with ADs the runner has already seen holding teams
+  // (firstSeen set by an earlier run -- Coach Weather, Jorge Pickens, who
+  // already got their commissioner bumps) so only genuinely new ADs --
+  // including today's new player, not yet seen by a run -- collect.
+  // A job-hunting AD is not marked seen until he actually holds a team,
+  // so picking a school days later still pays. Runs before the policy
+  // loop below sets firstSeen, and before games play.
+  if (doActs) {
+    const baseline = !L.welcomeSeen;
+    L.welcomePkg = L.welcomePkg || {}; L.welcomeSeen = L.welcomeSeen || {}; L.firstSeen = L.firstSeen || {};
+    for (const m of mgrs || []) {
+      if (m.team == null || !L.teams[m.team] || L.welcomePkg[m.user_id] || L.welcomeSeen[m.user_id] != null) continue;
+      if (m.name === 'Bobby W' || (baseline && L.firstSeen[m.user_id])) { L.welcomeSeen[m.user_id] = m.team; continue; }
+      const t = L.teams[m.team], r = LG.welcomePackage(t);
+      L.welcomePkg[m.user_id] = { team: m.team, season: L.season, at: new Date().toISOString(), before: r.before, after: r.after };
+      L.welcomeSeen[m.user_id] = m.team;
+      L.news.push({ s: L.season, txt: `🎁 Welcome package: new AD ${m.name} takes over ${t.name} with a $10M signing bonus${r.before < 70 ? ` and the program lifted to a C overall (${r.before} → ${r.after}) with coaches to match` : ''}. Every new AD gets the same deal -- pick any team and build it up.` });
+      note.push(`welcome package ${m.name} ${t.name} ${r.before}->${r.after} +$10M`);
+    }
+  }
   if (L.realignNewsPending) { const perfection = L.realignNewsPending === 2; L.realignNewsPending = null;   // realignment announcement (owner, Dec 23-24, 2026)
     L.news.push({ s: L.season, txt: perfection
       ? '🗺️ Perfection 2.0 realignment is live: ten nostalgic conferences, no divisions -- Dixie, Midwest, Old Atlantic, Heartland, Great Lakes, Liberty, Gulf South, Rocky Mountain, Atlantic South and Pacific Coast. Oklahoma, Texas, Texas A&M, Oklahoma State, Tulsa, Arkansas, Nebraska and Missouri headline the 18-team Heartland. Nine conference games a year, byes spread out, and the major rivalries play last, in the final week, every season.'

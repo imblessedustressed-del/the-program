@@ -20,7 +20,7 @@ function save(L) {
     cls: L.cls.map(r => ({ ...r, interest: [...r.interest].sort((a, b) => b[1] - a[1]).filter(([t], i) => i < 20 || t === r.committed).map(([t, v]) => [t.i, Math.round(v)]), visited: [...r.visited].map(ti), committed: ti(r.committed) })),   // top-20 interest only: state is ~7MB and runner_store times out (#68)
     news: L.news.slice(-5),   // owner Dec 23: league news keeps only the last five, everything else cleaned out
     last: L.last, pday: L.pday, bracket: L.bracket, post: L.post, polls: L.polls, cfpOrder: L.cfpOrder, awards: L.awards, preAwards: L.preAwards,
-    pendingGames: L.pendingGames || null, publishPending: L.publishPending || null, healDec24: L.healDec24 || null, schedFixDec24: L.schedFixDec24 || null, recOvrFixDec22: L.recOvrFixDec22 || null, realignDec23: L.realignDec23 || null, byeFixDec24: L.byeFixDec24 || null, perfectionDec24: L.perfectionDec24 || null, purgeInactiveDec24: L.purgeInactiveDec24 || null, realignNewsPending: L.realignNewsPending || null, neutralGames: L.neutralGames || [], challenges: L.challenges || [], series: L.series || [], lastSeen: L.lastSeen || {}, firstSeen: L.firstSeen || {}, portalSeason: L.portalSeason || null, nfl: L.nfl || null, champ: L.champ ?? null, fcsChamp: L.fcsChamp ?? null, classes: L.classes || null, draftBoard: L.draftBoard || null, kiperFinal: L.kiperFinal || null, draftHistory: L.draftHistory || [], bugs: L.bugs || [], heisVotes: L.heisVotes || {}, preFcsCache: L.preFcsCache || null,
+    pendingGames: L.pendingGames || null, publishPending: L.publishPending || null, healDec24: L.healDec24 || null, schedFixDec24: L.schedFixDec24 || null, recOvrFixDec22: L.recOvrFixDec22 || null, realignDec23: L.realignDec23 || null, byeFixDec24: L.byeFixDec24 || null, perfectionDec24: L.perfectionDec24 || null, purgeInactiveDec24: L.purgeInactiveDec24 || null, realignNewsPending: L.realignNewsPending || null, neutralGames: L.neutralGames || [], challenges: L.challenges || [], series: L.series || [], lastSeen: L.lastSeen || {}, firstSeen: L.firstSeen || {}, welcomePkg: L.welcomePkg || {}, welcomeSeen: L.welcomeSeen || null, portalSeason: L.portalSeason || null, nfl: L.nfl || null, champ: L.champ ?? null, fcsChamp: L.fcsChamp ?? null, classes: L.classes || null, draftBoard: L.draftBoard || null, kiperFinal: L.kiperFinal || null, draftHistory: L.draftHistory || [], bugs: L.bugs || [], heisVotes: L.heisVotes || {}, preFcsCache: L.preFcsCache || null,
   };
 }
 const SKIP = new Set(['board', 'bonus', 'staff', 'games', 'signed', 'conference', 'nickname', 'stadium']);   // load() re-derives these from schools.json by name every time
@@ -207,6 +207,35 @@ function load(S, opts = {}) {
   if (L.preAwards && L.preAwards.season !== L.season) L.preAwards = null;   // preseason picks are this year's only
   if (L.phase === 'regular' && (L.round || 0) < 10) L.heisVotes = {};   // AD ballots open after game day 10; any earlier votes are last season's
   if (L.phase === 'post' && !L.pday) seedPost(L); return L;
+}
+
+
+// ---------- new-AD welcome package (owner, Dec 24, 2026, standing until he says further) ----------
+// Every AD who takes a team for the first time: team lifted to a C overall
+// (70-71 on the published grade scale) if below it, coaches floored to match
+// (the VMI bump targets), and a $10M signing bonus to program cash. Once per
+// AD ever -- the runner guards it in L.welcomePkg/L.welcomeSeen, so changing
+// jobs or re-running never pays twice. Teams already at/above C keep their
+// roster and staff untouched and still get the bonus.
+function teamOvr(t) { const r = RS.ratings(t.roster, t), b = P.staffBonus(t.staff);
+  return ((r.qb * 1.5 + r.rb * .7 + r.wr + r.ol * 1.3) / 4.5 + b.off + (r.dl * 1.2 + r.lb * .8 + r.db * 1.2) / 3.2 + b.def) / 2; }
+function welcomePackage(t) {
+  const before = teamOvr(t), cashBefore = t.cash || 0;
+  if (before < 70) {
+    const target = { HC: 74, OC: 72, DC: 72, RC: 72, SC: 70, ST: 70 };
+    for (const k in target) { const c = t.staff[k]; if (!c || c.ovr >= target[k]) continue;
+      const d = target[k] - c.ovr; c.ovr = target[k];
+      for (const f of ['recruit', 'develop', 'calls']) if (c[f]) c[f] = Math.min(99, c[f] + d);
+      c.ask = P.askingSalary(c); }
+    for (let k = 0; k < 12 && teamOvr(t) < 70.5; k++) { const d = RS.depth(t.roster, t);
+      const starters = new Set([...(d.QB || []).slice(0, 1), ...(d.RB || []).slice(0, 2), ...(d.WR || []).slice(0, 3),
+        ...(d.TE || []).slice(0, 1), ...((d._line && d._line.five) || []), ...(d.DE || []).slice(0, 2),
+        ...(d.DT || []).slice(0, 2), ...(d.LB || []).slice(0, 3), ...(d.CB || []).slice(0, 3), ...(d.S || []).slice(0, 2)].filter(Boolean));
+      if (!starters.size) break;
+      starters.forEach(pl => pl.ovr = Math.min(92, pl.ovr + 1)); }
+  }
+  t.cash = cashBefore + 10e6;
+  return { before: Math.round(before), after: Math.round(teamOvr(t)), bonus: 10e6 };
 }
 
 // ---------- new league ----------
@@ -582,4 +611,4 @@ function gameRow(L, r, h, a, conf) {
   return { season: L.season, round: L.round + 1, home: h.i, away: a.i, hs: r.score[0], as: r.score[1], att: r.att, conf, ot: g.ot,
     box: { st: g.st, players: [top(0), top(1)], injuries: g.injuries, ev: g.events || [] } };
 }
-module.exports = { schedRule, setNonConf, create, save, load, step, apply, rankAll, fcsScore };
+module.exports = { schedRule, setNonConf, create, save, load, step, apply, rankAll, fcsScore, teamOvr, welcomePackage };
