@@ -368,9 +368,15 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     delete L.pendingGames; }
   if (publish) L.publishPending = phase === 'coaches' ? null : 1;   // cleared only by last phase; a dead phase leaves it set so next run heals publish-only
   const ST = doMain ? stats(L) : null; if (ST && ST.pre && !L.teams.some(t => t.games.length)) L.preAwards = { season: L.season, data: ST.pre };
-  const S = LG.save(L);
-  if ((error = (await db.rpc('runner_state_put', { body: JSON.stringify(S) })).error)) throw error;
-  if (doMain) { const { error: le } = await db.from('league').upsert({ id: 1, season: L.season, phase: L.phase, round: L.round, day: L.day, last_run: new Date().toISOString(), champ: L.champ ?? null, fcs_champ: L.fcsChamp ?? null, classes: L.classes || null, post: L.post || null, polls: L.polls || null, stats: ST, awards: L.awards || null, gday: gday(L) }); if (le) throw le; }
+  // Dec 24 #68: the ~7MB state_put in EVERY phase timed out (runner_store 500)
+  // and left ticker/standings stale. Teams/recruits phases mutate nothing in
+  // state -- skip their state_put entirely (5 fewer huge writes per publish).
+  // Main (pendingGames/polls) and coaches (clears publishPending) still save.
+  if (!publish || doMain || doCoaches) { const S = LG.save(L);
+    if ((error = (await db.rpc('runner_state_put', { body: JSON.stringify(S) })).error)) throw error; }
+  if (doMain) {   // league basics (round/polls/gday = ticker) first, huge stats blob second: a stats timeout must not stale the ticker
+    const { error: le } = await db.from('league').upsert({ id: 1, season: L.season, phase: L.phase, round: L.round, day: L.day, last_run: new Date().toISOString(), champ: L.champ ?? null, fcs_champ: L.fcsChamp ?? null, classes: L.classes || null, post: L.post || null, polls: L.polls || null, awards: L.awards || null, gday: gday(L) }); if (le) throw le;
+    const { error: se } = await db.from('league').upsert({ id: 1, stats: ST }); if (se) throw se; }
   if (doTeams) { L._schedRows = new Map(L.teams.map(t => [t, (L.schedule || []).map((r, i) => [i + 1, null, 0])]));
     (L.schedule || []).forEach((r, i) => { for (const [h, a] of r) { L._schedRows.get(h)[i] = [i + 1, a.i, 1]; L._schedRows.get(a)[i] = [i + 1, h.i, 0]; } });
     const q = Math.ceil(L.teams.length / 4), slice = phase === 'teams' ? L.teams.slice(0, q) : phase === 'teams2' ? L.teams.slice(q, 2*q) : phase === 'teams3' ? L.teams.slice(2*q, 3*q) : phase === 'teams4' ? L.teams.slice(3*q) : L.teams;
@@ -382,7 +388,7 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
   if (doRecruits) await chunked(db, 'recruits', L.cls.map(r => {
     const top = [...r.interest].sort((a, b) => b[1] - a[1]).slice(0, 5); const sum = top.reduce((a, x) => a + x[1], 0) || 1;
     const [ht, wt, town] = bio(r.name, r.pos, r.state);
-    return { ht, wt, town: town.split(', ')[0] + ', ' + r.state, season: L.season, id: r.id, name: r.name, pos: r.ath ? 'ATH' : r.pos === 'OL' ? (r.spot || 'OL') : r.pos, stars: r.stars, ovr: r.ovr, state: r.state, committed: r.committed ? r.committed.i : null, top: top.map(([t, v]) => [t.i, Math.round(100 * v / sum)]) };
+    return { ht, wt, town: town.split(', ')[0] + ', ' + r.state, season: L.season, id: r.id, name: r.name, pos: r.ath ? 'ATH' : r.pos === 'OL' ? (r.spot || RS.OL_SPOTS[Math.floor(require('../recruit').gemHash(r, 'olspot') * 5) % 5]) : r.pos, stars: r.stars, ovr: r.ovr, state: r.state, committed: r.committed ? r.committed.i : null, top: top.map(([t, v]) => [t.i, Math.round(100 * v / sum)]) };
   }), 250);
   if (doCoaches) { await db.from('coaches').delete().gte('id', 0);
     await chunked(db, 'coaches', L.pool.map(c => ({ id: c.id, taken: !!c.taken, data: { name: c.name, role: c.role, ovr: c.ovr, age: c.age, recruit: c.recruit, develop: c.develop, calls: c.calls, off: c.off, def: c.def, ask: c.ask, pers: c.pers, firedFrom: c.firedFrom || null, firedSeason: c.firedSeason || null } })), 250); }

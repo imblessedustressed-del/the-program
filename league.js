@@ -17,12 +17,12 @@ function save(L) {
       ...strip(t), games: t.games.map(g => ({ ...g, opp: ti(g.opp) })), signed: (t.signed || []).map(r => r.id),
       staff: Object.fromEntries(Object.entries(t.staff).map(([k, c]) => [k, coachId(c)])),
     })),
-    cls: L.cls.map(r => ({ ...r, interest: [...r.interest].map(([t, v]) => [t.i, Math.round(v)]), visited: [...r.visited].map(ti), committed: ti(r.committed) })),
+    cls: L.cls.map(r => ({ ...r, interest: [...r.interest].sort((a, b) => b[1] - a[1]).filter(([t], i) => i < 20 || t === r.committed).map(([t, v]) => [t.i, Math.round(v)]), visited: [...r.visited].map(ti), committed: ti(r.committed) })),   // top-20 interest only: state is ~7MB and runner_store times out (#68)
     news: L.news.slice(-5),   // owner Dec 23: league news keeps only the last five, everything else cleaned out last: L.last, pday: L.pday, bracket: L.bracket, post: L.post, polls: L.polls, cfpOrder: L.cfpOrder, awards: L.awards, preAwards: L.preAwards,
-    pendingGames: L.pendingGames || null, publishPending: L.publishPending || null, healDec24: L.healDec24 || null, recOvrFixDec22: L.recOvrFixDec22 || null, realignDec23: L.realignDec23 || null, byeFixDec24: L.byeFixDec24 || null, perfectionDec24: L.perfectionDec24 || null, purgeInactiveDec24: L.purgeInactiveDec24 || null, realignNewsPending: L.realignNewsPending || null, neutralGames: L.neutralGames || [], challenges: L.challenges || [], series: L.series || [], lastSeen: L.lastSeen || {}, firstSeen: L.firstSeen || {}, portalSeason: L.portalSeason || null, nfl: L.nfl || null, champ: L.champ ?? null, fcsChamp: L.fcsChamp ?? null, classes: L.classes || null, draftBoard: L.draftBoard || null, kiperFinal: L.kiperFinal || null, draftHistory: L.draftHistory || [], bugs: L.bugs || [], heisVotes: L.heisVotes || {}, preFcsCache: L.preFcsCache || null,
+    pendingGames: L.pendingGames || null, publishPending: L.publishPending || null, healDec24: L.healDec24 || null, schedFixDec24: L.schedFixDec24 || null, recOvrFixDec22: L.recOvrFixDec22 || null, realignDec23: L.realignDec23 || null, byeFixDec24: L.byeFixDec24 || null, perfectionDec24: L.perfectionDec24 || null, purgeInactiveDec24: L.purgeInactiveDec24 || null, realignNewsPending: L.realignNewsPending || null, neutralGames: L.neutralGames || [], challenges: L.challenges || [], series: L.series || [], lastSeen: L.lastSeen || {}, firstSeen: L.firstSeen || {}, portalSeason: L.portalSeason || null, nfl: L.nfl || null, champ: L.champ ?? null, fcsChamp: L.fcsChamp ?? null, classes: L.classes || null, draftBoard: L.draftBoard || null, kiperFinal: L.kiperFinal || null, draftHistory: L.draftHistory || [], bugs: L.bugs || [], heisVotes: L.heisVotes || {}, preFcsCache: L.preFcsCache || null,
   };
 }
-const SKIP = new Set(['board', 'bonus', 'staff', 'games', 'signed']);
+const SKIP = new Set(['board', 'bonus', 'staff', 'games', 'signed', 'conference', 'nickname', 'stadium']);   // load() re-derives these from schools.json by name every time
 const strip = t => Object.fromEntries(Object.entries(t).filter(([k]) => !SKIP.has(k)));
 function load(S, opts = {}) {
   const pool = S.pool, byId = new Map(pool.map(c => [c.id, c]));
@@ -102,7 +102,7 @@ function load(S, opts = {}) {
       const cand = t.roster.filter(p => ['QB','RB','WR','TE','LB','CB','S'].includes(p.pos) && p.yr !== 'SR')
         .sort((a, b) => RC.gemHash({ name: a.name, state: t.state, id: 0 }, 'athroster') - RC.gemHash({ name: b.name, state: t.state, id: 0 }, 'athroster'));
       cand.slice(0, 2).forEach(p => { p.ath = 1; p.fits = RC.athFits(p); }); } }
-  for (const r of opts.light ? [] : cls) if (r.pos === 'OL' && !r.spot) r.spot = RS.OL_SPOTS[Math.floor(RC.gemHash(r, 'olspot') * 5) % 5];
+  for (const r of cls) if (r.pos === 'OL' && !r.spot)   // even light: cheap, and recruits publish needs real spots (Dec 24 #68 OL needs read 0) r.spot = RS.OL_SPOTS[Math.floor(RC.gemHash(r, 'olspot') * 5) % 5];
   if (!opts.light) RC.markAthletes(cls);
   // Geographic realignment migration (owner, Dec 23, 2026, mid-season): Season 2
   // is two game days in. Conferences already switched above from schools.json;
@@ -166,6 +166,16 @@ function load(S, opts = {}) {
       S.perfectionDec24 = 1; S.byeFixDec24 = 1; realignNewsPending = 2;
     }
   }
+  // Dec 24 #68: a 15-week schedule surfaced (Oklahoma Week 15 vs Baylor) --
+  // regular season is 14 weeks / 12 games / 2 byes. If stored schedule is
+  // not 14 in Season 2 regular, regenerate remaining once in GitHub runner.
+  if (!opts.deferRealign && S.season === 2 && S.phase === 'regular' && schedule.length !== 14 && S.round >= 2 && S.round <= 6 && !S.schedFixDec24) {
+    SE.seed(20261225);
+    const remaining = SE.rescheduleRemaining(T, S.round, S.round > 0 && schedule[S.round - 1] ? new Set(T.filter(t => !schedule[S.round - 1].some(([h, a]) => h === t || a === t))) : null);
+    if (remaining) { schedule = [...schedule.slice(0, S.round), ...remaining].slice(0, 14); S.schedFixDec24 = 1;
+      for (const t of T) { t.cw = 0; t.cl = 0;
+        for (const g of t.games) if (g.opp && t.division === g.opp.division && t.conference === g.opp.conference && t.conference !== 'Independent')
+          (g.us > g.them ? t.cw++ : t.cl++); } } }
   const L = { ...S, pool, teams: T, cls, schedule, realignNewsPending };
   if (L.phase === 'regular') { L.bracket = null; if (!(L.round >= 8)) L.cfpOrder = null; }   // last season's seeded field must not carry into a new regular season / reseed itself
   if (L.preAwards && L.preAwards.season !== L.season) L.preAwards = null;   // preseason picks are this year's only

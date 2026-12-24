@@ -9,6 +9,10 @@ const URL0 = 'https://zvvratnamsheikbroixu.supabase.co', ANON = 'sb_publishable_
 const GAME_DAYS = [0, 1, 2, 3, 4, 5, 6];
 const rpc = async (fn, body) => { const r = await fetch(`${URL0}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: ANON, 'content-type': 'application/json' }, body: JSON.stringify(body) }); const t = await r.text(); if (!r.ok) throw new Error(fn + ' ' + r.status + ' ' + t.slice(0, 300)); return t ? JSON.parse(t) : null; };
 const edge = async q => { const r = await fetch(`${URL0}/functions/v1/runner${q}`, { method: 'POST', headers: { 'x-runner-key': K } }); const t = await r.text(); console.log('edge', q, r.status, t.slice(0, 300)); if (!r.ok) throw new Error('edge ' + r.status); return JSON.parse(t); };
+const store = async body => {   // Dec 24 #68: runner_store 500 statement timeout on the ~7MB state -- retry with backoff, abort a hung attempt
+  for (let i = 0;; i++) { try { const r = await fetch(`${URL0}/rest/v1/rpc/runner_store`, { method: 'POST', headers: { apikey: ANON, 'content-type': 'application/json' }, body: JSON.stringify({ k: K, body }), signal: AbortSignal.timeout(45000) });
+      const t = await r.text(); if (!r.ok) throw new Error('runner_store ' + r.status + ' ' + t.slice(0, 200)); return; }
+    catch (e) { if (i >= 5) throw e; console.log('store retry', i + 1, e.message); await new Promise(r => setTimeout(r, 10000 * (i + 1))); } } };
 const publishAll = async () => {
   // Dec 24 #67: teams2 statement timeout stopped publishAll cold -- recruits/
   // coaches never ran, standings half-stale. Every phase now runs even if an
@@ -48,7 +52,7 @@ const publishAll = async () => {
       const db0 = { from: q0, rpc: async (n, a) => n === 'runner_state_get' ? { data: state0, error: null } : n === 'runner_state_put' ? (saved0 = a.body, { data: null, error: null }) : { data: null, error: null } };
       console.log('migrateOnly', JSON.stringify(await RUNNER.run(db0, { migrateOnly: true })).slice(0, 300));
       if (saved0) { const S0 = JSON.parse(saved0); S0.healDec24 = 1; S0.publishPending = 1;
-        await rpc('runner_store', { k: K, body: JSON.stringify(S0) }); }
+        try { await store(JSON.stringify(S0)); } catch (e) { console.log('heal store failed, publishing anyway (next run re-heals):', e.message); } }   // #68: a timed-out heal store must not block publishAll -- ticker/standings heal is the point
       await publishAll();
       return console.log('heal publish complete, no game day played');
     } }
@@ -74,7 +78,7 @@ const publishAll = async () => {
   const r = await RUNNER.run(db, { auto: !force });
   console.log('step', JSON.stringify(r).slice(0, 300));
   if (!saved) return console.log('nothing to play');
-  const S = JSON.parse(saved); S.pendingGames = games; S.publishPending = 1; for(let i=0;;i++){try{await rpc('runner_store',{k:K,body:JSON.stringify(S)});break}catch(e){if(i>=4)throw e;console.log('store retry',i+1,e.message);await new Promise(r=>setTimeout(r,15000*(i+1)))}}
+  const S = JSON.parse(saved); S.pendingGames = games; S.publishPending = 1; await store(JSON.stringify(S));
   if (mgrOps.length) console.log('managers updates', await rpc('runner_mgr_apply', { k: K, ops: mgrOps.map(o => ({ p: o.p, uid: o.uid, clearOffers: !!o.clearOffers })) }));
   await publishAll();
 })().catch(e => { console.error(e); process.exit(1); });
