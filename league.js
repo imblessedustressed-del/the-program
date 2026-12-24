@@ -91,6 +91,23 @@ function load(S, opts = {}) {
         const d = target[k] - c.ovr; c.ovr = target[k];
         for (const f of ['recruit', 'develop', 'calls']) if (c[f]) c[f] = Math.min(99, c[f] + d);
         c.ask = P.askingSalary(c); } } }
+  { const vm = T.find(t => t.name === 'VMI');   // commissioner edit Dec 24, 2026: active AD Jorge Pickens -- VMI bumped D+ to C overall, staff to match (one time)
+    if (!opts.light && vm && !vm.commishBumpDec24) { vm.commishBumpDec24 = 1;
+      vm.stars = Math.max(vm.stars || 0, 3); vm.prestige = Math.max(vm.prestige || 0, 40);
+      vm.brand = Math.max(vm.brand || 0, 3); vm.hype = Math.max(vm.hype || 0, 50);
+      vm.facilities = Math.max(vm.facilities || 0, 55);
+      const target = { HC: 74, OC: 72, DC: 72, RC: 72, SC: 70, ST: 70 };
+      for (const k in target) { const c = vm.staff[k]; if (!c || c.ovr >= target[k]) continue;
+        const d = target[k] - c.ovr; c.ovr = target[k];
+        for (const f of ['recruit', 'develop', 'calls']) if (c[f]) c[f] = Math.min(99, c[f] + d);
+        c.ask = P.askingSalary(c); }
+      const teamOvr = () => { const r = RS.ratings(vm.roster, vm), b = P.staffBonus(vm.staff);
+        return ((r.qb * 1.5 + r.rb * .7 + r.wr + r.ol * 1.3) / 4.5 + b.off + (r.dl * 1.2 + r.lb * .8 + r.db * 1.2) / 3.2 + b.def) / 2; };
+      for (let k = 0; k < 6 && teamOvr() < 70.5; k++) { const d = RS.depth(vm.roster, vm);
+        const starters = new Set([...(d.QB || []).slice(0, 1), ...(d.RB || []).slice(0, 2), ...(d.WR || []).slice(0, 3),
+          ...(d.TE || []).slice(0, 1), ...((d._line && d._line.five) || []), ...(d.DE || []).slice(0, 2),
+          ...(d.DT || []).slice(0, 2), ...(d.LB || []).slice(0, 3), ...(d.CB || []).slice(0, 3), ...(d.S || []).slice(0, 2)].filter(Boolean));
+        starters.forEach(p => p.ovr = Math.min(92, p.ovr + 1)); } } }
   if (!S.recOvrFixDec22 && S.season === 1 && S.day > 0) { S.recOvrFixDec22 = 1; for (const r of cls) r.ovr += r.stars <= 3 ? 2 : r.stars === 4 ? 1 : 0; } // Dec 22 audit: current class onto new scale before signing; stars/commitments untouched
   if (!opts.light) { RC.markBradford(cls); RC.markHiddenGems(cls); }   // hidden-gem easter eggs: this class hides its gems too, before signing day
   // Offensive line spots + athletes (owner, Dec 24, 2026): every existing
