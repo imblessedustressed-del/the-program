@@ -3,20 +3,27 @@
 'use strict';
 const AD = require('./ad');
 let x = 777; const R = () => (x = (x * 16807) % 2147483647) / 2147483647;
-// Calibrated like the real vote: quarterbacks lead, a monster running back or receiver can
-// crash it, and a truly outstanding defensive season (18 sacks, or a ball-hawking secondary)
-// gets a real chance instead of being shut out.
+// Calibrated like the real vote (owner bug Dec 23, 2026: both watch lists were all
+// defenders two weeks running): quarterbacks lead, a monster running back or receiver can
+// crash it, and only a truly outstanding defensive season (double-digit sacks, or a
+// ball-hawking secondary) cracks the list, low. Old DEF weights (sack 18, INT 28) made
+// a 4-sack/1-INT fortnight outscore any QB alive; now ~0.6x with monster-season bonuses
+// past 8 sacks / 4 INTs so a Suh/Woodson year can still surface. Tuned on 4 simulated
+// seasons: round-12 top-10s went from ~4 defenders each to ~0-1, QBs/RBs/WRs dominate.
 const val = {
   QB: s => (s.py || 0) / 20 + (s.ptd || 0) * 4 + (s.ry || 0) / 10 + (s.rtd || 0) * 6 - (s.int || 0) * 4,
-  RB: s => (s.ry || 0) / 11 + (s.rtd || 0) * 5 + (s.recy || 0) / 12 + (s.rectd || 0) * 5,
-  WR: s => (s.recy || 0) / 7.5 + (s.rectd || 0) * 6 + (s.rec || 0) * .3,
+  RB: s => (s.ry || 0) / 9 + (s.rtd || 0) * 5 + (s.recy || 0) / 12 + (s.rectd || 0) * 5,
+  WR: s => (s.recy || 0) / 6 + (s.rectd || 0) * 6 + (s.rec || 0) * .3,
   TE: s => (s.recy || 0) / 7 + (s.rectd || 0) * 7 + (s.rec || 0) * .3,
-  DEF: s => (s.sk || 0) * 18 + (s.defint || 0) * 28 + (s.tfl || 0) * 5 + (s.tk || 0) * .8 + (s.pbu || 0) * 3,
+  // sustained-season factor: voters don't crown a defender off a two-game hot streak
+  DEF: s => ((s.sk || 0) * 11 + (s.defint || 0) * 16 + (s.tfl || 0) * 3.2 + (s.tk || 0) * .5 + (s.pbu || 0) * 2
+    + Math.max(0, (s.sk || 0) - 8) * 14 + Math.max(0, (s.defint || 0) - 4) * 20)   // monster-season bonus
+    * (.65 + .35 * Math.min(1, (s.gp || 0) / 8)),
 };
 const DEFP = new Set(['DE', 'DT', 'LB', 'CB', 'S']);
 function score(p, t) {
   const s = p.ss || {}, f = DEFP.has(p.pos) ? val.DEF : val[p.pos]; if (!f) return 0;
-  const team = 1 + Math.max(0, t.w - 6) * .07 + (t.l === 0 ? .25 : 0);           // winning teams get the votes
+  const gp = t.w + t.l, team = .85 + .3 * (gp ? t.w / gp : .5) + Math.max(0, t.w - 6) * .05;   // winning teams get the votes; 1-1 stat-padders don't
   const tier = ['SEC','Big Ten','ACC','Big 12'].includes(t.conference) ? 1.18 : t.division === 'FCS' ? .7 : .84;   // voters favor power-conference stages; a G6 QB needs monster numbers
   let v = f(s) * team * tier + p.ovr * .4;
   if (p.heisman) v *= .5;   // repeat winner: only Archie Griffin ever did it; voters demand a monster encore
@@ -76,7 +83,7 @@ function watch(L) {   // Heisman watch during the season
   return C.sort((a, b) => b.sc - a.sc).slice(0, 5).map(c => ({ n: c.p.name, pos: c.p.pos, yr: c.p.yr, rs: c.p.redshirted ? 2 : c.p.rs ? 1 : 0, t: c.t.i, rec: `${c.t.w}-${c.t.l}`, s: { ...c.p.ss } }));
 }
 function watchFcs(L) {   // Payton Award watch: the FCS version of the Theismann race
-  const C = []; for (const t of L.teams) if (t.division === 'FCS') for (const p of t.roster) if (p.ss) C.push({ p, t, sc: score(p, t) });
+  const C = []; for (const t of L.teams) if (t.division === 'FCS') for (const p of t.roster) if (p.ss && ['QB','RB','WR','TE'].includes(p.pos)) C.push({ p, t, sc: score(p, t) });   // Payton is offense-only, like the final award (Buchanan is the defensive one)
   return C.sort((a, b) => b.sc - a.sc).slice(0, 5).map(c => ({ n: c.p.name, pos: c.p.pos, yr: c.p.yr, rs: c.p.redshirted ? 2 : c.p.rs ? 1 : 0, t: c.t.i, rec: `${c.t.w}-${c.t.l}`, s: { ...c.p.ss } }));
 }
 module.exports = { award, watch, watchFcs };
