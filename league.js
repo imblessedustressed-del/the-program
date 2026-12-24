@@ -19,12 +19,12 @@ function save(L) {
     })),
     cls: L.cls.map(r => ({ ...r, interest: [...r.interest].map(([t, v]) => [t.i, Math.round(v)]), visited: [...r.visited].map(ti), committed: ti(r.committed) })),
     news: L.news.slice(-5),   // owner Dec 23: league news keeps only the last five, everything else cleaned out last: L.last, pday: L.pday, bracket: L.bracket, post: L.post, polls: L.polls, cfpOrder: L.cfpOrder, awards: L.awards, preAwards: L.preAwards,
-    recOvrFixDec22: L.recOvrFixDec22 || null, realignDec23: L.realignDec23 || null, purgeInactiveDec24: L.purgeInactiveDec24 || null, realignNewsPending: L.realignNewsPending || null, neutralGames: L.neutralGames || [], challenges: L.challenges || [], series: L.series || [], lastSeen: L.lastSeen || {}, firstSeen: L.firstSeen || {}, portalSeason: L.portalSeason || null, nfl: L.nfl || null, champ: L.champ ?? null, fcsChamp: L.fcsChamp ?? null, classes: L.classes || null, draftBoard: L.draftBoard || null, kiperFinal: L.kiperFinal || null, draftHistory: L.draftHistory || [], bugs: L.bugs || [], heisVotes: L.heisVotes || {},
+    recOvrFixDec22: L.recOvrFixDec22 || null, realignDec23: L.realignDec23 || null, purgeInactiveDec24: L.purgeInactiveDec24 || null, realignNewsPending: L.realignNewsPending || null, neutralGames: L.neutralGames || [], challenges: L.challenges || [], series: L.series || [], lastSeen: L.lastSeen || {}, firstSeen: L.firstSeen || {}, portalSeason: L.portalSeason || null, nfl: L.nfl || null, champ: L.champ ?? null, fcsChamp: L.fcsChamp ?? null, classes: L.classes || null, draftBoard: L.draftBoard || null, kiperFinal: L.kiperFinal || null, draftHistory: L.draftHistory || [], bugs: L.bugs || [], heisVotes: L.heisVotes || {}, preFcsCache: L.preFcsCache || null,
   };
 }
 const SKIP = new Set(['board', 'bonus', 'staff', 'games', 'signed']);
 const strip = t => Object.fromEntries(Object.entries(t).filter(([k]) => !SKIP.has(k)));
-function load(S) {
+function load(S, opts = {}) {
   const pool = S.pool, byId = new Map(pool.map(c => [c.id, c]));
   const T = S.teams.map(t => ({ ...t }));
   T.forEach((t, i) => { t.i = i; t.staff = Object.fromEntries(Object.entries(S.teams[i].staff).map(([k, id]) => [k, byId.get(id)])); });
@@ -91,7 +91,13 @@ function load(S) {
   // Guarded by S.realignDec23 so it runs exactly once, at the Thu 8 AM runner
   // load, before that game day plays. Slot markers are untouched.
   let realignNewsPending = S.realignNewsPending || null;
-  if (!S.realignDec23 && S.season === 2 && S.phase === 'regular' && S.round === 2) {
+  // Dec 24, 2026: the reschedule repair is seconds of CPU -- far over the
+  // Supabase edge worker's ~2s limit (runs #58-61 died WORKER_RESOURCE_LIMIT
+  // in publish, game day 3 never played). Edge publish loads with
+  // deferRealign so the migration only runs in the GitHub Actions runner
+  // (core.run non-publish), which stores the migrated state; the following
+  // edge publish then loads it with the flag set and never re-runs it.
+  if (!opts.deferRealign && !S.realignDec23 && S.season === 2 && S.phase === 'regular' && S.round === 2) {
     SE.seed(20261223);
     const remaining = SE.rescheduleRemaining(T, 2);
     if (remaining) {

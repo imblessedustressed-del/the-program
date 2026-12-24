@@ -31,6 +31,7 @@ function postNext(t, L) {
     if (i >= 0) return { label: require('../season').BOWLS[Math.floor(i / 2)] + ' Bowl', opp: bt[i % 2 ? i - 1 : i + 1], home: i % 2 ? 0 : 1 }; }
   return null;
 }
+const RIVALS_OF = {}; for (const [a, b] of EV.RIVALS) { (RIVALS_OF[a] = RIVALS_OF[a] || []).push(b); (RIVALS_OF[b] = RIVALS_OF[b] || []).push(a); }
 const teamRow = (t, L) => ({
   id: t.i, name: t.name, nickname: t.nickname, division: t.division, conference: t.conference, stars: t.stars, colors: t.colors,
   city: t.city, state: t.state, stadium: t.stadium, seats: t.seats, w: t.w, l: t.l, cw: t.cw || 0, cl: t.cl || 0, rank: t.rank || null,
@@ -41,11 +42,11 @@ const teamRow = (t, L) => ({
     kr: (RS.returner(t.roster, t.kr) || {}).name || null, pr: (RS.returner(t.roster, t.pr) || {}).name || null, krSet: !!t.kr, prSet: !!t.pr,
     ev: (() => { const sch = []; (L.schedule || []).forEach((r, i) => { if (i < 3 && i >= L.round) { const g = r.find(([h]) => h === t); if (g) sch.push({ round: i, opp: g[1].name, neutral: (L.neutralGames || []).includes(i + '|' + t.i) }); } });
       return { incident: t.incident || null, draft: t.draft || null, donor: t.donor || null, invite: t.invite || null, joining: t.joining || null, build: t.build || null, acad: Math.round(t.acad ?? 70), pipe: t.pipe || { [t.state]: 35 + t.stars * 8 }, tvExp: Math.round(t.tvExp || 0), tvLast: t.tvLast || null, shady: t.shady || 0,
-        ban: !!t.banNow, lockO: t.lockO || null, rivals: EV.RIVALS.filter(p => p.includes(t.name)).map(p => p[0] === t.name ? p[1] : p[0]), neutral: sch,
+        ban: !!t.banNow, lockO: t.lockO || null, rivals: RIVALS_OF[t.name] || [], neutral: sch,
         fr: t.roster.filter(p => !p.redshirted).map(p => [p.name, p.pos, p.ovr, p.rs ? 1 : 0, p.yr, (p.ss && p.ss.gp) || 0]), ext: Object.fromEntries(Object.entries(t.staff).map(([k, c]) => [k, c && c.ext === L.season ? 1 : 0])),
         seatCost: t.division === 'FCS' ? 5000 : 5000 + t.stars * 700 }; })(),
     prices: (() => { const g = t.w + t.l, fill0 = .42 + t.hype / 200 + (g ? (t.w / g - .5) * .55 * Math.min(1, g / 3) : 0); return { ...P.recPrices(t, Math.min(1.2, fill0)), mood: P.fanMood(t, t.w, t.l), last: t.lastMood || null }; })(),
-    proj: (() => { const g = t.w + t.l, w = g ? Math.round(12 * t.w / g) : 6, home = (L.schedule || []).filter(r => r.some(([h]) => h === t)).length || 6, b = P.seasonBooks(t, { home, wins: w, losses: 12 - w, playoffWins: 0 });   // this season's books at the current pace
+    proj: (() => { const g = t.w + t.l, w = g ? Math.round(12 * t.w / g) : 6, home = (L._schedRows ? L._schedRows.get(t).filter(x => x[2]).length : (L.schedule || []).filter(r => r.some(([h]) => h === t)).length) || 6, b = P.seasonBooks(t, { home, wins: w, losses: 12 - w, playoffWins: 0 });   // this season's books at the current pace
       return Object.fromEntries(Object.entries(b).map(([k, v]) => [k, typeof v === 'number' ? Math.round(v) : v])); })(),
     // what the program is worth: about 3.5 years of revenue, plus its name, its buildings and its stadium (real valuations put Ohio State, Texas near $1B+)
     value: Math.round((P.seasonBooks(t, { home: 6, wins: 6, losses: 6, playoffWins: 0 }).income * 3.5 + t.prestige * 1.2e6 + t.facilities * 6e5 + t.seats * 250) / 1e5) * 1e5,
@@ -53,7 +54,7 @@ const teamRow = (t, L) => ({
     facilities: Math.round(t.facilities), nil: Math.round(t.nil), payCap: P.payCap(t, L.season), nilMax: P.nilMax(t, L.season), cash: Math.round(t.cash), banked: { gate: Math.round(t.ticketRev || 0), conc: Math.round(t.concRev || 0), merch: Math.round(t.merchRev || 0), out: Math.round((t.nilSpend || 0) + (t.salarySpend || 0) + (t.opsSpend || 0)) }, ticket: Math.round(t.ticket), brand: t.brand,
     staff: Object.fromEntries(Object.entries(t.staff).map(([k, c]) => [k, c && { id: c.id, name: c.name, ovr: c.ovr, age: c.age, recruit: c.recruit, develop: c.develop, calls: c.calls, off: c.off, def: c.def, salary: c.salary, years: c.years, interim: c.interim ? 1 : 0, sw: c.sw || 0, sl: c.sl || 0, cw: c.cw || 0, cl: c.cl || 0, titles: c.titles || 0, ccTitles: c.ccTitles || 0, pers: c.pers || null }])),
     roster: t.roster.map(p => [p.name, p.pos, p.yr, p.stars, p.ovr, p.inj || 0, (a => RS.ATTR.map(k => a[k]))(RS.attrs(p)), p.ds ?? null, ...bio(p.name, p.pos, t.state), p.ss || null, p.car || [], p.heisman || 0, p.sb || 0, p.hg || 0, p.redshirted ? 2 : p.rs ? 1 : 0]),
-    schedule: (L.schedule || []).map((r, i) => { const g = r.find(([h, a]) => h === t || a === t); return g ? [i + 1, (g[0] === t ? g[1] : g[0]).i, g[0] === t ? 1 : 0] : [i + 1, null, 0]; }),
+    schedule: (L._schedRows && L._schedRows.get(t)) || (L.schedule || []).map((r, i) => { const g = r.find(([h, a]) => h === t || a === t); return g ? [i + 1, (g[0] === t ? g[1] : g[0]).i, g[0] === t ? 1 : 0] : [i + 1, null, 0]; }),
     books: t.books ? Object.fromEntries(Object.entries(t.books).map(([k, v]) => [k, typeof v === 'number' ? Math.round(v) : v])) : null,
     history: t.history, signed: (t.signed || []).map(r => r.id), board: t.human ? t.recruitActs || [] : undefined,
     postNext: postNext(t, L), seed: t.seed || null, inPlayoff: t.inPlayoff || 0, playoffWins: t.playoffWins || 0, bowl: t.bowl || 0, bowlWin: t.bowlWin || 0, att: t.att,
@@ -87,7 +88,7 @@ function stats(L) {
     pre = { heisman: C.sort((a, b) => b.sc - a.sc).slice(0, 5).map(line), aa, aa2, aafr, conf };
   }
   // FCS preseason picks, published all season so the FCS tab has its bottom link like FBS
-  const preFcs = (() => { const C = []; for (const t of L.teams) if (t.division === 'FCS') for (const q of t.roster) C.push({ p: q, t, sc: q.ovr * 1.6 + t.stars * 4 + ({ QB: 14, RB: 9, WR: 7, TE: 2 }[q.pos] || (['DE', 'LB', 'CB'].includes(q.pos) ? 3 : -40)) + (q.yr === 'SR' || q.yr === 'JR' ? 3 : 0) });
+  const preFcs = (L.preFcsCache && L.preFcsCache.season === L.season) ? L.preFcsCache.data : (() => { const C = []; for (const t of L.teams) if (t.division === 'FCS') for (const q of t.roster) C.push({ p: q, t, sc: q.ovr * 1.6 + t.stars * 4 + ({ QB: 14, RB: 9, WR: 7, TE: 2 }[q.pos] || (['DE', 'LB', 'CB'].includes(q.pos) ? 3 : -40)) + (q.yr === 'SR' || q.yr === 'JR' ? 3 : 0) });
     const line = c => ({ n: c.p.name, pos: c.p.pos, yr: c.p.yr, rs: c.p.redshirted ? 2 : c.p.rs ? 1 : 0, t: c.t.i, ovr: c.p.ovr });
     const slots = { QB: 1, RB: 2, WR: 3, TE: 1, OL: 5, DE: 2, DT: 2, LB: 3, CB: 3, S: 2, K: 1, P: 1 };
     const pick = (pool, ok = () => true, skip) => { const o = {}; for (const ps in slots) { const s2 = pool.filter(c => c.p.pos === ps && ok(c.p) && !(skip && skip.has(c.p))).sort((a, b) => b.p.ovr - a.p.ovr || b.t.stars - a.t.stars).slice(0, slots[ps]); if (skip) s2.forEach(c => skip.add(c.p)); o[ps] = s2.map(line); } return o; };
@@ -96,6 +97,8 @@ function stats(L) {
     const top = (P, f) => { const c = P.filter(f).sort((a, b) => b.sc - a.sc)[0]; return c ? line(c) : null; };
     const conf = {}; for (const [cn, P] of Object.entries(by)) { const u = new Set(); conf[cn] = { opoy: top(P, c => ['QB', 'RB', 'WR', 'TE'].includes(c.p.pos)), dpoy: top(P, c => ['DE', 'DT', 'LB', 'CB', 'S'].includes(c.p.pos)), foy: top(P, c => c.p.yr === 'FR'), team: pick(P, undefined, u), team2: pick(P, undefined, u), teamfr: pick(P, q => q.yr === 'FR') }; }
     return { payton: C.slice().sort((a, b) => b.sc - a.sc).slice(0, 5).map(line), aa, aa2, aafr, conf }; })();
+  if (!L.preFcsCache || L.preFcsCache.season !== L.season) L.preFcsCache = { season: L.season, data: preFcs };   // preseason picks: compute once a season, not every publish (edge CPU, Dec 24)
+  const watchList = require('../awards').watch(L);
   const next = L.phase === 'regular' && L.schedule[L.round] ? L.schedule[L.round].map(([h, a]) => [h.i, a.i]) : L.phase === 'post' && !L.pday && L.bracket ? L.teams.flatMap(t => { const x = postNext(t, L); return x && x.opp != null && x.home ? [[t.i, x.opp]] : []; }) : [];
   const bracket = L.bracket && L.bracket.FBS ? { FBS: L.bracket.FBS.seeds, FCS: L.bracket.FCS && L.bracket.FCS.seeds, bowls: (L.bracket.bowlTeams || []).slice(0, require('../season').BOWLS.length * 2) } : null;
   const RP = { 5: 100, 4: 60, 3: 30, 2: 12, 1: 4 }, rc = L.teams.filter(t => t.signed && t.signed.length).map(t => { const s = t.signed.slice().sort((a, b) => b.ovr - a.ovr);
@@ -103,7 +106,7 @@ function stats(L) {
   const recClass = { FBS: rc.filter(x => x.d === 'FBS').slice(0, 50), FCS: rc.filter(x => x.d === 'FCS').slice(0, 25), all: Object.fromEntries(['FBS', 'FCS'].flatMap(d => rc.filter(x => x.d === d).map((x, i) => [x.t, i + 1]))) };
   const portal = []; for (const t of L.teams) for (const p of t.roster) if (p.portal) portal.push({ n: p.name, pos: p.pos, yr: p.yr, rs: p.redshirted ? 2 : p.rs ? 1 : 0, stars: p.stars, ovr: p.ovr, from: t.i, lead: p.portalLead ?? null, to: p.portalTo ?? null, nil: p.portalNil || Math.round(Math.max(4e4, Math.pow(Math.max(0, p.ovr - 64), 2) * 3800)) });
   portal.sort((a, b) => b.ovr - a.ovr);
-  return { season: L.season, pday: L.pday || 0, nr: L.schedule.length, portal: portal.slice(0, 400), challenges: (L.challenges || []).slice(-30), bugs: (L.bugs || []).slice(-100), lastSeen: L.lastSeen || {}, series: (L.series || []).filter(x => x.season >= L.season), next, bracket, recClass, lead, teams, coaches, watch: require('../awards').watch(L), heisBallot: L.round >= 10 && L.phase === 'regular' ? { finalists: require('../awards').watch(L).slice(0, 3), votes: Object.keys(L.heisVotes || {}).length } : null, watchFcs: require('../awards').watchFcs(L), preFcs, draftBoard: L.draftBoard || null, kiperFinal: L.kiperFinal || null, draftHistory: L.draftHistory || [], draftProj: require('../events').draftProjection(L),
+  return { season: L.season, pday: L.pday || 0, nr: L.schedule.length, portal: portal.slice(0, 400), challenges: (L.challenges || []).slice(-30), bugs: (L.bugs || []).slice(-100), lastSeen: L.lastSeen || {}, series: (L.series || []).filter(x => x.season >= L.season), next, bracket, recClass, lead, teams, coaches, watch: watchList, heisBallot: L.round >= 10 && L.phase === 'regular' ? { finalists: watchList.slice(0, 3), votes: Object.keys(L.heisVotes || {}).length } : null, watchFcs: require('../awards').watchFcs(L), preFcs, draftBoard: L.draftBoard || null, kiperFinal: L.kiperFinal || null, draftHistory: L.draftHistory || [], draftProj: require('../events').draftProjection(L),
     allTime: (() => { const champs = new Set(); if (L.phase !== 'regular') { const by = {}; for (const t of L.teams) if (t.conference && t.conference !== 'Independent') (by[t.conference] = by[t.conference] || []).push(t);
         const pc0 = (w, l) => w + l ? w / (w + l) : 0; for (const ts of Object.values(by)) champs.add(ts.slice().sort((a, b) => pc0(b.cw, b.cl) - pc0(a.cw, a.cl) || b.cw - a.cw || pc0(b.w, b.l) - pc0(a.w, a.l) || (a.rank || 999) - (b.rank || 999))[0]); }
       const calc = div => L.teams.filter(t => t.division === div).map(t => { const R = REAL[t.name] || {}, H = t.history || [], cur = H.some(x => x.s === L.season);
@@ -139,7 +142,18 @@ async function chunked(db, table, rows, n = 500, opts) {
 }
 
 const GAME_DAYS = [0, 1, 2, 3, 4, 5, 6];   // regular season: Mon, Wed, Fri, Sat (4 a week = 12 games in 3 weeks); postseason and offseason run every day
-async function run(db, { init = false, publish = false, auto = false, repoll = false } = {}) {
+async function run(db, { init = false, publish = false, auto = false, repoll = false, phase = null } = {}) {
+  // Dec 24, 2026: edge publish split into phases (apply/main/recruits/coaches),
+  // each its own edge invocation with a fresh ~2s CPU budget. One publish doing
+  // migration + stats + 266 team rows + 6k recruits + 2k coaches died with
+  // WORKER_RESOURCE_LIMIT (runs #58-61). No phase = everything (back-compat).
+  // The deployed edge function only forwards init/publish/auto/repoll booleans
+  // (runner/index.ts in repo also forwards ?phase= once redeployed), so phases
+  // are encoded in those: publish+auto=apply, publish=main,
+  // publish+repoll=recruits, publish+auto+repoll=coaches, publish+init=teams.
+  if (publish && !phase) phase = init && auto ? 'teams2' : init ? 'teams' : auto && repoll ? 'coaches' : auto ? 'apply' : repoll ? 'recruits' : 'main';
+  if (phase === 'teams' || phase === 'teams2') init = false;   // encoding only -- never re-init the league
+  if (phase !== 'main') repoll = false;
   let wd = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' })).getDay();
   if (auto && !init && !publish) {
     wd = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' })).getDay();
@@ -150,7 +164,7 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
   let { data: st, error } = await db.rpc('runner_state_get'); if (error) throw error;
   let L;
   if (!st || init) { L = LG.create(SCHOOLS, 20261211); note.push('new league'); }
-  else L = LG.load(JSON.parse(st));
+  else L = LG.load(JSON.parse(st), { deferRealign: publish });   // migration runs in the GitHub runner, never the edge worker
   // who runs which school
   const { data: mgrs } = await db.from('managers').select('*');
   const byTeam = new Map((mgrs || []).filter(m => m.team != null).map(m => [m.team, m]));
@@ -274,6 +288,16 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
   }
   const res = LG.apply(L, (acts || []).filter(a => a.kind !== 'job' && a.kind !== 'commishMove' && !(a.payload && a.payload.commishMove) && !(a.payload && a.payload.seen) && !(a.payload && a.payload.bug) && !(a.payload && a.payload.bugDone) && !(a.payload && a.payload.heisVote) && !(a.payload && a.payload.commishRemove) && !(a.payload && a.payload.jobDecline != null)).map(a => ({ id: a.id, team: a.team, kind: a.kind, ...a.payload, user: a.user_id })).filter(a => byTeam.get(a.team) && byTeam.get(a.team).user_id === a.user));
   for (const [id, r] of res) await db.from('actions').update({ status: 'done', result: r }).eq('id', id);
+  const publishNews = async () => {   // owner Dec 23: league news keeps only the last five
+    const fresh = L.news.slice(n0).slice(-5);
+    if (fresh.length) { const { error: ne } = await db.from('news').insert(fresh.map(n => ({ season: n.s, txt: n.txt }))); if (ne) throw ne; }
+    const { data: keep, error: ke } = await db.from('news').select('id').order('id', { ascending: false }).limit(5); if (ke) throw ke;
+    if (keep && keep.length) { const { error: de } = await db.from('news').delete().lt('id', keep[keep.length - 1].id); if (de) throw de; } };
+  if (publish && phase === 'apply') {   // first edge call: actions/purge/policy only, then save; GitHub plays the day next
+    if ((error = (await db.rpc('runner_state_put', { body: JSON.stringify(LG.save(L)) })).error)) throw error;
+    await publishNews();
+    return { ok: true, phase: L.phase, season: L.season, round: L.round, games: 0, actions: res.length, ms: Date.now() - t0, note, publishPhase: 'apply' };
+  }
   const phaseBefore = L.phase, seasonBefore = L.season;
   // four regular-season game days every week (Mon-Sun, Central): Saturday's run plays as many as it takes to make four
   const games = [];
@@ -300,10 +324,11 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     else return { ok: true, skipped: 'done for this slot', slot, night: L.night };
     if (auto) note.push(`game slot ${slot} done`);
   }
-  if (init || (publish && L.round === 0)) { LG.rankAll(L); L.polls = null; }
-  else if (publish && L.phase === 'regular') LG.rankAll(L);
+  const doMain = !publish || !phase || phase === 'main', doTeams = !publish || !phase || phase === 'teams' || phase === 'teams2', doRecruits = !publish || !phase || phase === 'recruits', doCoaches = !publish || !phase || phase === 'coaches';
+  if (doMain && (init || (publish && L.round === 0))) { LG.rankAll(L); L.polls = null; }
+  else if (doMain && publish && L.phase === 'regular') LG.rankAll(L);
   if (publish && repoll && L.polls) { for (const k of ['ap', 'coaches']) L.polls[k] = (L.polls[k] || []).filter(r => r.prev).sort((x, y) => x.prev - y.prev); PO.update(L); note.push('polls re-voted'); }
-  if (!L.polls) PO.update(L);
+  if (doMain && !L.polls) PO.update(L);
   // human ADs after the season: reputation and the hot seat
   if (phaseBefore === 'post' && L.phase === 'off') for (const m of mgrs || []) {
     const t = m.team != null && L.teams[m.team]; if (!t || !t.history || !t.history.length) continue;
@@ -315,30 +340,28 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     const of = AD.offers(ad, L.teams, fired ? null : t); await db.from('managers').update({ offers: of.length ? of : null }).eq('user_id', m.user_id);
   }
   if (phaseBefore === 'off' && L.phase === 'regular') await db.from('managers').update({ offers: null }).not('offers', 'is', null);
-  // publish
-  const ST = stats(L); if (ST.pre && !L.teams.some(t => t.games.length)) L.preAwards = { season: L.season, data: ST.pre };
+  // publish (phases: main = stats/league/teams/games/news, recruits, coaches)
+  const ST = doMain ? stats(L) : null; if (ST && ST.pre && !L.teams.some(t => t.games.length)) L.preAwards = { season: L.season, data: ST.pre };
   const S = LG.save(L);
   if ((error = (await db.rpc('runner_state_put', { body: JSON.stringify(S) })).error)) throw error;
-  { const { error: le } = await db.from('league').upsert({ id: 1, season: L.season, phase: L.phase, round: L.round, day: L.day, last_run: new Date().toISOString(), champ: L.champ ?? null, fcs_champ: L.fcsChamp ?? null, classes: L.classes || null, post: L.post || null, polls: L.polls || null, stats: ST, awards: L.awards || null, gday: gday(L) }); if (le) throw le; }
-  await chunked(db, 'teams', L.teams.map(t => ({ ...teamRow(t, L), manager: byTeam.get(t.i) ? byTeam.get(t.i).user_id : null })), 100);
-  if (publish && L.pendingGames && L.pendingGames.length) { const { error: e } = await db.from('games').insert(L.pendingGames); if (e) throw e; note.push(L.pendingGames.length + ' games from the game-day worker'); }
+  if (doMain) { const { error: le } = await db.from('league').upsert({ id: 1, season: L.season, phase: L.phase, round: L.round, day: L.day, last_run: new Date().toISOString(), champ: L.champ ?? null, fcs_champ: L.fcsChamp ?? null, classes: L.classes || null, post: L.post || null, polls: L.polls || null, stats: ST, awards: L.awards || null, gday: gday(L) }); if (le) throw le; }
+  if (doTeams) { L._schedRows = new Map(L.teams.map(t => [t, (L.schedule || []).map((r, i) => [i + 1, null, 0])]));
+    (L.schedule || []).forEach((r, i) => { for (const [h, a] of r) { L._schedRows.get(h)[i] = [i + 1, a.i, 1]; L._schedRows.get(a)[i] = [i + 1, h.i, 0]; } });
+    const half = Math.ceil(L.teams.length / 2), slice = phase === 'teams' ? L.teams.slice(0, half) : phase === 'teams2' ? L.teams.slice(half) : L.teams;
+    await chunked(db, 'teams', slice.map(t => ({ ...teamRow(t, L), manager: byTeam.get(t.i) ? byTeam.get(t.i).user_id : null })), 100); delete L._schedRows; }
+  if (doMain && publish && L.pendingGames && L.pendingGames.length) { const { error: e } = await db.from('games').insert(L.pendingGames); if (e) throw e; note.push(L.pendingGames.length + ' games from the game-day worker'); }
   delete L.pendingGames;
   if (games.length) { const { error: e } = await db.from('games').insert(games.map(g => ({ season: g.season, round: g.round, home: g.home, away: g.away, hs: g.hs, aws: g.as, att: g.att, conf: g.conf, ot: g.ot, box: g.box, post: g.post || null, div: g.div || null }))); if (e) throw e; }
-  if (init) await db.from('recruits').delete().gte('season', 0);
-  else if (L.season !== seasonBefore) await db.from('recruits').delete().lt('season', L.season - 1);
-  await chunked(db, 'recruits', L.cls.map(r => {
+  if (doRecruits && init) await db.from('recruits').delete().gte('season', 0);
+  else if (doRecruits && L.season !== seasonBefore) await db.from('recruits').delete().lt('season', L.season - 1);
+  if (doRecruits) await chunked(db, 'recruits', L.cls.map(r => {
     const top = [...r.interest].sort((a, b) => b[1] - a[1]).slice(0, 5); const sum = top.reduce((a, x) => a + x[1], 0) || 1;
     const [ht, wt, town] = bio(r.name, r.pos, r.state);
     return { ht, wt, town: town.split(', ')[0] + ', ' + r.state, season: L.season, id: r.id, name: r.name, pos: r.pos, stars: r.stars, ovr: r.ovr, state: r.state, committed: r.committed ? r.committed.i : null, top: top.map(([t, v]) => [t.i, Math.round(100 * v / sum)]) };
   }), 1000);
-  await db.from('coaches').delete().gte('id', 0);
-  await chunked(db, 'coaches', L.pool.map(c => ({ id: c.id, taken: !!c.taken, data: { name: c.name, role: c.role, ovr: c.ovr, age: c.age, recruit: c.recruit, develop: c.develop, calls: c.calls, off: c.off, def: c.def, ask: c.ask, pers: c.pers, firedFrom: c.firedFrom || null, firedSeason: c.firedSeason || null } })), 1000);
-  // owner Dec 23: league news keeps only the last five -- publish at most the newest five
-  // from this run, then prune the table so older items are cleaned out for good
-  const fresh = L.news.slice(n0).slice(-5);
-  if (fresh.length) { const { error: ne } = await db.from('news').insert(fresh.map(n => ({ season: n.s, txt: n.txt }))); if (ne) throw ne; }
-  { const { data: keep, error: ke } = await db.from('news').select('id').order('id', { ascending: false }).limit(5); if (ke) throw ke;
-    if (keep && keep.length) { const { error: de } = await db.from('news').delete().lt('id', keep[keep.length - 1].id); if (de) throw de; } }
-  return { ok: true, phase: L.phase, season: L.season, round: L.round, games: games.length, actions: res.length, ms: Date.now() - t0, note };
+  if (doCoaches) { await db.from('coaches').delete().gte('id', 0);
+    await chunked(db, 'coaches', L.pool.map(c => ({ id: c.id, taken: !!c.taken, data: { name: c.name, role: c.role, ovr: c.ovr, age: c.age, recruit: c.recruit, develop: c.develop, calls: c.calls, off: c.off, def: c.def, ask: c.ask, pers: c.pers, firedFrom: c.firedFrom || null, firedSeason: c.firedSeason || null } })), 1000); }
+  if (doMain) await publishNews();
+  return { ok: true, phase: L.phase, season: L.season, round: L.round, games: games.length, actions: res.length, ms: Date.now() - t0, note, publishPhase: phase };
 }
 module.exports = { run };

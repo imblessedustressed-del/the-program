@@ -103,9 +103,10 @@ function repairSchedule(rounds, T, opts = {}) {
     for (const [a, b] of RV.RIVALS) { const A = byName.get(a), B = byName.get(b);
       if (A && B && !pairs.has(key(A.i, B.i))) { set.add(A); set.add(B); } }
     deviating = [...set]; };
+  const confMates = new Map(T.map(t => [t, T.filter(B => B !== t && B.conference === t.conference && B.division === t.division)]));
   refreshDeviating();
   for (let it = 0; it < iters; it++) {
-    if (it % 500 === 499) refreshDeviating();
+    if (it % 500 === 499) { refreshDeviating(); if (!deviating.length) break; }   // perfect slate: stop burning CPU (edge limit, Dec 24)
     const temp = 25 * Math.pow(0.01, it / iters) + 0.2;
     // targeted move: start from a school whose counts are off, try many partners
     let r, i;
@@ -134,8 +135,7 @@ function repairSchedule(rounds, T, opts = {}) {
     // smart partners: a same-conference school short/excess the same way, playing
     // this round -- swapping with its game can fix both counts at once
     for (const A of [h1, a1]) { const dev = conf.get(A) - targetConf.get(A); if (!dev) continue;
-      for (const B of T) if (B !== A && B.conference === A.conference && B.division === A.division
-        && Math.sign(conf.get(B) - targetConf.get(B)) === Math.sign(dev) && pos[B.i][r] >= 0) trialJs.push(pos[B.i][r]); }
+      for (const B of confMates.get(A)) if (Math.sign(conf.get(B) - targetConf.get(B)) === Math.sign(dev) && pos[B.i][r] >= 0) trialJs.push(pos[B.i][r]); }
     for (let trial = 0; trial < 16; trial++) trialJs.push(Math.floor(R() * g.length));
     for (const j of trialJs) { if (j === i) continue;
       const [h2, a2] = g[j];

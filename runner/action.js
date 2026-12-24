@@ -1,5 +1,9 @@
 // Game-day worker (GitHub Actions): Supabase edge functions only get ~2 s of CPU, too little to play a game day.
-// 1) edge publish (applies ADs' actions)  2) fetch state, play one game day here  3) store state + game rows  4) edge publish (writes everything)
+// 1) edge publish phase=apply (applies ADs' actions)  2) fetch state, play one game day here
+// 3) store state + game rows  4) edge publish phases main/recruits/coaches (each a fresh
+// edge CPU budget; one all-in-one publish died WORKER_RESOURCE_LIMIT Dec 24, runs #58-61).
+// Phase encoding for the deployed edge function: publish+auto=apply, publish=main,
+// publish+repoll=recruits, publish+auto+repoll=coaches (see runner/core.js).
 const fs = require('fs');
 const URL0 = 'https://zvvratnamsheikbroixu.supabase.co', ANON = 'sb_publishable_4Z8diXh-IRmori8goTVEcw_RBj4L5ZL', K = process.env.RUNNER_KEY;
 const GAME_DAYS = [0, 1, 2, 3, 4, 5, 6];
@@ -15,7 +19,7 @@ const edge = async q => { const r = await fetch(`${URL0}/functions/v1/runner${q}
     const st = await rpc('runner_slot', { k: K }) || {}, n = st.night || {};
     if (n.d === day && n[slot]) return console.log('slot', day, slot, 'already played');
   }
-  await edge('?publish=1');
+  await edge('?publish=1&auto=1');   // apply phase
   const state = await rpc('runner_fetch', { k: K });
   const peek = JSON.parse(state);
   if (!force && peek.phase === 'regular' && !GAME_DAYS.includes(wd)) return console.log('not a game day');
@@ -31,5 +35,9 @@ const edge = async q => { const r = await fetch(`${URL0}/functions/v1/runner${q}
   if (!saved) return console.log('nothing to play');
   const S = JSON.parse(saved); S.pendingGames = games; for(let i=0;;i++){try{await rpc('runner_store',{k:K,body:JSON.stringify(S)});break}catch(e){if(i>=4)throw e;console.log('store retry',i+1,e.message);await new Promise(r=>setTimeout(r,15000*(i+1)))}}
   if (mgrOps.length) console.log('managers updates', await rpc('runner_mgr_apply', { k: K, ops: mgrOps.map(o => ({ p: o.p, uid: o.uid, clearOffers: !!o.clearOffers })) }));
-  await edge('?publish=1');
+  await edge('?publish=1');                 // main: stats/league/games/news
+  await edge('?publish=1&init=1');          // teams first half (init is phase encoding only, core guards it)
+  await edge('?publish=1&init=1&auto=1');   // teams second half
+  await edge('?publish=1&repoll=1');        // recruits
+  await edge('?publish=1&auto=1&repoll=1'); // coaches
 })().catch(e => { console.error(e); process.exit(1); });
