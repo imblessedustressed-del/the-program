@@ -82,8 +82,7 @@ function repairSchedule(rounds, T, opts = {}) {
   for (const [a, b] of RV.RIVALS) { const A = byName.get(a), B = byName.get(b);
     if (A && B) { rivalsOf.get(A).push(B); rivalsOf.get(B).push(A); } }
   const pairPen = k => Math.max(0, (pairs.get(k) || 0) - 1) * 5000 - (rivalKeys.has(k) && (pairs.get(k) || 0) >= 1 ? 5000 : 0);
-  const earlyBad = (h, a, w) => w < 5 && ((h.name === 'Oklahoma' || h.name === 'Texas') && a.conference === 'Red River Conference' && a.name !== 'Oklahoma' && a.name !== 'Texas'
-    || (a.name === 'Oklahoma' || a.name === 'Texas') && h.conference === 'Red River Conference' && h.name !== 'Oklahoma' && h.name !== 'Texas');
+  const earlyBad = () => false;   // Dec 24, 2026: major rivalries play LAST (final week); OU/Texas byes spread weeks 4 and 10 instead of stacking in weeks 4-5
   const offset = opts.roundOffset || 0;
   const apply = (h, a, d) => { // d = +1 add game, -1 remove game
     pairs.set(key(h.i, a.i), (pairs.get(key(h.i, a.i)) || 0) + d);
@@ -174,7 +173,7 @@ function repairSchedule(rounds, T, opts = {}) {
 // schools' Big 12 opener (unless one of them already played a Big 12 school in
 // the first two game days, which cannot be unplayed).
 function rescheduleRemaining(T, round) {
-  if (round !== 2) return null;
+  if (round !== 2 && round !== 3) return null;   // round 3: Dec 24 bye-spread repair, same regeneration from week 4
   const key = (a, b) => a < b ? a + '|' + b : b + '|' + a;
   const isConf = (h, a) => h.division === a.division && h.conference === a.conference && h.conference !== 'Independent';
   const playedPairs = new Set(), playedConf = new Map(T.map(t => [t, 0])),
@@ -187,9 +186,9 @@ function rescheduleRemaining(T, round) {
     if (t.division !== g.opp.division) playedCross.set(t, playedCross.get(t) + 1);
   }
   let best = null, bestScore = 1e18;
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < 3; attempt++) {
     const fresh = schedule(T, true, { repairIters: 3000 });
-    const rounds = fresh.slice(2).map(g => g.map(x => x.slice()));
+    const rounds = fresh.slice(round).map(g => g.map(x => x.slice()));
     // conference targets: 9 for FBS; in odd-sized leagues one team plays 8 --
     // pick the team whose played/fresh counts make that cheapest. FCS keep
     // whatever the fresh schedule + played games give them.
@@ -209,7 +208,7 @@ function rescheduleRemaining(T, round) {
         Math.abs(8 - playedConf.get(x) - freshConf.get(x)) - Math.abs(8 - playedConf.get(y) - freshConf.get(y)))[0];
       targetConf.set(pick8, 8);
     }
-    repairSchedule(rounds, T, { playedPairs, playedConf, playedHome, playedCross, targetConf, targetCross, roundOffset: 2, iters: 18000 });
+    repairSchedule(rounds, T, { playedPairs, playedConf, playedHome, playedCross, targetConf, targetCross, roundOffset: round, iters: 30000 });
     // score the attempt: conference deviation, rematches, home range, rivalries
     const conf = new Map(T.map(t => [t, playedConf.get(t)])), home = new Map(T.map(t => [t, playedHome.get(t)]));
     const seen = new Map(); for (const k of playedPairs) seen.set(k, 1);
@@ -218,6 +217,16 @@ function rescheduleRemaining(T, round) {
       if (isConf(h, a)) { conf.set(h, conf.get(h) + 1); conf.set(a, conf.get(a) + 1); }
     }
     let score = 0;
+    { const ou = T.find(t => t.name === 'Oklahoma'), tx = T.find(t => t.name === 'Texas');
+      const rrWeek = rounds.findIndex(g => g.some(([h, a]) => (h === ou && a === tx) || (h === tx && a === ou)));
+      if (round + rrWeek !== 13) score += 100000;   // Dec 24: Red River plays LAST (week 14, index 13), like the other major rivalries
+      const bn = new Map(T.map(t => [t.name, t]));
+      for (const [a, b] of RV.MAJOR_RIVALS) { const A = bn.get(a), B = bn.get(b); if (!A || !B) continue;
+        const w = rounds.findIndex(g => g.some(([h, x]) => (h === A && x === B) || (h === B && x === A)));
+        if (w >= 0 && round + w !== 13) score += 20000; }   // major rivalries pinned to the final week
+      for (const t of [ou, tx]) { let prevBye = false;
+        for (const g of rounds) { const bye = !g.some(([h, a]) => h === t || a === t);
+          if (bye && prevBye) score += 100000; prevBye = bye; } } }
     for (const t of T) { score += Math.abs(conf.get(t) - targetConf.get(t)) * 400;
       const n = home.get(t); if (n < 5 || n > 7) score += 100; }
     for (const v of seen.values()) if (v > 1) score += (v - 1) * 5000;
@@ -316,8 +325,7 @@ function schedule(T, byes, opts = {}) {
   // before week 6 for it to be the opener). Swaps are scored to avoid breaking another protected pair,
   // creating a rematch, or putting a same-conference game in a
   // non-conference round; passes repeat until every pair is on the slate.
-  const earlySEC = (u, v, r) => r < 3 && ((u.name === 'Oklahoma' || u.name === 'Texas') && v.conference === 'Red River Conference' && v.name !== 'Oklahoma' && v.name !== 'Texas'
-    || (v.name === 'Oklahoma' || v.name === 'Texas') && u.conference === 'Red River Conference' && u.name !== 'Oklahoma' && u.name !== 'Texas');   // no Big 12 game before Red River: it is both schools' conference opener
+  const earlySEC = () => false;   // Dec 24, 2026: major rivalries play last; no early-conference ban
   { const byName = new Map(T.map(t => [t.name, t]));
     const pairs = RV.RIVALS.map(([a, b]) => [byName.get(a), byName.get(b)]).filter(([a, b]) => a && b);
     const isOU = ([a, b]) => (a.name === 'Oklahoma' && b.name === 'Texas') || (a.name === 'Texas' && b.name === 'Oklahoma');
@@ -332,6 +340,7 @@ function schedule(T, byes, opts = {}) {
         if (ai < 0 || bi < 0 || ai === bi) continue;
         const x = g[ai][0] === a ? g[ai][1] : g[ai][0], y = g[bi][0] === b ? g[bi][1] : g[bi][0];
         if (x === y) continue;
+        if (RV.isMajor(a, x) || RV.isMajor(b, y)) continue;   // never break a major rivalry already pinned to the final week
         let pen = R() * .5;
         if (RV.isRival(a, x) || RV.isRival(b, y) || RV.isRival(x, y)) pen += 2000;   // break none, and don't recreate one elsewhere (duplicate)         // never break another protected pair
         if ((met.get(key(x.i, y.i)) || 0) > 0) pen += 500;             // x-y would be a rematch
@@ -353,8 +362,11 @@ function schedule(T, byes, opts = {}) {
       g[best.bi] = R() < .5 ? [best.x, best.y] : [best.y, best.x];
       return true;
     };
-    const ou = pairs.find(isOU); if (ou) force(ou[0], ou[1], 3);        // Red River: first conference round, always
-    const ordered = pairs.filter(p => !isOU(p)).sort((p, q) => (sameConf(p[0], p[1]) ? 1 : 0) - (sameConf(q[0], q[1]) ? 1 : 0));
+    // Major rivalries play LAST (owner, Dec 24, 2026): pinned to round 11,
+    // which the bye step always lands in week 14. This supersedes the
+    // Dec 23 Red River week-6 pin.
+    for (const [a, b] of RV.MAJOR_RIVALS) { const A = byName.get(a), B = byName.get(b); if (A && B) force(A, B, 11); }
+    const ordered = pairs.filter(p => !RV.isMajor(p[0], p[1])).sort((p, q) => (sameConf(p[0], p[1]) ? 1 : 0) - (sameConf(q[0], q[1]) ? 1 : 0));
     for (let pass = 0; pass < 8; pass++) { let missing = 0;
       for (const [a, b] of ordered) if (!present(a, b)) { missing++; force(a, b); }
       if (!missing) break;
@@ -367,7 +379,7 @@ function schedule(T, byes, opts = {}) {
     for (const [a, b] of pairs) {
       const occ = []; rounds.forEach((g, r) => g.forEach(([x, y], i) => { if ((x === a && y === b) || (x === b && y === a)) occ.push([r, i]); }));
       if (occ.length < 2) continue;
-      const keepR = isOU([a, b]) ? 3 : sameConf(a, b) ? occ.find(([r]) => r >= 3)?.[0] : occ.find(([r]) => r < 3)?.[0];
+      const keepR = RV.isMajor(a, b) ? 11 : sameConf(a, b) ? occ.find(([r]) => r >= 3)?.[0] : occ.find(([r]) => r < 3)?.[0];
       for (const [r, i] of occ) { if (r === keepR) continue; const g = rounds[r], met = metCount(); let best = null;
         for (let j = 0; j < g.length; j++) { if (j === i) continue; const [x, y] = g[j];
           if (RV.isRival(x, y)) continue;
@@ -420,7 +432,7 @@ function schedule(T, byes, opts = {}) {
     for (const list of occ.values()) { const [r0, g0] = list[0];
       const sameC = g0[0].division === g0[1].division && g0[0].conference === g0[1].conference && g0[0].conference !== 'Independent';
       const ou = [g0[0].name, g0[1].name].sort().join('|') === 'Oklahoma|Texas';
-      const pick = ou ? list.find(([r]) => r === 3) : sameC ? list.find(([r]) => r >= 3) : list.find(([r]) => r < 3);
+      const pick = RV.isMajor(g0[0], g0[1]) ? list.find(([r]) => r === 11) : sameC ? list.find(([r]) => r >= 3) : list.find(([r]) => r < 3);
       keep.add((pick || list[0])[1]); }
     for (const [r, g] of rounds.entries()) for (let i = 0; i < g.length; i++) {
       const [h, a] = g[i], k = key(h.i, a.i);
@@ -450,7 +462,7 @@ function schedule(T, byes, opts = {}) {
   // week 6. Their bye weeks are reserved so no shifted game fills them, and
   // no other Oklahoma/Texas game may shift into week 6.
   const redRiver = T.filter(t => t.name === 'Oklahoma' || t.name === 'Texas');
-  for (const t of redRiver) grp.set(t, [3, 3]);   // both bye thresholds at round 3: rounds 0-2 -> weeks 1-3, round 3 -> week 6, rounds 4-11 -> weeks 7-14
+  for (const t of redRiver) grp.set(t, [3, 8]);   // Dec 24: byes weeks 4 and 10 (spread, never stacked); round 11 Red River -> week 14, last
   const at = (x, r) => { const [b1, b2] = grp.get(x); return r + (r >= b1) + (r >= b2); };
   // Assign weeks with Oklahoma/Texas games locked first (their only free weeks
   // are the two byes, so a shifted opponent game would double-book them);
@@ -459,13 +471,14 @@ function schedule(T, byes, opts = {}) {
   let bestOut = null, bestBad = 1e9;
   for (let attempt = 0; attempt < 24 && bestBad > 0; attempt++) {
     const out = Array.from({ length: 14 }, () => []), busy = new Map(T.map(x => [x, new Set()]));
-    for (const t of redRiver) { busy.get(t).add(3); busy.get(t).add(4); }
-    const ordered = [...allGames.filter(g => redRiver.includes(g.a) || redRiver.includes(g.b)),
-                     ...allGames.filter(g => !redRiver.includes(g.a) && !redRiver.includes(g.b))];   // round order: a game never lands before its round
+    for (const t of redRiver) { busy.get(t).add(3); busy.get(t).add(9); }   // reserved bye weeks 4 and 10 (indices)
+    const ordered = [...allGames.filter(g => RV.isMajor(g.a, g.b)),
+                     ...allGames.filter(g => !RV.isMajor(g.a, g.b) && (redRiver.includes(g.a) || redRiver.includes(g.b))),
+                     ...allGames.filter(g => !RV.isMajor(g.a, g.b) && !redRiver.includes(g.a) && !redRiver.includes(g.b))];   // major rivalries locked into week 14 first, then OU/Texas, then the rest
     let bad = 0;
     for (const { a, b, r } of ordered) { let w = Math.max(at(a, r), at(b, r));
       if (busy.get(a).has(w) || busy.get(b).has(w)) { let best = -1; for (let k = r; k < 14; k++) { if (busy.get(a).has(k) || busy.get(b).has(k)) continue;   // shifted games stay in/after their round window
-          if (k === 5 && (redRiver.includes(a) || redRiver.includes(b))) continue;   // week 6 is Red River only
+          if (RV.isMajor(a, b) && k !== 13) continue;   // major rivalries stay in the final week
           if (best < 0 || Math.abs(k - w) < Math.abs(best - w)) best = k; } if (best >= 0) w = best; else bad++; }
       busy.get(a).add(w); busy.get(b).add(w); out[w].push([a, b]); }
     if (bad < bestBad) { bestBad = bad; bestOut = out; }

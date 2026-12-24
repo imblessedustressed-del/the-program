@@ -178,7 +178,7 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     else if (m.team != null && (m.rep || 0) >= 80 && !(m.history && m.history.length)) { m.rep = 0; await db.from('managers').update({ rep: 0 }).eq('user_id', m.user_id); }
   }
   if (L.realignNewsPending) { L.realignNewsPending = null;   // geographic realignment announcement (owner, Dec 23, 2026)
-    L.news.push({ s: L.season, txt: '🗺️ Conference realignment: college football goes geographic. Oklahoma and Texas headline the new Red River Conference, nine conference games a year, and the Red River game is week 6 every season. New conferences and schedules are live now.' }); }
+    L.news.push({ s: L.season, txt: '🗺️ Conference realignment: college football goes geographic. Oklahoma and Texas headline the new Red River Conference, nine conference games a year, and the major rivalries -- Red River, the Iron Bowl and the rest -- play last, in the final week, every season. New conferences and schedules are live now.' }); }
   const n0 = L.news.length;
   // decisions
   const { data: acts } = await db.from('actions').select('*').eq('status', 'pending').order('id');

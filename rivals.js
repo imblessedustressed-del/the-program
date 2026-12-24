@@ -12,7 +12,7 @@
 const RIVALS = [
   // SEC
   ['Alabama', 'Auburn'], ['Alabama', 'Tennessee'], ['Auburn', 'Georgia'],
-  ['Texas', 'Oklahoma'], ['Texas', 'Texas A&M'], ['Texas', 'Arkansas'],
+  ['Texas', 'Oklahoma'], ['Texas', 'Texas A&M'], ['Texas', 'Arkansas'], ['LSU', 'Texas A&M'],
   ['Florida', 'Georgia'], ['Florida', 'Florida State'], ['Florida', 'Miami'],
   ['Georgia', 'Georgia Tech'], ['Clemson', 'South Carolina'],
   ['Ole Miss', 'Mississippi State'], ['LSU', 'Ole Miss'], ['LSU', 'Arkansas'],
@@ -75,6 +75,37 @@ const RIVALS = [
   ['Eastern Illinois', 'Western Illinois'], ['Southeast Missouri', 'UT Martin'],
   ['Abilene Christian', 'Tarleton State'], ['Duquesne', 'Robert Morris'],
 ];
+
+// Major rivalries (owner, Dec 24, 2026: "have us in Texas play last along
+// with the other major conferences like Alabama and it's rival and so
+// forth"): these are pinned to the FINAL regular-season week (rivalry
+// week), like real life. One per school -- conflicts resolved by order:
+// Texas plays Oklahoma last (Texas A&M gets LSU), Florida plays Florida
+// State last (Florida-Georgia stays annual, flexible week), USC plays UCLA
+// last (Notre Dame gets Stanford), Alabama plays Auburn last (Tennessee
+// gets Vanderbilt). Every other protected rivalry above still plays every
+// year, in a flexible week.
+const MAJOR_RIVALS = [
+  ['Oklahoma', 'Texas'], ['Alabama', 'Auburn'], ['Ohio State', 'Michigan'],
+  ['Florida', 'Florida State'], ['USC', 'UCLA'], ['Georgia', 'Georgia Tech'],
+  ['Clemson', 'South Carolina'], ['Ole Miss', 'Mississippi State'],
+  ['LSU', 'Texas A&M'], ['Kentucky', 'Louisville'], ['Missouri', 'Arkansas'],
+  ['Tennessee', 'Vanderbilt'], ['Notre Dame', 'Stanford'], ['Army', 'Navy'],
+  ['Oregon', 'Oregon State'], ['Washington', 'Washington State'],
+  ['Arizona', 'Arizona State'], ['Utah', 'BYU'], ['Kansas', 'Kansas State'],
+  ['Iowa', 'Nebraska'], ['Minnesota', 'Wisconsin'], ['Indiana', 'Purdue'],
+  ['Illinois', 'Northwestern'], ['Penn State', 'Michigan State'],
+  ['Pittsburgh', 'West Virginia'], ['Virginia', 'Virginia Tech'],
+  ['North Carolina', 'NC State'], ['Duke', 'Wake Forest'],
+  ['Colorado', 'Colorado State'], ['Houston', 'Rice'], ['SMU', 'TCU'],
+  ['UCF', 'South Florida'], ['Maryland', 'Rutgers'], ['Boston College', 'Syracuse'],
+  ['Montana', 'Montana State'], ['Harvard', 'Yale'], ['Lehigh', 'Lafayette'],
+  ['North Dakota State', 'South Dakota State'], ['Florida A&M', 'Bethune-Cookman'],
+  ['Jackson State', 'Alcorn State'], ['Howard', 'Morgan State'],
+  ['Richmond', 'William & Mary'], ['Maine', 'New Hampshire'],
+];
+const majorKey = new Set(MAJOR_RIVALS.flatMap(([a, b]) => [a + '|' + b, b + '|' + a]));
+const isMajor = (a, b) => !!(a && b) && majorKey.has(a.name + '|' + b.name);
 const rivalKey = new Set(RIVALS.flatMap(([a, b]) => [a + '|' + b, b + '|' + a]));
 const isRival = (a, b) => !!(a && b) && rivalKey.has(a.name + '|' + b.name);
-module.exports = { RIVALS, isRival };
+module.exports = { RIVALS, MAJOR_RIVALS, isRival, isMajor };
