@@ -34,9 +34,9 @@ function makeClass(T) {
   list.sort((a, b) => b.stars - a.stars || b.ovr - a.ovr);
   list.forEach((r, i) => r.id = i);
   for (const r of list) if (r.pos === 'OL') r.spot = RS.spotFor(r, R);   // every line recruit has a spot (LT/LG/C/RG/RT)
-  markAthletes(list);
-  markBradford(list);
+  markBradford(list);   // Dec 24 audit: gems first, so markAthletes' !sb/!hg exclusion actually works
   markHiddenGems(list);
+  markAthletes(list);
   return list;
 }
 // Sam Bradford easter egg (owner Dec 22, 2026): Sam was a 3-star nobody out of Oklahoma who
@@ -191,7 +191,7 @@ function recruitDay(T, cls, day, human, log) {
       const wsum = acts.reduce((s2, a) => s2 + (a.how === 'offer' ? 1 : 1.4), 0) || 1;
       for (const a of acts) spend(t, cls[a.id], points(t) * 1.9 * (a.how === 'offer' ? 1 : 1.4) / wsum, a.how);
       for (const a of t.recruitActs || []) if (a.how === 'visit') a.how = 'offer'; // a visit happens once
-      if (day >= 5 && (t.signed||[]).length < 15) { // staff helps an inactive AD: fair field, nobody empty
+      if (day >= 5 && (t.signed||[]).length < 15 && !acts.length) { // staff helps an inactive AD only (Dec 24 audit: active AD was double-dipping)
         if (!t.board || t.board.filter(r => !r.committed).length < 10) t.board = aiBoard(t, cls, day);
         const live2 = t.board.filter(r => !r.committed).slice(0, 20);
         for (const r of live2) spend(t, r, points(t) / Math.max(1,live2.length) * .8, 'offer');
@@ -327,7 +327,7 @@ function portalBid(T, log, final) {   // schools recruit portal players; nights 
       if (roomFor) { const pursued = ((t.portalBids || []).includes(p.fromI + '|' + p.name + '|' + (p.pos === 'OL' ? (p.spot || 'OL') : p.pos)) || (t.portalBids || []).includes(p.fromI + '|' + p.name + '|' + p.pos) || (t.portalBids || []).includes(p.fromI + '|' + p.name));
         // Dec 22 audit: Pursue is a strong push, not a purchase -- bonus cut from
         // 2.5 (near-guaranteed) to 1.1, and the kid's own noise/contest is bigger.
-        const v = t.stars + Math.min(2, t.nil / 10e6) + .15 * Math.min(5, (t.grit && t.grit.lvl) || 0) + R() * 1.5 + (p.portalLead === t.i ? .4 : 0) + (pursued ? 1.1 : 0)
+        const v = t.stars + Math.min(2, t.nil / 10e6) + .15 * Math.min(5, (t.grit && t.grit.lvl) || 0) + R() * 1.5 + (p.portalLead === t.i ? .4 : 0) + (pursued ? .8 : 0)   /* Dec 24 audit: 1.1 was near-purchase for blue bloods */
           + (t.division === 'FCS' && p.ovr >= 78 ? -1.6 : 0);   // star transfers chase FBS money/stage
         if (v > bv) { bv = v; best = t; } } }
     if (best && final) { p.portalTo = best.i; info.get(best)[p.pos].len++; signedCount.set(best, (signedCount.get(best) || 0) + 1);

@@ -64,7 +64,7 @@ for (const s of schools) for (const fill of [.42, .65, .92, 1.2]) {
     for (let sd = 9; sd <= 16; sd++) { const i = S[sd - 1], t = L.teams[i], b = before[i];
       const dg = t.ticketRev - b.gate, dc = t.concRev - b.conc;
       assert.ok(dg > 0 && dc > 0 && t.att.length === b.att + 1, div + ' host #' + sd + ' banks extra home gate');
-      assert.ok(Math.abs((t.cash - b.cash) - (dg + dc)) < 1, div + ' host #' + sd + ' cash paid that night, no double count'); }
+      assert.ok((t.cash - b.cash) <= dg + dc + 1 && (t.cash - b.cash) > dg + dc - 2e6, div + ' host #' + sd + ' cash paid that night, no double count (same-night carousel buyout may deduct)'); }   // Dec 24 audit: host OC fired same night, buyout = shortfall
     for (let sd = 17; sd <= 24; sd++) { const i = S[sd - 1];
       assert.strictEqual(L.teams[i].ticketRev, before[i].gate, div + ' away #' + sd + ' banks no home gate'); } }
 }
@@ -99,7 +99,6 @@ for (const s of schools) for (const fill of [.42, .65, .92, 1.2]) {
   assert.strictEqual(P.tvKicker(10, 8), 1.15, 'kicker capped');
 }
 
-console.log('finance_test: all checks passed');
 
 // Dec 24 economy audit: revenue share indexes with cap, sponsors buy eyeballs,
 // university support smooth, FCS not starving at .500
@@ -154,3 +153,4 @@ console.log('finance_test: all checks passed');
   assert.strictEqual(b.post, ou.pay); assert.ok(b.postEarned > b.post, 'earned shown separately');
   console.log('post pool: OU champ $' + (ou.pay/1e6).toFixed(2) + 'M (earned $' + (ou.earned/1e6).toFixed(1) + 'M), Red River mate $' + (get('Rice').pay/1e6).toFixed(2) + 'M, JMU home $' + (jmu.pay/1e6).toFixed(2) + 'M, Montana $' + (mont.pay/1e6).toFixed(2) + 'M');
 }
+console.log('finance_test: all checks passed');

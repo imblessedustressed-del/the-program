@@ -28,15 +28,16 @@ function makePlayer(R, pos, stars, yr) {
 const OL_SPOTS = ['LT', 'LG', 'C', 'RG', 'RT'];
 const OL_NAME = { LT: 'Left tackle', LG: 'Left guard', C: 'Center', RG: 'Right guard', RT: 'Right tackle' };
 const SPOT_W = { LT: 1.15, LG: 1, C: 1.1, RG: 1, RT: 1.08 };   // blindside and the calls matter most
-function spotScore(p, spot) {
+function spotScore(p, spot) {   // Dec 24 audit: profile scores (what makes him THIS spot, not just good) -- old formulas made every good lineman a LT/C, then RT; guards/RT were undraftable
   const a = attrs(p);
-  return { LT: a.PBK * 2 + a.AGI + a.ACC, RT: a.PBK * 1.6 + a.RBK + a.STR * .6,
-    LG: a.RBK * 1.6 + a.STR + a.AGI * .6, RG: a.RBK * 1.8 + a.STR * 1.2,
-    C: a.AWR * 2 + a.RBK + a.PBK * .6 }[spot];
+  return { LT: a.PBK * 1.5 + a.AGI + a.ACC - a.STR * .5, RT: a.PBK + a.RBK + a.STR * .5 - a.AGI * .5,
+    LG: a.RBK * 1.5 + a.STR + a.AGI * .5 - a.PBK * .5, RG: a.RBK * 1.5 + a.STR * 1.2 - a.PBK * .5,
+    C: a.AWR * 2 + a.RBK * .5 + a.PBK * .5 - a.STR * .5 }[spot];
 }
+const SPOT_SCALE = { LT: 3, RT: 2, LG: 2.5, RG: 2.2, C: 2.5 };
 function spotFor(p, R) {   // a new lineman's natural spot, weighted like real classes (tackles first)
   if (R) { const x = R(); return x < .22 ? 'LT' : x < .44 ? 'RT' : x < .63 ? 'LG' : x < .82 ? 'RG' : 'C'; }
-  return OL_SPOTS.slice().sort((a, b) => spotScore(p, b) - spotScore(p, a))[0];
+  return OL_SPOTS.slice().sort((a, b) => spotScore(p, b) / SPOT_SCALE[b] - spotScore(p, a) / SPOT_SCALE[a])[0];
 }
 const ADJ = { LT: ['LG'], LG: ['LT', 'C'], C: ['LG', 'RG'], RG: ['C', 'RT'], RT: ['RG'] };
 function fitPen(p, spot) {   // overall points lost playing this spot instead of his own
@@ -56,8 +57,9 @@ function assignSpots(roster) {
   if (!ol.length) return;
   const quota = {}; OL_SPOTS.forEach(s => quota[s] = Math.ceil(roster.filter(p => p.pos === 'OL').length / 5));
   for (const p of roster) if (p.pos === 'OL' && p.spot) quota[p.spot]--;
-  const pairs = [];
-  for (const p of ol) for (const s of OL_SPOTS) pairs.push([spotScore(p, s) + p.ovr, p, s]);
+  const pairs = [];   // Dec 24 audit: rank pairs by fit closeness only, never overall -- ovr-first filling gave the best linemen one spot and left LT/LG to the leftovers
+  for (const p of ol) { const sc = OL_SPOTS.map(s => spotScore(p, s) / SPOT_SCALE[s]), best = Math.max(...sc);
+    OL_SPOTS.forEach((s, i) => pairs.push([sc[i] - best, p, s])); }
   pairs.sort((a, b) => b[0] - a[0]);
   for (const [, p, s] of pairs) if (!p.spot && quota[s] > 0) { p.spot = s; quota[s]--; }
   for (const p of ol) if (!p.spot) p.spot = spotFor(p);
@@ -146,7 +148,8 @@ function projOvr(p, pos) {
   if (pos === p.pos) return p.ovr;
   const a = attrs(p), w = W[pos]; if (!w) return 40;
   let sw = 0, sm = 0; for (const k in w) { sw += w[k]; sm += w[k] * a[k]; }
-  return Math.round(sm / sw);
+  const pr = Math.round(sm / sw);
+  return p.ath && p.fits && p.fits.includes(pos) ? Math.max(pr, p.ovr - 6) : pr;   // Dec 24 audit: an ATH's projected fits are real fits, not -12
 }
 function fits(p) {   // projected overall at every other spot, best first
   return Object.keys(POS).filter(pos => pos !== p.pos && pos !== 'K' && pos !== 'P')

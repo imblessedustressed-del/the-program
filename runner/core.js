@@ -77,7 +77,7 @@ function stats(L) {
   const played = L.teams.some(t => t.games.length);
   let pre = null;
   if (!played) {   // preseason: on paper, the best players on the best teams
-    const C = []; for (const t of L.teams) if (t.division === 'FBS') for (const p of t.roster) C.push({ p, t, sc: p.ovr * 1.6 + t.stars * 4 + ({ QB: 14, RB: 9, WR: 7, TE: 2 }[p.pos] || (['DE', 'LB', 'CB'].includes(p.pos) ? 3 : -40)) + (p.yr === 'SR' || p.yr === 'JR' ? 3 : 0) });
+    const C = []; for (const t of L.teams) if (t.division === 'FBS') for (const p of t.roster) C.push({ p, t, sc: p.ovr * 1.6 + t.stars * 4 + ({ QB: 14, RB: 9, WR: 7, TE: 2 }[p.pos] || -40) + (p.yr === 'SR' || p.yr === 'JR' ? 3 : 0) });
     const line = c => ({ n: c.p.name, pos: c.p.pos === 'OL' ? (c.p.spot || 'OL') : c.p.pos, yr: c.p.yr, rs: c.p.redshirted ? 2 : c.p.rs ? 1 : 0, t: c.t.i, ovr: c.p.ovr });
     const slots = { QB: 1, RB: 2, WR: 3, TE: 1, OL: 5, DE: 2, DT: 2, LB: 3, CB: 3, S: 2, K: 1, P: 1 }, aa = {};
     const pick = (pool, ok = () => true, skip) => { const o = {}; for (const ps in slots) { const cand = pool.filter(c => c.p.pos === ps && ok(c.p) && !(skip && skip.has(c.p))).sort((a, b) => b.p.ovr - a.p.ovr || b.t.stars - a.t.stars);
@@ -92,7 +92,7 @@ function stats(L) {
     pre = { heisman: C.sort((a, b) => b.sc - a.sc).slice(0, 5).map(line), aa, aa2, aafr, conf };
   }
   // FCS preseason picks, published all season so the FCS tab has its bottom link like FBS
-  const preFcs = (L.preFcsCache && L.preFcsCache.season === L.season) ? L.preFcsCache.data : (() => { const C = []; for (const t of L.teams) if (t.division === 'FCS') for (const q of t.roster) C.push({ p: q, t, sc: q.ovr * 1.6 + t.stars * 4 + ({ QB: 14, RB: 9, WR: 7, TE: 2 }[q.pos] || (['DE', 'LB', 'CB'].includes(q.pos) ? 3 : -40)) + (q.yr === 'SR' || q.yr === 'JR' ? 3 : 0) });
+  const preFcs = (L.preFcsCache && L.preFcsCache.season === L.season && L.preFcsCache.v === 2) ? L.preFcsCache.data : (() => { const C = []; for (const t of L.teams) if (t.division === 'FCS') for (const q of t.roster) C.push({ p: q, t, sc: q.ovr * 1.6 + t.stars * 4 + ({ QB: 14, RB: 9, WR: 7, TE: 2 }[q.pos] || -40) + (q.yr === 'SR' || q.yr === 'JR' ? 3 : 0) });
     const line = c => ({ n: c.p.name, pos: c.p.pos === 'OL' ? (c.p.spot || 'OL') : c.p.pos, yr: c.p.yr, rs: c.p.redshirted ? 2 : c.p.rs ? 1 : 0, t: c.t.i, ovr: c.p.ovr });
     const slots = { QB: 1, RB: 2, WR: 3, TE: 1, OL: 5, DE: 2, DT: 2, LB: 3, CB: 3, S: 2, K: 1, P: 1 };
     const pick = (pool, ok = () => true, skip) => { const o = {}; for (const ps in slots) { const cand = pool.filter(c => c.p.pos === ps && ok(c.p) && !(skip && skip.has(c.p))).sort((a, b) => b.p.ovr - a.p.ovr || b.t.stars - a.t.stars);
@@ -104,7 +104,7 @@ function stats(L) {
     const top = (P, f) => { const c = P.filter(f).sort((a, b) => b.sc - a.sc)[0]; return c ? line(c) : null; };
     const conf = {}; for (const [cn, P] of Object.entries(by)) { const u = new Set(); conf[cn] = { opoy: top(P, c => ['QB', 'RB', 'WR', 'TE'].includes(c.p.pos)), dpoy: top(P, c => ['DE', 'DT', 'LB', 'CB', 'S'].includes(c.p.pos)), foy: top(P, c => c.p.yr === 'FR'), team: pick(P, undefined, u), team2: pick(P, undefined, u), teamfr: pick(P, q => q.yr === 'FR') }; }
     return { payton: C.slice().sort((a, b) => b.sc - a.sc).slice(0, 5).map(line), aa, aa2, aafr, conf }; })();
-  if (!L.preFcsCache || L.preFcsCache.season !== L.season) L.preFcsCache = { season: L.season, data: preFcs };   // preseason picks: compute once a season, not every publish (edge CPU, Dec 24)
+  if (!L.preFcsCache || L.preFcsCache.season !== L.season) L.preFcsCache = { season: L.season, v: 2, data: preFcs };   // preseason picks: compute once a season, not every publish (edge CPU, Dec 24)
   const watchList = require('../awards').watch(L);
   const next = L.phase === 'regular' && L.schedule[L.round] ? L.schedule[L.round].map(([h, a]) => [h.i, a.i]) : L.phase === 'post' && !L.pday && L.bracket ? L.teams.flatMap(t => { const x = postNext(t, L); return x && x.opp != null && x.home ? [[t.i, x.opp]] : []; }) : [];
   const bracket = L.bracket && L.bracket.FBS ? { FBS: L.bracket.FBS.seeds, FCS: L.bracket.FCS && L.bracket.FCS.seeds, bowls: (L.bracket.bowlTeams || []).slice(0, require('../season').BOWLS.length * 2) } : null;
@@ -191,11 +191,11 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     if (m.team == null && (m.rep || 0) < 80) { m.rep = 80; await db.from('managers').update({ rep: 80 }).eq('user_id', m.user_id); }
     else if (m.team != null && (m.rep || 0) >= 80 && !(m.history && m.history.length)) { m.rep = 0; await db.from('managers').update({ rep: 0 }).eq('user_id', m.user_id); }
   }
+  const n0 = L.news.length;
   if (L.realignNewsPending) { const perfection = L.realignNewsPending === 2; L.realignNewsPending = null;   // realignment announcement (owner, Dec 23-24, 2026)
     L.news.push({ s: L.season, txt: perfection
       ? '🗺️ Perfection 2.0 realignment is live: ten nostalgic conferences, no divisions -- Dixie, Midwest, Old Atlantic, Heartland, Great Lakes, Liberty, Gulf South, Rocky Mountain, Atlantic South and Pacific Coast. Oklahoma, Texas, Texas A&M, Oklahoma State, Tulsa, Arkansas, Nebraska and Missouri headline the 18-team Heartland. Nine conference games a year, byes spread out, and the major rivalries play last, in the final week, every season.'
-      : '🗺️ Conference realignment: college football goes geographic. Oklahoma and Texas headline the new Red River Conference, nine conference games a year, and the major rivalries -- Red River, the Iron Bowl and the rest -- play last, in the final week, every season. New conferences and schedules are live now.' }); }
-  const n0 = L.news.length;
+      : '🗺️ Conference realignment is live: ten nostalgic conferences, no divisions, nine conference games a year, and the major rivalries play last, in the final week, every season.' }); }
   // decisions
   const { data: acts } = doActs ? await db.from('actions').select('*').eq('status', 'pending').order('id') : { data: [] };
   for (const a of (acts || []).filter(a => a.kind === 'job')) {

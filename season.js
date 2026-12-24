@@ -15,12 +15,12 @@ function setup(schools) {
     best = best || P.makeCoach(role, level); best.taken = 1; return best;
   };
   return schools.map((s) => {
-    const p = P.newProgram(s), lvl = 38 + s.stars * 9 + (R() - .5) * 10;
+    const p = P.newProgram(s), lvl = 38 + s.stars * 9 - (s.division === 'FCS' ? 14 : 0) + (R() - .5) * 10;   // Dec 24 audit: FCS staffs/rosters were generated at FBS level (salaries + talent)
     for (const r of ['HC', 'OC', 'DC', 'RC', 'SC', 'ST']) P.hire(p, take(r, lvl));
     p.off = p.staff.OC.off; p.def = p.staff.DC.def;
     p.oplan = R() < .5 ? 'Balanced' : OP[Math.floor(R() * OP.length)]; p.dplan = R() < .5 ? 'Balanced' : DP[Math.floor(R() * DP.length)];
     const stp = SIM.OFF[p.off].tempo; p.tempo = stp <= 22 ? 'Blistering (no huddle)' : stp <= 24 ? 'Fast' : stp >= 32 ? 'Slow (eat the clock)' : 'Traditional huddle';
-    p.roster = RS.makeRoster(R, s.stars); p.abbr = s.school; p.name = s.school;
+    p.roster = RS.makeRoster(R, Math.max(1, s.stars - (s.division === 'FCS' ? 1 : 0))); p.abbr = s.school; p.name = s.school;
     return p;
   });
 }

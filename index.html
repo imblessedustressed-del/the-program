@@ -2068,9 +2068,9 @@ const pages = {
     if (!p) { app.innerHTML = `<div class="card">That player isn't on ${t ? esc(t.name) : 'this team'}'s roster now (he may have graduated or transferred).</div>`; return; }
     const [nm, pos, yr, st, ovr, inj, at, ds, ht, wt, town, ss, car, heis, sbGem, hgGem, rsCode] = p, c = t.colors, d = t.detail || {};
     const ath = p[18], fits = p[19];
-    const A = ['SPD','STR','AGI','Atlantic South Conference','AWR','THP','THA','CAR','CTH','RTE','BTK','RBK','PBK','TAK','PRS','COV','HIT','KPW','KAC'];
+    const A = ['SPD','STR','AGI','ACC','AWR','THP','THA','CAR','CTH','RTE','BTK','RBK','PBK','TAK','PRS','COV','HIT','KPW','KAC'];
     const AN = { SPD:'Speed', STR:'Strength', AGI:'Agility', ACC:'Acceleration', AWR:'Awareness', THP:'Throw power', THA:'Throw accuracy', CAR:'Carrying', CTH:'Catching', RTE:'Route running', BTK:'Break tackle', RBK:'Run blocking', PBK:'Pass blocking', TAK:'Tackling', PRS:'Pass rush', COV:'Coverage', HIT:'Hit power', KPW:'Kick power', KAC:'Kick accuracy' };
-    const key = { QB: ['THP','THA','AWR','SPD','CAR'], RB: ['SPD','Atlantic South Conference','CAR','BTK','AGI'], WR: ['SPD','CTH','RTE','Atlantic South Conference','AGI'], TE: ['CTH','RBK','STR','RTE','SPD'], OL: ['RBK','PBK','STR','AWR','AGI'], LT: ['RBK','PBK','STR','AWR','AGI'], LG: ['RBK','PBK','STR','AWR','AGI'], C: ['RBK','PBK','STR','AWR','AGI'], RG: ['RBK','PBK','STR','AWR','AGI'], RT: ['RBK','PBK','STR','AWR','AGI'], DE: ['PRS','STR','SPD','TAK','Atlantic South Conference'], DT: ['STR','PRS','TAK','HIT','AWR'], LB: ['TAK','HIT','SPD','COV','AWR'], CB: ['COV','SPD','AGI','Atlantic South Conference','AWR'], S: ['COV','HIT','SPD','TAK','AWR'], K: ['KPW','KAC','AWR'], P: ['KPW','KAC','AWR'] }[pos] || [];
+    const key = { QB: ['THP','THA','AWR','SPD','CAR'], RB: ['SPD','ACC','CAR','BTK','AGI'], WR: ['SPD','CTH','RTE','ACC','AGI'], TE: ['CTH','RBK','STR','RTE','SPD'], OL: ['RBK','PBK','STR','AWR','AGI'], LT: ['RBK','PBK','STR','AWR','AGI'], LG: ['RBK','PBK','STR','AWR','AGI'], C: ['RBK','PBK','STR','AWR','AGI'], RG: ['RBK','PBK','STR','AWR','AGI'], RT: ['RBK','PBK','STR','AWR','AGI'], DE: ['PRS','STR','SPD','TAK','ACC'], DT: ['STR','PRS','TAK','HIT','AWR'], LB: ['TAK','HIT','SPD','COV','AWR'], CB: ['COV','SPD','AGI','ACC','AWR'], S: ['COV','HIT','SPD','TAK','AWR'], K: ['KPW','KAC','AWR'], P: ['KPW','KAC','AWR'] }[pos] || [];
     const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
     const bar = (k, v, col) => `<div class="row" style="gap:8px;margin:5px 0;flex-wrap:nowrap"><span style="width:9.5em;flex:none">${k}</span><div style="flex:1;background:#1a1a1a;border-radius:6px;height:12px"><div style="width:${clamp(v,0,100)}%;height:12px;border-radius:6px;background:${col || (v >= 85 ? '#4caf50' : v >= 70 ? '#f5d57a' : '#e08a5a')}"></div></div><b style="width:2.5em;text-align:right">${v}</b></div>`;
     const chip = (e, k, v) => `<span style="background:#000a;border:1px solid #f5d57a88;border-radius:999px;padding:6px 12px;font-weight:700">${e} ${k} <span style="color:#f5d57a">${v}</span></span>`;
@@ -2673,8 +2673,8 @@ const pages = {
     if (!TEAM) return jobs();
     const t = TEAM, c = t.colors, tab = sessionStorage.rotab || 'roster', P = ['QB', 'RB', 'WR', 'TE', 'OL', 'DE', 'DT', 'LB', 'CB', 'S', 'K', 'P'];
     const START = { QB: 1, RB: 2, WR: 3, TE: 1, OL: 5, DE: 2, DT: 2, LB: 3, CB: 3, S: 2, K: 1, P: 1 }, POSN = { QB: 'Quarterback', RB: 'Running back', WR: 'Wide receiver', TE: 'Tight end', OL: 'Offensive line', LT: 'Left tackle', LG: 'Left guard', C: 'Center', RG: 'Right guard', RT: 'Right tackle', DE: 'Defensive end', DT: 'Defensive tackle', LB: 'Linebacker', CB: 'Cornerback', S: 'Safety', K: 'Kicker', P: 'Punter', KR: 'Kick returner', PR: 'Punt returner' };
-    const AT = ['SPD', 'STR', 'AGI', 'Atlantic South Conference', 'AWR', 'THP', 'THA', 'CAR', 'CTH', 'RTE', 'BTK', 'RBK', 'PBK', 'TAK', 'PRS', 'COV', 'HIT', 'KPW', 'KAC'];
-    const KEY = { QB: ['THP', 'THA', 'AWR', 'SPD'], RB: ['SPD', 'Atlantic South Conference', 'AGI', 'CAR', 'BTK', 'CTH'], WR: ['SPD', 'CTH', 'RTE', 'Atlantic South Conference', 'AGI'], TE: ['CTH', 'RBK', 'STR', 'RTE', 'SPD'], OL: ['RBK', 'PBK', 'STR', 'AWR'], DE: ['PRS', 'SPD', 'Atlantic South Conference', 'STR', 'TAK'], DT: ['STR', 'PRS', 'TAK', 'AWR'], LB: ['TAK', 'AWR', 'SPD', 'HIT', 'COV', 'PRS'], CB: ['COV', 'SPD', 'AGI', 'Atlantic South Conference', 'CTH'], S: ['COV', 'TAK', 'HIT', 'SPD', 'AWR'], KR: ['SPD', 'Atlantic South Conference', 'AGI', 'CAR'], PR: ['SPD', 'Atlantic South Conference', 'AGI', 'CAR'], K: ['KPW', 'KAC'], P: ['KPW', 'KAC'] };
+    const AT = ['SPD', 'STR', 'AGI', 'ACC', 'AWR', 'THP', 'THA', 'CAR', 'CTH', 'RTE', 'BTK', 'RBK', 'PBK', 'TAK', 'PRS', 'COV', 'HIT', 'KPW', 'KAC'];
+    const KEY = { QB: ['THP', 'THA', 'AWR', 'SPD'], RB: ['SPD', 'ACC', 'AGI', 'CAR', 'BTK', 'CTH'], WR: ['SPD', 'CTH', 'RTE', 'ACC', 'AGI'], TE: ['CTH', 'RBK', 'STR', 'RTE', 'SPD'], OL: ['RBK', 'PBK', 'STR', 'AWR'], DE: ['PRS', 'SPD', 'ACC', 'STR', 'TAK'], DT: ['STR', 'PRS', 'TAK', 'AWR'], LB: ['TAK', 'AWR', 'SPD', 'HIT', 'COV', 'PRS'], CB: ['COV', 'SPD', 'AGI', 'ACC', 'CTH'], S: ['COV', 'TAK', 'HIT', 'SPD', 'AWR'], KR: ['SPD', 'ACC', 'AGI', 'CAR'], PR: ['SPD', 'ACC', 'AGI', 'CAR'], K: ['KPW', 'KAC'], P: ['KPW', 'KAC'] };
     const ANAME = { SPD: 'Speed', STR: 'Strength', AGI: 'Agility', ACC: 'Acceleration', AWR: 'Awareness', THP: 'Throw power', THA: 'Throw accuracy', CAR: 'Carrying', CTH: 'Catching', RTE: 'Route running', BTK: 'Break tackle', RBK: 'Run block', PBK: 'Pass block', TAK: 'Tackle', PRS: 'Pass rush', COV: 'Coverage', HIT: 'Hit power', KPW: 'Kick power', KAC: 'Kick accuracy' };
     const rsNow = new Set(((t.detail.ev || {}).fr || []).filter(r => r[3]).map(r => r[0]));   // current redshirts, known even before the next publish carries row idx16
     const R = t.detail.roster.map((p, i) => ({ i, name: p[0], pos: p[1], spot: p[17] || (OL5.includes(p[1]) ? p[1] : null), ath: p[18] || 0, fits: p[19] || null, yr: p[2], rs: p[16] || (rsNow.has(p[0]) ? 1 : 0), stars: p[3], ovr: p[4], inj: p[5], a: p[6] ? Object.fromEntries(AT.map((k, j) => [k, p[6][j]])) : null, ds: p[7] ?? null, ht: p[8], wt: p[9], home: p[10] }));
@@ -2684,7 +2684,7 @@ const pages = {
     const proj = (x, to) => { if (!x.a || !WU[to]) return x.ovr; let sw = 0, sm = 0; for (const k in WU[to]) { sw += WU[to][k]; sm += WU[to][k] * (x.a[k] || 40); } return Math.round(sm / sw); };
     const HT = x => x.ht ? `${Math.floor(x.ht / 12)}'${x.ht % 12}"` : '–';
     const av = (x, k) => x.a ? x.a[k] : '–';
-    const PHY = ['SPD', 'STR', 'AGI', 'Atlantic South Conference', 'AWR'];
+    const PHY = ['SPD', 'STR', 'AGI', 'ACC', 'AWR'];
     let edit = null, swapK = null;   // a position being reordered by hand
     let pos = sessionStorage.ropos || 'QB', pick = +(sessionStorage.ropick || -1), sort = sessionStorage.rosort || 'pos';
     const RETS = ['RB', 'WR', 'CB', 'S'];
@@ -3213,7 +3213,7 @@ async function route() {
 
 async function ticker() {
   const el = $('#tick'); if (!LEAGUE || !TEAMS.length) return;
-  const P0 = LEAGUE.polls || {}, ap = new Map(((P0.cfp && P0.cfp.length ? P0.cfp : P0.ap) || []).map((r, i) => [r.t, i + 1])), BIG = new Set(['Dixie Conference', 'Midwest Conference', 'Heartland Conference']);   // owner Dec 19: ticker ranks = committee once first poll out, AP before
+  const P0 = LEAGUE.polls || {}, ap = new Map(((P0.cfp && P0.cfp.length ? P0.cfp : P0.ap) || []).map((r, i) => [r.t, i + 1])), // Dec 24 audit: no BIG-conference ticker privilege -- no power tiers, ranked teams make the ticker
   const nm = id => { const t = T(id), r = ap.get(id); return `<span class="dot" style="background:${esc(t.colors[0])}"></span>${r ? `<b>${r}</b> ` : ''}<a class="tl" href="#team-${id}">${esc(t.name).toUpperCase()}</a> <span style="color:#9ab">${t.w}-${t.l}</span>`; };
   const sc = (v, o) => `<b style="color:${v > o ? '#2ecc71' : '#e74c3c'}">${v}</b>`;
   const show = s => { if (!s) return; el.hidden = false; const tk = $('#tk'); tk.innerHTML = s + s; tk.style.animationDuration = Math.max(30, tk.scrollWidth / 2 / 75) + 's'; };
@@ -3245,7 +3245,7 @@ async function ticker() {
       + (up ? `<span class="g" style="color:#ffd24a">NEXT UP</span>` + up : '');
     if (s) return show(s);
   }
-  const want = (h, a) => T(h).division !== 'FCS' && T(a).division !== 'FCS' && (ap.get(h) <= 25 || ap.get(a) <= 25 || BIG.has(T(h).conference) || BIG.has(T(a).conference));
+  const want = (h, a) => T(h).division !== 'FCS' && T(a).division !== 'FCS' && (ap.get(h) <= 25 || ap.get(a) <= 25);
   const { data: g } = await sb.from('games').select('round,home,away,hs,aws,ot').eq('season', LEAGUE.season).order('round', { ascending: false }).limit(300);
   const lr = g && g[0] ? g[0].round : null, fin = (g || []).filter(x => x.round === lr && want(x.home, x.away));
   const nx = ((LEAGUE.stats || {}).next || []).filter(([h, a]) => want(h, a));

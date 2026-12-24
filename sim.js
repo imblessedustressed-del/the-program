@@ -223,7 +223,8 @@ function newTeamStats() { return { pts: 0, plays: 0, yds: 0, passA: 0, passC: 0,
 function playGame(home, away, opts = {}) {
   const DEFK = new Set(['dl', 'lb', 'db']);
   // game-day form, coaching staff (team.bonus = {off, def} from program.staffBonus) and home field (+1 rating, about 2.5 points; none at a neutral site)
-  const form = (t, home) => { const b = t.bonus || { off: 0, def: 0 }, hf = home && !opts.neutral ? 1 : 0; const f = gauss() * 2.5, base = t.roster ? RS.ratings(t.roster, t) : t.r, r = {}; for (const k in base) r[k] = base[k] + f + gauss() * 1.2 + (DEFK.has(k) ? b.def : b.off) + hf; const offAdj = {}; for (const k in base) offAdj[k] = r[k] - base[k]; return { ...t, r, f: f + hf, offAdj }; };   // NOTE: t.off is the scheme name -- never overwrite it
+  const form = (t, home) => { const b = t.bonus || { off: 0, def: 0 }, hf = home && !opts.neutral ? 1.8 : 0;   // Dec 24 audit: +1 rating measured ~1 pt, real HFA 2-3 pts
+    const f = gauss() * 2.5, base = t.roster ? RS.ratings(t.roster, t) : t.r, r = {}; for (const k in base) r[k] = base[k] + f + gauss() * 1.2 + (DEFK.has(k) ? b.def : b.off) + hf; const offAdj = {}; for (const k in base) offAdj[k] = r[k] - base[k]; return { ...t, r, f: f + hf, offAdj }; };   // NOTE: t.off is the scheme name -- never overwrite it
   const T = [form(home, 1), form(away, 0)];
   const PS = new Map(); // player -> stat line
   const ps = (p) => { if (!PS.has(p)) PS.set(p, { cmp: 0, att: 0, py: 0, ptd: 0, int: 0, car: 0, ry: 0, rtd: 0, rec: 0, recy: 0, rectd: 0, sk: 0, defint: 0, tk: 0, solo: 0, tfl: 0, pbu: 0, fga: 0, fgm: 0, fgLong: 0, xpa: 0, xpm: 0, punts: 0, puntY: 0, in20: 0, pan: 0, ska: 0, pen: 0, passLong: 0, rushLong: 0, recLong: 0 }); return PS.get(p); };

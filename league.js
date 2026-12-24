@@ -18,7 +18,8 @@ function save(L) {
       staff: Object.fromEntries(Object.entries(t.staff).map(([k, c]) => [k, coachId(c)])),
     })),
     cls: L.cls.map(r => ({ ...r, interest: [...r.interest].sort((a, b) => b[1] - a[1]).filter(([t], i) => i < 20 || t === r.committed).map(([t, v]) => [t.i, Math.round(v)]), visited: [...r.visited].map(ti), committed: ti(r.committed) })),   // top-20 interest only: state is ~7MB and runner_store times out (#68)
-    news: L.news.slice(-5),   // owner Dec 23: league news keeps only the last five, everything else cleaned out last: L.last, pday: L.pday, bracket: L.bracket, post: L.post, polls: L.polls, cfpOrder: L.cfpOrder, awards: L.awards, preAwards: L.preAwards,
+    news: L.news.slice(-5),   // owner Dec 23: league news keeps only the last five, everything else cleaned out
+    last: L.last, pday: L.pday, bracket: L.bracket, post: L.post, polls: L.polls, cfpOrder: L.cfpOrder, awards: L.awards, preAwards: L.preAwards,
     pendingGames: L.pendingGames || null, publishPending: L.publishPending || null, healDec24: L.healDec24 || null, schedFixDec24: L.schedFixDec24 || null, recOvrFixDec22: L.recOvrFixDec22 || null, realignDec23: L.realignDec23 || null, byeFixDec24: L.byeFixDec24 || null, perfectionDec24: L.perfectionDec24 || null, purgeInactiveDec24: L.purgeInactiveDec24 || null, realignNewsPending: L.realignNewsPending || null, neutralGames: L.neutralGames || [], challenges: L.challenges || [], series: L.series || [], lastSeen: L.lastSeen || {}, firstSeen: L.firstSeen || {}, portalSeason: L.portalSeason || null, nfl: L.nfl || null, champ: L.champ ?? null, fcsChamp: L.fcsChamp ?? null, classes: L.classes || null, draftBoard: L.draftBoard || null, kiperFinal: L.kiperFinal || null, draftHistory: L.draftHistory || [], bugs: L.bugs || [], heisVotes: L.heisVotes || {}, preFcsCache: L.preFcsCache || null,
   };
 }
@@ -108,13 +109,21 @@ function load(S, opts = {}) {
           ...(d.TE || []).slice(0, 1), ...((d._line && d._line.five) || []), ...(d.DE || []).slice(0, 2),
           ...(d.DT || []).slice(0, 2), ...(d.LB || []).slice(0, 3), ...(d.CB || []).slice(0, 3), ...(d.S || []).slice(0, 2)].filter(Boolean));
         starters.forEach(p => p.ovr = Math.min(92, p.ovr + 1)); } } }
+  { // Dec 24 audit: commissioner bumps lifted stars/staff but not money bases -- JMU/VMI were underfunded for their new tier
+    for (const [nm, fl] of [['James Madison', { boost: 6e6, merch: 2.5e6, nil: 4e6 }], ['VMI', { boost: 1.2e6, merch: .5e6, nil: .8e6 }]]) {
+      const t = T.find(x => x.name === nm);
+      if (!opts.light && t && !t.moneyFixDec24) { t.moneyFixDec24 = 1;
+        t.boostBase = Math.max(t.boostBase || 0, fl.boost); t.merchBase = Math.max(t.merchBase || 0, fl.merch);
+        t.nil = Math.max(t.nil || 0, fl.nil); } } }
   if (!S.recOvrFixDec22 && S.season === 1 && S.day > 0) { S.recOvrFixDec22 = 1; for (const r of cls) r.ovr += r.stars <= 3 ? 2 : r.stars === 4 ? 1 : 0; } // Dec 22 audit: current class onto new scale before signing; stars/commitments untouched
   if (!opts.light) { RC.markBradford(cls); RC.markHiddenGems(cls); }   // hidden-gem easter eggs: this class hides its gems too, before signing day
   // Offensive line spots + athletes (owner, Dec 24, 2026): every existing
   // lineman gets his spot by body/ratings, balanced 3-deep; every line
   // recruit gets a spot; ~5% of skill recruits and a couple of young skill
   // players per roster are ATHs who can change positions cheaply.
-  for (const t of T) { if (!opts.light) RS.assignSpots(t.roster);
+  for (const t of T) { if (!opts.light && !t.spotFixDec24) { t.spotFixDec24 = 1;   // Dec 24 audit: old spot assignment skewed LT/C; reassign every lineman with normalized fit
+      for (const p of t.roster) if (p.pos === 'OL') delete p.spot; }
+    if (!opts.light) RS.assignSpots(t.roster);
     if (!opts.light && !t.athMarkDec24) { t.athMarkDec24 = 1;
       const cand = t.roster.filter(p => ['QB','RB','WR','TE','LB','CB','S'].includes(p.pos) && p.yr !== 'SR')
         .sort((a, b) => RC.gemHash({ name: a.name, state: t.state, id: 0 }, 'athroster') - RC.gemHash({ name: b.name, state: t.state, id: 0 }, 'athroster'));
@@ -460,7 +469,7 @@ function step(L) {
         const byConf = {}; for (const t of T) if (t.conference) (byConf[t.conference] = byConf[t.conference] || []).push(t);
         for (const [conf, ts] of Object.entries(byConf)) {
           const ranked = ts.filter(t => t.rank && t.rank <= 25).length, playoff = ts.filter(t => t.inPlayoff).length;
-          const mul = P.tvKicker(ranked, playoff);   // recentered Dec 24: .90 + ranked*.03 + playoff*.01, cap 1.15
+          const mul = ts[0].division === 'FCS' ? Math.min(1.1, .97 + playoff * .01) : P.tvKicker(ranked, playoff);   // Dec 24 audit: FCS never has Top-25 teams, the ranked kicker was a permanent ~8% FCS TV tax
           for (const t of ts) t.tvMul = mul;
           if (mul >= 1.03) L.news.push({ s: L.season, txt: `📺 ${conf} puts ${ranked} teams in the final Top 25 — its TV deal jumps ${Math.round((mul - 1) * 100)}% next season` });
         } }
@@ -515,9 +524,14 @@ function seedPost(L) {
   // conferences under the same rule -- the highest-ranked conference champion, whichever
   // conference he won, is guaranteed a spot; everyone else earns it on the committee order.
   { const pc = (w, l) => w + l ? w / (w + l) : 0, best = {};
-    for (const t of fbs) if (t.conference && t.conference !== 'Independent') { const b = best[t.conference]; if (!b || pc(t.cw, t.cl) > pc(b.cw, b.cl) || (pc(t.cw, t.cl) === pc(b.cw, b.cl) && t.cw > b.cw)) best[t.conference] = t; }
+    for (const t of fbs) if (t.conference && t.conference !== 'Independent') { const b = best[t.conference]; if (!b || pc(t.cw, t.cl) > pc(b.cw, b.cl) || (pc(t.cw, t.cl) === pc(b.cw, b.cl) && (t.cw > b.cw || (t.cw === b.cw && (t.w > b.w || (t.w === b.w && t.rank < b.rank)))))) best[t.conference] = t; }   // Dec 24 audit: same tiebreak standings show (overall, then computer)
     const champs = Object.values(best), top = fbs.find(t => champs.includes(t));
     if (top && fbs.indexOf(top) >= 24) { fbs.splice(fbs.indexOf(top), 1); fbs.splice(23, 0, top); L.news.push({ s: L.season, txt: `${top.name} is in as the highest-ranked conference champion` }); } }
+  { // Dec 24 audit: real FCS autobids -- every FCS conference champion makes the 24
+    const pc2 = (w, l) => w + l ? w / (w + l) : 0, best2 = {};
+    for (const t of fcs) if (t.conference && t.conference !== 'Independent') { const b = best2[t.conference];
+      if (!b || pc2(t.cw, t.cl) > pc2(b.cw, b.cl) || (pc2(t.cw, t.cl) === pc2(b.cw, b.cl) && t.cw > b.cw)) best2[t.conference] = t; }
+    for (const c of Object.values(best2)) { const i = fcs.indexOf(c); if (i >= 24) { fcs.splice(i, 1); fcs.splice(23, 0, c); } } }
   for (const [div, list] of [['FBS', fbs], ['FCS', fcs]]) {
     // Dec 22 audit: 4+ losses cannot earn a first-round bye in either division
     const elig = list.filter(t => t.l <= 3);

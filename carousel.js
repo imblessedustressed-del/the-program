@@ -94,7 +94,7 @@ function night(L, n) {
   for (const t of open) for (const role of ROLES) { const cur = t.staff[role]; if (!cur || !cur.interim) continue;
     if (R() >= fillOdds) continue;   // the search takes another day
     const cap = inc(t) * (role === 'HC' ? .08 : role === 'RC' || role === 'SC' || role === 'ST' ? .008 : .02);
-    const afford = c => Math.min(c.ask * 1.1, payCap(t, role)) <= Math.max(cap, payCap(t, role), cur.salary * 2);
+    const afford = c => Math.min(c.ask * 1.1, payCap(t, role)) <= Math.max(cap, cur.salary * 2);   // Dec 24 audit: was always true (payCap on both sides)
     let best = null, from = null, score = -1;
     // (a) poach from other schools: HC from a smaller FBS/FCS program (or a lateral jumper at the
     //     top), coordinators promoted from good programs, same-role from smaller schools
@@ -110,6 +110,7 @@ function night(L, n) {
     // (b) or the open market: fired retreads and pool coaches (not the night they were fired --
     //     human ADs get their shot at them in the Carousel tab first)
     for (const c of L.pool) { if (c.role !== role || c.taken || !afford(c)) continue;
+      if (c.ovr > 62 + t.stars * 5 + (t.division === 'FBS' ? 6 : 0)) continue;   // Dec 24 audit: no 93-ovr HC landing at a small FCS school for capped pay
       if (c.firedSeason === L.season && n <= (c.firedNight || 1)) continue;
       let sc = c.ovr + 9 + (role === 'HC' ? ((c.recruit || 65) + (c.develop || 65) - 130) / 10 : ((c.calls || 65) - 65) / 8);
       if (c.age > 62) sc -= (c.age - 62) * .4;
@@ -137,7 +138,7 @@ function night(L, n) {
 function settle(L, log) {
   for (const t of L.teams) for (const role of ROLES) { const cur = t.staff[role]; if (!cur || !cur.interim) continue;
     let best = null; const cap = Math.max(inc(t) * (role === 'HC' ? .08 : role === 'RC' || role === 'SC' || role === 'ST' ? .008 : .02), payCap(t, role), cur.salary * 2);
-    for (const c of L.pool) if (c.role === role && !c.taken && Math.min(c.ask, payCap(t, role)) <= cap && (!best || c.ovr > best.ovr)) best = c;
+    for (const c of L.pool) if (c.role === role && !c.taken && c.ovr <= 62 + t.stars * 5 + (t.division === 'FBS' ? 6 : 0) && Math.min(c.ask, payCap(t, role)) <= cap && (!best || c.ovr > best.ovr)) best = c;
     if (best && best.ovr > cur.ovr) { move(best, t, role, L.season); log.push(`${t.name} hires ${NAME[role]} ${best.name}`); } else { delete cur.interim; cur.years = 3; cur.since = L.season + 1; } }
 }
 module.exports = { interim, night, settle, payCap, setSeed: v => { x = v % 2147483646 + 1; } };
