@@ -159,7 +159,7 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
   // are encoded in those: publish+auto=apply, publish=main,
   // publish+repoll=recruits, publish+auto+repoll=coaches, publish+init=teams.
   if (publish && !phase) phase = init && auto && repoll ? 'teams4' : init && repoll ? 'teams3' : init && auto ? 'teams2' : init ? 'teams' : auto && repoll ? 'coaches' : auto ? 'apply' : repoll ? 'recruits' : 'main';
-  if (phase.startsWith('teams')) init = false;   // encoding only -- never re-init the league
+  if (phase && phase.startsWith('teams')) init = false;   // encoding only -- never re-init the league
   if (phase !== 'main') repoll = false;
   let wd = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' })).getDay();
   if (auto && !init && !publish) {
@@ -176,6 +176,7 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
   const { data: mgrs } = await db.from('managers').select('*');
   const byTeam = new Map((mgrs || []).filter(m => m.team != null).map(m => [m.team, m]));
   for (const t of L.teams) t.human = byTeam.has(t.i) ? 1 : 0;
+  const doActs = !publish || phase === 'apply';   // declared before first use below (TDZ crash, run #66 publish)
   // Owner Dec 23, 2026: new ADs can select any team. The take_job RPC still
   // gates 4-6 star schools behind reputation, so job-hunting ADs are lifted
   // to 80 each run (any school passes) and reset to 0 once they hold a job
@@ -190,7 +191,6 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
       : '🗺️ Conference realignment: college football goes geographic. Oklahoma and Texas headline the new Red River Conference, nine conference games a year, and the major rivalries -- Red River, the Iron Bowl and the rest -- play last, in the final week, every season. New conferences and schedules are live now.' }); }
   const n0 = L.news.length;
   // decisions
-  const doActs = !publish || phase === 'apply';
   const { data: acts } = doActs ? await db.from('actions').select('*').eq('status', 'pending').order('id') : { data: [] };
   for (const a of (acts || []).filter(a => a.kind === 'job')) {
     const m = (mgrs || []).find(x => x.user_id === a.user_id), to = a.payload && a.payload.to, off = m && (m.offers || []).find(o => o.team === to);
