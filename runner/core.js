@@ -221,6 +221,25 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     const { data: dmRows } = await db.from('dms').select('sender,at').order('id', { ascending: false }).limit(500);
     for (const d of dmRows || []) touchSeen(d.sender, d.at); } catch (e) { /* activity merge is best-effort; heartbeat still counts */ }
   for (const a of (acts || []).filter(a => a.payload && a.payload.seen)) await db.from('actions').update({ status: 'done', result: 'seen' }).eq('id', a.id);
+  // One-time commissioner cleanup (Bobby, Dec 24, 2026, 7:48 AM Central:
+  // "None of them have logged in delete them all"). Runs inside the Thu 8 AM
+  // run, AFTER the activity merge above, so anyone with a heartbeat, pending
+  // action, league-chat line or DM on record is kept. Only the named ADs are
+  // eligible -- a brand-new signup is never swept up -- Bobby is never
+  // touched, and former teams return to computer ADs before games play.
+  if (!L.purgeInactiveDec24) {
+    L.purgeInactiveDec24 = 1;
+    const purgeNames = new Set(['KJ Brown', 'rea', 'gabe', 'MathiasT', 'GRAPE-_-', 'Brett']);
+    for (const m of [...(mgrs || [])]) {
+      if (!purgeNames.has(m.name) || L.lastSeen[m.user_id]) continue;
+      if (m.team != null && L.teams[m.team]) { byTeam.delete(m.team); L.teams[m.team].human = 0;
+        delete L.teams[m.team].delegate; delete L.teams[m.team].autoDelegate;
+        await db.from('teams').update({ manager: null }).eq('id', m.team); }
+      await db.from('managers').delete().eq('user_id', m.user_id);
+      const i = mgrs.indexOf(m); if (i >= 0) mgrs.splice(i, 1);
+      note.push('removed inactive AD ' + m.name);
+    }
+  }
   // policy (Bobby, Dec 18): no team picked in 48h = account removed; team AD inactive 48h = auto-delegated to staff
   L.firstSeen = L.firstSeen || {};
   for (const m of [...(mgrs || [])]) {
