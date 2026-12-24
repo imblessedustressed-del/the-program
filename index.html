@@ -1915,7 +1915,7 @@ const pages = {
     const rv = $('#rev'); if (rv) rv.onclick = () => { sessionStorage['awr' + a.season] = 1; const st = $('#stg'); for (let i = 0; i < 70; i++) { const d = document.createElement('i'); d.className = 'dust'; d.style.left = Math.random() * 100 + '%'; d.style.animationDuration = 1.6 + Math.random() * 2.4 + 's'; d.style.animationDelay = Math.random() * .8 + 's'; st.appendChild(d); } setTimeout(() => pages.awards(), 2600); };
   },
   async main() {
-    const P = LEAGUE.polls || {}, [{ data: news }, { data: last }] = await Promise.all([sb.from('news').select('*').order('id', { ascending: false }).limit(12), sb.from('games').select('id,round,home,away,hs,aws,att').eq('season', LEAGUE.season).order('round', { ascending: false }).order('att', { ascending: false }).limit(8)]);
+    const P = LEAGUE.polls || {}, [{ data: news }, { data: last }] = await Promise.all([sb.from('news').select('*').order('id', { ascending: false }).limit(5), sb.from('games').select('id,round,home,away,hs,aws,att').eq('season', LEAGUE.season).order('round', { ascending: false }).order('att', { ascending: false }).limit(8)]);
     const t = TEAM, my = t && last ? (await sb.from('games').select('id,round,home,away,hs,aws').or(`home.eq.${t.id},away.eq.${t.id}`).eq('season', LEAGUE.season).order('round', { ascending: false }).limit(1)).data : null;
     const g0 = my && my[0];
     app.innerHTML = `<style>.mh{background:radial-gradient(ellipse at 30% 0,#3a2a00,#000 70%);border:1px solid #222;border-radius:16px;padding:22px;margin-bottom:16px}.mh h1{font:700 clamp(34px,6vw,60px) Oswald;margin:0}.mh h1 span{color:var(--b)}</style>
@@ -3100,7 +3100,7 @@ ${done && kf ? (() => { const byName = new Map(db.picks.map(x => [x.name + x.sch
     app.querySelectorAll('.pod').forEach(b => b.onclick = () => { sessionStorage.podiv = b.dataset.d; pages.rank(); });
   },
   async league() {
-    const [{ data: news }, { data: mgrs }, { data: inv }, { data: dms }, { data: blk }, { data: chatAt }] = await Promise.all([sb.from('news').select('*').order('id', { ascending: false }).limit(40), sb.from('managers').select('user_id,name,team,rep'), sb.from('invites').select('*').order('created_at', { ascending: false }),
+    const [{ data: news }, { data: mgrs }, { data: inv }, { data: dms }, { data: blk }, { data: chatAt }] = await Promise.all([sb.from('news').select('*').order('id', { ascending: false }).limit(5), sb.from('managers').select('user_id,name,team,rep'), sb.from('invites').select('*').order('created_at', { ascending: false }),
       sb.from('dms').select('*').or(`sender.eq.${ME.id},recipient.eq.${ME.id}`).order('id', { ascending: false }).limit(300), sb.from('blocks').select('blocked'),
       sb.from('chat').select('user_id,at').order('id', { ascending: false }).limit(300)]);
     const seenMap = { ...(((LEAGUE.stats || {}).lastSeen) || {}) };   // heartbeat timestamps, freshened by any chat/DM since the last run published

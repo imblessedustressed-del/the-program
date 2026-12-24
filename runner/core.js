@@ -304,8 +304,12 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
   }), 1000);
   await db.from('coaches').delete().gte('id', 0);
   await chunked(db, 'coaches', L.pool.map(c => ({ id: c.id, taken: !!c.taken, data: { name: c.name, role: c.role, ovr: c.ovr, age: c.age, recruit: c.recruit, develop: c.develop, calls: c.calls, off: c.off, def: c.def, ask: c.ask, pers: c.pers, firedFrom: c.firedFrom || null, firedSeason: c.firedSeason || null } })), 1000);
-  const fresh = L.news.slice(n0);
-  if (fresh.length) await db.from('news').insert(fresh.map(n => ({ season: n.s, txt: n.txt })));
+  // owner Dec 23: league news keeps only the last five -- publish at most the newest five
+  // from this run, then prune the table so older items are cleaned out for good
+  const fresh = L.news.slice(n0).slice(-5);
+  if (fresh.length) { const { error: ne } = await db.from('news').insert(fresh.map(n => ({ season: n.s, txt: n.txt }))); if (ne) throw ne; }
+  { const { data: keep, error: ke } = await db.from('news').select('id').order('id', { ascending: false }).limit(5); if (ke) throw ke;
+    if (keep && keep.length) { const { error: de } = await db.from('news').delete().lt('id', keep[keep.length - 1].id); if (de) throw de; } }
   return { ok: true, phase: L.phase, season: L.season, round: L.round, games: games.length, actions: res.length, ms: Date.now() - t0, note };
 }
 module.exports = { run };
