@@ -88,12 +88,18 @@ function pipe(t) { if (!t.pipe) t.pipe = { [t.state]: 35 + t.stars * 8 }; return
 function likes(r, t) {
   const fit = 1 - Math.abs(r.stars - Math.min(5, t.stars)) * .12 + (r.stars <= t.stars ? .1 : 0);   // aims for his level
   const home = r.state === t.state ? .35 + (r.sb ? .25 : r.hg ? .15 : 0) : 0;   // hidden gems dream of the home-state school (Bradford most of all)
-  const nil = Math.min(.5, t.nil / 30e6) * (r.stars / 3);                                         // stars care about NIL
+  const nil = .42 * Math.sqrt(Math.min(1, (t.nil || 0) / 21.5e6)) * (r.stars / 5 + .25);   // Dec 24 audit: NIL vs the uniform $21.5M cap, diminishing -- a rich collective helps, it does not buy the class
   const fac = (t.facilities - 50) / 200 - (t.facilities < 40 ? .15 : 0) - (t.cash < 0 ? .2 : 0);   // run-down buildings and money trouble cost you recruits
   const ahead = t.roster.filter(p => p.pos === r.pos && p.yr !== 'SR' && p.ovr >= r.ovr - 6).length;   // recruit AI: notices a stacked depth chart, especially young talent ahead of him
   const room = ahead === 0 ? .3 : ahead === 1 ? .05 : ahead === 2 ? -.25 : -.5;
   const ev = Math.min(.4, (t.shady || 0) / 3e6) + ((t.acad ?? 70) > 80 ? .08 : 0) - (t.banNow ? .15 : 0);   // shady money, academics, NCAA ban (events.js)
   const pl = Math.min(.3, (pipe(t)[r.state] || 0) / 100 * .3);
+  // Dec 24 audit (geographic conferences): kids like staying in the footprint they
+  // will play in -- a Texas kid sees Red River Saturdays close to home. Conference
+  // footprint, not conference tier: every league gives its own region the same pull.
+  const region = r.state !== t.state && t._confStates && t._confStates.has(r.state) ? .14 : 0;
+  const g = (t.w || 0) + (t.l || 0), win = g ? ((t.w / g) - .5) * .3 : 0;   // winning now talks (was only buzz/TV)
+  const hype = ((t.hype ?? 50) - 50) / 400;
   const tvx = Math.min(.22, (t.tvExp || 0) / 60);   // seen on TV lately: national games move kids
   const buzz = Math.min(.35, t.buzz || 0);   // postseason buzz (owner Dec 18): bowl/playoff/champ runs — recruits watch and notice
   const gl = Math.min(5, (t.grit && t.grit.lvl) || 0);   // Boise Blueprint: overlooked kids believe a grit program develops them; 5-stars still chase blue bloods
@@ -102,7 +108,7 @@ function likes(r, t) {
   // recruiting power -- a 4/5-star kid almost never picks FCS over FBS offers,
   // while a 3-star may for playing time/home. (Was: FCS signed ~24% of 4-stars.)
   const div = t.division === 'FCS' ? (r.stars >= 5 ? -1.9 : r.stars === 4 ? (r.state === t.state ? -.75 : -1.1) : r.stars === 3 ? -.55 : .05) : 0;
-  return clamp(fit + home + pl + tvx + buzz + grit + nil + fac + room + t.stars * .12 + ev + div, .3, 3);
+  return clamp(fit + home + pl + region + win + hype + tvx + buzz + grit + nil + fac + room + t.stars * .12 + ev + div, .3, 3);
 }
 const points = t => (60 + t.stars * 15 + (t.staff.RC.recruit - 60) * 1.2) * (t.division === 'FCS' ? .72 : 1);   // per game day; FCS staffs recruit with FCS resources
 const slots = t => { const n = {}; for (const pos in RS.POS) n[pos] = Math.max(0, RS.POS[pos][0] - t.roster.filter(p => p.pos === pos && p.yr !== 'SR').length); return n; };
@@ -123,12 +129,15 @@ function aiBoard(t, cls, day) {
 }
 function spend(t, r, pts, how) {
   let v = pts * likes(r, t);
-  if (how === 'visit' && !r.visited.has(t)) { v *= 4; r.visited.add(t); }
-  if (how === 'nil') { const cost = 25e3 * r.stars * r.stars; if (t.nilLeft >= cost) { t.nilLeft -= cost; v *= 2.5; } }
+  if (how === 'visit' && !r.visited.has(t)) { v *= 2; r.visited.add(t); }
+  if (how === 'nil') { const cost = 25e3 * r.stars * r.stars; if (t.nilLeft >= cost) { t.nilLeft -= cost; v *= 1.6; } }
   r.interest.set(t, (r.interest.get(t) || 0) + v);
 }
 // one game day of recruiting. human = { team, actions: [{id, how}] } (how: offer | visit | nil)
 function recruitDay(T, cls, day, human, log) {
+  if (!T._confStatesDone) { T._confStatesDone = 1; const byConf = new Map();
+    for (const t of T) { if (!byConf.has(t.conference)) byConf.set(t.conference, new Set()); byConf.get(t.conference).add(t.state); }
+    for (const t of T) t._confStates = byConf.get(t.conference); }
   if (!cls._seeded) {  // before anyone spends a point, a recruit already holds offers: seed a
     cls._seeded = 1;   // realistic list of suitors at his level so his top five is never empty
     const byLvl = [[], [], [], [], [], []]; for (const t of T) byLvl[Math.min(5, t.stars)].push(t);
@@ -145,7 +154,12 @@ function recruitDay(T, cls, day, human, log) {
     if (day === 0) { t.board = null; t.nilLeft = t.nil * .5; t.signed = []; }   // half the collective is for recruits
     if (t.human) { // a human AD's own board: t.recruitActs = [{id, how}]
       const acts = (t.recruitActs || []).filter(a => cls[a.id] && !cls[a.id].committed);
-      for (const a of acts) spend(t, cls[a.id], points(t) / Math.max(1, acts.length) * 1.1, a.how);
+      // Dec 24 audit: human/CPU parity. CPU boards run 45 deep with daily visit/NIL
+      // boosts; a human 25-man Offer board averaged class #29 vs CPU Oklahoma #11.
+      // Human points now concentrate: visit/NIL targets get double share, and the
+      // staff works the board at full CPU-equivalent effort (1.9x concentrated on 25, vs CPU 45-deep boards).
+      const wsum = acts.reduce((s2, a) => s2 + (a.how === 'offer' ? 1 : 1.4), 0) || 1;
+      for (const a of acts) spend(t, cls[a.id], points(t) * 1.9 * (a.how === 'offer' ? 1 : 1.4) / wsum, a.how);
       for (const a of t.recruitActs || []) if (a.how === 'visit') a.how = 'offer'; // a visit happens once
       if (day >= 5 && (t.signed||[]).length < 15) { // staff helps an inactive AD: fair field, nobody empty
         if (!t.board || t.board.filter(r => !r.committed).length < 10) t.board = aiBoard(t, cls, day);
@@ -157,7 +171,8 @@ function recruitDay(T, cls, day, human, log) {
     if (human && t === human.team) {
       if (human.plan) human.actions = human.plan(cls, day, t) || [];
       const acts = human.actions.filter(a => !cls[a.id].committed);
-      for (const a of acts) spend(t, cls[a.id], points(t) / Math.max(1, acts.length) * 1.1, a.how);
+      const wsum = acts.reduce((s2, a) => s2 + (a.how === 'offer' ? 1 : 1.4), 0) || 1;
+      for (const a of acts) spend(t, cls[a.id], points(t) * 1.9 * (a.how === 'offer' ? 1 : 1.4) / wsum, a.how);
       continue;
     }
     if (!t.board || day % 2 === 0 || t.board.filter(r => !r.committed).length < 10) t.board = aiBoard(t, cls, day);
@@ -165,10 +180,10 @@ function recruitDay(T, cls, day, human, log) {
     const lead = r => Math.max(0, ...[...r.interest].filter(([s]) => s !== t).map(([, v]) => v));
     const live = t.board.filter(r => !r.committed && !(day >= 3 && (r.interest.get(t) || 0) < lead(r) * .6)); if (!live.length) continue;
     const top = live.slice(0, 20);
-    for (const r of top) spend(t, r, points(t) / top.length, !r.visited.has(t) && R() < .15 ? 'visit' : r.stars >= 4 && R() < .3 ? 'nil' : 'offer');
+    for (const r of top) spend(t, r, points(t) / top.length, !r.visited.has(t) && R() < .04 ? 'visit' : r.stars >= 4 && R() < .1 ? 'nil' : 'offer');   // Dec 24: was .15/.30 daily -- every CPU target got visited/NIL-pitched, humans cannot
     // the rest of the board still hears from him: real recruits have a full top five (or more)
     // of schools on them, not two or three
-    for (const r of live.slice(20, 45)) spend(t, r, points(t) / 20 * .35, 'offer');
+    for (const r of live.slice(20, 45)) spend(t, r, points(t) / 20 * .2, 'offer');
   }
   // Commitment pacing (owner Dec 23, 2026 audit): the whole recruiting cycle is
   // compressed into the 14 game days, so it must play like a real cycle -- a few
@@ -193,7 +208,7 @@ function recruitDay(T, cls, day, human, log) {
 }
 // No program stockpiles five-stars past real life: 5 was the best 2025 haul, 7 is the modern
 // record, and 25 blue-chips was the best class. Caps also stop the current inflated class.
-const classRoom = (t, r) => t.signed.length < 25 && (r.stars < 5 || t.signed.filter(p => p.stars >= 5).length < 6) && (r.stars < 4 || t.signed.filter(p => p.stars >= 4).length < 26);
+const classRoom = (t, r) => t.signed.length < 25 && (r.stars < 5 || t.signed.filter(p => p.stars >= 5).length < 5) && (r.stars < 4 || t.signed.filter(p => p.stars >= 4).length < 26);
 function commit(r, t, log) { r.committed = t; t.signed.push(r); if (log && r.stars >= 5) log.push(`5★ ${r.pos} ${r.name} commits to ${t.name}`); }
 // signing day: the rest pick the best school that still has room; leftover spots are walk-ons
 function signingDay(T, cls, log) {
