@@ -24,7 +24,7 @@ const DEFP = new Set(['DE', 'DT', 'LB', 'CB', 'S']);
 function score(p, t) {
   const s = p.ss || {}, f = DEFP.has(p.pos) ? val.DEF : val[p.pos]; if (!f) return 0;
   const gp = t.w + t.l, team = .85 + .3 * (gp ? t.w / gp : .5) + Math.max(0, t.w - 6) * .05;   // winning teams get the votes; 1-1 stat-padders don't
-  const tier = ['Deep South Conference','Heartland Conference','Atlantic South Conference','Red River Conference','Pacific Coast Conference'].includes(t.conference) ? 1.18 : t.division === 'FCS' ? .7 : .84;   // voters favor power-conference stages; a G6 QB needs monster numbers
+  const tier = t.division === 'FCS' ? .7 : 1;   // one FBS level (owner Dec 23, 2026): no conference-stage bonus, numbers and team record speak
   let v = f(s) * team * tier + p.ovr * .4;
   if (p.heisman) v *= .5;   // repeat winner: only Archie Griffin ever did it; voters demand a monster encore
   return v;

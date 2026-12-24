@@ -30,17 +30,19 @@ function staffBonus(st) {
 }
 
 // ---------- money ----------
-// Conference TV / media per school per year. Geographic realignment (owner, Dec 23, 2026):
-// deals re-priced by the new memberships' strength -- five power conferences (SEC, Big Ten,
-// ACC, Big 12, Pac-12 restored) and five Group of Five leagues whose deals reflect their
-// headliners (Michigan/Ohio State lift the MAC, Penn State lifts CUSA, Tennessee/Arkansas/
-// Missouri lift the American). Parity is the point of the map, so the gap is narrower.
-const TV = { 'Heartland Conference': 55e6, 'Atlantic South Conference': 48e6, 'Pacific Coast Conference': 44e6, 'Red River Conference': 42e6, 'Deep South Conference': 40e6, 'Great Lakes Conference': 28e6, 'Mid-South Conference': 26e6, 'Northeast Conference': 24e6, 'Rocky Mountain Conference': 22e6, 'Appalachian Atlantic Conference': 20e6, 'Independent': 6e6 };
-const P4 = new Set(['Deep South Conference', 'Heartland Conference', 'Atlantic South Conference', 'Red River Conference', 'Pacific Coast Conference']);
-const G6 = new Set(['Mid-South Conference', 'Appalachian Atlantic Conference', 'Great Lakes Conference', 'Northeast Conference', 'Rocky Mountain Conference']);
+// Conference TV / media per school per year. Geographic realignment (owner, Dec 23, 2026).
+// Owner same night: no Group of Five/Six, no power conferences -- FBS is one level and
+// every tier rule is out. These amounts are just each conference's media value (a league
+// with Michigan/Ohio State in it sells for more than one without); no rule keys off them.
+const TV = { 'Heartland Conference': 55e6, 'Atlantic South Conference': 50e6, 'Pacific Coast Conference': 47e6, 'Red River Conference': 45e6, 'Deep South Conference': 43e6, 'Great Lakes Conference': 38e6, 'Mid-South Conference': 36e6, 'Northeast Conference': 34e6, 'Rocky Mountain Conference': 32e6, 'Appalachian Atlantic Conference': 30e6, 'Independent': 6e6 };   // flattened Dec 23: every FBS school now pays the $20.5M revenue share, so media values were re-priced into one narrower band
+// university support (student fees / school money), by program size -- small programs
+// lean on it, blue bloods do not. Stars, not conference, decide.
+const schoolSupport = p => p.division === 'FCS' ? 6.5e6 : p.stars <= 2 ? 7e6 : p.stars === 3 ? 5e6 : p.stars === 4 ? 2.5e6 : 0;
 // Boise Blueprint easter egg (owner Dec 22, 2026: "how they built their program through grit...
 // allow our players to establish the Boise State Easter egg if they choose to lead the group of
-// six team year after year"): a human AD who stays at a Group of Six school and keeps winning
+// six team year after year"; reworked Dec 23 when the owner abolished Group of Five/Six --
+// eligibility is now program size: a human AD at a 4-star-or-under FBS program, Boise State
+// itself included, who stays and keeps winning
 // builds a grit culture, level by level. Years gates (no level before year 2, top level needs
 // 8 human seasons) + points decay mean it cannot be rushed -- no 3-year powerhouse. Effects are
 // capped and aimed at overlooked kids / development / home field / retention, not blue-chips.
@@ -50,7 +52,7 @@ const gritLvl = p => clamp((p.grit && p.grit.lvl) || 0, 0, 5);
 function updateGrit(p, s) {
   const g = p.grit = p.grit || { lvl: 0, pts: 0, streak: 0, years: 0 };
   const before = g.lvl;
-  if (p.division === 'FBS' && G6.has(p.conference) && p.human) {
+  if (p.division === 'FBS' && p.human && (p.stars <= 4 || g.years > 0)) {   // once building, growing past 4 stars does not erase the culture
     g.years++;
     g.streak = s.wins >= 8 ? (g.streak || 0) + 1 : 0;
     let score = s.wins >= 10 ? 3 : s.wins === 9 ? 2.5 : s.wins === 8 ? 2 : s.wins === 7 ? 1 : s.wins === 6 ? .5 : -2;
@@ -66,7 +68,7 @@ function updateGrit(p, s) {
   g.lvl = 0; for (let i = 1; i <= 5; i++) if (g.pts >= GRIT_PTS[i] && g.years >= GRIT_YEARS[i]) g.lvl = i;
   return { lvl: g.lvl, pts: g.pts, streak: g.streak, years: g.years, up: g.lvl > before ? g.lvl : 0, name: GRIT_NAMES[g.lvl] };
 }
-// starting football budget picture by program stars (real-world ballpark: blue bloods ~$150-200M football revenue, G5 ~$15-30M, FCS ~$3-8M)
+// starting football budget picture by program stars (real-world ballpark: blue bloods ~$150-200M football revenue, small FBS ~$15-30M, FCS ~$3-8M)
 const BASE = { // avg ticket $, booster $/yr, merch $/yr, starting hype 0-100
   6: { ticket: 95, boost: 45e6, merch: 14e6, hype: 85 },
   5: { ticket: 75, boost: 28e6, merch: 8e6, hype: 72 },
@@ -75,14 +77,14 @@ const BASE = { // avg ticket $, booster $/yr, merch $/yr, starting hype 0-100
   2: { ticket: 25, boost: 2.5e6, merch: .6e6, hype: 42 },
   1: { ticket: 15, boost: .8e6, merch: .2e6, hype: 35 },
 };
-// NIL collective to start, roughly what real programs spend: blue bloods ~$20M, G5 $1-3M, FCS a few hundred thousand
+// NIL collective to start, roughly what real programs spend: blue bloods ~$20M, small FBS $1-3M, FCS a few hundred thousand
 function startNil(s) { return s.division === 'FCS' ? 1e5 + s.stars * 1e5 : ({ 6: 20e6, 5: 14e6, 4: 8e6, 3: 3e6, 2: 1.2e6, 1: 4e5 })[s.stars]; }
 // starting bank account: about a quarter of a normal year's income, once the staff is hired
 function startCash(p) { return Math.round(seasonBooks(p, { home: 6, wins: 6, losses: 6, playoffWins: 0 }).income * .25 / 1e5) * 1e5; }
 function newProgram(school) {
   const b = BASE[school.stars], tv = school.division === 'FCS' ? .8e6 : (TV[school.conference] || 3e6);
   // Dec 22 audit: FCS is its own world financially -- a 5-star FCS program is a giant
-  // in FCS, not a Power 4 budget. Scale its booster/merch/ticket base to FCS reality.
+  // in FCS, not a big-FBS budget. Scale its booster/merch/ticket base to FCS reality.
   const dm = school.division === 'FCS' ? { boost: .12, merch: .15, ticket: .6 } : { boost: 1, merch: 1, ticket: 1 };
   return { ...school, stars: school.stars, hype: b.hype, prestige: school.stars * 15, brand: school.stars, boostBase: b.boost * dm.boost, ticket: Math.round(b.ticket * dm.ticket), merchBase: b.merch * dm.merch, tv,
     facilities: 30 + school.stars * 10, nil: startNil(school), cash: 0, history: [], staff: {}, seats: school.capacity };
@@ -148,18 +150,14 @@ function gameAttendance(p, rec, opp, noise = true) {
 // profit in good years but cannot snowball to a billion, and small/FCS budgets
 // stay survivable.
 function opsCost(p, income = 0) {
-  const tier = p.division === 'FCS' ? 'FCS' : P4.has(p.conference) ? 'P4' : 'G6';
-  const base = tier === 'P4' ? 8e6 + p.stars * p.stars * 1.05e6
-             : tier === 'G6' ? 6.5e6 + p.stars * 1.4e6
-             : 4.6e6 + p.stars * .65e6;
-  const fac = p.facilities * (tier === 'FCS' ? 2e4 : 5e4);
+  const fcs = p.division === 'FCS';
+  const base = fcs ? 4.6e6 + p.stars * .65e6 : 7e6 + p.stars * p.stars * .85e6;   // one FBS level: size (stars) sets the operation, not the conference
+  const fac = p.facilities * (fcs ? 2e4 : 5e4);
   // the richer the program, the more it spends to stay rich: recruiting arms
   // race, support staff, facilities debt. Above a healthy threshold most of
   // every extra dollar gets spent -- that stops the snowball without
   // bankrupting a mid-tier program having a normal year.
-  const over = tier === 'P4' ? Math.max(0, income - 55e6) * .68
-             : tier === 'G6' ? Math.max(0, income - 16e6) * .50
-             : Math.max(0, income - 8e6) * .48;
+  const over = fcs ? Math.max(0, income - 8e6) * .48 : Math.max(0, income - 35e6) * .55;
   return base + fac + over;
 }
 // a season's books. games: {home, wins, losses, playoffWins, inPlayoff, bowl}
@@ -175,15 +173,14 @@ function seasonBooks(p, s) {
   const boost = (p.boostBase * (.6 + p.hype / 125) * (1 + (s.wins >= 10 ? .15 : 0))) * (.8 + (s.wins || 0) * .033);   // boosters give more during a winning year (FCS bases are FCS-scale: newProgram + load migration)
   const merch = s.merchRev != null ? s.merchRev : p.merchBase * (.5 + p.hype / 100) * pr.merch;
   const post = ((s.inPlayoff ? 4e6 + s.playoffWins * 4e6 : 0) + (s.bowl ? 1.5e6 : 0)) * (p.division === 'FCS' ? .2 : 1);
-  // university support (student fees / school money): real G5 and FCS football runs on it; P4 mostly doesn't
-  const school = P4.has(p.conference) ? 0 : p.division === 'FCS' ? 6.5e6 : 7e6;
+  const school = schoolSupport(p);
   // game day: concessions and parking per fan in the seats; sponsors pay more for winners and big names
   const fans = att.reduce((a, b) => a + b, 0), conc = s.concRev != null ? s.concRev : fans * (pr.conc + pr.park);
   const spons = (6e5 + p.stars * 1.2e6) * (.55 + p.hype / 110) * (1 + ((s.wins || 0) - 6) * .07) * (p.division === 'FCS' ? .3 : 1);
   const income = tickets + p.tv * (p.tvMul || 1) + boost + merch + post + school + conc + spons;
   const salaries = s.salarySpend != null ? s.salarySpend : Object.values(p.staff).reduce((a, c) => a + (c ? c.salary : 0), 0);
   const ops = opsCost(p, income);   // formulaic, not AD-controlled: always recompute so accrued estimates true up at settlement (Dec 22 audit)
-  const share = P4.has(p.conference) ? 20.5e6 : 0;                   // revenue sharing paid straight to players (House settlement)
+  const share = p.division === 'FCS' ? 0 : 20.5e6;                   // revenue sharing paid straight to players (House settlement), every FBS school
   const nil = s.nilSpend != null ? s.nilSpend : p.nil;
   const cap = payCap(p, s.season || 1);
   const capOver = Math.max(0, share + nil - cap);
@@ -200,9 +197,9 @@ function endSeason(p, s, books) {
   p.hype = clamp(p.hype * .55 + (pct * 100) * .45 + (s.inPlayoff ? 8 : 0) + s.playoffWins * 3, 5, 100);
   const streak = (() => { let n = 0; for (let i = p.history.length - 1; i >= 0; i--) { const h = p.history[i]; if (h.w / (h.w + h.l) >= .75 || h.po) n++; else break; } return n; })();
   const grow = good ? .07 + .035 * Math.min(streak - 1, 3) : pct < .4 ? -.07 : 0;  // Dec 22 audit: booster growth capped -- sustained winning still compounds, it just cannot run away
-  const boostCap = p.division === 'FCS' ? .7e6 + p.stars * .85e6 : P4.has(p.conference) ? 18e6 + p.stars * 5e6 : 5e6 + p.stars * 3e6;
+  const boostCap = p.division === 'FCS' ? .7e6 + p.stars * .85e6 : 10e6 + p.stars * 6e6;
   const merchCap = p.division === 'FCS' ? .3e6 + p.stars * .45e6 : 3e6 + p.stars * 1.9e6;
-  const ticketCap = p.division === 'FCS' ? 55 : P4.has(p.conference) ? 140 : 95;
+  const ticketCap = p.division === 'FCS' ? 55 : 140;
   p.boostBase = clamp(p.boostBase * (1 + grow), p.division === 'FCS' ? 1.5e5 : 3e5, boostCap);
   p.merchBase = clamp(p.merchBase * (1 + grow * .8), 8e4, merchCap);
   p.ticket = clamp(p.ticket * (1 + grow * .4), 10, ticketCap);
@@ -250,13 +247,13 @@ function settleCash(p) {
 function otherIncome(p, wins) {
   const boost = (p.boostBase * (.6 + p.hype / 125) * (1 + (wins >= 10 ? .15 : 0))) * (.8 + (wins || 0) * .033);
   const spons = (6e5 + p.stars * 1.2e6) * (.55 + p.hype / 110) * (1 + ((wins || 0) - 6) * .07) * (p.division === 'FCS' ? .3 : 1);
-  const school = P4.has(p.conference) ? 0 : p.division === 'FCS' ? 6.5e6 : 7e6;
+  const school = schoolSupport(p);
   return p.tv * (p.tvMul || 1) + boost + spons + school;
 }
-// Player-pay salary cap (owner, Dec 16, 2026): analyzed every year, grows 3% a season.
-// Keeps the field even while blue bloods stay blue bloods: P4 cap > Group of Six > FCS.
-const P4SET = new Set(['Deep South Conference', 'Heartland Conference', 'Atlantic South Conference', 'Red River Conference', 'Pacific Coast Conference']);
-function payCap(p, season = 1) { const base = p.division === 'FCS' ? 3.5e6 : P4SET.has(p.conference) ? 42e6 : 24e6;
+// Player-pay salary cap (owner, Dec 16, 2026; flattened Dec 23 -- no Group of Five/Six,
+// no power conferences, FBS is one level): one cap for every FBS school, grows 3% a
+// season. $42M total = $20.5M revenue share + up to $21.5M NIL. FCS keeps its own cap.
+function payCap(p, season = 1) { const base = p.division === 'FCS' ? 3.5e6 : 42e6;
   return Math.round(base * Math.pow(1.03, Math.max(0, season - 1))); }
-function nilMax(p, season = 1) { const share = P4SET.has(p.conference) ? 20.5e6 : 0; return Math.max(0, payCap(p, season) - share); }
-module.exports = { opsCost, payCap, nilMax, settleCash, otherIncome, fanMood, recPrices, FAIR, PR, startNil, startCash, gameAttendance, ROLES, makeCoach, coachPool, askingSalary, staffBonus, newProgram, seasonBooks, endSeason, hire, setSeed, TV, G6, GRIT_NAMES, GRIT_PTS, GRIT_YEARS, gritLvl, updateGrit };
+function nilMax(p, season = 1) { const share = p.division === 'FCS' ? 0 : 20.5e6; return Math.max(0, payCap(p, season) - share); }
+module.exports = { opsCost, payCap, nilMax, settleCash, otherIncome, fanMood, recPrices, FAIR, PR, startNil, startCash, gameAttendance, ROLES, makeCoach, coachPool, askingSalary, staffBonus, newProgram, seasonBooks, endSeason, hire, setSeed, TV, GRIT_NAMES, GRIT_PTS, GRIT_YEARS, gritLvl, updateGrit };

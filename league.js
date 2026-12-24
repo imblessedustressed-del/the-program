@@ -338,7 +338,7 @@ function step(L) {
       { const taxed = [];
         for (const t of T) { const s = { home: t.att.length, att: t.att, wins: t.w, losses: t.l, inPlayoff: t.inPlayoff, playoffWins: t.playoffWins, bowl: t.bowl, bowlWin: t.bowlWin || 0, season: L.season, cw: t.cw, cl: t.cl, cc: ccs.has(t) ? 1 : 0, nc: t === champ || t === fcsChamp ? 1 : 0, rank: t.rank || null, conf: t.conference,
             ticketRev: t.ticketRev, concRev: t.concRev, merchRev: t.merchRev, nilSpend: t.nilSpend, salarySpend: t.salarySpend, opsSpend: t.opsSpend }; t.books = P.seasonBooks(t, s); t.growth = P.endSeason(t, s, t.books); if (t.books.tax > 0) taxed.push(t); }
-        for (const t of T) if (t.growth && t.growth.grit && t.growth.grit.up) L.news.push({ s: L.season, txt: `🧱 ${t.name} has established the ${t.growth.grit.name} — a Group of Six program built through grit, year after year. Overlooked recruits notice, kids develop, and nobody wants to visit.` });
+        for (const t of T) if (t.growth && t.growth.grit && t.growth.grit.up) L.news.push({ s: L.season, txt: `🧱 ${t.name} has established the ${t.growth.grit.name} — a program built through grit, year after year. Overlooked recruits notice, kids develop, and nobody wants to visit.` });
         taxed.sort((a, b) => b.books.tax - a.books.tax);
         for (const t of taxed.slice(0, 10)) L.news.push({ s: L.season, txt: `💸 ${t.name} went over the player-pay cap${t.capStreak > 1 ? ` for the ${t.capStreak}${t.capStreak === 2 ? 'nd' : t.capStreak === 3 ? 'rd' : 'th'} straight year` : ''} and paid a $${(t.books.tax / 1e6).toFixed(1)}M luxury tax${t.books.taxRate > 1 ? ` (${t.books.taxRate}x repeat rate, prestige and hype take a hit)` : ''}` });
         if (taxed.length > 10) L.news.push({ s: L.season, txt: `💸 ${taxed.length - 10} more programs paid the over-cap luxury tax` }); }
@@ -397,11 +397,13 @@ function seedPost(L) {
   const T = L.teams, B = L.bracket = {};
   const all = rankAll(L), fcs = all.filter(t => t.division === 'FCS' && !t.banNow);
   const fbs = (L.cfpOrder && L.cfpOrder.length ? L.cfpOrder.map(i => T[i]) : PO.committee(L).order).filter(t => t && !t.banNow);
-  { const G6 = new Set(['Mid-South Conference', 'Appalachian Atlantic Conference', 'Great Lakes Conference', 'Northeast Conference', 'Rocky Mountain Conference']), pc = (w, l) => w + l ? w / (w + l) : 0, best = {};
-    for (const t of fbs) if (G6.has(t.conference)) { const b = best[t.conference]; if (!b || pc(t.cw, t.cl) > pc(b.cw, b.cl) || (pc(t.cw, t.cl) === pc(b.cw, b.cl) && t.cw > b.cw)) best[t.conference] = t; }
-    const g6top = fbs.slice(0, 25).filter(t => G6.has(t.conference));
-    if (g6top.length >= 2) { for (const t of g6top.slice(0, 2)) if (fbs.indexOf(t) >= 24) { fbs.splice(fbs.indexOf(t), 1); fbs.splice(23, 0, t); L.news.push({ s: L.season, txt: `${t.name} is locked into the playoff as one of two ranked Group of Six teams` }); } }
-    else { const champs = Object.values(best), top = fbs.find(t => champs.includes(t)); if (top && fbs.indexOf(top) >= 24) { fbs.splice(fbs.indexOf(top), 1); fbs.splice(23, 0, top); L.news.push({ s: L.season, txt: `${top.name} gets the Group of Six bid as the highest-ranked conference champion` }); } } }
+  // No Group of Five/Six reserved bid (owner Dec 23, 2026): FBS is one level, all ten
+  // conferences under the same rule -- the highest-ranked conference champion, whichever
+  // conference he won, is guaranteed a spot; everyone else earns it on the committee order.
+  { const pc = (w, l) => w + l ? w / (w + l) : 0, best = {};
+    for (const t of fbs) if (t.conference && t.conference !== 'Independent') { const b = best[t.conference]; if (!b || pc(t.cw, t.cl) > pc(b.cw, b.cl) || (pc(t.cw, t.cl) === pc(b.cw, b.cl) && t.cw > b.cw)) best[t.conference] = t; }
+    const champs = Object.values(best), top = fbs.find(t => champs.includes(t));
+    if (top && fbs.indexOf(top) >= 24) { fbs.splice(fbs.indexOf(top), 1); fbs.splice(23, 0, top); L.news.push({ s: L.season, txt: `${top.name} is in as the highest-ranked conference champion` }); } }
   for (const [div, list] of [['FBS', fbs], ['FCS', fcs]]) {
     // Dec 22 audit: 4+ losses cannot earn a first-round bye in either division
     const elig = list.filter(t => t.l <= 3);

@@ -8,10 +8,11 @@ const FBS = L => L.teams.filter(t => t.division === 'FBS');
 
 // A voter's view, like real AP/Coaches ballots: anchored to the preseason opinion and slow to
 // move, wins only count for who they came against, and a one-loss blue blood does not fall
-// behind an undefeated team that has beaten nobody. Conference strength matters to voters.
-const CONF_TIER = { 'Heartland Conference': 2.0, 'Atlantic South Conference': 1.6, 'Pacific Coast Conference': 1.5, 'Red River Conference': 1.4, 'Deep South Conference': 1.2, 'Mid-South Conference': .2, 'Rocky Mountain Conference': 0, 'Appalachian Atlantic Conference': -.2, 'Northeast Conference': -.5, 'Great Lakes Conference': -.6 };   // geographic realignment Dec 23, 2026: tiers by new membership strength
+// behind an undefeated team that has beaten nobody. No conference tiers (owner Dec 23,
+// 2026: Group of Five/Six and power conferences abolished) -- schedule strength is in the
+// results below, the conference label adds nothing.
 function opinion(t, g, kind) {
-  const played = t.w + t.l, pre = t.stars * 3.4 + t.prestige * .12 + ((t.proj || 70) - 70) * .4 + (CONF_TIER[t.conference] || -1.6);   // on-paper view
+  const played = t.w + t.l, pre = t.stars * 3.4 + t.prestige * .12 + ((t.proj || 70) - 70) * .4;   // on-paper view
   const trust = Math.min(1, played / (kind === 'coaches' ? 12 : 10));   // voters let go of preseason slowly, coaches slowest
   let sos = 0, qw = 0, res = 0;
   for (const x of t.games) {
@@ -75,12 +76,11 @@ function committee(L) {
     const recent = t.games.slice(-3).reduce((a, g) => a + (g.us > g.them ? 1 : -1), 0);
     const hurt = (t.roster || []).filter(p => p.inj > 0 && p.ovr >= 78).length;
     // Dec 22 audit: losses bite harder (6.4), eye test/brand cannot swamp resume
-    const tier = ['Deep South Conference','Heartland Conference','Atlantic South Conference','Red River Conference','Pacific Coast Conference'].includes(t.conference) ? 2.0 : t.conference === 'Independent' ? 1.5 : 0; // committee respects the weekly grind: P4 schedules earn benefit of the doubt, G6 must prove it with quality wins
-    feat.set(t, { resume: t.w * 2.2 - t.l * 6.4, eye: (t.power - 75) * .6, sos: n ? sos / n : 0, qw, bl, recent, brand: t.stars, h2h, common, hurt, tier });
+    feat.set(t, { resume: t.w * 2.2 - t.l * 6.4, eye: (t.power - 75) * .6, sos: n ? sos / n : 0, qw, bl, recent, brand: t.stars, h2h, common, hurt });   // no conference-tier benefit of the doubt (owner Dec 23, 2026): SOS/quality wins carry the schedule argument
   }
   // each member's ballot: his style weights the same facts differently, plus a little human noise
   const ballots = MEMBERS.map(m => T.map(t => { const f = feat.get(t);
-    return [t, f.resume * m[1] + f.eye * m[2] + f.sos * 2.3 * m[3] + f.tier + f.qw * 1.5 * m[4] - f.bl * 2.2 * m[5] + f.recent * .8 * m[6] + f.brand * .2 * m[7] + f.h2h * 1.2 + f.common * .5 - f.hurt * .7 + gauss() * .55];
+    return [t, f.resume * m[1] + f.eye * m[2] + f.sos * 2.3 * m[3] + f.qw * 1.5 * m[4] - f.bl * 2.2 * m[5] + f.recent * .8 * m[6] + f.brand * .2 * m[7] + f.h2h * 1.2 + f.common * .5 - f.hurt * .7 + gauss() * .55];
   }).sort((a, b) => b[1] - a[1]).map(x => x[0]));
   // seven rounds: list a pool of six, rank it, place the top group, carry the rest over
   const placed = [], left = new Set(T);

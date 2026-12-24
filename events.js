@@ -6,7 +6,6 @@
 const P = require('./program'), CA = require('./carousel'), { RIVALS, isRival } = require('./rivals');
 let x = 9191; const R = () => (x = (x * 16807) % 2147483647) / 2147483647;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const P4 = ['Deep South Conference', 'Heartland Conference', 'Atlantic South Conference', 'Red River Conference', 'Pacific Coast Conference'], G5 = ['Mid-South Conference', 'Rocky Mountain Conference', 'Appalachian Atlantic Conference', 'Great Lakes Conference', 'Northeast Conference'];
 const ROLE = { HC: 'head coach', OC: 'offensive coordinator', DC: 'defensive coordinator', SC: 'strength coach', RC: 'recruiting coordinator', ST: 'special teams coach' };
 // real rivalries live in rivals.js (shared with schedule generation, which protects them annually)
 
@@ -15,7 +14,7 @@ function apply(L, t, a) {
   const S = L.season, find = n => t.roster.find(p => p.name === n);
   switch (a.kind) {
     case 'stadium': { const seats = Math.round(clamp(+a.seats || 0, 0, 15000) / 500) * 500; if (!seats) return 'no seats';
-      const per = P4.includes(t.conference) ? 9000 : t.division === 'FCS' ? 5000 : 6500, cost = seats * per; if (t.build && t.build.seats + seats > 15000) return '15,000 seats a year max'; if (t.seats + (t.build ? t.build.seats : 0) + seats > 130000) return '130,000 seats max — biggest stadium in the country'; if (t.cash < cost) return 'not enough cash to build that';
+      const per = t.division === 'FCS' ? 5000 : 5000 + t.stars * 700, cost = seats * per;   // construction cost by program size, not conference tier if (t.build && t.build.seats + seats > 15000) return '15,000 seats a year max'; if (t.seats + (t.build ? t.build.seats : 0) + seats > 130000) return '130,000 seats max — biggest stadium in the country'; if (t.cash < cost) return 'not enough cash to build that';
       t.cash -= cost; t.build = { seats: (t.build ? t.build.seats : 0) + seats, done: S + 1, cost: (t.build ? t.build.cost : 0) + cost }; return `building ${t.build.seats} seats total`; }
     case 'conf': { const inv = t.invite; if (!inv || inv.s !== S) return 'no invite'; if (a.accept) { t.joining = inv; } t.invite = null; return a.accept ? 'accepted' : 'declined'; }
     case 'donor': { const d = t.donor; if (!d || d.s !== S) return 'no offer'; t.donor = null; if (!a.accept) return 'declined';
@@ -89,7 +88,7 @@ function seasonEnd(L, news) {
     // Conference invites are off (owner, Dec 23, 2026): the geographic conferences are the
     // map now -- a random invite would start undoing it. Programs climb by stars, not by moving.
     // booster mega-donor with strings attached
-    if (R() < .35) { const plans = ['Air It Out', 'Ground and Pound', 'No-Huddle Attack', 'Go For It']; t.donor = { s: S, amount: Math.round((3 + t.stars * 2 + R() * 4) * 1e6 * (t.division === 'FCS' ? .25 : ['Deep South Conference','Heartland Conference','Atlantic South Conference','Red River Conference','Pacific Coast Conference'].includes(t.conference) ? 1 : .7)), plan: plans[Math.floor(R() * plans.length)] };
+    if (R() < .35) { const plans = ['Air It Out', 'Ground and Pound', 'No-Huddle Attack', 'Go For It']; t.donor = { s: S, amount: Math.round((3 + t.stars * 2 + R() * 4) * 1e6 * (t.division === 'FCS' ? .25 : .55 + t.stars * .075)), plan: plans[Math.floor(R() * plans.length)] };
       news.push(`💰 A big booster offers ${t.name} $${(t.donor.amount / 1e6).toFixed(0)}M if the team runs ${t.donor.plan} next season`); }
   }
 }

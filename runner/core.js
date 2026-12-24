@@ -43,7 +43,7 @@ const teamRow = (t, L) => ({
       return { incident: t.incident || null, draft: t.draft || null, donor: t.donor || null, invite: t.invite || null, joining: t.joining || null, build: t.build || null, acad: Math.round(t.acad ?? 70), pipe: t.pipe || { [t.state]: 35 + t.stars * 8 }, tvExp: Math.round(t.tvExp || 0), tvLast: t.tvLast || null, shady: t.shady || 0,
         ban: !!t.banNow, lockO: t.lockO || null, rivals: EV.RIVALS.filter(p => p.includes(t.name)).map(p => p[0] === t.name ? p[1] : p[0]), neutral: sch,
         fr: t.roster.filter(p => !p.redshirted).map(p => [p.name, p.pos, p.ovr, p.rs ? 1 : 0, p.yr, (p.ss && p.ss.gp) || 0]), ext: Object.fromEntries(Object.entries(t.staff).map(([k, c]) => [k, c && c.ext === L.season ? 1 : 0])),
-        seatCost: ['Deep South Conference', 'Heartland Conference', 'Atlantic South Conference', 'Red River Conference', 'Pacific Coast Conference'].includes(t.conference) ? 9000 : t.division === 'FCS' ? 5000 : 6500 }; })(),
+        seatCost: t.division === 'FCS' ? 5000 : 5000 + t.stars * 700 }; })(),
     prices: (() => { const g = t.w + t.l, fill0 = .42 + t.hype / 200 + (g ? (t.w / g - .5) * .55 * Math.min(1, g / 3) : 0); return { ...P.recPrices(t, Math.min(1.2, fill0)), mood: P.fanMood(t, t.w, t.l), last: t.lastMood || null }; })(),
     proj: (() => { const g = t.w + t.l, w = g ? Math.round(12 * t.w / g) : 6, home = (L.schedule || []).filter(r => r.some(([h]) => h === t)).length || 6, b = P.seasonBooks(t, { home, wins: w, losses: 12 - w, playoffWins: 0 });   // this season's books at the current pace
       return Object.fromEntries(Object.entries(b).map(([k, v]) => [k, typeof v === 'number' ? Math.round(v) : v])); })(),
