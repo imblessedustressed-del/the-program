@@ -19,7 +19,7 @@ function save(L) {
     })),
     cls: L.cls.map(r => ({ ...r, interest: [...r.interest].map(([t, v]) => [t.i, Math.round(v)]), visited: [...r.visited].map(ti), committed: ti(r.committed) })),
     news: L.news.slice(-5),   // owner Dec 23: league news keeps only the last five, everything else cleaned out last: L.last, pday: L.pday, bracket: L.bracket, post: L.post, polls: L.polls, cfpOrder: L.cfpOrder, awards: L.awards, preAwards: L.preAwards,
-    recOvrFixDec22: L.recOvrFixDec22 || null, realignDec23: L.realignDec23 || null, byeFixDec24: L.byeFixDec24 || null, perfectionDec24: L.perfectionDec24 || null, purgeInactiveDec24: L.purgeInactiveDec24 || null, realignNewsPending: L.realignNewsPending || null, neutralGames: L.neutralGames || [], challenges: L.challenges || [], series: L.series || [], lastSeen: L.lastSeen || {}, firstSeen: L.firstSeen || {}, portalSeason: L.portalSeason || null, nfl: L.nfl || null, champ: L.champ ?? null, fcsChamp: L.fcsChamp ?? null, classes: L.classes || null, draftBoard: L.draftBoard || null, kiperFinal: L.kiperFinal || null, draftHistory: L.draftHistory || [], bugs: L.bugs || [], heisVotes: L.heisVotes || {}, preFcsCache: L.preFcsCache || null,
+    pendingGames: L.pendingGames || null, recOvrFixDec22: L.recOvrFixDec22 || null, realignDec23: L.realignDec23 || null, byeFixDec24: L.byeFixDec24 || null, perfectionDec24: L.perfectionDec24 || null, purgeInactiveDec24: L.purgeInactiveDec24 || null, realignNewsPending: L.realignNewsPending || null, neutralGames: L.neutralGames || [], challenges: L.challenges || [], series: L.series || [], lastSeen: L.lastSeen || {}, firstSeen: L.firstSeen || {}, portalSeason: L.portalSeason || null, nfl: L.nfl || null, champ: L.champ ?? null, fcsChamp: L.fcsChamp ?? null, classes: L.classes || null, draftBoard: L.draftBoard || null, kiperFinal: L.kiperFinal || null, draftHistory: L.draftHistory || [], bugs: L.bugs || [], heisVotes: L.heisVotes || {}, preFcsCache: L.preFcsCache || null,
   };
 }
 const SKIP = new Set(['board', 'bonus', 'staff', 'games', 'signed']);
@@ -50,9 +50,9 @@ function load(S, opts = {}) {
   for (const t of T) if (!t.finFixDec22) { t.finFixDec22 = 1;   // Dec 22 audit: live FCS budgets onto FCS scale, once
     if (t.division === 'FCS') { t.boostBase *= .12; t.merchBase *= .15; t.ticket = Math.round(t.ticket * .6);
       if (t.prices && t.prices.ticket) t.prices.ticket = Math.round(t.prices.ticket * .6); } }
-  if (pool.filter(c => c.role === 'OC' && !c.taken && c.off === 'Shotgun Spread Option').length < 15) for (let k = 0; k < 15; k++) { const c = P.makeCoach('OC', 78 + k % 13); c.off = 'Shotgun Spread Option'; c.age = 32 + k % 11; c.id = Math.max(...pool.map(x => x.id || 0)) + 1; pool.push(c); }   // owner Dec 18: new scheme needs OCs who run it
-  for (const sch of ['Air Coryell','Flexbone','I-Formation','Pistol Option','Pistol Spread Option','Power Gap','Power I','Power Spread','RPO Spread','Run and Gun','Spread','Spread Coast','Spread Option','Triple Option I Formation','Veer and Shoot','Wide Zone','Wishbone']) if (pool.filter(c => c.role === 'OC' && !c.taken && c.off === sch).length < 8) for (let k = 0; k < 8; k++) { const c = P.makeCoach('OC', 74 + (k * 2) % 17); c.off = sch; c.age = 32 + k % 14; c.id = Math.max(...pool.map(x => x.id || 0)) + 1; pool.push(c); }   // owner Dec 19: OCs for every scheme
-  if (pool.filter(c => c.role === 'SC' && !c.taken).length < 30) for (let k = 0; k < 60; k++) { const c = P.makeCoach('SC'); c.id = Math.max(...pool.map(x => x.id || 0)) + 1; pool.push(c); }
+  if (!opts.light && pool.filter(c => c.role === 'OC' && !c.taken && c.off === 'Shotgun Spread Option').length < 15) for (let k = 0; k < 15; k++) { const c = P.makeCoach('OC', 78 + k % 13); c.off = 'Shotgun Spread Option'; c.age = 32 + k % 11; c.id = Math.max(...pool.map(x => x.id || 0)) + 1; pool.push(c); }   // owner Dec 18: new scheme needs OCs who run it
+  for (const sch of opts.light ? [] : ['Air Coryell','Flexbone','I-Formation','Pistol Option','Pistol Spread Option','Power Gap','Power I','Power Spread','RPO Spread','Run and Gun','Spread','Spread Coast','Spread Option','Triple Option I Formation','Veer and Shoot','Wide Zone','Wishbone']) if (pool.filter(c => c.role === 'OC' && !c.taken && c.off === sch).length < 8) for (let k = 0; k < 8; k++) { const c = P.makeCoach('OC', 74 + (k * 2) % 17); c.off = sch; c.age = 32 + k % 14; c.id = Math.max(...pool.map(x => x.id || 0)) + 1; pool.push(c); }   // owner Dec 19: OCs for every scheme
+  if (!opts.light && pool.filter(c => c.role === 'SC' && !c.taken).length < 30) for (let k = 0; k < 60; k++) { const c = P.makeCoach('SC'); c.id = Math.max(...pool.map(x => x.id || 0)) + 1; pool.push(c); }
   let schedule = S.schedule.map(r => r.map(([h, a]) => [T[h], T[a]]));
   if (S.day === 0 && S.round === 0) { const seen = new Set(); let rep = 0; for (const r of S.schedule) for (const [h, a] of r) { const k = Math.min(h, a) + '|' + Math.max(h, a); if (seen.has(k)) rep++; seen.add(k); }
     if (rep) schedule = SE.schedule(T); }   // Dec 11 2026: season 1's schedule had rematches; rebuilt before any game
@@ -82,7 +82,7 @@ function load(S, opts = {}) {
       bump(ok.staff.RC, 'Dabo Haskins'); bump(ok.staff.DC, 'Sonny Ingram');
       if (ok.staff.DC && ok.staff.DC.name === 'Sonny Ingram') ok.staff.DC.age = 53; } }
   { const jm = T.find(t => t.name === 'James Madison');   // commissioner edit Dec 24, 2026: new AD Coach Weather -- program bumped to B- (4-star tier), staff to 80ish (one time)
-    if (jm && !jm.commishBumpDec24) { jm.commishBumpDec24 = 1;
+    if (!opts.light && jm && !jm.commishBumpDec24) { jm.commishBumpDec24 = 1;
       jm.stars = Math.max(jm.stars || 0, 4); jm.prestige = Math.max(jm.prestige || 0, 55);
       jm.brand = Math.max(jm.brand || 0, 4); jm.hype = Math.max(jm.hype || 0, 60);
       jm.facilities = Math.max(jm.facilities || 0, 70);
@@ -92,18 +92,18 @@ function load(S, opts = {}) {
         for (const f of ['recruit', 'develop', 'calls']) if (c[f]) c[f] = Math.min(99, c[f] + d);
         c.ask = P.askingSalary(c); } } }
   if (!S.recOvrFixDec22 && S.season === 1 && S.day > 0) { S.recOvrFixDec22 = 1; for (const r of cls) r.ovr += r.stars <= 3 ? 2 : r.stars === 4 ? 1 : 0; } // Dec 22 audit: current class onto new scale before signing; stars/commitments untouched
-  RC.markBradford(cls); RC.markHiddenGems(cls);   // hidden-gem easter eggs: this class hides its gems too, before signing day
+  if (!opts.light) { RC.markBradford(cls); RC.markHiddenGems(cls); }   // hidden-gem easter eggs: this class hides its gems too, before signing day
   // Offensive line spots + athletes (owner, Dec 24, 2026): every existing
   // lineman gets his spot by body/ratings, balanced 3-deep; every line
   // recruit gets a spot; ~5% of skill recruits and a couple of young skill
   // players per roster are ATHs who can change positions cheaply.
-  for (const t of T) { RS.assignSpots(t.roster);
-    if (!t.athMarkDec24) { t.athMarkDec24 = 1;
+  for (const t of T) { if (!opts.light) RS.assignSpots(t.roster);
+    if (!opts.light && !t.athMarkDec24) { t.athMarkDec24 = 1;
       const cand = t.roster.filter(p => ['QB','RB','WR','TE','LB','CB','S'].includes(p.pos) && p.yr !== 'SR')
         .sort((a, b) => RC.gemHash({ name: a.name, state: t.state, id: 0 }, 'athroster') - RC.gemHash({ name: b.name, state: t.state, id: 0 }, 'athroster'));
       cand.slice(0, 2).forEach(p => { p.ath = 1; p.fits = RC.athFits(p); }); } }
-  for (const r of cls) if (r.pos === 'OL' && !r.spot) r.spot = RS.OL_SPOTS[Math.floor(RC.gemHash(r, 'olspot') * 5) % 5];
-  RC.markAthletes(cls);
+  for (const r of opts.light ? [] : cls) if (r.pos === 'OL' && !r.spot) r.spot = RS.OL_SPOTS[Math.floor(RC.gemHash(r, 'olspot') * 5) % 5];
+  if (!opts.light) RC.markAthletes(cls);
   // Geographic realignment migration (owner, Dec 23, 2026, mid-season): Season 2
   // is two game days in. Conferences already switched above from schools.json;
   // here the remaining schedule is regenerated (9 conference games, Red River

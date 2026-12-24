@@ -73,11 +73,17 @@ function line(roster, oline) {
   // blindside and center count most), searched over the top candidates
   const open = [0, 1, 2, 3, 4].filter(i => !five[i]);
   if (open.length) { const cand = ok.filter(p => !used.has(p)).sort((a, b) => b.ovr - a.ovr).slice(0, 10);
+    // exact best five by DP over candidate subsets (Dec 24: the old permutation
+    // search was ~30k combos per team; publish calls this for all 266 teams
+    // and blew the edge worker's ~2s CPU -- DP is 5*32*10, same answer)
+    let dp = new Map([[0, { score: 0, chosen: [] }]]);
+    for (let k = 0; k < open.length; k++) { const nd = new Map(), spot = OL_SPOTS[open[k]], w = SPOT_W[spot];
+      for (const [mask, v] of dp) for (let i = 0; i < cand.length; i++) { if (mask & (1 << i)) continue;
+        const m2 = mask | (1 << i), sc = v.score + w * effOvr(cand[i], spot), cur = nd.get(m2);
+        if (!cur || sc > cur.score) nd.set(m2, { score: sc, chosen: [...v.chosen, cand[i]] }); }
+      dp = nd; }
     let best = null, bestScore = -1e9;
-    const search = (k, chosen, score) => { if (k === open.length) { if (score > bestScore) { bestScore = score; best = chosen.slice(); } return; }
-      for (const p of cand) { if (chosen.includes(p)) continue;
-        search(k + 1, [...chosen, p], score + SPOT_W[OL_SPOTS[open[k]]] * effOvr(p, OL_SPOTS[open[k]])); } };
-    search(0, [], 0);
+    for (const v of dp.values()) if (v.score > bestScore) { bestScore = v.score; best = v.chosen; }
     if (best) best.forEach((p, k) => { five[open[k]] = p; used.add(p); }); }
   const bench = ok.filter(p => !used.has(p)).sort((a, b) => ((a.ds ?? 1000) - (b.ds ?? 1000)) || b.ovr - a.ovr);
   return { five, bench };

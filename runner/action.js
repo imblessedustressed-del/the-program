@@ -22,6 +22,18 @@ const edge = async q => { const r = await fetch(`${URL0}/functions/v1/runner${q}
   await edge('?publish=1&auto=1');   // apply phase
   const state = await rpc('runner_fetch', { k: K });
   const peek = JSON.parse(state);
+  if (peek.pendingGames && peek.pendingGames.length) {   // Dec 24 #65: a round was played+stored but publish died.
+    // Publish it only -- playing another day would overwrite pendingGames and lose that round's box scores.
+    console.log('unpublished round in state:', peek.pendingGames.length, 'games, season', peek.season, 'round', peek.round, '-- publish only, no new game day');
+    await edge('?publish=1');
+    await edge('?publish=1&init=1');
+    await edge('?publish=1&init=1&auto=1');
+    await edge('?publish=1&init=1&repoll=1');
+    await edge('?publish=1&init=1&auto=1&repoll=1');
+    await edge('?publish=1&repoll=1');
+    await edge('?publish=1&auto=1&repoll=1');
+    return console.log('pending round published');
+  }
   if (!force && peek.phase === 'regular' && !GAME_DAYS.includes(wd)) return console.log('not a game day');
   (0, eval)(fs.readFileSync(__dirname + '/../runner-bundle.js', 'utf8') + ';globalThis.RUNNER=RUNNER;');
   let saved = null, games = [];
@@ -37,7 +49,9 @@ const edge = async q => { const r = await fetch(`${URL0}/functions/v1/runner${q}
   if (mgrOps.length) console.log('managers updates', await rpc('runner_mgr_apply', { k: K, ops: mgrOps.map(o => ({ p: o.p, uid: o.uid, clearOffers: !!o.clearOffers })) }));
   await edge('?publish=1');                 // main: stats/league/games/news
   await edge('?publish=1&init=1');          // teams first half (init is phase encoding only, core guards it)
-  await edge('?publish=1&init=1&auto=1');   // teams second half
+  await edge('?publish=1&init=1&auto=1');   // teams second quarter
+  await edge('?publish=1&init=1&repoll=1'); // teams third quarter
+  await edge('?publish=1&init=1&auto=1&repoll=1'); // teams fourth quarter
   await edge('?publish=1&repoll=1');        // recruits
   await edge('?publish=1&auto=1&repoll=1'); // coaches
 })().catch(e => { console.error(e); process.exit(1); });

@@ -158,8 +158,8 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
   // (runner/index.ts in repo also forwards ?phase= once redeployed), so phases
   // are encoded in those: publish+auto=apply, publish=main,
   // publish+repoll=recruits, publish+auto+repoll=coaches, publish+init=teams.
-  if (publish && !phase) phase = init && auto ? 'teams2' : init ? 'teams' : auto && repoll ? 'coaches' : auto ? 'apply' : repoll ? 'recruits' : 'main';
-  if (phase === 'teams' || phase === 'teams2') init = false;   // encoding only -- never re-init the league
+  if (publish && !phase) phase = init && auto && repoll ? 'teams4' : init && repoll ? 'teams3' : init && auto ? 'teams2' : init ? 'teams' : auto && repoll ? 'coaches' : auto ? 'apply' : repoll ? 'recruits' : 'main';
+  if (phase.startsWith('teams')) init = false;   // encoding only -- never re-init the league
   if (phase !== 'main') repoll = false;
   let wd = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' })).getDay();
   if (auto && !init && !publish) {
@@ -171,7 +171,7 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
   let { data: st, error } = await db.rpc('runner_state_get'); if (error) throw error;
   let L;
   if (!st || init) { L = LG.create(SCHOOLS, 20261211); note.push('new league'); }
-  else L = LG.load(JSON.parse(st), { deferRealign: publish });   // migration runs in the GitHub runner, never the edge worker
+  else L = LG.load(JSON.parse(st), { deferRealign: publish, light: publish });   // migration runs in the GitHub runner, never the edge worker
   // who runs which school
   const { data: mgrs } = await db.from('managers').select('*');
   const byTeam = new Map((mgrs || []).filter(m => m.team != null).map(m => [m.team, m]));
@@ -180,7 +180,7 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
   // gates 4-6 star schools behind reputation, so job-hunting ADs are lifted
   // to 80 each run (any school passes) and reset to 0 once they hold a job
   // with no seasons played -- reputation is then earned normally.
-  for (const m of (mgrs || [])) {
+  for (const m of doActs ? (mgrs || []) : []) {
     if (m.team == null && (m.rep || 0) < 80) { m.rep = 80; await db.from('managers').update({ rep: 80 }).eq('user_id', m.user_id); }
     else if (m.team != null && (m.rep || 0) >= 80 && !(m.history && m.history.length)) { m.rep = 0; await db.from('managers').update({ rep: 0 }).eq('user_id', m.user_id); }
   }
@@ -190,7 +190,8 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
       : '🗺️ Conference realignment: college football goes geographic. Oklahoma and Texas headline the new Red River Conference, nine conference games a year, and the major rivalries -- Red River, the Iron Bowl and the rest -- play last, in the final week, every season. New conferences and schedules are live now.' }); }
   const n0 = L.news.length;
   // decisions
-  const { data: acts } = await db.from('actions').select('*').eq('status', 'pending').order('id');
+  const doActs = !publish || phase === 'apply';
+  const { data: acts } = doActs ? await db.from('actions').select('*').eq('status', 'pending').order('id') : { data: [] };
   for (const a of (acts || []).filter(a => a.kind === 'job')) {
     const m = (mgrs || []).find(x => x.user_id === a.user_id), to = a.payload && a.payload.to, off = m && (m.offers || []).find(o => o.team === to);
     let r = 'not an offer you have';
@@ -239,7 +240,7 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
   const touchSeen = (uid, t) => { if (!uid) return; const ms = typeof t === 'number' ? t : Date.parse(t || ''); if (!ms || ms < Date.now() - 60 * 86400e3) return;
     const iso = new Date(Math.min(ms, Date.now())).toISOString(); if (!L.lastSeen[uid] || iso > L.lastSeen[uid]) L.lastSeen[uid] = iso; };
   for (const a of acts || []) touchSeen(a.user_id, a.payload && a.payload.seen ? a.payload.seen : a.created_at);
-  try { const { data: chatRows } = await db.from('chat').select('user_id,at').order('id', { ascending: false }).limit(500);
+  try { if (!doActs) throw 0; const { data: chatRows } = await db.from('chat').select('user_id,at').order('id', { ascending: false }).limit(500);
     for (const c of chatRows || []) touchSeen(c.user_id, c.at);
     const { data: dmRows } = await db.from('dms').select('sender,at').order('id', { ascending: false }).limit(500);
     for (const d of dmRows || []) touchSeen(d.sender, d.at); } catch (e) { /* activity merge is best-effort; heartbeat still counts */ }
@@ -250,7 +251,7 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
   // action, league-chat line or DM on record is kept. Only the named ADs are
   // eligible -- a brand-new signup is never swept up -- Bobby is never
   // touched, and former teams return to computer ADs before games play.
-  if (!L.purgeInactiveDec24) {
+  if (doActs && !L.purgeInactiveDec24) {
     L.purgeInactiveDec24 = 1;
     const purgeNames = new Set(['KJ Brown', 'rea', 'gabe', 'MathiasT', 'GRAPE-_-', 'Brett']);
     for (const m of [...(mgrs || [])]) {
@@ -265,7 +266,7 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
   }
   // policy (Bobby, Dec 18): no team picked in 48h = account removed; team AD inactive 48h = auto-delegated to staff
   L.firstSeen = L.firstSeen || {};
-  for (const m of [...(mgrs || [])]) {
+  for (const m of doActs ? [...(mgrs || [])] : []) {
     if (m.name === 'Bobby W') continue;
     if (!L.firstSeen[m.user_id]) L.firstSeen[m.user_id] = new Date().toISOString();
     const seen = L.lastSeen && L.lastSeen[m.user_id] ? Date.parse(L.lastSeen[m.user_id]) : Date.parse(L.firstSeen[m.user_id]);
@@ -333,7 +334,7 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     else return { ok: true, skipped: 'done for this slot', slot, night: L.night };
     if (auto) note.push(`game slot ${slot} done`);
   }
-  const doMain = !publish || !phase || phase === 'main', doTeams = !publish || !phase || phase === 'teams' || phase === 'teams2', doRecruits = !publish || !phase || phase === 'recruits', doCoaches = !publish || !phase || phase === 'coaches';
+  const doMain = !publish || !phase || phase === 'main', doTeams = !publish || !phase || phase.startsWith('teams'), doRecruits = !publish || !phase || phase === 'recruits', doCoaches = !publish || !phase || phase === 'coaches';
   if (doMain && (init || (publish && L.round === 0))) { LG.rankAll(L); L.polls = null; }
   else if (doMain && publish && L.phase === 'regular') LG.rankAll(L);
   if (publish && repoll && L.polls) { for (const k of ['ap', 'coaches']) L.polls[k] = (L.polls[k] || []).filter(r => r.prev).sort((x, y) => x.prev - y.prev); PO.update(L); note.push('polls re-voted'); }
@@ -350,16 +351,20 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
   }
   if (phaseBefore === 'off' && L.phase === 'regular') await db.from('managers').update({ offers: null }).not('offers', 'is', null);
   // publish (phases: main = stats/league/teams/games/news, recruits, coaches)
+  if (doMain && publish && L.pendingGames && L.pendingGames.length) {   // games first + dedupe: a CPU death later in main must not lose or double the round (Dec 24 #65)
+    const pg = L.pendingGames, { data: have } = await db.from('games').select('id').eq('season', pg[0].season).eq('round', pg[0].round).limit(1);
+    if (!have || !have.length) { const { error: e } = await db.from('games').insert(pg); if (e) throw e; note.push(pg.length + ' games from the game-day worker'); }
+    else note.push('games already published, skipped duplicate insert');
+    delete L.pendingGames; }
   const ST = doMain ? stats(L) : null; if (ST && ST.pre && !L.teams.some(t => t.games.length)) L.preAwards = { season: L.season, data: ST.pre };
   const S = LG.save(L);
   if ((error = (await db.rpc('runner_state_put', { body: JSON.stringify(S) })).error)) throw error;
   if (doMain) { const { error: le } = await db.from('league').upsert({ id: 1, season: L.season, phase: L.phase, round: L.round, day: L.day, last_run: new Date().toISOString(), champ: L.champ ?? null, fcs_champ: L.fcsChamp ?? null, classes: L.classes || null, post: L.post || null, polls: L.polls || null, stats: ST, awards: L.awards || null, gday: gday(L) }); if (le) throw le; }
   if (doTeams) { L._schedRows = new Map(L.teams.map(t => [t, (L.schedule || []).map((r, i) => [i + 1, null, 0])]));
     (L.schedule || []).forEach((r, i) => { for (const [h, a] of r) { L._schedRows.get(h)[i] = [i + 1, a.i, 1]; L._schedRows.get(a)[i] = [i + 1, h.i, 0]; } });
-    const half = Math.ceil(L.teams.length / 2), slice = phase === 'teams' ? L.teams.slice(0, half) : phase === 'teams2' ? L.teams.slice(half) : L.teams;
+    const q = Math.ceil(L.teams.length / 4), slice = phase === 'teams' ? L.teams.slice(0, q) : phase === 'teams2' ? L.teams.slice(q, 2*q) : phase === 'teams3' ? L.teams.slice(2*q, 3*q) : phase === 'teams4' ? L.teams.slice(3*q) : L.teams;
     await chunked(db, 'teams', slice.map(t => ({ ...teamRow(t, L), manager: byTeam.get(t.i) ? byTeam.get(t.i).user_id : null })), 100); delete L._schedRows; }
-  if (doMain && publish && L.pendingGames && L.pendingGames.length) { const { error: e } = await db.from('games').insert(L.pendingGames); if (e) throw e; note.push(L.pendingGames.length + ' games from the game-day worker'); }
-  delete L.pendingGames;
+  if (doMain && !publish) delete L.pendingGames;
   if (games.length) { const { error: e } = await db.from('games').insert(games.map(g => ({ season: g.season, round: g.round, home: g.home, away: g.away, hs: g.hs, aws: g.as, att: g.att, conf: g.conf, ot: g.ot, box: g.box, post: g.post || null, div: g.div || null }))); if (e) throw e; }
   if (doRecruits && init) await db.from('recruits').delete().gte('season', 0);
   else if (doRecruits && L.season !== seasonBefore) await db.from('recruits').delete().lt('season', L.season - 1);
