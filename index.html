@@ -3213,7 +3213,7 @@ async function route() {
 
 async function ticker() {
   const el = $('#tick'); if (!LEAGUE || !TEAMS.length) return;
-  const P0 = LEAGUE.polls || {}, ap = new Map(((P0.cfp && P0.cfp.length ? P0.cfp : P0.ap) || []).map((r, i) => [r.t, i + 1])), // Dec 24 audit: no BIG-conference ticker privilege -- no power tiers, ranked teams make the ticker
+  const P0 = LEAGUE.polls || {}, ap = new Map(((P0.cfp && P0.cfp.length ? P0.cfp : P0.ap) || []).map((r, i) => [r.t, i + 1])); // Dec 24 audit: no BIG-conference ticker privilege -- no power tiers, ranked teams make the ticker
   const nm = id => { const t = T(id), r = ap.get(id); return `<span class="dot" style="background:${esc(t.colors[0])}"></span>${r ? `<b>${r}</b> ` : ''}<a class="tl" href="#team-${id}">${esc(t.name).toUpperCase()}</a> <span style="color:#9ab">${t.w}-${t.l}</span>`; };
   const sc = (v, o) => `<b style="color:${v > o ? '#2ecc71' : '#e74c3c'}">${v}</b>`;
   const show = s => { if (!s) return; el.hidden = false; const tk = $('#tk'); tk.innerHTML = s + s; tk.style.animationDuration = Math.max(30, tk.scrollWidth / 2 / 75) + 's'; };
