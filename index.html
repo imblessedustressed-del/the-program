@@ -793,7 +793,6 @@ function simbotInit(g) {
   }
   function cardSound(entry) {
     if (!sound) return;
-    if (entry.phase === 'tribute') { cheer(.45, 2.6); [392, 523, 659].forEach((f, i) => tone(f, .15 + i * .22, .5, 'sine', .04)); return; }
     whistle(0); drum(.05); drum(.3);
     cheer(entry.phase === 'final' ? 1.25 : entry.phase === 'end' ? .7 : .5, entry.phase === 'final' ? 2.8 : 1.7);
     if (entry.phase === 'final') { horn(.15, 1.0); [523, 659, 784, 1047].forEach((f, i) => tone(f, .2 + i * .14, .24, 'square', .045)); }
@@ -1537,54 +1536,6 @@ function simbotInit(g) {
     sprite(W / 2 + 238, 456, lk, 0, { fall: .85, s: 1.45, num: 44, skin: 2 });
     sprite(W / 2 - 238, 456, lk, 0, { s: 1.45, num: 24, skin: 0, stance: .5 });
   }
-  // Lee Corso tribute (owner Dec 24, 2026): closes every full-game Simbot reel.
-  // Original wording and art only -- a pencil, a football, and Saturday-morning gold.
-  function drawTribute(p, now) {
-    const sky = ctx.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, '#0a1026'); sky.addColorStop(.62, '#1b2a52'); sky.addColorStop(.63, '#2f9e2e'); sky.addColorStop(1, '#257d24');
-    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
-    for (let r = 0; r < 5; r++) for (let i = 0; i < 160; i++) {        // crowd bowl, gentle wave
-      const hsh = (i * 37 + r * 91 + (g.id || 0)) % 6;
-      ctx.fillStyle = ['#c9a227', '#e8e8e8', teams[0].colors[0], '#8a93a6', teams[1].colors[0], '#d9a066'][hsh];
-      ctx.fillRect(3 + i * 6, 8 + r * 13 + Math.max(0, Math.sin(now / 260 - i * .2)) * 2.5, 4, 7);
-    }
-    ctx.fillStyle = 'rgba(255,255,255,.9)';
-    for (let i = 0; i < 10; i++) ctx.fillRect(60 + i * 92, H * .63, 4, H * .37);
-    for (let i = 0; i < 70; i++) {                                     // slow gold confetti
-      const fx = (i * 149 + g.id * 17) % W, fy = (now / 11 + i * 61) % (H * .6);
-      ctx.save(); ctx.translate(fx, fy); ctx.rotate(now / 420 + i);
-      ctx.fillStyle = ['#ffd24a', '#fff3c4', '#c9a227'][i % 3];
-      ctx.fillRect(-3, -5, 6, 10); ctx.restore();
-    }
-    const fade = clamp01(p * 4), rise = (1 - ease(clamp01(p * 2.6))) * 26;
-    ctx.save(); ctx.globalAlpha = fade; ctx.translate(0, rise); ctx.textAlign = 'center';
-    // the pencil, wagging just a little
-    ctx.save(); ctx.translate(W / 2, 128); ctx.rotate(Math.sin(now / 340) * .07 - .5);
-    ctx.fillStyle = '#f5c542'; ctx.fillRect(-9, -62, 18, 104);
-    ctx.fillStyle = '#f2d8a7'; ctx.beginPath(); ctx.moveTo(-9, 42); ctx.lineTo(9, 42); ctx.lineTo(0, 68); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#333'; ctx.beginPath(); ctx.moveTo(-3.5, 57); ctx.lineTo(3.5, 57); ctx.lineTo(0, 68); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#e88ca0'; ctx.fillRect(-9, -74, 18, 12);
-    ctx.fillStyle = '#c9a227'; ctx.fillRect(-9, -64, 18, 5);
-    ctx.restore();
-    ctx.fillStyle = '#ffd24a'; ctx.font = '900 21px "Courier New", monospace';
-    ctx.fillText('★ NOT SO FAST, MY FRIEND ★', W / 2, 238);
-    ctx.font = '700 64px Oswald, Impact, sans-serif';
-    ctx.lineWidth = 10; ctx.strokeStyle = 'rgba(0,0,0,.65)';
-    ctx.strokeText('In Honor of Lee Corso', W / 2, 312);
-    ctx.fillStyle = '#fff'; ctx.fillText('In Honor of Lee Corso', W / 2, 312);
-    ctx.fillStyle = '#c9a227'; ctx.fillRect(W / 2 - 240, 332, 480, 4);
-    ctx.font = '600 32px Barlow, sans-serif'; ctx.fillStyle = '#ffe9a8';
-    ctx.fillText('The heart of college football Saturdays.', W / 2, 382);
-    ctx.font = '600 25px Barlow, sans-serif'; ctx.fillStyle = '#dfe6f5';
-    ctx.fillText('Thank you for making every Saturday feel like a celebration.', W / 2, 424);
-    ctx.restore();
-    ctx.fillStyle = '#000'; ctx.fillRect(0, H - 70, W, 70);
-    ctx.fillStyle = '#c9a227'; ctx.fillRect(0, H - 70, W, 5);
-    ctx.fillStyle = '#ffd24a'; ctx.font = '900 17px "Courier New", monospace'; ctx.textAlign = 'left';
-    ctx.fillText('SIMBOT', 22, H - 42);
-    ctx.fillStyle = '#fff'; ctx.font = '600 26px Barlow, sans-serif';
-    ctx.fillText('With gratitude, from The Program', 22, H - 14);
-  }
   // ---- quarter-by-quarter queue: a title card opens every quarter, the plays
   // follow, halftime / end-of-quarter cards close them out, final card last.
   // Picking Q1-Q4 (or OT) plays just that quarter; Full game runs them all.
@@ -1610,7 +1561,6 @@ function simbotInit(g) {
     });
     if (mode === 'full') {
       queue.push({ kind: 'card', q: qs[qs.length - 1], phase: 'final', hs: g.hs, aws: g.aws });
-      queue.push({ kind: 'card', q: qs[qs.length - 1], phase: 'tribute', hs: g.hs, aws: g.aws });
     }
   }
   function markQuarters() {
@@ -1625,7 +1575,7 @@ function simbotInit(g) {
     const entry = queue[qi];
     if (!entry) return;
     if (entry.kind === 'card') {
-      const name = entry.phase === 'tribute' ? 'In Honor of Lee Corso' : entry.phase === 'final' ? 'Final' : entry.phase === 'end'
+      const name = entry.phase === 'final' ? 'Final' : entry.phase === 'end'
         ? (entry.q === 2 ? 'Halftime' : 'End of ' + (entry.q > 4 ? 'overtime' : 'Q' + entry.q))
         : (entry.q > 4 ? 'Overtime' : 'Quarter ' + entry.q);
       cap.innerHTML = `<b>${name}</b> <span class="mute">— ${esc(teams[1].name)} ${entry.aws}, ${esc(teams[0].name)} ${entry.hs}${entry.phase === 'start' ? (entry.count ? ` · ${entry.count} highlight${entry.count === 1 ? '' : 's'} coming up` : ' · a quiet quarter') : ''}</span>`;
@@ -1642,9 +1592,9 @@ function simbotInit(g) {
     if (!playing) return;
     const entry = queue[qi]; if (!entry) { stop(true); return; }
     const el = (now - t0) * speed; curEl = el;
-    const dur = entry.kind === 'card' ? (entry.phase === 'tribute' ? 5600 : entry.phase === 'final' ? 4200 : CARD_DUR) : DUR;
+    const dur = entry.kind === 'card' ? (entry.phase === 'final' ? 4200 : CARD_DUR) : DUR;
     const p = clamp01(el / dur);
-    if (entry.kind === 'card') { if (entry.phase === 'tribute') drawTribute(p, now); else if (entry.phase === 'final') drawFinal(p, now); else drawCard(entry, p, now); }
+    if (entry.kind === 'card') { if (entry.phase === 'final') drawFinal(p, now); else drawCard(entry, p, now); }
     else {
       idx = entry.i; draw(scenes[idx], p, now);
       if (!fired && p >= .78) { fired = true; sceneSound(scenes[idx].type); }   // cheer lands with the banner
@@ -1788,7 +1738,11 @@ const pages = {
       setTimeout(() => say('Not so fast, my friend!', 1.05, .68), 20600);
       low(`<div style="color:#f5d57a">🎩 LEE CORSO'S HEADGEAR PICK</div><div style="color:${esc((G.hr || 99) <= (G.ar || 99) ? hc[0] : ac[0])};-webkit-text-stroke:2px #fff">${esc(((G.hr || 99) <= (G.ar || 99) ? H : A).name.toUpperCase())}!</div>`, 23200);
       setTimeout(() => { confetti(320); const f = $('#gflash'); if (f) { f.style.transition = 'opacity .12s'; f.style.opacity = .85; setTimeout(() => { f.style.transition = 'opacity .9s'; f.style.opacity = 0; }, 140); } }, 23500);
-            low("", 30500);
+      // Lee Corso tribute (owner Dec 24, 2026): closes the Game of the Week show,
+      // after "NOT SO FAST, MY FRIEND!" and the headgear pick. Original wording only.
+      low(`<div style="font-size:clamp(28px,6vw,54px)">✏️</div><div style="color:#f5d57a;font-size:clamp(24px,5vw,48px)">IN HONOR OF LEE CORSO</div><div style="font-size:clamp(16px,3vw,26px);color:#ffe9a8;letter-spacing:1px;margin-top:8px">The heart of college football Saturdays.</div><div style="font-size:clamp(13px,2.4vw,20px);color:#dfe6f5;letter-spacing:1px;margin-top:6px">Thank you for making every Saturday feel like a celebration.</div>`, 30500);
+      setTimeout(() => { if (AC && on) { const t = AC.currentTime + .05; [392, 523, 659].forEach((f, i) => tone(f, t + i * .22, .6, 'sine', .05)); noise(t, 3, .18, 700, .5); } confetti(120); }, 30500);
+      low("", 37500);
       setTimeout(() => say(`So who you got?! ${['Pick your side, folks.','The whole country is watching.','Somebody is leaving with a statement win.'][Math.floor(Math.random()*3)]} The headgear is ON... and I'm taking ${(G.hr || 99) <= (G.ar || 99) ? H.name : A.name}! Kickoff is game day ${G.round}. Do NOT miss it. This has been College Game of the Week... we'll see you out there!`, 1.2, .74), 16000);
     };
     $('#gm').onclick = () => { on = !on; if (master) master.gain.value = on ? .9 : 0; if (!on && window.speechSynthesis) speechSynthesis.cancel(); $('#gm').textContent = on ? '🔊 Sound on' : '🔇 Sound off'; };
