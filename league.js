@@ -366,7 +366,13 @@ function step(L) {
         const pc = (w, l) => w + l ? w / (w + l) : 0; for (const ts of Object.values(by)) { const c = ts.slice().sort((a, b) => pc(b.cw, b.cl) - pc(a.cw, a.cl) || b.cw - a.cw || pc(b.w, b.l) - pc(a.w, a.l) || (a.rank || 999) - (b.rank || 999))[0]; if (c) ccs.add(c); } }
       for (const t of T) P.settleCash(t);   // owner Dec 19: extra home playoff gate/concessions pay into cash now; books below subtract paidRev so it is not paid twice
       { const taxed = [];
-        for (const t of T) { const s = { home: t.att.length, att: t.att, wins: t.w, losses: t.l, inPlayoff: t.inPlayoff, playoffWins: t.playoffWins, bowl: t.bowl, bowlWin: t.bowlWin || 0, season: L.season, cw: t.cw, cl: t.cl, cc: ccs.has(t) ? 1 : 0, nc: t === champ || t === fcsChamp ? 1 : 0, rank: t.rank || null, conf: t.conference,
+        // playoff/bowl conference pool (owner Dec 24): earners keep half, the
+        // other half of each conference pool splits equal among all mates
+        const postEntries = T.map(t => ({ t, s: { inPlayoff: t.inPlayoff, playoffWins: t.playoffWins, bowl: t.bowl, season: L.season } }));
+        const postPools = P.postPool(postEntries), postPay = new Map(postEntries.map(e => [e.t, e.pay]));
+        const topPool = Object.values(postPools).filter(x => x.div === 'FBS').sort((a, b) => b.pool - a.pool)[0];
+        if (topPool && topPool.pool > 0) L.news.push({ s: L.season, txt: `🏆 Playoff and bowl money pays the conference now: the ${topPool.conf} pool is $${(topPool.pool / 1e6).toFixed(1)}M — teams that earned it keep half, the rest splits equal among every mate, even the ones who stayed home` });
+        for (const t of T) { const s = { home: t.att.length, att: t.att, wins: t.w, losses: t.l, inPlayoff: t.inPlayoff, playoffWins: t.playoffWins, bowl: t.bowl, bowlWin: t.bowlWin || 0, season: L.season, cw: t.cw, cl: t.cl, cc: ccs.has(t) ? 1 : 0, nc: t === champ || t === fcsChamp ? 1 : 0, rank: t.rank || null, conf: t.conference, postPay: postPay.get(t),
             ticketRev: t.ticketRev, concRev: t.concRev, merchRev: t.merchRev, nilSpend: t.nilSpend, salarySpend: t.salarySpend, opsSpend: t.opsSpend }; t.books = P.seasonBooks(t, s); t.growth = P.endSeason(t, s, t.books); if (t.books.tax > 0) taxed.push(t); }
         for (const t of T) if (t.growth && t.growth.grit && t.growth.grit.up) L.news.push({ s: L.season, txt: `🧱 ${t.name} has established the ${t.growth.grit.name} — a program built through grit, year after year. Overlooked recruits notice, kids develop, and nobody wants to visit.` });
         taxed.sort((a, b) => b.books.tax - a.books.tax);

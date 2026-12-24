@@ -117,3 +117,37 @@ console.log('finance_test: all checks passed');
   const fbs = all.filter(t => t.division === 'FBS');
   assert.strictEqual(fbs.filter(t => P.seasonBooks(t, { home: 6, wins: 6, losses: 6, season: 3 }).net < 0).length, 0, 'no FBS red at 6-6');
 }
+
+// playoff/bowl conference pool (owner Dec 24): total unchanged, earner keeps
+// half + equal share, mate who stayed home still gets paid, FCS own scale
+{ const all = schools.map(s => mk(s.school));
+  const entries = all.map(t => ({ t, s: { season: 2 } }));
+  const set = (name, s) => { entries.find(e => e.t.name === name).s = { season: 2, ...s }; };
+  set('Oklahoma', { inPlayoff: 1, playoffWins: 4 });          // champion run
+  set('Texas', { inPlayoff: 1, playoffWins: 1 });
+  set('Texas A&M', { inPlayoff: 1, playoffWins: 0 });
+  for (const n of ['TCU','Baylor','Houston','Texas Tech','Oklahoma State','SMU']) set(n, { bowl: 1 });
+  set('Virginia Tech', { inPlayoff: 1, playoffWins: 2 });
+  set('North Carolina', { inPlayoff: 1, playoffWins: 0 });
+  for (const n of ['Duke','Wake Forest','Virginia','NC State','East Carolina']) set(n, { bowl: 1 });
+  set('Montana', { inPlayoff: 1, playoffWins: 4 });
+  set('Montana State', { inPlayoff: 1, playoffWins: 2 });
+  const pools = P.postPool(entries);
+  const get = n => entries.find(e => e.t.name === n);
+  const earnedTot = entries.reduce((a, e) => a + e.earned, 0), payTot = entries.reduce((a, e) => a + e.pay, 0);
+  assert.ok(Math.abs(earnedTot - payTot) < 1, 'pool total unchanged: ' + earnedTot + ' vs ' + payTot);
+  for (const [key, pl] of Object.entries(pools)) {
+    const es = entries.filter(e => e.t.division + '|' + e.t.conference === key);
+    assert.ok(Math.abs(es.reduce((a, e) => a + e.pay, 0) - pl.pool) < 1, key + ' payouts sum to pool');
+  }
+  const ou = get('Oklahoma'), jmu = get('James Madison'), kent = get('Kent State'), mont = get('Montana');
+  assert.ok(ou.pay > 11e6 && ou.pay < ou.earned, 'champion biggest cut, not all: ' + ou.pay);
+  assert.ok(entries.filter(e => e.t.conference === ou.t.conference).every(e => e === ou || e.pay < ou.pay), 'earner paid most in conference');
+  assert.ok(jmu.earned === 0 && jmu.pay > .7e6, 'JMU stayed home, still gets pool check: ' + jmu.pay);
+  assert.strictEqual(kent.pay, 0, 'conference with no earners pays nothing');
+  assert.ok(mont.pay > 1.5e6 && mont.pay < mont.earned, 'FCS pool own scale: ' + mont.pay);
+  // books settle the pool share, not the raw earned amount
+  const b = P.seasonBooks(ou.t, { home: 6, wins: 14, losses: 0, season: 2, inPlayoff: 1, playoffWins: 4, postPay: ou.pay });
+  assert.strictEqual(b.post, ou.pay); assert.ok(b.postEarned > b.post, 'earned shown separately');
+  console.log('post pool: OU champ $' + (ou.pay/1e6).toFixed(2) + 'M (earned $' + (ou.earned/1e6).toFixed(1) + 'M), Red River mate $' + (get('Rice').pay/1e6).toFixed(2) + 'M, JMU home $' + (jmu.pay/1e6).toFixed(2) + 'M, Montana $' + (mont.pay/1e6).toFixed(2) + 'M');
+}

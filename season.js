@@ -597,7 +597,8 @@ function runSeason(T, { log = [], human = null } = {}) {
   RC.signingDay(T, cls, log);
   const classes = RC.classRank(T);
   // money and program growth
-  for (const t of T) { const s = { home: t.att.length, att: t.att, wins: t.w, losses: t.l, inPlayoff: t.inPlayoff, playoffWins: t.playoffWins, bowl: t.bowl }; t.books = P.seasonBooks(t, s); t.growth = P.endSeason(t, s, t.books); }
+  { const pe = T.map(t => ({ t, s: { inPlayoff: t.inPlayoff, playoffWins: t.playoffWins, bowl: t.bowl, season: 1 } })); P.postPool(pe); const pp = new Map(pe.map(e => [e.t, e.pay]));
+    for (const t of T) { const s = { home: t.att.length, att: t.att, wins: t.w, losses: t.l, inPlayoff: t.inPlayoff, playoffWins: t.playoffWins, bowl: t.bowl, postPay: pp.get(t) }; t.books = P.seasonBooks(t, s); t.growth = P.endSeason(t, s, t.books); } }
   return { poll, champ, fcsChamp, log, fbs, fcs, cls, classes };
 }
 // ---------- offseason: seniors leave, everyone else gets better, a new class signs (until real recruiting is built) ----------

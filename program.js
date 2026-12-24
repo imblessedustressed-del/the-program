@@ -67,6 +67,30 @@ function repriceTv(teams, season = 3) {
 // next year's deal for the whole conference. Recentered Dec 24 -- the old
 // formula averaged +5.6% for everybody, free money.
 const tvKicker = (ranked, playoff) => Math.min(1.15, .90 + ranked * .03 + playoff * .01);
+// Playoff/bowl money as a conference pool (owner, Dec 24, 2026, chose pool over
+// pay-the-team after asking which is better for a small school missing the
+// playoffs): like real life, the CFP/bowls pay the CONFERENCE. A berth/win/bowl
+// still earns the same units as before ($4M berth + $4M/win, $1.5M bowl; FCS at
+// 20% scale, all +3%/yr), so total postseason money is unchanged -- it is just
+// re-dealt: the earning team keeps 50% of what it earned (biggest cut, not all
+// of it) and the other 50% of the whole conference pool splits equal among every
+// mate, earners included. A small school that misses everything still gets a
+// check when its mates make runs; a champion still banks far more than anyone.
+// Starts Season 2 postseason: postseason money only settles in the Day 5 books,
+// so nothing already banked moves.
+const postEarned = (p, s) => ((s.inPlayoff ? 4e6 + (s.playoffWins || 0) * 4e6 : 0) + (s.bowl ? 1.5e6 : 0))
+  * (p.division === 'FCS' ? .2 : 1) * Math.pow(1.03, Math.max(0, (s.season || 1) - 1));
+function postPool(entries) {   // entries: [{t, s}] every team with its season line
+  const by = {};
+  for (const e of entries) { e.earned = postEarned(e.t, e.s); (by[e.t.division + '|' + e.t.conference] = by[e.t.division + '|' + e.t.conference] || []).push(e); }
+  const pools = {};
+  for (const [key, es] of Object.entries(by)) {
+    const pool = es.reduce((a, e) => a + e.earned, 0), share = .5 * pool / es.length;
+    for (const e of es) { e.pool = pool; e.share = share; e.own = .5 * e.earned; e.pay = e.own + share; }
+    pools[key] = { conf: es[0].t.conference, div: es[0].t.division, pool, n: es.length, share };
+  }
+  return pools;
+}
 // university support (student fees / school money), by program size -- small programs
 // lean on it, blue bloods do not. Stars, not conference, decide.
 // Dec 24 economy audit: was flat/cliffed (every FCS school $6.5M, 5-star FBS $0
@@ -227,7 +251,9 @@ function seasonBooks(p, s) {
   const pr = PR(p), tickets = s.ticketRev != null ? s.ticketRev : att.reduce((a, b) => a + b, 0) * pr.ticket;
   const boost = (p.boostBase * (.6 + p.hype / 125) * (1 + (s.wins >= 10 ? .15 : 0))) * (.8 + (s.wins || 0) * .033);   // boosters give more during a winning year (FCS bases are FCS-scale: newProgram + load migration)
   const merch = s.merchRev != null ? s.merchRev : p.merchBase * (.5 + p.hype / 100) * pr.merch;
-  const post = ((s.inPlayoff ? 4e6 + s.playoffWins * 4e6 : 0) + (s.bowl ? 1.5e6 : 0)) * (p.division === 'FCS' ? .2 : 1) * Math.pow(1.03, Math.max(0, (s.season || 1) - 1));   // bowl/playoff payouts index with the cap, not frozen
+  // actual settlement passes s.postPay (conference-pool share, postPool above);
+  // projections with no pool context fall back to what the team itself earned
+  const post = s.postPay != null ? s.postPay : postEarned(p, s);
   const school = schoolSupport(p);
   // game day: concessions and parking per fan in the seats; sponsors pay more for winners and big names
   const fans = att.reduce((a, b) => a + b, 0), conc = s.concRev != null ? s.concRev : fans * (pr.conc + pr.park);
@@ -242,7 +268,7 @@ function seasonBooks(p, s) {
   const taxRate = 1 + Math.min(3, p.capStreak || 0) * .5;   // owner Dec 19: repeat over-cap seasons escalate 1x, 1.5x, 2x, 2.5x
   const tax = capOver * taxRate;
   const spend = salaries + ops + share + nil + tax;
-  return { fill, tickets, conc, spons, school, tv: p.tv * (p.tvMul || 1), boost, merch, post, income, salaries, ops, share, nil, cap, capOver, taxRate, tax, spend, net: income - spend };
+  return { fill, tickets, conc, spons, school, tv: p.tv * (p.tvMul || 1), boost, merch, post, postEarned: postEarned(p, s), income, salaries, ops, share, nil, cap, capOver, taxRate, tax, spend, net: income - spend };
 }
 // after the season: hype, boosters and program stars move with results.
 // Momentum: two straight good years grow booster money and ticket prices for real, so a 2-3 star school can climb.
@@ -311,4 +337,4 @@ function otherIncome(p, wins) {
 function payCap(p, season = 1) { const base = p.division === 'FCS' ? 3.5e6 : 42e6;
   return Math.round(base * Math.pow(1.03, Math.max(0, season - 1))); }
 function nilMax(p, season = 1) { return Math.max(0, payCap(p, season) - revShare(p, season)); }
-module.exports = { opsCost, payCap, nilMax, revShare, sponsIncome, schoolSupport, settleCash, otherIncome, fanMood, recPrices, FAIR, PR, startNil, startCash, gameAttendance, ROLES, makeCoach, coachPool, askingSalary, staffBonus, newProgram, seasonBooks, endSeason, hire, setSeed, TV, BRAND_PTS, brandPts, repriceTv, tvKicker, GRIT_NAMES, GRIT_PTS, GRIT_YEARS, gritLvl, updateGrit };
+module.exports = { opsCost, payCap, nilMax, revShare, sponsIncome, schoolSupport, settleCash, otherIncome, fanMood, recPrices, FAIR, PR, startNil, startCash, gameAttendance, ROLES, makeCoach, coachPool, askingSalary, staffBonus, newProgram, seasonBooks, endSeason, hire, setSeed, TV, BRAND_PTS, brandPts, repriceTv, tvKicker, postEarned, postPool, GRIT_NAMES, GRIT_PTS, GRIT_YEARS, gritLvl, updateGrit };
