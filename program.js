@@ -30,11 +30,43 @@ function staffBonus(st) {
 }
 
 // ---------- money ----------
-// Conference TV / media per school per year. Geographic realignment (owner, Dec 23, 2026).
-// Owner same night: no Group of Five/Six, no power conferences -- FBS is one level and
-// every tier rule is out. These amounts are just each conference's media value (a league
-// with Michigan/Ohio State in it sells for more than one without); no rule keys off them.
-const TV = { 'Heartland Conference': 55e6, 'Atlantic South Conference': 50e6, 'Pacific Coast Conference': 47e6, 'Red River Conference': 45e6, 'Deep South Conference': 43e6, 'Great Lakes Conference': 38e6, 'Mid-South Conference': 36e6, 'Northeast Conference': 34e6, 'Rocky Mountain Conference': 32e6, 'Appalachian Atlantic Conference': 30e6, 'Independent': 6e6 };   // flattened Dec 23: every FBS school now pays the $20.5M revenue share, so media values were re-priced into one narrower band
+// Conference TV rights (owner, Dec 24, 2026, option A): the conference sells the
+// rights, member program stars price the pool, split 75% equal + 25% by brand
+// points. Repriced every offseason (Day 6 setup) from current stars, +3%/yr
+// with the pay cap, performance kicker on top (tvKicker below). Starts Season 3
+// -- Season 2 books are already banking the old flat deal, so no money moves
+// mid-season. Calibrated so total TV money is unchanged at Season 3 prices:
+// FBS $36.7M/brand point (~$5.69B), FCS $0.79M/point (~$102M). Blue bloods
+// subsidize their mates like real life but finally get paid more than a 1-star
+// in the same league; earn a star and your check (and your mates') grows.
+// The old flat per-conference table only seeds a brand-new league's Seasons 1-2.
+const TV = { 'Heartland Conference': 55e6, 'Atlantic South Conference': 50e6, 'Pacific Coast Conference': 47e6, 'Red River Conference': 45e6, 'Deep South Conference': 43e6, 'Great Lakes Conference': 38e6, 'Mid-South Conference': 36e6, 'Northeast Conference': 34e6, 'Rocky Mountain Conference': 32e6, 'Appalachian Atlantic Conference': 30e6, 'Independent': 6e6 };
+const BRAND_PTS = { 6: 2.2, 5: 1.7, 4: 1.3, 3: 1.0, 2: 0.8, 1: 0.6 };
+const brandPts = p => BRAND_PTS[clamp(Math.round(p.stars || 1), 1, 6)];
+function repriceTv(teams, season = 3) {
+  const growth = Math.pow(1.03, Math.max(0, season - 3));   // $/point anchored at Season 3, +3%/yr after
+  const by = {};
+  for (const t of teams) (by[t.division + '|' + t.conference] = by[t.division + '|' + t.conference] || []).push(t);
+  const pools = {};
+  for (const [key, ts] of Object.entries(by)) {
+    const pts = ts.reduce((a, t) => a + brandPts(t), 0);
+    const pool = pts * (ts[0].division === 'FCS' ? .79e6 : 36.7e6) * growth;
+    for (const t of ts) {
+      t.tvPool = Math.round(pool);
+      t.tvEqual = Math.round(.75 * pool / ts.length);
+      t.tvBrand = Math.round(.25 * pool * brandPts(t) / pts);
+      t.tv = t.tvEqual + t.tvBrand;   // payout before the performance kicker (tvMul)
+      t.tvAvg = Math.round(pool / ts.length);   // conference average, for TV-window scoring
+      t.tvSeason = season;
+    }
+    pools[key] = { conf: ts[0].conference, div: ts[0].division, pool: Math.round(pool), n: ts.length };
+  }
+  return pools;
+}
+// Performance kicker: last season's final Top 25 / playoff teams lift (or sink)
+// next year's deal for the whole conference. Recentered Dec 24 -- the old
+// formula averaged +5.6% for everybody, free money.
+const tvKicker = (ranked, playoff) => Math.min(1.15, .90 + ranked * .03 + playoff * .01);
 // university support (student fees / school money), by program size -- small programs
 // lean on it, blue bloods do not. Stars, not conference, decide.
 const schoolSupport = p => p.division === 'FCS' ? 6.5e6 : p.stars <= 2 ? 7e6 : p.stars === 3 ? 5e6 : p.stars === 4 ? 2.5e6 : 0;
@@ -265,4 +297,4 @@ function otherIncome(p, wins) {
 function payCap(p, season = 1) { const base = p.division === 'FCS' ? 3.5e6 : 42e6;
   return Math.round(base * Math.pow(1.03, Math.max(0, season - 1))); }
 function nilMax(p, season = 1) { const share = p.division === 'FCS' ? 0 : 20.5e6; return Math.max(0, payCap(p, season) - share); }
-module.exports = { opsCost, payCap, nilMax, settleCash, otherIncome, fanMood, recPrices, FAIR, PR, startNil, startCash, gameAttendance, ROLES, makeCoach, coachPool, askingSalary, staffBonus, newProgram, seasonBooks, endSeason, hire, setSeed, TV, GRIT_NAMES, GRIT_PTS, GRIT_YEARS, gritLvl, updateGrit };
+module.exports = { opsCost, payCap, nilMax, settleCash, otherIncome, fanMood, recPrices, FAIR, PR, startNil, startCash, gameAttendance, ROLES, makeCoach, coachPool, askingSalary, staffBonus, newProgram, seasonBooks, endSeason, hire, setSeed, TV, BRAND_PTS, brandPts, repriceTv, tvKicker, GRIT_NAMES, GRIT_PTS, GRIT_YEARS, gritLvl, updateGrit };

@@ -69,4 +69,34 @@ for (const s of schools) for (const fill of [.42, .65, .92, 1.2]) {
       assert.strictEqual(L.teams[i].ticketRev, before[i].gate, div + ' away #' + sd + ' banks no home gate'); } }
 }
 
+// TV rights 75/25 pool by stars (owner Dec 24, option A): totals unchanged at
+// Season 3 prices, brands paid more than mates, floor covers revenue share,
+// +3%/yr, kicker recentered
+{ const all = schools.map(s => mk(s.school));
+  const pools = P.repriceTv(all, 3);
+  const fbs = all.filter(t => t.division === 'FBS'), fcs = all.filter(t => t.division === 'FCS');
+  const tot = ts => ts.reduce((a, t) => a + t.tv, 0);
+  assert.ok(Math.abs(tot(fbs) - 5.69e9) < .02e9, 'FBS TV total unchanged: ' + tot(fbs));
+  assert.ok(Math.abs(tot(fcs) - 102e6) < 2e6, 'FCS TV total unchanged: ' + tot(fcs));
+  const get = n => all.find(t => t.name === n);
+  assert.ok(Math.abs(get('Oklahoma').tv - 53.5e6) < .3e6, 'Oklahoma ~$53.5M: ' + get('Oklahoma').tv);
+  assert.ok(Math.abs(get('James Madison').tv - 36.3e6) < .3e6, 'James Madison ~$36.3M: ' + get('James Madison').tv);
+  assert.ok(get('Michigan').tv > get('Kent State').tv, 'brand paid more than 1-star mate');
+  assert.ok(Math.min(...fbs.map(t => t.tv)) >= 32.6e6, 'FBS floor $32.6M covers revenue share');
+  for (const t of all) assert.strictEqual(t.tv, t.tvEqual + t.tvBrand, t.name + ' equal+brand = payout');
+  for (const [key, p] of Object.entries(pools)) {
+    const ts = all.filter(t => t.division + '|' + t.conference === key);
+    assert.ok(Math.abs(tot(ts) - p.pool) <= ts.length, key + ' payouts sum to pool');
+    assert.ok(ts.every(t => t.tvAvg === Math.round(p.pool / ts.length)), key + ' pool average');
+  }
+  const ok3 = get('Oklahoma').tv; P.repriceTv(all, 4);
+  assert.ok(Math.abs(get('Oklahoma').tv / ok3 - 1.03) < .001, 'TV grows 3%/yr');
+  // earning a star lifts the school and its mates
+  P.repriceTv(all, 3); const jmu = get('James Madison'), mate = all.find(t => t.conference === jmu.conference && t !== jmu);
+  const j0 = jmu.tv, m0 = mate.tv; jmu.stars = 4; P.repriceTv(all, 3);
+  assert.ok(jmu.tv > j0 + 2e6 && mate.tv > m0, 'star earned: JMU and mates eat better');
+  assert.strictEqual(P.tvKicker(0, 0), .90); assert.strictEqual(P.tvKicker(4, 3), 1.05);
+  assert.strictEqual(P.tvKicker(10, 8), 1.15, 'kicker capped');
+}
+
 console.log('finance_test: all checks passed');

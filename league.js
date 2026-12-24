@@ -45,7 +45,7 @@ function load(S, opts = {}) {
     if (nd && !nd.defTrim) { const RS = require('./roster'), d = RS.depth(nd.roster); for (const [ps, n] of [['DE', 2], ['DT', 2], ['LB', 3], ['CB', 3], ['S', 2]]) (d[ps] || []).slice(0, n).forEach(p => p.ovr -= 1); nd.defTrim = 1; } }
   { const STARFIX = { Baylor: 3, 'Iowa State': 3, 'Oklahoma State': 3, 'Mississippi State': 3, Missouri: 4, 'North Carolina': 3, 'NC State': 3, Minnesota: 3 };
     for (const t of T) if (STARFIX[t.name] && !t.starFix1) { t.stars = STARFIX[t.name]; t.starFix1 = 1; } }   // owner, Dec 16, 2026
-  { const SC = new Map(require("./data/schools.json").map(x => [x.school, x])); for (const t of T) { const x = SC.get(t.name); if (x) { t.nickname = x.nickname; t.stadium = x.stadium; t.conference = x.conference; if (t.division === 'FBS') t.tv = P.TV[x.conference] || t.tv; } } }   // geographic conferences (owner Dec 23, 2026): schools.json is the source, enforced every load
+  { const SC = new Map(require("./data/schools.json").map(x => [x.school, x])); for (const t of T) { const x = SC.get(t.name); if (x) { t.nickname = x.nickname; t.stadium = x.stadium; t.conference = x.conference; } } }   // TV payout is NOT reset here (owner Dec 24): from Season 3 it is the repriced pool share saved on the team   // geographic conferences (owner Dec 23, 2026): schools.json is the source, enforced every load
   { const SC = new Map(require("./data/schools.json").map(x => [x.school, x])); for (const t of T) if (t.division === 'FCS' && !t.fcsStarFix1) { const x = SC.get(t.name); if (x) { t.stars = x.stars; t.prestige = Math.max(t.prestige || 0, x.stars * 15); t.brand = Math.max(t.brand || 0, x.stars); } t.fcsStarFix1 = 1; } } // owner Dec 18: FCS prestige matches real life
   for (const t of T) if (!t.finFixDec22) { t.finFixDec22 = 1;   // Dec 22 audit: live FCS budgets onto FCS scale, once
     if (t.division === 'FCS') { t.boostBase *= .12; t.merchBase *= .15; t.ticket = Math.round(t.ticket * .6);
@@ -162,6 +162,11 @@ function setNonConf(L, t, level) {
 }
 function newSeason(L) {
   const T = L.teams;
+  if (L.season >= 3) {   // TV rights repriced by member stars at Day 6 setup (owner Dec 24, option A: 75% equal + 25% brand)
+    const pools = P.repriceTv(T, L.season);
+    const top = Object.values(pools).filter(x => x.div === 'FBS').sort((a, b) => b.pool - a.pool)[0];
+    (L.news = L.news || []).push({ s: L.season, txt: `📺 Season ${L.season} TV rights are priced by program stars: every conference pool is split 75% equal, 25% by brand. The ${top.conf} pool leads at $${(top.pool / 1e6).toFixed(0)}M — earn a star and your whole conference eats better.` });
+  }
   for (const t of T) { t.ts = null; for (const p of t.roster) { if (p.ss) (p.car = p.car || []).push({ s: L.season - 1, t: t.i, ...p.ss }); delete p.ss; } for (const k in t.staff) if (t.staff[k]) { t.staff[k].sw = 0; t.staff[k].sl = 0; t.staff[k].devSeason = 0; t.staff[k].devFrac = 0; }
     t.w = 0; t.l = 0; t.cw = 0; t.cl = 0; t.games = []; t.att = []; t.planManual = null; if (t.planLog) { t.planLog.seen = 0; for (const side of ['o','d']) for (const k in t.planLog[side] || {}) { t.planLog[side][k].n *= .5; t.planLog[side][k].m *= .5; } } t.nilHi = t.nil || 0; t.portalBids = []; t.buzz = Math.round((t.buzz || 0) * .5 * 100) / 100; t.inPlayoff = 0; t.playoffWins = 0; t.bowl = 0; t.bowlWin = 0; t.out = 0; t.seed = 0; t.recruitActs = t.human ? [] : undefined;
     for (const p of t.roster) { p.devSeason = 0; delete p.newSignee; } t.ticketRev = 0; t.concRev = 0; t.merchRev = 0; t.nilSpend = 0; t.salarySpend = 0; t.opsSpend = 0; t.paidRev = 0; t.paidSpend = 0; t.otherRev = 0; t.revInit = 1; }
@@ -371,9 +376,9 @@ function step(L) {
         const byConf = {}; for (const t of T) if (t.conference) (byConf[t.conference] = byConf[t.conference] || []).push(t);
         for (const [conf, ts] of Object.entries(byConf)) {
           const ranked = ts.filter(t => t.rank && t.rank <= 25).length, playoff = ts.filter(t => t.inPlayoff).length;
-          const mul = Math.max(.88, Math.min(1.28, .94 + ranked * .035 + playoff * .012));
+          const mul = P.tvKicker(ranked, playoff);   // recentered Dec 24: .90 + ranked*.03 + playoff*.01, cap 1.15
           for (const t of ts) t.tvMul = mul;
-          if (ranked >= 3) L.news.push({ s: L.season, txt: `📺 ${conf} puts ${ranked} teams in the final Top 25 — its TV deal jumps ${Math.round((mul - 1) * 100)}% next season` });
+          if (mul >= 1.03) L.news.push({ s: L.season, txt: `📺 ${conf} puts ${ranked} teams in the final Top 25 — its TV deal jumps ${Math.round((mul - 1) * 100)}% next season` });
         } }
       { // program stars are earned, slowly (owner, Dec 16, 2026): sustained proof, not one good year.
         // Points bank across seasons and decay; a star is gained or lost only on a multi-year body of work.

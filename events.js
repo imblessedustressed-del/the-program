@@ -14,7 +14,8 @@ function apply(L, t, a) {
   const S = L.season, find = n => t.roster.find(p => p.name === n);
   switch (a.kind) {
     case 'stadium': { const seats = Math.round(clamp(+a.seats || 0, 0, 15000) / 500) * 500; if (!seats) return 'no seats';
-      const per = t.division === 'FCS' ? 5000 : 5000 + t.stars * 700, cost = seats * per;   // construction cost by program size, not conference tier if (t.build && t.build.seats + seats > 15000) return '15,000 seats a year max'; if (t.seats + (t.build ? t.build.seats : 0) + seats > 130000) return '130,000 seats max — biggest stadium in the country'; if (t.cash < cost) return 'not enough cash to build that';
+      const per = t.division === 'FCS' ? 5000 : 5000 + t.stars * 700, cost = seats * per;   // construction cost by program size, not conference tier
+      if (t.build && t.build.seats + seats > 15000) return '15,000 seats a year max'; if (t.seats + (t.build ? t.build.seats : 0) + seats > 130000) return '130,000 seats max — biggest stadium in the country'; if (t.cash < cost) return 'not enough cash to build that';
       t.cash -= cost; t.build = { seats: (t.build ? t.build.seats : 0) + seats, done: S + 1, cost: (t.build ? t.build.cost : 0) + cost }; return `building ${t.build.seats} seats total`; }
     case 'conf': { const inv = t.invite; if (!inv || inv.s !== S) return 'no invite'; if (a.accept) { t.joining = inv; } t.invite = null; return a.accept ? 'accepted' : 'declined'; }
     case 'donor': { const d = t.donor; if (!d || d.s !== S) return 'no offer'; t.donor = null; if (!a.accept) return 'declined';
@@ -188,7 +189,7 @@ function offseason(L, news) {
     // stadium opens
     if (t.build && t.build.done <= S + 1) { t.seats += t.build.seats; t.hype = clamp(t.hype + 3, 5, 100); news.push(`🏟️ ${t.name} opens ${t.build.seats.toLocaleString()} new seats (${t.seats.toLocaleString()} total)`); t.build = null; }
     // conference move
-    if (t.joining) { const j = t.joining; news.push(`🔀 ${t.name} leaves the ${t.conference} for the ${j.conf}`); t.conference = j.conf; t.division = j.div; t.tv = P.TV[j.conf] || t.tv; t.joining = null; }
+    if (t.joining) { const j = t.joining; news.push(`🔀 ${t.name} leaves the ${t.conference} for the ${j.conf}`); t.conference = j.conf; t.division = j.div; t.joining = null; }   // TV share reprices with the new conference at Day 6 setup
     // NCAA: shady money can get caught
     if (t.shady > 0) { if (R() < Math.min(.6, t.shady / 4e6 * .3 + .05)) { const fine = 1.5e6 + t.shady; t.cash -= fine; t.ban = S + 1; t.hype = clamp(t.hype - 10, 5, 100);
         const cut = (t.signed || []).splice(0, 4); news.push(`⚖️ NCAA: ${t.name} caught paying players. Bowl and playoff ban next season, $${(fine / 1e6).toFixed(1)}M fine, ${cut.length} scholarships taken`); }
