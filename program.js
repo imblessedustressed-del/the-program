@@ -111,10 +111,19 @@ function recPrices(p, fill0) {
   const xs = Array.from({ length: 31 }, (_, i) => .5 + i * .05);
   r.conc = best('conc', xs, x => x * clamp(1.8 - .8 * x, .15, 1.4)); r.park = best('park', xs.filter(x => x <= 1.2), x => x * clamp(1.5 - .5 * x, .2, 1.3)); r.merch = best('merch', xs, x => x * clamp(2.4 - 1.4 * x, .1, 1.6));
   const per = PR({ ...p, prices: { ...base, conc: r.conc, park: r.park } });
-  // our pick must not make fans mad: price the anger (empty seats now) into the ticket scan,
-  // using a .500 record so the pick stays safe for a team that starts losing
-  const angerAt = x => Math.max(0, x * .6 + (r.park / f.park) * .1 + (r.conc / f.conc) * .15 + (r.merch / f.merch) * .15 - 1.1) * 220;
-  r.ticket = best('ticket', xs, x => Math.min(1, fill0 * clamp(1.35 - .35 * x, .55, 1.18) * (1 - Math.min(.25, angerAt(x) / 200))) * (f.ticket * x + per.conc + per.park));
+  // Our pick must NEVER make fans mad (owner, Dec 24, 2026: he clicked "Use all
+  // our picks" and fans got mad anyway). The old scan only priced anger in as a
+  // revenue cost, so at high demand it happily recommended ~1.3x fair tickets
+  // and crossed the anger line. Hard cap instead: the whole weighted price
+  // index stays at/under 1.09 (anger starts at 1.10), so following the picks
+  // keeps anger at zero at ANY record, winning or losing. The AD can still
+  // price above it by hand and take the consequences -- the advice can't.
+  const otherIdx = (r.park / f.park) * .1 + (r.conc / f.conc) * .15 + (r.merch / f.merch) * .15;
+  const maxTicketX = (1.09 - otherIdx) / .6;
+  r.ticket = best('ticket', xs.filter(x => x <= maxTicketX + 1e-9), x => Math.min(1, fill0 * clamp(1.35 - .35 * x, .55, 1.18)) * (f.ticket * x + per.conc + per.park));
+  // rounding up to whole dollars can nudge the index back over the line
+  // (that was the Fordham finance_test failure) -- walk it back down
+  while (r.ticket > 1 && (r.ticket / f.ticket) * .6 + otherIdx > 1.09) r.ticket--;
   const now = PR(p);
   return { fair: f, rec: r, cur: { ticket: Math.round(now.ticket), merch: Math.round(f.merch * now.x('merch')), conc: +(f.conc * now.x('conc')).toFixed(2), park: Math.round(f.park * now.x('park')) } };
 }

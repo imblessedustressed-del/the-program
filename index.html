@@ -2399,6 +2399,13 @@ const pages = {
   async home() {
     if (!TEAM) return jobs();
     const t = TEAM, d = t.detail, c = t.colors;
+    // "Use all our picks" must never anger fans (owner, Dec 24, 2026). Picks
+    // published before the recPrices hard cap can still cross the anger line
+    // until the next run republishes them, so cap the displayed ticket pick
+    // here too: weighted price index at/under 1.09 (anger starts at 1.10).
+    if (d.prices && d.prices.rec && d.prices.fair) { const F = d.prices.fair, R = d.prices.rec;
+      const other = (R.park / F.park) * .1 + (R.conc / F.conc) * .15 + (R.merch / F.merch) * .15;
+      while (R.ticket > 1 && (R.ticket / F.ticket) * .6 + other > 1.09) R.ticket--; }
     const { data: games } = await sb.from('games').select('id,season,round,home,away,hs,aws,att,conf,post').or(`home.eq.${t.id},away.eq.${t.id}`).eq('season', LEAGUE.season).order('round');
     const b = d.books;
     const SUGG = t.division === 'FCS' ? 1e5 + t.stars * 1e5 : ({ 6: 20e6, 5: 14e6, 4: 8e6, 3: 3e6, 2: 1.2e6, 1: 4e5 })[t.stars];

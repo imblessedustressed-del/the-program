@@ -15,10 +15,16 @@ const mk = name => { const s = schools.find(x => x.school === name), p = P.newPr
   assert.strictEqual(after.merch, banked.merch); assert.strictEqual(after.nil, 8e6);
   assert.strictEqual(P.seasonBooks(p, { home: 0, wins: 6, losses: 6 }).fill, 0); }
 
-// our price picks do not anger a .500 team's fans
-for (const n of ['Alabama', 'Iowa', 'North Dakota State', 'Kent State', 'Fordham']) {
-  const p = mk(n), r = P.recPrices(p, .65); p.prices = { ...r.rec };
-  assert.strictEqual(P.fanMood(p, 6, 6).anger, 0, n + ' picks anger fans: ' + JSON.stringify(r.rec));
+// our price picks do not anger fans -- every school, every demand level,
+// winning, .500 or losing (owner Dec 24: "Use all our picks" made fans mad;
+// the old scan priced anger in instead of avoiding it, and dollar rounding
+// pushed small schools like Fordham over the line)
+for (const s of schools) for (const fill of [.42, .65, .92, 1.2]) {
+  const p = mk(s.school), r = P.recPrices(p, fill); p.prices = { ...r.rec };
+  for (const [w, l] of [[3, 0], [6, 6], [2, 6]])
+    assert.strictEqual(P.fanMood(p, w, l).anger, 0, s.school + ' fill ' + fill + ' picks anger fans: ' + JSON.stringify(r.rec));
+  // fair prices themselves never anger either
+  p.prices = null; assert.strictEqual(P.fanMood(p, 2, 6).anger, 0, s.school + ' fair prices anger fans');
 }
 
 // decisions: no spending cash you do not have, no repeat exploits
