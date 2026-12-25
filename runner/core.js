@@ -65,12 +65,15 @@ const teamRow = (t, L) => ({
 // season stats: player leaders, team stats, head coach records
 function stats(L) {
   const P = []; for (const t of L.teams) for (const p of t.roster) if (p.ss) P.push([p, t]);
-  const top = (f, n = 50, min = () => true) => P.filter(([p, t]) => min(p.ss, t) && f(p.ss) > 0).sort((a, b) => f(b[0].ss) - f(a[0].ss)).slice(0, n)
-    .map(([p, t]) => ({ n: p.name, pos: p.pos === 'OL' ? (p.spot || 'OL') : p.pos, yr: p.yr, rs: p.redshirted ? 2 : p.rs ? 1 : 0, t: t.i, d: t.division, s: p.ss }));
+  // top n PER DIVISION, merged and re-sorted: picking top-n overall then filtering
+  // FBS/FCS on the page left only 12 FBS receptions leaders (owner Dec 25)
+  const top = (f, n = 25, min = () => true) => { const pool = P.filter(([p, t]) => min(p.ss, t) && f(p.ss) > 0).sort((a, b) => f(b[0].ss) - f(a[0].ss));
+    return ['FBS', 'FCS'].flatMap(d => pool.filter(([, t]) => t.division === d).slice(0, n)).sort((a, b) => f(b[0].ss) - f(a[0].ss))
+      .map(([p, t]) => ({ n: p.name, pos: p.pos === 'OL' ? (p.spot || 'OL') : p.pos, yr: p.yr, rs: p.redshirted ? 2 : p.rs ? 1 : 0, t: t.i, d: t.division, s: p.ss })); };
   const lead = {
-    pass: top(s => s.py, 50), passTD: top(s => s.ptd, 30), rate: top(s => s.att ? (s.py + 20 * s.ptd - 45 * s.int) / s.att : 0, 30, (s, t) => s.att >= 15 * Math.max(1, t.games.length)),
-    rush: top(s => s.ry, 50), rushTD: top(s => s.rtd, 30), rec: top(s => s.recy, 50), recN: top(s => s.rec, 30), recTD: top(s => s.rectd, 30),
-    sack: top(s => s.sk, 40), int: top(s => s.defint, 40), tack: top(s => s.tk, 40), tfl: top(s => s.tfl, 40), pbu: top(s => s.pbu, 40), fg: top(s => s.fgm, 40), punt: top(s => s.punts ? s.puntY / s.punts : 0, 40, s => s.punts >= 10), pan: top(s => s.pan, 40),
+    pass: top(s => s.py), passTD: top(s => s.ptd), rate: top(s => s.att ? (s.py + 20 * s.ptd - 45 * s.int) / s.att : 0, 25, (s, t) => s.att >= 15 * Math.max(1, t.games.length)),
+    rush: top(s => s.ry), rushTD: top(s => s.rtd), rec: top(s => s.recy), recN: top(s => s.rec), recTD: top(s => s.rectd),
+    sack: top(s => s.sk), int: top(s => s.defint), tack: top(s => s.tk), tfl: top(s => s.tfl), pbu: top(s => s.pbu), fg: top(s => s.fgm), punt: top(s => s.punts ? s.puntY / s.punts : 0, 25, s => s.punts >= 10), pan: top(s => s.pan),
   };
   const teams = L.teams.filter(t => t.ts).map(t => ({ t: t.i, d: t.division, ...t.ts }));
   const coaches = L.teams.map(t => { const c = t.staff.HC; return c && { t: t.i, d: t.division, n: c.name, ovr: c.ovr, off: c.off, def: c.def, sw: c.sw || 0, sl: c.sl || 0, cw: c.cw || 0, cl: c.cl || 0, ti: c.titles || 0, cc: c.ccTitles || 0 }; }).filter(Boolean);
