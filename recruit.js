@@ -127,7 +127,7 @@ function likes(r, t) {
   // Dec 24 audit (geographic conferences): kids like staying in the footprint they
   // will play in -- a Texas kid sees Red River Saturdays close to home. Conference
   // footprint, not conference tier: every league gives its own region the same pull.
-  const region = r.state !== t.state && t._confStates && t._confStates.has(r.state) ? .14 : 0;
+  const region = r.state !== t.state && t._confStates && typeof t._confStates.has === 'function' && t._confStates.has(r.state) ? .14 : 0;
   const g = (t.w || 0) + (t.l || 0), win = g ? ((t.w / g) - .5) * .3 : 0;   // winning now talks (was only buzz/TV)
   const hype = ((t.hype ?? 50) - 50) / 400;
   const tvx = Math.min(.22, (t.tvExp || 0) / 60);   // seen on TV lately: national games move kids
@@ -163,11 +163,17 @@ function spend(t, r, pts, how) {
   if (how === 'nil') { const cost = 25e3 * r.stars * r.stars; if (t.nilLeft >= cost) { t.nilLeft -= cost; v *= 1.6; } }
   r.interest.set(t, (r.interest.get(t) || 0) + v);
 }
+// Conference-footprint states are a runtime Set, never saved state: JSON turns a
+// Set into {}, and delegated staff refill calls likes() before recruitDay, so
+// restore/rebuild whenever any team is missing a real Set (Dec 25 runner crash).
+function confStates(T) {
+  const byConf = new Map();   // always rebuild (266 teams, cheap): conferences can change in a load migration
+  for (const t of T) { if (!byConf.has(t.conference)) byConf.set(t.conference, new Set()); byConf.get(t.conference).add(t.state); }
+  for (const t of T) t._confStates = byConf.get(t.conference);
+}
 // one game day of recruiting. human = { team, actions: [{id, how}] } (how: offer | visit | nil)
 function recruitDay(T, cls, day, human, log) {
-  if (!T._confStatesDone) { T._confStatesDone = 1; const byConf = new Map();
-    for (const t of T) { if (!byConf.has(t.conference)) byConf.set(t.conference, new Set()); byConf.get(t.conference).add(t.state); }
-    for (const t of T) t._confStates = byConf.get(t.conference); }
+  confStates(T);
   if (!cls._seeded) {  // before anyone spends a point, a recruit already holds offers: seed a
     cls._seeded = 1;   // realistic list of suitors at his level so his top five is never empty
     const byLvl = [[], [], [], [], [], []]; for (const t of T) byLvl[Math.min(5, t.stars)].push(t);
@@ -377,4 +383,4 @@ function trimRoster(T, cap = 85, log) {
   return cut;
 }
 function portal(T, log) { portalEnter(T, log); portalBid(T, log, true); return portalMove(T, log, true); }   // legacy one-shot (offseason fallback)
-module.exports = { markBradford, markHiddenGems, markAthletes, athFits, cpuAthMoves, HIDDEN_GEMS, gemHash, sbHash, pipe, setSeed: v => { x = v % 2147483646 + 1; }, makeClass, recruitDay, signingDay, toPlayer, classRank, portal, portalEnter, portalBid, portalMove, trimRoster, likes, points };
+module.exports = { markBradford, markHiddenGems, markAthletes, athFits, cpuAthMoves, HIDDEN_GEMS, gemHash, sbHash, pipe, setSeed: v => { x = v % 2147483646 + 1; }, makeClass, recruitDay, signingDay, toPlayer, classRank, portal, portalEnter, portalBid, portalMove, trimRoster, likes, points, confStates };

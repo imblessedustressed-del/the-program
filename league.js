@@ -23,7 +23,7 @@ function save(L) {
     pendingGames: L.pendingGames || null, publishPending: L.publishPending || null, healDec24: L.healDec24 || null, schedFixDec24: L.schedFixDec24 || null, recOvrFixDec22: L.recOvrFixDec22 || null, realignDec23: L.realignDec23 || null, byeFixDec24: L.byeFixDec24 || null, perfectionDec24: L.perfectionDec24 || null, purgeInactiveDec24: L.purgeInactiveDec24 || null, realignNewsPending: L.realignNewsPending || null, neutralGames: L.neutralGames || [], challenges: L.challenges || [], series: L.series || [], lastSeen: L.lastSeen || {}, firstSeen: L.firstSeen || {}, welcomePkg: L.welcomePkg || {}, welcomeSeen: L.welcomeSeen || null, portalSeason: L.portalSeason || null, nfl: L.nfl || null, champ: L.champ ?? null, fcsChamp: L.fcsChamp ?? null, classes: L.classes || null, draftBoard: L.draftBoard || null, kiperFinal: L.kiperFinal || null, draftHistory: L.draftHistory || [], bugs: L.bugs || [], heisVotes: L.heisVotes || {}, preFcsCache: L.preFcsCache || null,
   };
 }
-const SKIP = new Set(['board', 'bonus', 'staff', 'games', 'signed', 'conference', 'nickname', 'stadium']);   // load() re-derives these from schools.json by name every time
+const SKIP = new Set(['board', 'bonus', 'staff', 'games', 'signed', 'conference', 'nickname', 'stadium', '_confStates']);   // load() re-derives these every time; _confStates is a runtime Set (JSON would save it as {})
 const strip = t => Object.fromEntries(Object.entries(t).filter(([k]) => !SKIP.has(k)));
 function load(S, opts = {}) {
   const pool = S.pool, byId = new Map(pool.map(c => [c.id, c]));
@@ -47,6 +47,7 @@ function load(S, opts = {}) {
   { const STARFIX = { Baylor: 3, 'Iowa State': 3, 'Oklahoma State': 3, 'Mississippi State': 3, Missouri: 4, 'North Carolina': 3, 'NC State': 3, Minnesota: 3 };
     for (const t of T) if (STARFIX[t.name] && !t.starFix1) { t.stars = STARFIX[t.name]; t.starFix1 = 1; } }   // owner, Dec 16, 2026
   { const SC = new Map(require("./data/schools.json").map(x => [x.school, x])); for (const t of T) { const x = SC.get(t.name); if (x) { t.nickname = x.nickname; t.stadium = x.stadium; t.conference = x.conference; } } }   // TV payout is NOT reset here (owner Dec 24): from Season 3 it is the repriced pool share saved on the team   // geographic conferences (owner Dec 23, 2026): schools.json is the source, enforced every load
+  RC.confStates(T);   // restore footprint Sets (saved JSON had {} -- Dec 25 crash in delegated refill)
   { const SC = new Map(require("./data/schools.json").map(x => [x.school, x])); for (const t of T) if (t.division === 'FCS' && !t.fcsStarFix1) { const x = SC.get(t.name); if (x) { t.stars = x.stars; t.prestige = Math.max(t.prestige || 0, x.stars * 15); t.brand = Math.max(t.brand || 0, x.stars); } t.fcsStarFix1 = 1; } } // owner Dec 18: FCS prestige matches real life
   for (const t of T) if (!t.finFixDec22) { t.finFixDec22 = 1;   // Dec 22 audit: live FCS budgets onto FCS scale, once
     if (t.division === 'FCS') { t.boostBase *= .12; t.merchBase *= .15; t.ticket = Math.round(t.ticket * .6);
@@ -372,6 +373,7 @@ function apply(L, acts) {
 
 // ---------- delegation (owner, Dec 16, 2026): lazy ADs hand daily ops to their staff ----------
 function delegateOps(L) {
+  RC.confStates(L.teams);   // staff refill scores with likes() before recruitDay; restore footprint Sets after JSON load
   for (const t of L.teams) { if (!t.human || !t.delegate) continue; const d = t.delegate;
     if (d.prices) { const g = t.w + t.l, fill0 = Math.min(1.2, .42 + t.hype / 200 + (g ? (t.w / g - .5) * .55 * Math.min(1, g / 3) : 0));
       t.prices = { ...P.recPrices(t, fill0).rec }; }
