@@ -17,7 +17,7 @@ function save(L) {
       ...strip(t), games: t.games.map(g => ({ ...g, opp: ti(g.opp) })), signed: (t.signed || []).map(r => r.id),
       staff: Object.fromEntries(Object.entries(t.staff).map(([k, c]) => [k, coachId(c)])),
     })),
-    cls: L.cls.map(r => ({ ...r, interest: [...r.interest].sort((a, b) => b[1] - a[1]).filter(([t], i) => i < 20 || t === r.committed).map(([t, v]) => [t.i, Math.round(v)]), visited: [...r.visited].map(ti), committed: ti(r.committed) })),   // top-20 interest only: state is ~7MB and runner_store times out (#68)
+    cls: L.cls.map(r => ({ ...r, interest: [...r.interest].sort((a, b) => b[1] - a[1]).filter(([t], i) => i < 20 || t === r.committed || t.human).map(([t, v]) => [t.i, Math.round(v)]), visited: [...r.visited].map(ti), committed: ti(r.committed) })),   // top-20 interest only: state is ~7MB and runner_store times out (#68)
     news: L.news.slice(-5),   // owner Dec 23: league news keeps only the last five, everything else cleaned out
     last: L.last, pday: L.pday, bracket: L.bracket, post: L.post, polls: L.polls, cfpOrder: L.cfpOrder, awards: L.awards, preAwards: L.preAwards,
     pendingGames: L.pendingGames || null, publishPending: L.publishPending || null, healDec24: L.healDec24 || null, schedFixDec24: L.schedFixDec24 || null, recOvrFixDec22: L.recOvrFixDec22 || null, realignDec23: L.realignDec23 || null, byeFixDec24: L.byeFixDec24 || null, perfectionDec24: L.perfectionDec24 || null, purgeInactiveDec24: L.purgeInactiveDec24 || null, realignNewsPending: L.realignNewsPending || null, neutralGames: L.neutralGames || [], challenges: L.challenges || [], series: L.series || [], lastSeen: L.lastSeen || {}, firstSeen: L.firstSeen || {}, welcomePkg: L.welcomePkg || {}, welcomeSeen: L.welcomeSeen || null, portalSeason: L.portalSeason || null, nfl: L.nfl || null, champ: L.champ ?? null, fcsChamp: L.fcsChamp ?? null, classes: L.classes || null, draftBoard: L.draftBoard || null, kiperFinal: L.kiperFinal || null, draftHistory: L.draftHistory || [], bugs: L.bugs || [], heisVotes: L.heisVotes || {}, preFcsCache: L.preFcsCache || null,
@@ -381,15 +381,32 @@ function delegateOps(L) {
     // delegated depth: staff set positions the AD hasn't touched; AD's own order sticks (owner Dec 18)
     if (d.depth) { const setPos = new Set(t.roster.filter(pl => pl.ds != null).map(pl => pl.pos)); for (const pl of t.roster) if (!setPos.has(pl.pos)) delete pl.ds; if (!t.krSet) delete t.kr; if (!t.prSet) delete t.pr; }
     if (d.recruit && L.cls) { const rc = t.staff.RC ? t.staff.RC.recruit : 55;
-      const pool = L.cls.filter(x => !x.committed);
-      pool.sort((a, b) => (b.stars * 20 + b.ovr + (b.state === t.state ? 8 : 0)) - (a.stars * 20 + a.ovr + (a.state === t.state ? 8 : 0)));
       const n = rc >= 75 ? 25 : rc >= 60 ? 18 : 12;
-      // the AD's own board adds are pinned: the RC recruits those kids first, then fills the rest
+      // the AD's own board adds are pinned: the RC recruits those kids first, then fills the rest.
+      // Dec 24 night audit: fill used to take the top uncommitted kids by rank -- kids CPU
+      // staffs had courted for days, about to commit elsewhere (sim: 19 of 25 lost). Staff
+      // now fill like a CPU board: needs, how much the kid likes us, and how far behind we
+      // are. Pinned NIL pitches stay NIL (they were being converted to visits), and pitch
+      // counts are sane: at most 3 NIL and 7 visits across the whole board.
       const pinned = (t.recruitActs || []).filter(a => L.cls.some(x => x.id === a.id && !x.committed));
       const pinIds = new Set(pinned.map(a => a.id));
-      const fill = pool.filter(x => !pinIds.has(x.id)).slice(0, Math.max(0, n - pinned.length))
-        .map((x, i) => ({ id: x.id, how: i < 5 ? 'visit' : i < 12 ? 'offer' : 'nil', since: L.round }));
-      t.recruitActs = [...pinned.map(a => ({ ...a, how: a.how === 'nil' ? 'visit' : a.how })), ...fill].slice(0, 25); }
+      const need = {}, onBoard = {};
+      for (const pos in RS.POS) need[pos] = Math.max(0, RS.POS[pos][0] - t.roster.filter(p => p.pos === pos && p.yr !== 'SR').length - t.signed.filter(r => r.pos === pos).length);
+      for (const a of pinned) { const r = L.cls[a.id]; if (r) onBoard[r.pos] = (onBoard[r.pos] || 0) + 1; }
+      const score = r => { const top = [...r.interest].sort((a, b) => b[1] - a[1]);
+        const lead = top[0] ? top[0][1] : 0, mine = r.interest.get(t) || 0;
+        const needW = (need[r.pos] || 0) > (onBoard[r.pos] || 0) ? 1.25 : .55;
+        return RC.likes(r, t) * (r.ovr + r.stars * 8) * needW / (1 + Math.max(0, lead - mine) / 22); };
+      const pool = L.cls.filter(x => !x.committed && !pinIds.has(x.id) && x.stars >= 2)
+        .map(x => [x, score(x)]).sort((a, b) => b[1] - a[1]);
+      const fill = [];
+      for (const [x] of pool) { if (pinned.length + fill.length >= n) break;
+        if ((onBoard[x.pos] || 0) >= Math.max(2, (need[x.pos] || 0) + 2)) continue;
+        onBoard[x.pos] = (onBoard[x.pos] || 0) + 1; fill.push(x); }
+      let nils = pinned.filter(a => a.how === 'nil').length, visits = pinned.filter(a => a.how === 'visit').length;
+      const fillActs = fill.map(x => { const how = nils < 3 && x.stars >= 4 ? (nils++, 'nil') : visits < 7 ? (visits++, 'visit') : 'offer';
+        return { id: x.id, how, since: L.round }; });
+      t.recruitActs = [...pinned, ...fillActs].slice(0, 25); }
   }
 }
 

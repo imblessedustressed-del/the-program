@@ -2787,11 +2787,17 @@ const pages = {
       if (pos) q = q.eq('pos', pos); if (st) q = q.eq('stars', +st);
       const { data } = await q; out.push(...(data || [])); if (!data || data.length < 1000) break; } return out; };
     try { const { data: acts } = await sb.from('actions').select('payload').eq('team', t.id).eq('kind', 'recruit').order('id', { ascending: false }).limit(1);
-      if (acts && acts[0] && acts[0].payload && acts[0].payload.season === LEAGUE.season && acts[0].payload.list && acts[0].payload.list.length > board.length) { board.length = 0; board.push(...acts[0].payload.list); } } catch (e) {}
+      // merge every board source (server/staff refill, this device, last saved action) --
+      // Dec 24 night: a stale local board hid the staff's refill and the page then saved
+      // the shrunken board back over it, so the board never refilled on screen
+      const seen = new Set(board.map(b => b.id));
+      for (const b of (t.detail.board || [])) if (!seen.has(b.id) && board.length < 25) { board.push(b); seen.add(b.id); }
+      if (acts && acts[0] && acts[0].payload && acts[0].payload.season === LEAGUE.season && acts[0].payload.list)
+        for (const b of acts[0].payload.list) if (!seen.has(b.id) && board.length < 25) { board.push(b); seen.add(b.id); } } catch (e) {}
     const [list, { data: mine }, { data: signed }] = await Promise.all([fetchAll(),
       board.length ? sb.from('recruits').select('*').eq('season', LEAGUE.season).in('id', board.map(b => b.id)) : { data: [] },
       sb.from('recruits').select('*').eq('season', LEAGUE.season).eq('committed', t.id)]);
-    { const gone = new Set((mine || []).filter(r => r.committed != null).map(r => r.id)); if (gone.size) { for (let i = board.length - 1; i >= 0; i--) if (gone.has(board[i].id)) board.splice(i, 1); TEAM.detail.board = board.slice(); try { localStorage.setItem('board-' + t.id + '-' + LEAGUE.season, JSON.stringify({ round: LEAGUE.round || 0, list: board })); } catch (e) {} act('recruit', { list: board, season: LEAGUE.season }); } }
+    { const gone = new Set((mine || []).filter(r => r.committed != null).map(r => r.id)); if (gone.size) { for (let i = board.length - 1; i >= 0; i--) if (gone.has(board[i].id)) board.splice(i, 1); TEAM.detail.board = board.slice(); try { localStorage.setItem('board-' + t.id + '-' + LEAGUE.season, JSON.stringify({ round: (LEAGUE.round || 0) - 1, list: board })); } catch (e) {} } } // never save the shrunken board back: it overwrites the staff refill (Dec 24 night)
     const keep = {}; for (const p of t.detail.roster) if (p[2] !== 'SR') keep[p[1]] = (keep[p[1]] || 0) + 1;
     const got = {}; for (const r of signed || []) { const pp = r.pos === 'OL' ? OL5[Math.floor(gemHashOf(r, 'olspot') * 5) % 5] : r.pos; got[pp] = (got[pp] || 0) + 1; }
     const posOf = r => r.pos === 'OL' ? OL5[Math.floor(gemHashOf(r, 'olspot') * 5) % 5] : r.pos;   // generic OL rows (pre-spot publish) count at their derived spot
