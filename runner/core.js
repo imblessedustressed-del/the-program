@@ -208,7 +208,9 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     const baseline = !L.welcomeSeen;
     L.welcomePkg = L.welcomePkg || {}; L.welcomeSeen = L.welcomeSeen || {}; L.firstSeen = L.firstSeen || {};
     for (const m of mgrs || []) {
-      if (m.team == null || !L.teams[m.team] || L.welcomePkg[m.user_id] || L.welcomeSeen[m.user_id] != null) continue;
+      if (m.team == null || !L.teams[m.team]) continue;
+      if (L.welcomePkg[m.user_id]) { const n = LG.coachFloor(L.teams[m.team]); if (n) note.push(`welcome coach top-up ${m.name} ${L.teams[m.team].name} ${n} coaches floored`); continue; }   // Dec 24 audit: already-paid ADs (New Mexico) get coach floor, no second $10M
+      if (L.welcomeSeen[m.user_id] != null) continue;
       if (m.name === 'Bobby W' || (baseline && L.firstSeen[m.user_id] && L.firstSeen[m.user_id] < '2026-12-24')) { L.welcomeSeen[m.user_id] = m.team; continue; }
       const t = L.teams[m.team], r = LG.welcomePackage(t);
       L.welcomePkg[m.user_id] = { team: m.team, season: L.season, at: new Date().toISOString(), before: r.before, after: r.after };
@@ -372,7 +374,7 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
   const doMain = !publish || !phase || phase === 'main', doTeams = !publish || !phase || phase.startsWith('teams'), doRecruits = !publish || !phase || phase === 'recruits', doCoaches = !publish || !phase || phase === 'coaches';
   if (doMain && (init || (publish && L.round === 0))) { LG.rankAll(L); L.polls = null; }
   else if (doMain && publish && L.phase === 'regular') LG.rankAll(L);
-  if (publish && repoll && L.polls) { for (const k of ['ap', 'coaches']) L.polls[k] = (L.polls[k] || []).filter(r => r.prev).sort((x, y) => x.prev - y.prev); PO.update(L); note.push('polls re-voted'); }
+  if (publish && repoll && L.polls) { PO.update(L); note.push('polls re-voted'); }   // Dec 24: old code rebuilt prev from r.prev (null after save bug -> NR for all); polls.update now keeps last round's lists
   if (doMain && !L.polls) PO.update(L);
   // human ADs after the season: reputation and the hot seat
   if (phaseBefore === 'post' && L.phase === 'off') for (const m of mgrs || []) {

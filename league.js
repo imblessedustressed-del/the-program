@@ -219,14 +219,15 @@ function load(S, opts = {}) {
 // roster and staff untouched and still get the bonus.
 function teamOvr(t) { const r = RS.ratings(t.roster, t), b = P.staffBonus(t.staff);
   return ((r.qb * 1.5 + r.rb * .7 + r.wr + r.ol * 1.3) / 4.5 + b.off + (r.dl * 1.2 + r.lb * .8 + r.db * 1.2) / 3.2 + b.def) / 2; }
+function coachFloor(t) { const target = { HC: 74, OC: 72, DC: 72, RC: 72, SC: 70, ST: 70 }; let n = 0;
+  for (const k in target) { const c = t.staff[k]; if (!c || c.ovr >= target[k]) continue;
+    const d = target[k] - c.ovr; c.ovr = target[k]; n++;
+    for (const f of ['recruit', 'develop', 'calls']) if (c[f]) c[f] = Math.min(99, c[f] + d);
+    c.ask = P.askingSalary(c); } return n; }
 function welcomePackage(t) {
   const before = teamOvr(t), cashBefore = t.cash || 0;
+  coachFloor(t);   // coaches to match always (Dec 24 audit: New Mexico 74 overall, 63 HC)
   if (before < 70) {
-    const target = { HC: 74, OC: 72, DC: 72, RC: 72, SC: 70, ST: 70 };
-    for (const k in target) { const c = t.staff[k]; if (!c || c.ovr >= target[k]) continue;
-      const d = target[k] - c.ovr; c.ovr = target[k];
-      for (const f of ['recruit', 'develop', 'calls']) if (c[f]) c[f] = Math.min(99, c[f] + d);
-      c.ask = P.askingSalary(c); }
     for (let k = 0; k < 12 && teamOvr(t) < 70.5; k++) { const d = RS.depth(t.roster, t);
       const starters = new Set([...(d.QB || []).slice(0, 1), ...(d.RB || []).slice(0, 2), ...(d.WR || []).slice(0, 3),
         ...(d.TE || []).slice(0, 1), ...((d._line && d._line.five) || []), ...(d.DE || []).slice(0, 2),
@@ -605,7 +606,7 @@ function rankAll(L) {
     for (const d of ['FBS', 'FCS']) all.filter(t => t.division === d).forEach((t, i) => { t.proj = projected(t); });
     const top = L.teams.map(t => t.proj).sort((a, b) => b - a)[0];
     for (const t of L.teams) t.power = (t.proj - top) * 2 + 120 - (t.division === 'FCS' ? 8 : 0);
-    const ord = L.teams.slice().sort((a, b) => b.power - a.power); ord.forEach((t, i) => t.rank = i + 1); return ord;
+    const ord = L.teams.slice().sort((a, b) => b.power - a.power); for (const d of ['FBS', 'FCS']) ord.filter(t => t.division === d).forEach((t, i) => t.rank = i + 1); return ord;
   }
   SE.rank(L.teams);   // results-based power; early in the year blend in the on-paper view so teams without games don't sink
   const pr = L.teams.map(t => projected(t)), avg = pr.reduce((a, b) => a + b, 0) / pr.length;
@@ -616,7 +617,13 @@ function rankAll(L) {
   const fcs = L.teams.filter(t => t.division === 'FCS');
   if (fcs.length) { const med = fcs.map(t => t.power).sort((a, b) => a - b)[fcs.length >> 1];
     for (const t of fcs) t.power = med + fcsScore(t) + Math.max(-2, Math.min(2, (t.power - med) * .15)); }
-  const all = L.teams.slice().sort((a, b) => b.power - a.power); all.forEach((t, i) => t.rank = i + 1); return all;
+  // Dec 24: computer had 2-3/3-2 teams in its top 25 and 4-0 Oklahoma stuck
+  // at #20 -- SE.rank is pure margin/SOS eye test with no resume. Losses must
+  // cost real ground (like every real computer ranking), wins bank credit.
+  for (const t of L.teams) if (t.division === 'FBS') t.power += (t.w - t.l * 2) * 1.1;
+  const all = L.teams.slice().sort((a, b) => b.power - a.power);
+  for (const d of ['FBS', 'FCS']) all.filter(t => t.division === d).forEach((t, i) => t.rank = i + 1);   // rank is within division, as every page displays it
+  return all;
 }
 function gameRow(L, r, h, a, conf) {
   const g = r.g, top = (i) => { const all = [...g.players].filter(([p]) => L.teams[[h, a][i].i].roster.includes(p)).map(([p, s]) => ({ n: p.name, pos: p.pos, ...s }));
@@ -628,4 +635,4 @@ function gameRow(L, r, h, a, conf) {
   return { season: L.season, round: L.round + 1, home: h.i, away: a.i, hs: r.score[0], as: r.score[1], att: r.att, conf, ot: g.ot,
     box: { st: g.st, players: [top(0), top(1)], injuries: g.injuries, ev: g.events || [] } };
 }
-module.exports = { schedRule, setNonConf, create, save, load, step, apply, rankAll, fcsScore, teamOvr, welcomePackage };
+module.exports = { schedRule, setNonConf, create, save, load, step, apply, rankAll, fcsScore, teamOvr, welcomePackage, coachFloor };

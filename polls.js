@@ -25,14 +25,14 @@ function opinion(t, g, kind) {
   res += qw * 1.2 + (played ? sos / played * .16 : 0);
   return pre * (1 - trust) + ((t.power || 0) + 12) * trust + res;
 }
-function vote(L, kind, voters) {
+function vote(L, kind, voters, prevList) {
   const T = FBS(L), pts = new Map(), first = new Map();
   for (let v = 0; v < voters; v++) {
     const ballot = T.map(t => [t, opinion(t, L.round, kind) + gauss() * 1.1]).sort((a, b) => b[1] - a[1]).slice(0, 25);
     ballot.forEach(([t], i) => pts.set(t, (pts.get(t) || 0) + 25 - i));
     first.set(ballot[0][0], (first.get(ballot[0][0]) || 0) + 1);
   }
-  const prev = new Map(((L.polls && L.polls[kind]) || []).map((r, i) => [r.t, i + 1]));
+  const prev = new Map((prevList || (L.polls && L.polls[kind]) || []).map((r, i) => [r.t, i + 1]));
   const all = [...pts].sort((a, b) => b[1] - a[1]);
   return { top: all.slice(0, 25).map(([t, p]) => ({ t: t.i, w: t.w, l: t.l, pts: p, fpv: first.get(t) || 0, prev: prev.get(t.i) || null })),
     others: all.slice(25, 40).map(([t, p]) => ({ t: t.i, pts: p })) };
@@ -106,8 +106,14 @@ function committee(L) {
 // after each game day (and before the season)
 function update(L) {
   setSeed((L.seed || 1) * 31 + L.season * 977 + L.round * 13);
-  const ap = vote(L, 'ap', 62), co = vote(L, 'coaches', 66);
-  L.polls = { ...(L.polls || {}), season: L.season, round: L.round, ap: ap.top, apOthers: ap.others, coaches: co.top, coachesOthers: co.others };
+  // Move column: prev must be LAST round's poll. A same-round re-vote (heal/
+  // republish) used to compare against itself or, after the Dec 24 save bug
+  // wiped polls, against nothing -- every team showed NR. Keep the prior
+  // round's lists in polls.prevAp/prevCoaches and reuse them on re-votes.
+  const old = L.polls || {}, sameRound = old.season === L.season && old.round === L.round;
+  const prevAp = sameRound && old.prevAp ? old.prevAp : (old.ap || []), prevCo = sameRound && old.prevCoaches ? old.prevCoaches : (old.coaches || []);
+  const ap = vote(L, 'ap', 62, prevAp), co = vote(L, 'coaches', 66, prevCo);
+  L.polls = { ...old, season: L.season, round: L.round, ap: ap.top, apOthers: ap.others, coaches: co.top, coachesOthers: co.others, prevAp, prevCoaches: prevCo };
   if (L.round >= 8) { const c = committee(L); L.polls.cfp = c.top; L.polls.cfpRound = L.round; L.cfpOrder = c.order.map(t => t.i); }
   else if (L.round === 0) { L.polls.cfp = null; L.cfpOrder = null; }
   return L.polls;
