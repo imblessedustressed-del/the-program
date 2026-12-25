@@ -248,16 +248,6 @@ const classRoom = (t, r) => t.signed.length < 25 && (r.stars < 5 || t.signed.fil
 function commit(r, t, log) { r.committed = t; t.signed.push(r); if (log && r.stars >= 5) log.push(`5★ ${r.pos} ${r.name} commits to ${t.name}`); }
 // signing day: the rest pick the best school that still has room; leftover spots are walk-ons
 function signingDay(T, cls, log) {
-  // pipelines: slow decay everywhere, slow growth where you actually signed kids
-  for (const t of T) { const pp = pipe(t); for (const st in pp) { pp[st] = Math.max(0, pp[st] - 3); if (!pp[st]) delete pp[st]; } }
-  const gained = new Map();
-  for (const t of T) for (const r of t.signed) {
-    const key = t.i + '|' + r.state, g = gained.get(key) || 0;
-    if (g >= 12) continue;
-    const add = Math.min(12 - g, 3 + r.stars);
-    pipe(t)[r.state] = Math.min(100, (pipe(t)[r.state] || 0) + add);
-    gained.set(key, g + add);
-  }
   const SL = new Map(T.map(t => [t, slots(t)])), cnt = new Map(T.map(t => [t, {}]));
   for (const t of T) for (const r of t.signed) cnt.get(t)[r.pos] = (cnt.get(t)[r.pos] || 0) + 1;
   const room = (t, pos) => (cnt.get(t)[pos] || 0) < SL.get(t)[pos];
@@ -275,6 +265,18 @@ function signingDay(T, cls, log) {
     if (t.signed.length >= 20) continue;
     const left = cls.filter(r => !r.committed && classRoom(t, r) && !(t.division === 'FCS' && r.stars >= 4)).sort((a,b)=>Math.abs(a.stars-t.stars)-Math.abs(b.stars-t.stars)||b.ovr-a.ovr);
     for (const r of left) { if (t.signed.length >= 20) break; sign(r, t, null); }
+  }
+  // pipelines (Dec 25 fix): update AFTER every signing-day assignment, so kids
+  // who sign today count too -- before, only earlier commits grew a pipeline
+  // and signing-day signees were invisible. Slow decay, slow capped growth.
+  for (const t of T) { const pp = pipe(t); for (const st in pp) { pp[st] = Math.max(0, pp[st] - 3); if (!pp[st]) delete pp[st]; } }
+  const gained = new Map();
+  for (const t of T) for (const r of t.signed) {
+    const key = t.i + '|' + r.state, g = gained.get(key) || 0;
+    if (g >= 12) continue;
+    const add = Math.min(12 - g, 3 + r.stars);
+    pipe(t)[r.state] = Math.min(100, (pipe(t)[r.state] || 0) + add);
+    gained.set(key, g + add);
   }
 }
 const toPlayer = (r, t) => {   // an ATH signs where his new team is thinnest among his fits
