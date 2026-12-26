@@ -393,7 +393,7 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
   // publish (phases: main = stats/league/teams/games/news, recruits, coaches)
   if (doMain && publish && L.pendingGames && L.pendingGames.length) {   // games first + dedupe: a CPU death later in main must not lose or double the round (Dec 24 #65)
     const pg = L.pendingGames, { data: have } = await db.from('games').select('id').eq('season', pg[0].season).eq('round', pg[0].round).limit(1);
-    if (!have || !have.length) { const { error: e } = await db.from('games').insert(pg); if (e) throw e; note.push(pg.length + ' games from the game-day worker'); }
+    if (!have || !have.length) { await chunked(db, 'games', pg, 16); note.push(pg.length + ' games from the game-day worker'); }
     else note.push('games already published, skipped duplicate insert');
     delete L.pendingGames; }
   if (publish) L.publishPending = phase === 'coaches' ? null : 1;   // cleared only by last phase; a dead phase leaves it set so next run heals publish-only
@@ -412,7 +412,7 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     const q = Math.ceil(L.teams.length / 4), slice = phase === 'teams' ? L.teams.slice(0, q) : phase === 'teams2' ? L.teams.slice(q, 2*q) : phase === 'teams3' ? L.teams.slice(2*q, 3*q) : phase === 'teams4' ? L.teams.slice(3*q) : L.teams;
     await chunked(db, 'teams', slice.map(t => ({ ...teamRow(t, L), manager: byTeam.get(t.i) ? byTeam.get(t.i).user_id : null })), 8); delete L._schedRows; }
   if (doMain && !publish) delete L.pendingGames;
-  if (games.length) { const { error: e } = await db.from('games').insert(games.map(g => ({ season: g.season, round: g.round, home: g.home, away: g.away, hs: g.hs, aws: g.as, att: g.att, conf: g.conf, ot: g.ot, box: g.box, post: g.post || null, div: g.div || null }))); if (e) throw e; }
+  if (games.length) await chunked(db, 'games', games.map(g => ({ season: g.season, round: g.round, home: g.home, away: g.away, hs: g.hs, aws: g.as, att: g.att, conf: g.conf, ot: g.ot, box: g.box, post: g.post || null, div: g.div || null })), 16);
   if (doRecruits && init) await db.from('recruits').delete().gte('season', 0);
   else if (doRecruits && L.season !== seasonBefore) await db.from('recruits').delete().lt('season', L.season - 1);
   if (doRecruits) await chunked(db, 'recruits', L.cls.map(r => {

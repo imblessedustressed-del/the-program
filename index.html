@@ -657,43 +657,185 @@ function simbotScenes(g) {
   }
   return { scenes, real: !!real };
 }
+// ---------- Simbot every-play (owner Dec 26: "a version that shows the whole game, every play") ----------
+// New games carry box.pbp: compact rows recorded by sim.js as each snap happened
+// [quarter, clock, offense, down, togo, ball, type, yards, homeScore, awayScore, nameIdx, auxIdx,
+//  callIdx, schemeIdx] + box.pbpn name dictionary. Older games get a seeded full play-by-play
+// rebuilt from the box score: same final score, same scoring plays at the same times, same team
+// play/pass/rush totals in spirit -- the ordinary snaps between highlights are reconstructed.
+const SB_CALLS = ['inside-run', 'outside-run', 'qb-run', 'rpo-run', 'rpo-pass', 'screen', 'short', 'medium', 'deep', 'pa-medium', 'pa-deep', 'gadget'];
+const SB_SCHEMES = ['Air Raid', 'Spread RPO', 'Shotgun Spread Option', 'Pro Style', 'West Coast', 'Pistol Power', 'Run and Shoot', 'Wing-T', 'Triple Option', 'Air Coryell', 'Flexbone', 'I-Formation', 'Pistol Option', 'Pistol Spread Option', 'Power Gap', 'Power I', 'Power Spread', 'RPO Spread', 'Run and Gun', 'Spread', 'Spread Coast', 'Spread Option', 'Triple Option I Formation', 'Veer and Shoot', 'Wide Zone', 'Wishbone'];
+function sbFormation(scheme, call, down, togo, ball, seed) {
+  const fam = /Triple|Flexbone|Wishbone|Wing-T/.test(scheme || '') ? 'option'
+    : /Pistol/.test(scheme || '') ? 'pistol'
+    : /Pro Style|I-Formation|Power|Wide Zone|West Coast/.test(scheme || '') ? 'under'
+    : /Air Raid|Run and Shoot|Veer|Air Coryell/.test(scheme || '') ? 'air' : 'gun';
+  if (ball >= 97 || (down === 4 && togo <= 1 && ball >= 90)) return 'goal';
+  if ((down >= 3 && togo >= 8) || (down === 4 && togo >= 6)) return seed % 3 ? 'trips' : 'empty';
+  if (fam === 'option') return 'option';
+  if (call === 'screen') return seed % 2 ? 'bunch' : 'trips';
+  if (/^pa-/.test(call || '')) return fam === 'gun' || fam === 'air' ? 'pistol' : fam === 'under' ? 'i' : fam;
+  if (fam === 'under') return ['i', 'single', 'bunch', 'i'][seed % 4];
+  if (fam === 'pistol') return ['pistol', 'pistol-trips', 'pistol', 'bunch'][seed % 4];
+  if (fam === 'air') return ['empty', 'trips', 'spread', 'trips'][seed % 4];
+  return ['spread', 'trips', 'twins', 'bunch', 'spread'][seed % 5];
+}
+function sbSceneFromRow(g, r, names, i) {
+  const [q, clock, off, down, togo, ball, type, yds, hs, aws] = r;
+  const name = names[r[10]] || '', aux = names[r[11]] || '';
+  const call = SB_CALLS[r[12]] || '', scheme = SB_SCHEMES[r[13]] || '';
+  const home = T(g.home).name, away = T(g.away).name, offName = off === 0 ? home : away, defName = off === 0 ? away : home;
+  const dn = ['', '1st', '2nd', '3rd', '4th'][down] || '';
+  const spot = ball === 50 ? 'midfield' : ball > 50 ? `${defName} ${100 - ball}` : `${offName} ${ball}`;
+  const sit = down ? `${dn} & ${togo} at the ${spot}` : '';
+  const gain = yds > 0 ? `gain of ${yds}` : yds < 0 ? `loss of ${-yds}` : 'no gain';
+  let team = off, draw = type, txt = '', banner = '', plain = false, dur = 3000;
+  const who = name || offName;
+  switch (type) {
+    case 'pass': draw = 'big-pass'; plain = true; txt = `${aux ? aux + ' to ' : ''}${who} for ${yds}`; break;
+    case 'inc': draw = 'inc'; plain = true; txt = `${who} incomplete${aux ? ' — ' + aux : ''}`; break;
+    case 'run': draw = 'big-run'; plain = true; txt = `${who} ${yds >= 0 ? 'for ' + yds : 'stopped, loss of ' + (-yds)}${aux ? ' (' + aux + ')' : ''}`; break;
+    case 'td-pass': txt = `${who} ${Math.max(1, Math.min(yds, 100 - ball))}-yard TD catch${aux ? ' from ' + aux : ''}`; dur = 3900; break;
+    case 'td-run': txt = `${who} ${Math.max(1, Math.min(yds, 100 - ball))}-yard TD run`; dur = 3900; break;
+    case 'td-ret': txt = `${who} ${yds}-yard return TD`; dur = 3900; break;
+    case 'pick6': draw = 'int'; team = 1 - off; banner = 'PICK-SIX!'; txt = `${who} picks it off and takes it back — pick-six!`; dur = 3900; break;
+    case 'fumtd': draw = 'fum'; team = 1 - off; banner = 'TOUCHDOWN!'; txt = `Fumble — ${defName} scoops and scores!`; dur = 3900; break;
+    case 'int': team = 1 - off; txt = `${who} intercepts ${aux || offName}`; dur = 3900; break;
+    case 'fum': team = 1 - off; txt = `${defName} recovers the ${offName} fumble`; dur = 3900; break;
+    case 'sack': team = 1 - off; txt = `${who} sacks ${aux || offName} for ${Math.abs(yds)}`; dur = 3400; break;
+    case 'safety': team = 1 - off; txt = `${defName} safety — tackled in the end zone`; dur = 3900; break;
+    case 'fg': txt = `${who} ${yds}-yard field goal`; dur = 3600; break;
+    case 'fg-miss': draw = 'fg'; banner = 'NO GOOD'; txt = `${who} misses the ${yds}-yard field goal`; dur = 3400; break;
+    case 'xp': draw = 'fg'; banner = 'EXTRA POINT'; txt = `${who} extra point good`; dur = 2400; break;
+    case 'xp-miss': draw = 'fg'; banner = 'NO GOOD'; txt = `${who} misses the extra point`; dur = 2400; break;
+    case '2pt': draw = 'big-pass'; banner = '2-POINT GOOD!'; txt = `${offName} converts the 2-point try`; dur = 3200; break;
+    case '2pt-miss': draw = 'inc'; banner = '2-POINT NO GOOD'; txt = `${offName} 2-point try fails`; dur = 3000; break;
+    case 'punt': plain = yds < 52; banner = plain ? '' : 'BIG PUNT!'; txt = `${who} ${yds}-yard punt`; dur = 3000; break;
+    case 'ko': draw = 'ko'; plain = true; txt = `Kickoff — ${offName} takes over at the ${ball}`; dur = 2600; break;
+    case 'pen': draw = 'pen'; banner = 'FLAG!'; txt = `Penalty on ${aux || offName}: ${name}, ${yds > 0 ? '+' : ''}${yds} yards`; dur = 2600; break;
+    default: plain = true; txt = `${offName} play, ${gain}`;
+  }
+  if (call === 'gadget' && !banner) banner = 'GADGET PLAY!';
+  const seed = (g.id || 1) * 131 + i * 17 + q * 7 + ball;
+  return { q, clock, team, off, type: draw, kind: type, txt, hs, aws, ball, yds, down, togo,
+    preHs: hs - (team === 0 ? ({ 'td-pass': 6, 'td-run': 6, 'td-ret': 6, pick6: 6, fumtd: 6, fg: 3, xp: 1, '2pt': 2, safety: 2 }[type] || 0) : 0),
+    preAws: aws - (team === 1 ? ({ 'td-pass': 6, 'td-run': 6, 'td-ret': 6, pick6: 6, fumtd: 6, fg: 3, xp: 1, '2pt': 2, safety: 2 }[type] || 0) : 0),
+    banner, plain, dur, call, scheme,
+    form: sbFormation(scheme, call, down, togo, ball, seed),
+    pa: /^pa-/.test(call), rpo: /^rpo-/.test(call), screen: call === 'screen',
+    qbRun: call === 'qb-run', motion: seed % 3 !== 0, sit };
+}
+function simbotEveryScenes(g, highlights) {
+  if (g.box && Array.isArray(g.box.pbp) && g.box.pbp.length > 40) {
+    return { scenes: g.box.pbp.map((r, i) => sbSceneFromRow(g, r, g.box.pbpn || [], i)), real: true };
+  }
+  // seeded rebuild for older games
+  let sd = ((g.id || 1) * 2654435761 + 97) % 4294967296;
+  const rr = () => { sd = (sd * 1664525 + 1013904223) % 4294967296; return sd / 4294967296; };
+  const st = [0, 1].map(i => (g.box && g.box.st && g.box.st[i]) || {});
+  const total = Math.max(110, Math.min(190, (st[0].plays || 70) + (st[1].plays || 70) + 34));
+  const names = [0, 1].map(i => {
+    const pl = (g.box && g.box.players && g.box.players[i]) || [];
+    const qb = pl.filter(p => p.att).sort((a, b) => b.att - a.att)[0];
+    const rb = pl.filter(p => p.car).sort((a, b) => b.car - a.car)[0];
+    const wr = pl.filter(p => p.rec).sort((a, b) => b.rec - a.rec)[0];
+    return { qb: qb && qb.n, rb: rb && rb.n, wr: wr && wr.n };
+  });
+  const schemes = [T(g.home).detail && T(g.home).detail.off, T(g.away).detail && T(g.away).detail.off];
+  const rows = [];
+  let off = rr() < .5 ? 0 : 1, ball = 25, down = 1, togo = 10, drivePlays = 0;
+  const scoreAt = (q, clock) => { let hs = 0, aws = 0;
+    highlights.forEach(h => { if (h.q < q || (h.q === q && h.clock >= clock)) { hs = h.hs; aws = h.aws; } });
+    return [hs, aws]; };
+  for (let i = 0; i < total; i++) {
+    const t = i / total, q = Math.min(4, 1 + Math.floor(t * 4)), clock = Math.round(900 - (t * 4 % 1) * 900);
+    const S = st[off], passShare = S.passA && S.plays ? S.passA / S.plays : .48;
+    const ypp = S.plays ? (S.yds || 350) / S.plays : 5.2;
+    let type, yds, call;
+    if (down === 4 && ball < 58) { type = 'punt'; yds = 38 + Math.round(rr() * 14); call = ''; }
+    else if (down === 4 && ball >= 58 && togo > 2) { type = rr() < .72 ? 'fg' : 'fg-miss'; yds = 117 - ball; call = ''; }
+    else if (rr() < .035) { type = 'pen'; yds = rr() < .55 ? -5 : 5; call = ''; }
+    else if (rr() < passShare) {
+      call = ['short', 'medium', 'deep', 'screen', 'pa-medium', 'pa-deep', 'rpo-pass'][Math.floor(rr() * 7)];
+      if (rr() < .05) { type = 'sack'; yds = -(4 + Math.round(rr() * 6)); }
+      else if (rr() < .36) { type = 'inc'; yds = 0; }
+      else { type = 'pass'; yds = Math.max(0, Math.round(ypp * (0.4 + rr() * 1.9))); }
+    } else {
+      call = ['inside-run', 'outside-run', 'qb-run', 'rpo-run'][Math.floor(rr() * 4)];
+      type = 'run'; yds = Math.round(ypp * (rr() * 1.5 - .18));
+    }
+    const [hs, aws] = scoreAt(q, clock);
+    const nm = type === 'pass' ? (rr() < .7 ? names[off].wr : names[off].rb) : type === 'run' ? (call === 'qb-run' ? names[off].qb : names[off].rb)
+      : type === 'pen' ? (yds < 0 ? 'holding' : 'offside') : names[off].qb;
+    const dict = [nm, names[off].qb, off === 0 ? T(g.home).name : T(g.away).name];
+    const row = [q, clock, off, down, togo, ball, type, yds, hs, aws, 0, type === 'pen' ? 2 : 1,
+      SB_CALLS.indexOf(call), Math.max(0, SB_SCHEMES.indexOf(schemes[off] || 'Spread'))];
+    rows.push(sbSceneFromRow(g, row, dict, i));
+    // advance the drive
+    drivePlays++;
+    if (type === 'punt' || type === 'fg' || type === 'fg-miss') { off = 1 - off; ball = type === 'punt' ? Math.max(5, 100 - Math.min(99, ball + yds)) : 25; down = 1; togo = 10; drivePlays = 0; }
+    else if (type === 'pen') { ball = Math.max(1, Math.min(99, ball + yds)); togo = Math.max(1, togo - yds); }
+    else {
+      ball += yds; togo -= yds;
+      if (ball >= 100) { off = 1 - off; ball = 25; down = 1; togo = 10; drivePlays = 0; }
+      else if (togo <= 0) { down = 1; togo = Math.min(10, 100 - ball); }
+      else if (++down > 4) { off = 1 - off; ball = Math.max(1, 100 - ball); down = 1; togo = 10; drivePlays = 0; }
+      if (ball <= 0) ball = 2;
+    }
+    if (drivePlays > 14) { off = 1 - off; ball = 25; down = 1; togo = 10; drivePlays = 0; }
+  }
+  // splice the real scoring/turnover highlights in at their times, dropping the
+  // seeded ordinary plays they replace; the reel lands on the real final score
+  const merged = rows.filter(r => !highlights.some(h => h.q === r.q && Math.abs(h.clock - r.clock) < 55));
+  highlights.forEach(h => merged.push({ ...h, dur: 3900, form: sbFormation('', '', h.down, h.togo, h.ball, h.q * 31 + h.ball), sit: '' }));
+  merged.sort((a, b) => a.q - b.q || b.clock - a.clock);
+  if (merged.length) { const last = merged[merged.length - 1]; last.hs = g.hs; last.aws = g.aws; }
+  return { scenes: merged, real: false };
+}
 /*SIMBOT-END*/
 function simbotHtml(g) { try { return simbotHtmlInner(g); } catch (e) { console.error('Simbot View failed', e); return ''; } }
 function simbotHtmlInner(g) {
-  const { scenes, real } = simbotScenes(g);
+  const high = simbotScenes(g);
+  const every = simbotEveryScenes(g, high.scenes);
+  const scenes = every.scenes;
   if (!scenes.length) return '';
   const btn = 'style="min-height:44px;padding:8px 14px"';
   const quarters = [1, 2, 3, 4, ...(scenes.some(x => x.q > 4) ? [5] : [])];
   const qLabel = q => q > 4 ? 'OT' : 'Q' + q;
-  const qBtns = [`<button data-sbq="full" ${btn}>▶ Full game</button>`]
+  const qBtns = [`<button data-sbmode="every" ${btn}>▶ Every play — full game (${scenes.length})</button>`,
+    `<button data-sbmode="high" class="ghost" ${btn}>▶ Highlights (${high.scenes.length})</button>`]
     .concat(quarters.map(q => { const n = scenes.filter(x => (q > 4 ? x.q > 4 : x.q === q)).length;
-      return `<button data-sbq="${q}" class="ghost" ${btn}>${qLabel(q)} highlights${n ? ` (${n})` : ''}</button>`; })).join('');
+      return `<button data-sbq="${q}" class="ghost" ${btn}>${qLabel(q)} (${n})</button>`; })).join('');
   const listHtml = quarters.map(q => {
     const rows = scenes.map((x, i) => ({ x, i })).filter(({ x }) => q > 4 ? x.q > 4 : x.q === q);
-    return `<p style="margin:8px 0 2px"><b>${q > 4 ? 'Overtime' : 'Quarter ' + q}</b>${rows.length ? '' : ' <span class="mute">— no highlights recorded</span>'}</p>` +
-      rows.map(({ x, i }) => `<p style="margin:3px 0"><a href="#" data-sb="${i}" style="text-decoration:none"><span class="mute">${qLabel(x.q)} ${Math.floor(x.clock / 60)}:${String(x.clock % 60).padStart(2, '0')}</span> <span class="dot" style="background:${esc(T(x.team === 0 ? g.home : g.away).colors[0])}"></span>${esc(x.txt)} <span class="mute">(${x.aws}-${x.hs})</span></a></p>`).join('');
+    return `<p style="margin:8px 0 2px"><b>${q > 4 ? 'Overtime' : 'Quarter ' + q}</b></p>` +
+      rows.map(({ x, i }) => `<p style="margin:3px 0"><a href="#" data-sb="${i}" style="text-decoration:none"><span class="mute">${qLabel(x.q)} ${Math.floor(x.clock / 60)}:${String(x.clock % 60).padStart(2, '0')}${x.sit ? ' · ' + esc(x.sit) : ''}</span> <span class="dot" style="background:${esc(T(x.team === 0 ? g.home : g.away).colors[0])}"></span>${esc(x.txt)} <span class="mute">(${x.aws}-${x.hs})</span></a></p>`).join('');
   }).join('');
+  const mins = Math.round(scenes.reduce((a, x) => a + (x.dur || 3000), 0) / 60000);
   return `<div class="card" id="simbotCard"><h2>🕹️ Simbot View</h2>
-  <p class="mute" style="margin-top:0">Broadcast-style highlights, quarter by quarter — pick Q1, Q2, Q3 or Q4, or run the full game. Crowd, horns and touchdown cheers included (sound on; tap it off any time). ${real ? 'Recorded live by the sim as it happened.' : 'Retro replay rebuilt from this box score.'} ${scenes.length} plays on the reel.</p>
+  <p class="mute" style="margin-top:0"><b>Every play</b> runs the whole game snap by snap — formations, motion, play-action, the lot (about ${mins} minutes at 1×, faster at 2×/4×/8×). <b>Highlights</b> is the short reel. Pick a quarter to jump there. ${every.real ? 'Every snap recorded live by the sim as it happened.' : 'Full play-by-play rebuilt from this box score — same score, same scoring plays.'}</p>
   <div id="sbQuarters" class="row" style="align-items:center;margin:0 0 10px">${qBtns}</div>
   <div style="background:#000;border:3px solid #333;border-radius:10px;overflow:hidden">
-    <canvas id="sbCv" width="960" height="540" tabindex="0" role="img" aria-label="Simbot View retro highlight replay" style="display:block;width:100%;height:auto"></canvas>
+    <canvas id="sbCv" width="960" height="540" tabindex="0" role="img" aria-label="Simbot View full game replay" style="display:block;width:100%;height:auto"></canvas>
   </div>
   <div style="height:8px;background:#222;border-radius:99px;margin:10px 0 6px;overflow:hidden"><div id="sbProg" style="height:100%;width:0%;background:#c9a227"></div></div>
-  <p id="sbCap" style="margin:4px 0 10px;min-height:24px"><b>Pick a quarter, or press play for the full game</b> <span class="mute">— ${esc(T(g.away).name)} ${g.att ? 'at' : 'vs'} ${esc(T(g.home).name)}${g.att ? '' : ' (neutral site)'}, final ${g.aws}-${g.hs}</span></p>
+  <p id="sbCap" style="margin:4px 0 10px;min-height:24px"><b>Press play for every play of the full game</b> <span class="mute">— ${esc(T(g.away).name)} ${g.att ? 'at' : 'vs'} ${esc(T(g.home).name)}${g.att ? '' : ' (neutral site)'}, final ${g.aws}-${g.hs}</span></p>
   <div class="row" style="align-items:center">
-    <button id="sbPlay" ${btn}>▶ Watch highlights</button>
+    <button id="sbPlay" ${btn}>▶ Watch every play</button>
     <button id="sbPrev" class="ghost" ${btn} aria-label="Previous play">⏮</button>
     <button id="sbNext" class="ghost" ${btn} aria-label="Next play">⏭</button>
+    <button id="sbSkipQ" class="ghost" ${btn}>Skip quarter ⏭⏭</button>
     <button id="sbSpeed" class="ghost" ${btn}>1× speed</button>
     <button id="sbSound" class="ghost" ${btn}>🔊 Sound on</button>
   </div>
-  <details style="margin-top:10px"><summary><b>Highlight reel</b> <span class="mute">(${scenes.length} plays — tap one to jump there)</span></summary>
+  <details style="margin-top:10px"><summary><b>Play-by-play</b> <span class="mute">(${scenes.length} plays — tap one to jump there)</span></summary>
   <div id="sbList" style="margin-top:6px">${listHtml}</div></details></div>`;
 }
 function simbotInit(g) {
   const cv = $('#sbCv'); if (!cv) return;
-  const { scenes } = simbotScenes(g);
+  const highScenes = simbotScenes(g).scenes;
+  const everyScenes = simbotEveryScenes(g, highScenes).scenes;
+  let scenes = everyScenes, listMode = 'every', quarter = 'all';
   let ctx = cv.getContext('2d'); const W = 960, H = 540; ctx.imageSmoothingEnabled = true;
   // Backing store matches the displayed size (capped at the 960x540 design
   // size): a phone showing the canvas ~390px wide was rasterizing 960x540
@@ -720,7 +862,7 @@ function simbotInit(g) {
   const abbr = t => (t.abbr || t.name.split(/\s+/).map(w => w[0]).join('').slice(0, 4)).toUpperCase();
   const cap = $('#sbCap'), prog = $('#sbProg'), playBtn = $('#sbPlay');
   let idx = -1, playing = false, speed = 1, sound = true, raf = 0, t0 = 0, pausedAt = 0, curEl = 0, AC = null;
-  let mode = 'full', queue = [], qi = 0, started = false, fired = false;
+  let queue = [], qi = 0, started = false, fired = false;
   let master = null, crowdGain = null, noiseBuf = null;
   const DUR = 3900, CARD_DUR = 2300;
   const ease = x => x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
@@ -1617,6 +1759,9 @@ function simbotInit(g) {
     if (sc.type === 'sack') { start = Math.max(8, start); end = start + Math.max(-11, Math.min(-3, sc.yds || -6)); }
     if (sc.type === 'safety') { start = Math.max(2, Math.min(9, start)); end = -4; }
     if (sc.type === 'punt') end = Math.min(99, start + Math.max(25, sc.yds || 42));
+    if (sc.type === 'inc') end = Math.min(99, start + 13);
+    if (sc.type === 'ko') { start = Math.max(2, Math.min(60, sc.ball)); end = start + 9; }
+    if (sc.screen) end = Math.max(2, start - 1 + Math.max(0, sc.yds || 0));
     if (sc.type === 'ot') { start = 72; end = 104; }
     end = Math.max(-6, Math.min(108, end));
     const bx = start + (end - start) * ease(play);
@@ -1630,7 +1775,7 @@ function simbotInit(g) {
     const longPlay = Math.abs(end - start) > 34;
     const viewW = (longPlay && cel === 0 ? 41 : 36.5) - cel * 4.5;   // widen for bombs, punch in on the finish
     let action = bx;
-    if (['td-pass', 'big-pass', 'int'].includes(sc.type)) {
+    if (['td-pass', 'big-pass', 'int', 'inc'].includes(sc.type)) {
       const cy2 = sc.type === 'int' ? end : Math.max(start + 9, sc.type.startsWith('td') ? end - 8 : end - 2);
       action = play < .34 ? start - 5 : play < .7 ? (start - 5) + (cy2 - start + 5) * ((play - .34) / .36)
         : sc.type === 'int' ? cy2 - 17 * clamp01((play - .7) / .3) : cy2 + (end - cy2) * clamp01((play - .7) / .3);
@@ -1812,14 +1957,15 @@ function simbotInit(g) {
     // ---- players: real 11-on-11 choreography, drawn back-to-front by depth ----
     const phase = now / 78;
     const lane = k => midY + k;
-    const isPass = ['td-pass', 'big-pass', 'int', 'fourth-pass'].includes(sc.type);
+    const isPass = ['td-pass', 'big-pass', 'int', 'fourth-pass', 'inc'].includes(sc.type);
     const isKick = sc.type === 'fg' || sc.type === 'punt';
-    const isRet = sc.type === 'td-ret';
+    const isRet = sc.type === 'td-ret' || sc.type === 'ko';
     const pre = clamp01(p / .16);                                   // pre-snap: motion + set
     const actors = [], fx = [];
     const A = (yd, y, K, opts, ph) => actors.push({ x: X(yd), y, K, opts: opts || {}, ph: ph == null ? phase : ph });
     const lerp = (a, b, t) => a + (b - a) * t;
-    const qbX = start - 5, qbY = lane(8);
+    const qbDepth = ['i', 'single', 'goal', 'option'].includes(sc.form) ? 1.7 : /^pistol/.test(sc.form || '') ? 3.6 : 5;
+    const qbX = start - qbDepth, qbY = lane(8);
     // featured ball-carrier spot at this instant (everyone else reacts to him)
     const throwDist = Math.abs((sc.type === 'int' ? end : Math.max(start + 6, end - 3)) - start);
     const throwAt = isPass ? Math.max(.24, Math.min(.42, .24 + throwDist / 160)) : .34;
@@ -1827,10 +1973,11 @@ function simbotInit(g) {
     // catch point follows the recorded play: a 4-yard TD is caught at the goal line,
     // a 50-yard bomb deep -- not every pass caught at the same canned spot.
     const catchYd = sc.type === 'int' ? end
+      : sc.screen ? Math.max(2, start - 1)
       : sc.type === 'td-pass' ? Math.max(start + 2, Math.min(101, end - Math.max(1, Math.min(9, (sc.yds || 12) * .22))))
       : Math.max(start + 6, end - 3);
     let carYd = bx, carY = midY, carPose = 'carry', carNum = 22, carTag = '';
-    if (isPass && play >= catchAt) {
+    if (isPass && sc.type !== 'inc' && play >= catchAt) {
       const rp = clamp01((play - catchAt) / .3);
       carYd = sc.type === 'int' ? catchYd - 17 * ease(rp) : catchYd + (end - catchYd) * ease(rp);
       carY = lane(sc.type === 'int' ? -18 + rp * 62 : -18 + rp * 14 + Math.sin(rp * 9) * 12 * (1 - rp));
@@ -1839,12 +1986,13 @@ function simbotInit(g) {
     } else if (!isPass && !isKick && sc.type !== 'sack' && sc.type !== 'safety') {
       // RB starts behind the QB, takes the handoff, then hits the hole -- he does
       // not teleport to the line of scrimmage already running at the snap.
-      if (!isRet) carYd = play < .16 ? lerp(start - 7.5, start - 4.6, ease(clamp01(play / .16)))
-        : lerp(start - 4.6, end, ease(clamp01((play - .16) / .84)));
+      const rbBack = sc.form === 'option' ? 3.6 : qbDepth < 2 ? 7.5 : qbDepth < 4 ? 6.4 : 4.6;
+      if (!isRet) carYd = play < .16 ? lerp(start - rbBack - 2.4, start - rbBack, ease(clamp01(play / .16)))
+        : lerp(start - rbBack, end, ease(clamp01((play - .16) / .84)));
       const hole = (vary(5) - .5) * 76;   // hole varies: inside, off-tackle, bounce outside
       carY = lane(30 + (hole - 30) * ease(clamp01(play * 1.5)) + Math.sin(play * 9) * 15 * (1 - play));
       carPose = play > .5 && play < .74 && sc.type !== 'fum' ? 'stiff' : 'carry';
-      carNum = isRet ? 4 : 22; carTag = isRet ? '4 · RETURN' : '22 · RB';
+      carNum = isRet ? 4 : sc.qbRun ? 7 : 22; carTag = isRet ? '4 · RETURN' : sc.qbRun ? '7 · QB KEEPER' : '22 · RB';
       if (cel > 0 && sc.type.startsWith('td')) carPose = 'celebrate';
     }
     // receiver routes (go / post / out / TE seam), as [yards from LOS, lane] waypoints
@@ -1861,6 +2009,11 @@ function simbotInit(g) {
       else if (v < .55) r.pts[3] = [26, dir * 152];                            // out
       else if (v < .75) { r.pts[2] = [15, dir * 104]; r.pts[3] = [13, dir * 96]; }  // curl, sit down
     });
+    const FORM_LANES = { spread: [-140, -84, 132, 62], trips: [-142, -98, -54, 104], twins: [-140, -82, 82, 140],
+      bunch: [-126, -102, -78, 112], empty: [-152, -102, -52, 104], i: [-128, -64, 128, 56],
+      single: [-132, -76, 124, 58], option: [-116, -56, 116, 56], goal: [-94, -46, 94, 46],
+      pistol: [-136, -80, 128, 60], 'pistol-trips': [-140, -96, -52, 102] };
+    if (FORM_LANES[sc.form]) routes.forEach((r, i) => { r.pts[0][1] = FORM_LANES[sc.form][i]; r.pts[1][1] = FORM_LANES[sc.form][i] * .96; });
     const routeAt = (r, t) => {
       const seg = Math.min(r.pts.length - 2, Math.floor(t * (r.pts.length - 1)));
       const ft = t * (r.pts.length - 1) - seg;
@@ -1903,8 +2056,8 @@ function simbotInit(g) {
         if (isTarget) { const tt = clamp01(play / catchAt);   // target runs to the actual catch spot
           rx = lerp(start - 1.5, catchYd - (sc.type === 'int' ? 1.6 : 0), ease(tt));
           ry = lane(lerp(-74, -18, ease(tt)) + Math.sin(tt * Math.PI) * -14); }
-        if (i === 2 && play === 0 && !isKick) {               // pre-snap motion across the formation
-          rx = start - 3; ry = lane(lerp(-34, 132, ease(pre))); }
+        if (i === 2 && play === 0 && !isKick && sc.motion !== false) {   // pre-snap motion across the formation
+          rx = start - 3; ry = lane(lerp(-34, FORM_LANES[sc.form] ? FORM_LANES[sc.form][2] : 132, ease(pre))); }
         if (!isPass && !isKick && play > 0 && i < 3) {       // WR stalk-blocks his corner on runs
           rx = Math.min(rx, start + 5 + play * 3); }
         if (!isPass && !isKick && i === 3 && play > .16) {   // TE becomes the lead blocker through the hole
@@ -1936,9 +2089,13 @@ function simbotInit(g) {
       });
       // linebackers fill / drop, safeties rotate over the top -- pursuit angles, not a magnet.
       // After a pick they are the return convoy, not tacklers chasing their own man.
+      const nickel = sc.down >= 3 && sc.togo >= 8, goalFront = sc.form === 'goal', blitzLook = vary(9) > .72 && isPass;
       if (!isKick) [[5, -58, 52], [5.5, 0, 44], [5, 58, 57]].forEach(([dx, dy, num], i) => {
+        if (nickel && i === 2) { A(start + 7, lane(96), defK, { run: play > 0 && play < 1, flip: defFlip, bulk: .94, tall: 1.04, num: 21, skin: 2 }, phase + 4); return; }
         const ch = clamp01((play - .12) * (1.05 - i * .09));
-        const tx2 = sc.type === 'sack' || sc.type === 'safety' ? start + 6 : isPass && play < catchAt ? start + 9 : sc.type === 'int' ? carYd - 5 - i * 2 : carYd - 2.5 - i;
+        const bite = sc.pa && play < .45 ? -3.4 * Math.sin(clamp01(play / .45) * Math.PI) : 0;   // linebackers bite on play-action
+        dx = goalFront ? 2.6 : blitzLook && i < 2 ? 1.8 : dx; dy = goalFront ? dy * .55 : dy;
+        const tx2 = (sc.type === 'sack' || sc.type === 'safety' ? start + 6 : isPass && play < catchAt ? start + 9 : sc.type === 'int' ? carYd - 5 - i * 2 : carYd - 2.5 - i) + bite;
         const ty2 = isPass && play < catchAt ? lane(dy * .7) : carY + (i - 1) * 24;
         const stiffed = carPose === 'stiff' && i === 1 && play > .58;
         const tackleHit = cel > 0 && i === 1 && (sc.type.startsWith('big') || sc.type.startsWith('fourth') || sc.type === 'fum');
@@ -1948,7 +2105,7 @@ function simbotInit(g) {
             pose: tackleHit && cel < .5 ? 'dive' : cel > 0 && ['int', 'fum', 'sack', 'safety'].includes(sc.type) ? 'celebrate' : '',
             bulk: 1.1, num, skin: i + 1 }, phase + i * 1.8);
       });
-      if (!isKick) [[17, -68, 7], [18, 72, 9]].forEach(([dx, dy, num], i) => {
+      if (!isKick) [[goalFront ? 8 : 17, -68, 7], [goalFront ? 8 : 18, 72, 9]].forEach(([dx, dy, num], i) => {
         const ch = clamp01((play - .2) * .92);
         A(lerp(start + dx, sc.type === 'sack' || sc.type === 'safety' ? start + 12 : sc.type === 'int' ? carYd - 7 : carYd + 3.5, ch * .8), lerp(lane(dy), sc.type === 'sack' || sc.type === 'safety' ? lane(dy * .8) : carY + (i ? 30 : -30), ch * .78), defK,
           { run: play > 0 && play < 1, flip: defFlip, fall: cel > 0 && sc.type.startsWith('td') && i === 0 ? cel * .85 : 0,
@@ -1998,8 +2155,10 @@ function simbotInit(g) {
       A(qbX - drop, qbY, offK, { run: play > 0 && play < throwAt * .8, pose: play > throwAt - .12 ? 'throw' : '',
         throwP: clamp01((play - throwAt + .1) / .16), stance: set_ ? .5 : 0, tall: 1.07, num: 7, skin: 2, towel: true,
         tag: play < throwAt ? '7 · QB' : '' });
-      A(start - 4 + ease(clamp01(play * 1.4)) * 6.5, lane(38), offK,
-        { run: play > 0 && play < .8, num: 22, skin: 3 });           // RB checkdown / protection
+      if (sc.form !== 'empty') A(sc.pa || sc.rpo ? lerp(qbX - 1, start - 1.5, ease(clamp01(play / .4))) : start - 4 + ease(clamp01(play * 1.4)) * 6.5,
+        lane(sc.pa || sc.rpo ? 22 : 38), offK,
+        { run: play > 0 && play < .8, pose: sc.pa && play > .35 ? 'block' : '', num: 22, skin: 3,
+          tag: sc.pa && play > .12 && play < .42 ? 'PLAY-ACTION!' : sc.rpo && play < .3 ? 'RPO' : '' });   // fake / mesh / checkdown
       const passPos = t => [X(qbX - 2.2) + (X(catchYd) - X(qbX - 2.2)) * t,
         (qbY - 26) + (lane(-18) - qbY + 8) * t - Math.sin(t * Math.PI) * (34 + Math.abs(catchYd - start) * .85)];
       // a spiral: nose locked to the flight path (tangent), spinning around
@@ -2014,6 +2173,9 @@ function simbotInit(g) {
         if (fp < 1) {
           [ballPx, ballPy, ballRot, ballSpin] = passAt(fp); ballGround = lane(-18) + 26;
           for (let k = 1; k <= 7; k++) if (fp - k * .032 > 0) trail.push(passAt(fp - k * .032));
+        } else if (sc.type === 'inc') {
+          [ballPx, ballPy] = passPos(1); ballPy += (fp - 1) * 0 + 34; ballGround = lane(-18) + 34; ballRot = .9;
+          fx.push(() => dust(X(catchYd), lane(-18), .5, 4));
         } else {
           A(carYd, carY, sc.type === 'int' ? defK : offK,
             { run: play < 1, pose: cel > 0 && sc.type !== 'int' ? 'celebrate' : carPose, flip: sc.type === 'int',
@@ -2127,7 +2289,7 @@ function simbotInit(g) {
     // touchdown / big-play banner: flashing team-name plate slides in, confetti tumbles.
     // sc.team is always the credited team (scorer, interceptor, sacker, safety...),
     // so the name under the headline is that school: TOUCHDOWN / OKLAHOMA, etc.
-    const banner = sc.type.startsWith('td') ? 'TOUCHDOWN!' : sc.type === 'fg' ? 'FIELD GOAL!' : sc.type === 'int' ? 'INTERCEPTION!' :
+    const banner = sc.plain ? '' : sc.banner ? sc.banner : sc.type.startsWith('td') ? 'TOUCHDOWN!' : sc.type === 'fg' ? 'FIELD GOAL!' : sc.type === 'int' ? 'INTERCEPTION!' :
       sc.type === 'fum' ? 'FUMBLE!' : sc.type === 'sack' ? 'SACK!' : sc.type === 'safety' ? 'SAFETY!' : sc.type === 'ot' ? 'OVERTIME!' :
       sc.type.startsWith('big') ? 'BIG PLAY!' : sc.type === 'punt' ? 'BIG PUNT!' : sc.type.startsWith('fourth') ? 'FIRST DOWN!' : '';
     if (banner && cel > 0) {
@@ -2349,21 +2511,21 @@ function simbotInit(g) {
   }
   function buildQueue() {
     queue = [];
-    const qs = mode === 'full' ? [1, 2, 3, 4, ...(scenes.some(x => x.q > 4) ? [5] : [])] : [mode];
+    const qs = quarter === 'all' ? [1, 2, 3, 4, ...(scenes.some(x => x.q > 4) ? [5] : [])] : [quarter];
     qs.forEach(q => {
       const rows = scenes.map((sc, i) => ({ sc, i })).filter(({ sc }) => q > 4 ? sc.q > 4 : sc.q === q);
       queue.push({ kind: 'card', q, phase: 'start', count: rows.length, ...scoreBefore(q > 4 ? 5 : q) });
       rows.forEach(({ i }) => queue.push({ kind: 'scene', i, q }));
-      if (mode !== 'full') queue.push({ kind: 'card', q, phase: q >= 4 ? 'final' : 'end', ...scoreThrough(q) });
+      if (quarter !== 'all') queue.push({ kind: 'card', q, phase: q >= 4 ? 'final' : 'end', ...scoreThrough(q) });
       else if (q === 2) queue.push({ kind: 'card', q, phase: 'end', ...scoreThrough(2) });
     });
-    if (mode === 'full') {
+    if (quarter === 'all') {
       queue.push({ kind: 'card', q: qs[qs.length - 1], phase: 'final', hs: g.hs, aws: g.aws });
     }
   }
   function markQuarters() {
     document.querySelectorAll('#sbQuarters button').forEach(b => {
-      const on = String(mode) === b.dataset.sbq;
+      const on = b.dataset.sbmode ? (b.dataset.sbmode === listMode && quarter === 'all') : +b.dataset.sbq === quarter;
       b.style.outline = on ? '3px solid #c9a227' : '';
       b.style.fontWeight = on ? '800' : '';
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -2376,13 +2538,15 @@ function simbotInit(g) {
       const name = entry.phase === 'final' ? 'Final' : entry.phase === 'end'
         ? (entry.q === 2 ? 'Halftime' : 'End of ' + (entry.q > 4 ? 'overtime' : 'Q' + entry.q))
         : (entry.q > 4 ? 'Overtime' : 'Quarter ' + entry.q);
-      cap.innerHTML = `<b>${name}</b> <span class="mute">— ${esc(teams[1].name)} ${entry.aws}, ${esc(teams[0].name)} ${entry.hs}${entry.phase === 'start' ? (entry.count ? ` · ${entry.count} highlight${entry.count === 1 ? '' : 's'} coming up` : ' · a quiet quarter') : ''}</span>`;
+      cap.innerHTML = `<b>${name}</b> <span class="mute">— ${esc(teams[1].name)} ${entry.aws}, ${esc(teams[0].name)} ${entry.hs}${entry.phase === 'start' ? (entry.count ? ` · ${entry.count} play${entry.count === 1 ? '' : 's'} coming up` : ' · a quiet quarter') : ''}</span>`;
       document.querySelectorAll('#sbList a').forEach(a => a.style.fontWeight = '');
       return;
     }
     idx = entry.i;
     const sc = scenes[idx], cred = teams[sc.team];
-    cap.innerHTML = `<b>${sc.q > 4 ? 'OT' : 'Q' + sc.q} · Play ${idx + 1} of ${scenes.length}</b> <span class="dot" style="background:${esc(cred.colors[0])}"></span>${esc(sc.txt.startsWith(cred.name) ? sc.txt : cred.name + ': ' + sc.txt)} <span class="mute">(${sc.aws}-${sc.hs})</span>`;
+    cap.innerHTML = `<b>${sc.q > 4 ? 'OT' : 'Q' + sc.q} ${Math.floor(sc.clock / 60)}:${String(sc.clock % 60).padStart(2, '0')} · Play ${idx + 1} of ${scenes.length}</b>${sc.sit ? ` <span class="mute">${esc(sc.sit)}</span>` : ''} <span class="dot" style="background:${esc(cred.colors[0])}"></span>${esc(sc.txt.startsWith(cred.name) ? sc.txt : cred.name + ': ' + sc.txt)} <span class="mute">(${sc.aws}-${sc.hs})</span>`;
+    const link = document.querySelectorAll('#sbList a')[listMode === 'every' ? idx : -1];
+    if (link && playing) link.scrollIntoView({ block: 'nearest' });
     document.querySelectorAll('#sbList a').forEach((a, i) => a.style.fontWeight = i === idx ? '700' : '');
   }
   function frame(now) {
@@ -2390,7 +2554,7 @@ function simbotInit(g) {
     if (!playing) return;
     const entry = queue[qi]; if (!entry) { stop(true); return; }
     const el = (now - t0) * speed; curEl = el;
-    const dur = entry.kind === 'card' ? (entry.phase === 'final' ? 4200 : CARD_DUR) : DUR;
+    const dur = entry.kind === 'card' ? (entry.phase === 'final' ? 4200 : listMode === 'every' ? 1400 : CARD_DUR) : (scenes[entry.i].dur || DUR);
     const p = clamp01(el / dur);
     spriteBakeBudget = 2;   // cap mid-play rasterization; see sprite()
     if (pendingBakes.size) {
@@ -2401,7 +2565,7 @@ function simbotInit(g) {
     if (entry.kind === 'card') { if (entry.phase === 'final') drawFinal(p, now); else drawCard(entry, p, now); }
     else {
       idx = entry.i; draw(scenes[idx], p, now);
-      if (!fired && p >= .78) { fired = true; sceneSound(scenes[idx].type); }   // cheer lands with the banner
+      if (!fired && p >= .78) { fired = true; if (!scenes[idx].plain) sceneSound(scenes[idx].type); }   // cheer lands with the banner, not every snap
     }
     const progW = Math.round(100 * (qi + p) / queue.length) + '%';
     if (prog._w !== progW) { prog._w = progW; prog.style.width = progW; }
@@ -2431,7 +2595,7 @@ function simbotInit(g) {
   }
   function stop(done) {
     playing = false; cancelAnimationFrame(raf); crowdTo(.005, .8);
-    playBtn.textContent = done ? (mode === 'full' ? '↻ Replay full game' : '↻ Replay ' + (mode > 4 ? 'OT' : 'Q' + mode)) : '▶ Watch highlights';
+    playBtn.textContent = done ? '↻ Replay ' + (quarter === 'all' ? (listMode === 'every' ? 'every play' : 'highlights') : (quarter > 4 ? 'OT' : 'Q' + quarter)) : '▶ Watch ' + (listMode === 'every' ? 'every play' : 'highlights');
     schedulePrewarm();
     if (done) { prog.style.width = '100%'; qi = queue.length - 1; setCaption(); }
   }
@@ -2442,20 +2606,26 @@ function simbotInit(g) {
   };
   $('#sbPrev').onclick = () => startAt(qi - 1);
   $('#sbNext').onclick = () => startAt(qi + 1);
-  $('#sbSpeed').onclick = e => { speed = speed === 1 ? 2 : speed === 2 ? .5 : 1; e.target.textContent = speed + '× speed'; if (playing) t0 = performance.now() - curEl / speed; else pausedAt = curEl / speed; };
+  $('#sbSpeed').onclick = e => { speed = speed === 1 ? 2 : speed === 2 ? 4 : speed === 4 ? 8 : speed === 8 ? .5 : 1; e.target.textContent = speed + '× speed'; if (playing) t0 = performance.now() - curEl / speed; else pausedAt = curEl / speed; };
   $('#sbSound').onclick = e => {
     sound = !sound;
     e.target.textContent = sound ? '🔊 Sound on' : '🔇 Sound off';
     if (sound) { ensureAudio(); cheer(.6, 1.4); }
     else if (AC && master) master.gain.setTargetAtTime(0, AC.currentTime, .03);
   };
+  $('#sbSkipQ').onclick = () => {
+    const curQ = queue[qi] ? queue[qi].q : 1;
+    const pos = queue.findIndex((x, i) => i > qi && x.kind === 'card' && x.phase === 'start' && x.q > curQ);
+    startAt(pos >= 0 ? pos : queue.length - 1);
+  };
   document.querySelectorAll('#sbQuarters button').forEach(b => b.onclick = () => {
-    mode = b.dataset.sbq === 'full' ? 'full' : +b.dataset.sbq;
+    if (b.dataset.sbmode) { listMode = b.dataset.sbmode; scenes = listMode === 'every' ? everyScenes : highScenes; quarter = 'all'; }
+    else { listMode = 'every'; scenes = everyScenes; quarter = +b.dataset.sbq; }
     buildQueue(); markQuarters(); startAt(0);
   });
   document.querySelectorAll('#sbList a').forEach(a => a.onclick = e => {
     e.preventDefault();
-    mode = 'full'; buildQueue(); markQuarters();
+    listMode = 'every'; scenes = everyScenes; quarter = 'all'; buildQueue(); markQuarters();
     startAt(Math.max(0, queue.findIndex(x => x.kind === 'scene' && x.i === +a.dataset.sb)));
   });
   cv.onkeydown = e => { if (e.code === 'Space') { e.preventDefault(); playBtn.onclick(); } };

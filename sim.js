@@ -262,7 +262,7 @@ function playGame(home, away, opts = {}) {
     const c = r.who === 'QB' ? qb : rot(d.RB, [.58, .28, .14]); if (r.who === 'QB') g.qbCar[i] = (g.qbCar[i] || 0) + 1; if (!c) return { qb: qb && qb.name };
     const t = ps(c); t.car++; t.ry += r.yds; t.rushLong = Math.max(t.rushLong, r.yds); if (r.td) t.rtd++; if (!r.td) { const tk = tackle(od, 'run', r.yds); if (tk) hurt(1 - i, tk, .45); } pancakes(d, r.yds, i); hurt(i, c); return { name: c.name, qb: qb && qb.name };
   };
-  const g = { q: 1, clock: 900, pos: R() < .5 ? 0 : 1, score: [0, 0], down: 1, togo: 10, ball: 25, st: [newTeamStats(), newTeamStats()], log: [], events: [], ot: 0, qbCar: [0, 0] };
+  const g = { q: 1, clock: 900, pos: R() < .5 ? 0 : 1, score: [0, 0], down: 1, togo: 10, ball: 25, st: [newTeamStats(), newTeamStats()], log: [], events: [], pbp: [], pbpNames: [], ot: 0, qbCar: [0, 0] };
   // Simbot View highlights (owner Dec 22): scoring plays, turnovers and big plays, recorded as they happen.
   // Compact rows [quarter, clock, creditedTeam, type, text, homeScore, awayScore, ball, yards,
   // offenseTeam, down, togo, preHomeScore, preAwayScore]. Credited team is who made the play
@@ -274,18 +274,39 @@ function playGame(home, away, opts = {}) {
     Math.round(ball == null ? g.ball : ball), Math.round(yds || 0),
     x.off == null ? g.pos : x.off, x.down == null ? g.down : x.down, x.togo == null ? g.togo : x.togo,
     x.preHs == null ? g.score[0] : x.preHs, x.preAws == null ? g.score[1] : x.preAws]); };
+  // Every-play recording (owner Dec 26: "a version that shows the whole game, every play").
+  // Compact rows [quarter, clock, offense, down, togo, ball, type, yards, homeScore, awayScore,
+  // nameIdx, auxIdx] with a per-game name dictionary -- ~35 bytes a snap in JSON instead of
+  // ~90 with text, so a full game day of play-by-play stays under a megabyte. Score fields are
+  // finalized after the play resolves (TD row = score after the TD, before the try; the try is
+  // its own row). Recording only -- no RNG use, sim outcomes unchanged.
+  const CALLS = ['inside-run', 'outside-run', 'qb-run', 'rpo-run', 'rpo-pass', 'screen', 'short', 'medium', 'deep', 'pa-medium', 'pa-deep', 'gadget'];
+  const pbpNameMap = new Map();
+  const pn = n => { if (!n) return -1; if (!pbpNameMap.has(n)) { pbpNameMap.set(n, g.pbpNames.length); g.pbpNames.push(n); } return pbpNameMap.get(n); };
+  let lastPbp = null;
+  const pbp = (type, off, ball, yds, down, togo, name, aux) => {
+    const row = [g.q, Math.max(0, Math.round(g.clock)), off, down || 0, Math.max(0, Math.round(togo || 0)),
+      Math.max(0, Math.min(100, Math.round(ball == null ? g.ball : ball))), type, Math.round(yds || 0), g.score[0], g.score[1], pn(name), pn(aux)];
+    g.pbp.push(row); lastPbp = row; return row; };
+  const pbpScore = () => { if (lastPbp) { lastPbp[8] = g.score[0]; lastPbp[9] = g.score[1]; } };
   const firstRecv = g.pos;
   const L = (t) => opts.log && g.log.push(`Q${g.q} ${Math.floor(g.clock / 60)}:${String(Math.round(g.clock % 60)).padStart(2, '0')} ${t}`);
   const retMul = (i, kind) => { if (!T[i].roster) return 1; const p = RS.returner(T[i].roster, T[i][kind]); return p ? clamp(1 + (RS.attrs(p).SPD - 82) / 25, .6, 1.6) : 1; };
-  const kickoff = (to) => { g.inRz = false; g.pos = to; g.down = 1; g.togo = 10; g.ball = R() < .62 ? 25 : Math.round(clamp(22 + gauss() * 7 + (R() < .015 * retMul(to, 'kr') ? 60 : 0), 5, 100)); if (g.ball >= 100) { g.lastPlay = { name: null, yds: 100, ball: 2, off: to, down: 0, togo: 0 }; score(6, 'kick return TD'); } else { g.st[g.pos].drives++; } };
+  const kickoff = (to) => { g.inRz = false; g.pos = to; g.down = 1; g.togo = 10; g.ball = R() < .62 ? 25 : Math.round(clamp(22 + gauss() * 7 + (R() < .015 * retMul(to, 'kr') ? 60 : 0), 5, 100)); if (g.ball >= 100) { g.lastPlay = { name: null, yds: 100, ball: 2, off: to, down: 0, togo: 0 }; score(6, 'kick return TD'); } else { pbp('ko', to, g.ball, g.ball, 0, 0); g.st[g.pos].drives++; } };
   const score = (pts, what) => {
-    const t = g.pos, preHs = g.score[0], preAws = g.score[1]; g.score[t] += pts; g.st[t].pts += pts;
+    const t = g.pos, preHs = g.score[0], preAws = g.score[1];
+    // return TDs arrive here without a scrimmage row yet (kick/punt return, pick-six and
+    // fumble-return rows were already recorded and re-typed by their branches)
+    if (pts === 6 && !(lastPbp && ['td-pass', 'td-run', 'td-ret', 'pick6', 'fumtd'].includes(lastPbp[6]))) {
+      const lp = g.lastPlay || {}; pbp('td-ret', t, lp.ball, lp.yds, lp.down, lp.togo, lp.name); }
+    g.score[t] += pts; g.st[t].pts += pts; pbpScore();
     if (pts === 6) {
-      // XP or 2 (go for 2 when down by 2 / 5 / 9 late)
+      // XP or 2 (go for 2 when down by 2 / 5 / 9 late) -- the try is its own play on the reel
       const diff = g.score[t] - g.score[1 - t];
       const two = g.q >= 4 && [-2, -5, -9, 1, -10].includes(diff);
-      if (two) { if (R() < .45) { g.score[t] += 2; g.st[t].pts += 2; } }
-      else { const k = D[t] && D[t].K && D[t].K[0]; if (k) { ps(k).xpa++; } if (R() < .97) { g.score[t] += 1; g.st[t].pts += 1; if (k) ps(k).xpm++; } }
+      if (two) { const ok = R() < .45; if (ok) { g.score[t] += 2; g.st[t].pts += 2; } pbp(ok ? '2pt' : '2pt-miss', t, 97, 3, 0, 0); }
+      else { const k = D[t] && D[t].K && D[t].K[0]; if (k) { ps(k).xpa++; } const ok = R() < .97; if (ok) { g.score[t] += 1; g.st[t].pts += 1; if (k) ps(k).xpm++; } pbp(ok ? 'xp' : 'xp-miss', t, 97, 20, 0, 0, k && k.name); }
+      pbpScore();
     }
     L(`${T[t].name} ${what}. ${T[0].abbr} ${g.score[0]}, ${T[1].abbr} ${g.score[1]}`);
     { const lp = g.lastPlay || {}; const type = pts === 3 ? 'fg' : /TD catch/.test(what) ? 'td-pass' : /TD run/.test(what) ? 'td-run' : 'td-ret';
@@ -303,6 +324,7 @@ function playGame(home, away, opts = {}) {
   };
   let guard = 0;
   while (guard++ < 400) {
+    pbpScore();   // previous play's score is settled by now (try/kickoff rows included)
     if (g.clock <= 0) {
       if (g.q < 4) { endQuarter(); continue; }
       if (g.score[0] !== g.score[1] || g.ot >= 6) break;
@@ -313,19 +335,27 @@ function playGame(home, away, opts = {}) {
         while (!done && p++ < 30) {
           const off = T[t], def = T[1 - t]; g.pos = t; g.down = down; g.togo = togo; g.ball = ball; g.clock = 600;
           const call = callPlay(g, off, def), r = runPlay(g, off, def, call);
+          { const otType = r.int ? 'int' : r.fum ? 'fum' : r.sack ? 'sack' : ball + r.yds >= 100 ? (r.pass ? 'td-pass' : 'td-run') : r.pass ? (r.comp ? 'pass' : 'inc') : 'run';
+            const row = pbp(otType, t, ball, r.yds, down, togo); row[0] = 4 + g.ot; row[1] = 0;
+            row[12] = CALLS.indexOf(call); row[13] = Object.keys(OFF).indexOf(off.off);
+            row[8] = g.score[0] + a[0]; row[9] = g.score[1] + a[1]; }
           if (r.int || r.fum) { done = true; break; }
           const otBall = ball; ball += r.yds; togo -= r.yds;
           if (ball >= 100) { const got = g.ot >= 3 ? (R() < .45 ? 2 : 0) : 7; a[t] += got;
+            if (lastPbp) { lastPbp[8] = g.score[0] + a[0]; lastPbp[9] = g.score[1] + a[1]; }
             ev(r.pass ? 'td-pass' : 'td-run', t, `Overtime ${r.pass ? 'TD catch' : 'TD run'}`, otBall, 100 - otBall,
               { off: t, down, togo: togo + r.yds, hs: g.score[0] + (t === 0 ? a[0] : 0), aws: g.score[1] + (t === 1 ? a[1] : 0),
                 preHs: g.score[0] + (t === 0 ? a[0] - got : 0), preAws: g.score[1] + (t === 1 ? a[1] - got : 0) });
             done = true; break; }
           if (togo <= 0) { down = 1; togo = Math.min(10, 100 - ball); } else down++;
           if (down === 4) { if (100 - ball <= 3 && togo <= 2 && R() < .5) continue; const dist = 117 - ball;
-            if (R() < fgProb(dist, off.r.k)) { a[t] += 3;
+            { const ok = R() < fgProb(dist, off.r.k); if (ok) a[t] += 3;
+              const row = pbp(ok ? 'fg' : 'fg-miss', t, ball, dist, 4, togo); row[0] = 4 + g.ot; row[1] = 0;
+              row[8] = g.score[0] + a[0]; row[9] = g.score[1] + a[1];
+              if (ok) {
               ev('fg', t, `Overtime ${dist}-yard field goal`, ball, dist,
                 { off: t, down: 4, togo, hs: g.score[0] + (t === 0 ? a[0] : 0), aws: g.score[1] + (t === 1 ? a[1] : 0),
-                  preHs: g.score[0] + (t === 0 ? a[0] - 3 : 0), preAws: g.score[1] + (t === 1 ? a[1] - 3 : 0) }); }
+                  preHs: g.score[0] + (t === 0 ? a[0] - 3 : 0), preAws: g.score[1] + (t === 1 ? a[1] - 3 : 0) }); } }
             done = true; }
         }
       }
@@ -339,6 +369,7 @@ function playGame(home, away, opts = {}) {
       const goFor = (g.togo <= 1 && g.ball >= 40) || (g.togo <= 3 && g.ball >= 55 && g.ball <= 70) || (late && lead < 0 && (lead >= -8 || g.clock < 120)) || (g.togo <= 2 && g.ball >= 75) || (g.togo <= 4 && g.ball >= 92) || ((planOf(off).go >= 2 && ((g.togo <= 3 && g.ball >= 35) || (g.togo <= 1 && g.ball >= 25))) || (planOf(off).go === 1 && g.togo <= 3 && g.ball >= 35));
       if (!goFor && dist <= 53 && g.ball >= 58) {
         S.fga++; const ok = R() < fgProb(dist, off.r.k); g.clock -= 5; { const k = D[g.pos] && D[g.pos].K && D[g.pos].K[0]; if (k) { const K = ps(k); K.fga++; if (ok) { K.fgm++; K.fgLong = Math.max(K.fgLong, dist); } } }
+        { const kk = D[g.pos] && D[g.pos].K && D[g.pos].K[0]; pbp(ok ? 'fg' : 'fg-miss', g.pos, g.ball, dist, 4, g.togo, kk && kk.name); }
         if (ok) { S.fgm++; const kk = D[g.pos] && D[g.pos].K && D[g.pos].K[0]; g.lastPlay = { name: kk && kk.name, yds: dist, ball: g.ball, off: g.pos, down: 4, togo: g.togo }; score(3, `${dist}-yard field goal`); } else { L(`${off.name} misses a ${dist}-yard field goal`); turnover(Math.max(g.ball - 7, 20)); }
         continue;
       }
@@ -346,8 +377,10 @@ function playGame(home, away, opts = {}) {
         S.punts++; g.clock -= 8; const net = Math.round(clamp(39 + gauss() * 7, 20, 60)); { const pu = D[g.pos] && D[g.pos].P && D[g.pos].P[0]; if (pu) { const PU = ps(pu); PU.punts++; PU.puntY += net + 5; if (g.ball + net >= 80 && g.ball + net < 100) PU.in20++; } }
         let spot = g.ball + net; spot = spot >= 100 ? 80 : spot;
         const puntFrom = g.pos, puntBall = g.ball, punter = D[g.pos] && D[g.pos].P && D[g.pos].P[0];
-        L(`${off.name} punts`); turnover(spot);
-        if (R() < .008 * retMul(g.pos, 'pr')) { g.lastPlay = { name: null, yds: g.ball, ball: Math.max(2, 100 - g.ball), off: g.pos, down: 0, togo: 0 }; score(6, 'punt return TD'); }
+        L(`${off.name} punts`); const puntRow = pbp('punt', puntFrom, puntBall, net + 5, 4, g.togo, punter && punter.name); turnover(spot);
+        if (R() < .008 * retMul(g.pos, 'pr')) { g.lastPlay = { name: null, yds: g.ball, ball: Math.max(2, 100 - g.ball), off: g.pos, down: 0, togo: 0 };
+          puntRow[6] = 'td-ret'; puntRow[2] = g.pos; puntRow[3] = 0; puntRow[4] = 0; puntRow[5] = Math.max(2, 100 - g.ball); puntRow[7] = g.ball; lastPbp = puntRow;
+          score(6, 'punt return TD'); }
         else if (net >= 52 || (spot >= 88 && spot < 100)) ev('punt', puntFrom, `${punter ? punter.name + ' ' : ''}${net + 5}-yard punt${spot >= 80 && spot < 100 ? ', downed inside the 20' : ''}`, puntBall, net, { off: puntFrom, down: 4, togo: g.togo });
         continue;
       }
@@ -365,6 +398,7 @@ function playGame(home, away, opts = {}) {
       let culprit = '';
       if (offFoul && name !== 'personal foul') { const d = D[g.pos], o = d && d.OL && d.OL[Math.floor(R() * Math.min(5, d.OL.length))]; if (o) { ps(o).pen++; culprit = ' #' + (50 + (o.name.charCodeAt(0) % 29)) + ' ' + o.name; } }
       L(`PENALTY ${offFoul ? off.name : def.name}: ${name}${culprit}`);
+      pbp('pen', g.pos, g.ball, y, g.down, g.togo, name, offFoul ? off.name : def.name);
       g.ball += y; g.togo -= y;
       if (g.down === 3) S.third--; if (g.down === 4) S.fourth--;
       if (g.togo <= 0 || auto) { if (g.down === 3) { S.third++; S.thirdC++; } if (g.down === 4) { S.fourth++; S.fourthC++; } g.down = 1; g.togo = Math.min(10, 100 - g.ball); }
@@ -374,6 +408,10 @@ function playGame(home, away, opts = {}) {
     S.plays++;
     r.td = !r.int && !r.sack && !(r.fum) && g.ball + r.yds >= 100;
     const who = credit(g.pos, r) || {};
+    const playRow = pbp(r.sack ? 'sack' : r.int ? 'int' : r.td ? (r.pass ? 'td-pass' : 'td-run')
+      : r.pass ? (r.comp ? 'pass' : 'inc') : 'run', g.pos, ballAt, r.yds, was.down, was.togo,
+      who.name || who.def || who.qb, r.pass && who.name && who.qb !== who.name ? who.qb : who.def);
+    playRow[12] = CALLS.indexOf(call); playRow[13] = Object.keys(OFF).indexOf(off.off);
     g.lastPlay = { name: who.name, qb: who.qb, yds: Math.max(0, Math.round(r.yds)), ball: ballAt, off: g.pos, down: was.down, togo: was.togo };
     if (!r.td && r.sack) ev('sack', 1 - g.pos, `${who.def ? who.def + ' ' : ''}sacks ${who.qb || off.name} for ${Math.abs(Math.round(r.yds))}`, ballAt, r.yds, { off: g.pos, down: was.down, togo: was.togo });
     else if (!r.td && !r.int && !r.fum && r.pass && r.comp && r.yds >= 35) ev('big-pass', g.pos, `${who.qb ? who.qb + ' to ' : ''}${who.name || r.who} for ${Math.round(r.yds)}`, ballAt, r.yds);
@@ -389,26 +427,31 @@ function playGame(home, away, opts = {}) {
       const intSpot = clamp(g.ball + 8 + Math.round(R() * 10), 1, 99), offTeam = g.pos;
       turnover(intSpot); const pick = R() < .09;
       if (!pick) ev('int', 1 - offTeam, `${who.def ? who.def + ' ' : ''}intercepts ${who.qb || off.name}`, ballAt, intSpot - ballAt, { off: offTeam, down: was.down, togo: was.togo });
-      if (pick) { g.ball = 100; g.lastPlay = { name: who.def, yds: intSpot, ball: Math.max(2, 100 - intSpot), off: 1 - offTeam, down: was.down, togo: was.togo }; score(6, 'pick-six'); } continue; }
+      if (pick) { g.ball = 100; g.lastPlay = { name: who.def, yds: intSpot, ball: Math.max(2, 100 - intSpot), off: 1 - offTeam, down: was.down, togo: was.togo };
+        playRow[6] = 'pick6'; lastPbp = playRow; score(6, 'pick-six'); } continue; }
     if (r.sack) { S.sacks++; S.yds += r.yds; S.rushA += 0; }
     if (r.pass && !r.sack) { S.passA++; if (r.comp) { S.passC++; S.passY += r.yds; } }
     if (!r.pass) { S.rushA++; S.rushY += r.yds; }
     if (!r.sack) S.yds += r.yds;
-    if (r.fum && R() < .55) { S.fumL++; L(`${off.name} FUMBLE lost`);
+    if (r.fum && R() < .55) { S.fumL++; L(`${off.name} FUMBLE lost`); playRow[6] = 'fum';
       const fumSpot = clamp(g.ball + r.yds, 1, 99), offTeam = g.pos; turnover(fumSpot);
-      if (R() < .07) { g.lastPlay = { name: null, yds: fumSpot, ball: Math.max(2, 100 - fumSpot), off: 1 - offTeam, down: was.down, togo: was.togo }; score(6, 'fumble return TD'); }
+      if (R() < .07) { g.lastPlay = { name: null, yds: fumSpot, ball: Math.max(2, 100 - fumSpot), off: 1 - offTeam, down: was.down, togo: was.togo };
+        playRow[6] = 'fumtd'; lastPbp = playRow; score(6, 'fumble return TD'); }
       else ev('fum', 1 - offTeam, `${def.name} recovers the ${off.name} fumble`, ballAt, r.yds, { off: offTeam, down: was.down, togo: was.togo }); continue; }
+    if (r.fum) playRow[11] = pn('fumble, recovered by the offense');
     g.ball += r.yds; g.togo -= r.yds;
     if (g.ball >= 80 && g.ball < 100 && !g.inRz) { g.inRz = true; S.rz++; }   // a TD from outside the 20 is not a red-zone trip
     if (g.ball >= 100) { if (g.inRz) S.rzTD++; if (r.pass) S.passTD++; else S.rushTD++; score(6, `${r.who} ${r.pass ? 'TD catch' : 'TD run'}`); continue; }
-    if (g.ball <= 0) { const preHs = g.score[0], preAws = g.score[1], offTeam = g.pos;
+    if (g.ball <= 0) { playRow[6] = 'safety'; const preHs = g.score[0], preAws = g.score[1], offTeam = g.pos;
       g.score[1 - g.pos] += 2; g.st[1 - g.pos].pts += 2; L('Safety');
       ev('safety', 1 - offTeam, `${def.name} safety — tackled in the end zone`, ballAt, r.yds, { off: offTeam, down: was.down, togo: was.togo, preHs, preAws });
+      lastPbp = playRow; pbpScore();
       kickoff(1 - offTeam); continue; } // simplified free kick
     if (g.togo <= 0) { S.fd++; if (was.down === 3) S.thirdC++; if (was.down === 4) { S.fourthC++; if (g.q === 4) ev(r.pass ? 'fourth-pass' : 'fourth-run', g.pos, `${off.name} converts on fourth down`, ballAt, r.yds, { off: g.pos, down: 4, togo: was.togo }); } g.down = 1; g.togo = Math.min(10, 100 - g.ball); }
     else if (++g.down > 4) { L(`${off.name} turned over on downs`); turnover(g.ball); }
   }
-  return { score: g.score, st: g.st, log: g.log, events: g.events, ot: g.ot, players: PS, injuries, teams: T };
+  pbpScore();
+  return { score: g.score, st: g.st, log: g.log, events: g.events, pbp: g.pbp, pbpNames: g.pbpNames, ot: g.ot, players: PS, injuries, teams: T };
 }
 function fgProb(dist, k) { return clamp(1.02 - Math.max(0, dist - 22) * .0115 - Math.max(0, dist - 45) * .012 + edge(k, 70) * .05, .05, .99); }
 
