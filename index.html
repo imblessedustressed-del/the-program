@@ -583,6 +583,44 @@ function drawStadium() { const c = document.getElementById('stad3d'); if (!c) re
 // same final score, same TD/FG counts, same top players -- the reel is seeded by game id so it is
 // the same every time you watch it.
 /*SIMBOT-BEGIN*/
+// Down-and-distance is part of every scene, not decoration: scorebug, caption,
+// marker, play list and result cue all read these same fields so they can never
+// disagree snap to snap. 3rd down is gold, 4th down is red/flashing.
+function sbDownLabel(down){return ['','1st','2nd','3rd','4th'][down]||''}
+function sbSituation(g,off,down,togo,ball){
+  if(!down) return '';
+  const offName=T(off===0?g.home:g.away).name, defName=T(off===0?g.away:g.home).name;
+  const spot=ball===50?'midfield':ball>50?`${defName} ${100-ball}`:`${offName} ${ball}`;
+  const dist=togo>=100-ball?'Goal':togo;
+  return `${sbDownLabel(down)} & ${dist} at the ${spot}`;
+}
+function sbDownResult(sc){
+  if(!sc.down||sc.down<3) return '';
+  const kind=sc.kind||sc.type;
+  if(['punt','fg','fg-miss','xp','xp-miss','ko'].includes(kind)) return sc.down===4?'4TH-DOWN DECISION':'';
+  if(kind==='pen') return sc.yds>=sc.togo?'FIRST DOWN BY PENALTY':'';
+  if(['int','fum','pick6','fumtd','safety'].includes(kind)) return sc.down===4?'STOPPED — TURNOVER':'STOPPED';
+  if((sc.yds||0)>=sc.togo) return sc.type&&sc.type.startsWith('td')?'TOUCHDOWN — CONVERTED':'FIRST DOWN!';
+  return sc.down===4?'TURNOVER ON DOWNS':'STOPPED';
+}
+function sbGainCallout(sc){
+  const kind=sc.kind||sc.type||'', y=Math.round(sc.yds||0);
+  const capped=(kind==='td-pass'||kind==='td-run')?Math.max(1,Math.min(y,100-(sc.ball||0))):y;
+  if(kind==='inc'||kind==='2pt-miss') return {label:'INCOMPLETE',yds:0,tier:0};
+  if(kind==='sack') return {label:`SACK ${y} YD`,yds:y,tier:0};
+  if(kind==='int'||kind==='pick6') return {label:'INTERCEPTED!',yds:0,tier:0};
+  if(kind==='fum'||kind==='fumtd') return {label:'FUMBLE!',yds:0,tier:0};
+  if(kind==='pen') return {label:`FLAG ${y>0?'+':''}${y} YD`,yds:y,tier:y>0?1:0};
+  if(kind==='punt') return {label:`${y} YD PUNT`,yds:y,tier:1};
+  if(kind==='fg'||kind==='fg-miss') return {label:`${y} YD FG${kind==='fg-miss'?' NO GOOD':''}`,yds:y,tier:kind==='fg'?2:0};
+  if(['pass','run','td-pass','td-run','big-pass','big-run','fourth-pass','fourth-run','2pt'].includes(kind)){
+    const what=kind.includes('pass')||kind==='2pt'?'PASS':'RUN';
+    if(capped===0) return {label:`NO GAIN ${what}`,yds:0,tier:0};
+    return {label:`${capped>0?'+':''}${capped} YD ${what}`,yds:capped,tier:capped>=20?3:capped>=10?2:capped>=5?1:0};
+  }
+  return null;
+}
+function sbAddDown(g,sc){sc.sit=sbSituation(g,sc.off,sc.down,sc.togo,sc.ball);sc.downResult=sbDownResult(sc);return sc}
 function simbotScenes(g) {
   const real = g.box && Array.isArray(g.box.ev) && g.box.ev.length;
   let scenes;
@@ -593,6 +631,7 @@ function simbotScenes(g) {
       off: e[9] == null ? (['sack', 'int', 'fum', 'safety'].includes(e[3]) ? 1 - e[2] : e[2]) : e[9],
       down: e[10] || (e[3] === 'fg' || e[3] === 'punt' || e[3].startsWith('fourth') ? 4 : 1), togo: e[11] || 10,
       preHs: e[12], preAws: e[13] }));
+    scenes.forEach(sc=>sbAddDown(g,sc));
     // keep the reel tight: scoring + turnovers always stay, trim sacks/small big plays past 26 scenes
     if (scenes.length > 26) {
       const keep = scenes.filter(s => !['sack', 'big-pass', 'big-run', 'punt'].includes(s.type));
@@ -650,6 +689,7 @@ function simbotScenes(g) {
         off: ['sack', 'int', 'fum', 'safety'].includes(p.type) ? 1 - p.team : p.team,
         down: p.type === 'fg' ? 4 : 1, togo: 10 };
     });
+    scenes.forEach(sc=>sbAddDown(g,sc));
     // the reel must land on the real final score no matter what the old box line left out
     if (scenes.length && (hs !== g.hs || aws !== g.aws)) {
       const last = scenes[scenes.length - 1]; last.hs = g.hs; last.aws = g.aws;
@@ -687,7 +727,7 @@ function sbSceneFromRow(g, r, names, i) {
   const home = T(g.home).name, away = T(g.away).name, offName = off === 0 ? home : away, defName = off === 0 ? away : home;
   const dn = ['', '1st', '2nd', '3rd', '4th'][down] || '';
   const spot = ball === 50 ? 'midfield' : ball > 50 ? `${defName} ${100 - ball}` : `${offName} ${ball}`;
-  const sit = down ? `${dn} & ${togo} at the ${spot}` : '';
+  const sit = sbSituation(g,off,down,togo,ball);
   const gain = yds > 0 ? `gain of ${yds}` : yds < 0 ? `loss of ${-yds}` : 'no gain';
   let team = off, draw = type, txt = '', banner = '', plain = false, dur = 3000;
   const who = name || offName;
@@ -722,6 +762,7 @@ function sbSceneFromRow(g, r, names, i) {
     preAws: aws - (team === 1 ? ({ 'td-pass': 6, 'td-run': 6, 'td-ret': 6, pick6: 6, fumtd: 6, fg: 3, xp: 1, '2pt': 2, safety: 2 }[type] || 0) : 0),
     banner, plain, dur, call, scheme,
     form: sbFormation(scheme, call, down, togo, ball, seed),
+    downResult: sbDownResult({down,togo,yds,type:draw,kind:type}),
     pa: /^pa-/.test(call), rpo: /^rpo-/.test(call), screen: call === 'screen',
     qbRun: call === 'qb-run', motion: seed % 3 !== 0, sit };
 }
@@ -787,7 +828,7 @@ function simbotEveryScenes(g, highlights) {
   // splice the real scoring/turnover highlights in at their times, dropping the
   // seeded ordinary plays they replace; the reel lands on the real final score
   const merged = rows.filter(r => !highlights.some(h => h.q === r.q && Math.abs(h.clock - r.clock) < 55));
-  highlights.forEach(h => merged.push({ ...h, dur: 3900, form: sbFormation('', '', h.down, h.togo, h.ball, h.q * 31 + h.ball), sit: '' }));
+  highlights.forEach(h => merged.push(sbAddDown(g,{ ...h, dur: 3900, form: sbFormation('', '', h.down, h.togo, h.ball, h.q * 31 + h.ball) })));
   merged.sort((a, b) => a.q - b.q || b.clock - a.clock);
   if (merged.length) { const last = merged[merged.length - 1]; last.hs = g.hs; last.aws = g.aws; }
   return { scenes: merged, real: false };
@@ -809,7 +850,7 @@ function simbotHtmlInner(g) {
   const listHtml = quarters.map(q => {
     const rows = scenes.map((x, i) => ({ x, i })).filter(({ x }) => q > 4 ? x.q > 4 : x.q === q);
     return `<p style="margin:8px 0 2px"><b>${q > 4 ? 'Overtime' : 'Quarter ' + q}</b></p>` +
-      rows.map(({ x, i }) => `<p style="margin:3px 0"><a href="#" data-sb="${i}" style="text-decoration:none"><span class="mute">${qLabel(x.q)} ${Math.floor(x.clock / 60)}:${String(x.clock % 60).padStart(2, '0')}${x.sit ? ' · ' + esc(x.sit) : ''}</span> <span class="dot" style="background:${esc(T(x.team === 0 ? g.home : g.away).colors[0])}"></span>${esc(x.txt)} <span class="mute">(${x.aws}-${x.hs})</span></a></p>`).join('');
+      rows.map(({ x, i }) => `<p style="margin:3px 0"><a href="#" data-sb="${i}" style="text-decoration:none"><span class="mute">${qLabel(x.q)} ${Math.floor(x.clock / 60)}:${String(x.clock % 60).padStart(2, '0')}</span>${x.sit ? ` <b style="color:${x.down===4?'#ff6b5e':x.down===3?'#ffd24a':'inherit'}">${esc(x.sit)}</b>` : ''}${x.downResult ? ` <b style="color:${/FIRST|TOUCHDOWN/.test(x.downResult)?'#7ee787':'#ff9a8a'}">${esc(x.downResult)}</b>` : ''}${(()=>{const gc=sbGainCallout(x);return gc&&Math.abs(gc.yds)>=5?` <b style="color:${gc.yds>0?'#7ee787':'#ff9a8a'}">${esc(gc.label)}</b>`:''})()} <span class="mute">·</span> <span class="dot" style="background:${esc(T(x.team === 0 ? g.home : g.away).colors[0])}"></span>${esc(x.txt)} <span class="mute">(${x.aws}-${x.hs})</span></a></p>`).join('');
   }).join('');
   const mins = Math.round(scenes.reduce((a, x) => a + (x.dur || 3000), 0) / 60000);
   return `<div class="card" id="simbotCard"><h2>🕹️ Simbot View</h2>
@@ -954,6 +995,14 @@ function simbotInit(g) {
     } else if (type === 'ot') {
       whistle(0); cheer(.9, 2.2);
     } else { cheer(.55, 1.5); tone(880, .04, .1, 'square', .035); }
+  }
+  function downSound(sc){
+    if(!sound||!sc.down||sc.down<3) return;
+    drum(0); drum(.22); // money-down drum cue before the snap resolves
+    if(sc.down===4) tone(196,.05,.5,'sawtooth',.035,147);
+    const r=sc.downResult||'';
+    if(/FIRST|TOUCHDOWN/.test(r)){ cheer(.75,1.8); [659,784,1047].forEach((f,i)=>tone(f,.55+i*.12,.18,'square',.04)); }
+    else if(r&&r!=='4TH-DOWN DECISION'){ noiseBurst(.55,.5,.09,900,420); drum(.58); tone(233,.6,.4,'triangle',.045,155); }
   }
   function cardSound(entry) {
     if (!sound) return;
@@ -1951,7 +2000,7 @@ function simbotInit(g) {
       ctx.fillStyle = '#ffb37a'; ctx.fillRect(X(py) - 4, pz - 11, 8, 3);
     });
     // line of scrimmage (blue) + line to gain (yellow) + down marker on the sideline
-    const gainYd = start + Math.max(1, Math.min(30, sc.togo || 10));
+    const gainYd = start + Math.max(1, sc.togo || 10);
     ctx.fillStyle = 'rgba(70,150,255,.95)'; ctx.fillRect(X(start) - 2.5, fieldY + 11, 5, fieldH - 22);
     if (gainYd <= 100 && sc.type !== 'fg' && sc.type !== 'punt') { ctx.fillStyle = 'rgba(255,210,74,.95)'; ctx.fillRect(X(gainYd) - 2, fieldY + 11, 4, fieldH - 22); }
     // ---- players: real 11-on-11 choreography, drawn back-to-front by depth ----
@@ -2269,9 +2318,15 @@ function simbotInit(g) {
         ctx.moveTo(mx - w, my + top); ctx.lineTo(mx + w, my + top); ctx.lineTo(mx + w, my + 8);
         ctx.quadraticCurveTo(mx + w, my + bot - 12, mx, my + bot);
         ctx.quadraticCurveTo(mx - w, my + bot - 12, mx - w, my + 8); ctx.closePath(); ctx.fill(); };
-      shield(27, -34, 38, '#ffffff'); shield(22, -29, 33, '#c8102e'); shield(22, -29, -8, 'rgba(255,255,255,.16)');
-      ctx.fillStyle = '#fff'; ctx.font = '900 43px "Courier New", monospace'; ctx.textAlign = 'center';
+      const markerCol=sc.down===3?'#ffd24a':sc.down===4?(Math.floor(now/280)%2?'#ff2d20':'#7a0d08'):'#c8102e';
+      shield(27, -34, 38, '#ffffff'); shield(22, -29, 33, markerCol); shield(22, -29, -8, 'rgba(255,255,255,.16)');
+      ctx.fillStyle=sc.down===3?'#111':'#fff'; ctx.font = '900 43px "Courier New", monospace'; ctx.textAlign = 'center';
       ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.strokeText(String(sc.down), mx, my + 15); ctx.fillText(String(sc.down), mx, my + 15);
+      const distTxt='& '+(sc.togo>=100-start?'GOAL':sc.togo);
+      ctx.font='900 17px "Courier New", monospace'; const dw=ctx.measureText(distTxt).width+18;
+      ctx.fillStyle=sc.down>=3?markerCol:'rgba(5,8,18,.92)'; ctx.fillRect(mx-dw/2,my+39,dw,24);
+      ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.strokeRect(mx-dw/2,my+39,dw,24);
+      ctx.fillStyle=sc.down===3?'#111':'#fff'; ctx.fillText(distTxt,mx,my+56);
     }
     if (gainYd <= 100 && sc.down && sc.type !== 'fg' && sc.type !== 'punt') { // front chain stake at the line to gain
       const mx = X(gainYd), my = fieldY + fieldH - 48;
@@ -2330,6 +2385,27 @@ function simbotInit(g) {
       ctx.fillStyle = flash ? '#ffffff' : '#ffd24a'; ctx.fillText(teamName, 0, 12 + 21 + nameSize * .36);
       ctx.restore(); ctx.globalAlpha = 1;
     }
+    { // Tecmo-style flashing gain callout: +5 RUN, +12 PASS, SACK -8...
+      const gc=sbGainCallout(sc);
+      if(gc&&p>=.56){
+        const gp=clamp01((p-.56)/.16), out=clamp01((p-.94)/.06);
+        const shownY=Math.round(gc.yds*ease(gp));
+        let label=gc.label;
+        if(Math.abs(gc.yds)>=1&&!/FG|PUNT/.test(label)) label=label.replace(/^[+-]?\d+/, (gc.yds>0?'+':'')+shownY).replace(/SACK -?\d+/, 'SACK '+(shownY>0?'+':'')+shownY).replace(/FLAG [+-]?\d+/, 'FLAG '+(shownY>0?'+':'')+shownY);
+        const flash=Math.floor(now/180)%2===0;
+        const cols=gc.tier>=3?(flash?['#ffd24a','#111']:['#c8102e','#fff']):gc.tier===2?(flash?['#14532d','#fff']:['#ffd24a','#111']):gc.tier===1?['rgba(5,8,18,.94)','#fff']:['rgba(90,10,8,.94)','#fff'];
+        ctx.save();
+        const pop=1+Math.sin(gp*Math.PI)*.16, slide=(1-ease(gp))*260;
+        ctx.translate(W/2+slide,H-122); ctx.scale(pop,pop); ctx.globalAlpha=Math.min(1,gp*3)*(1-out);
+        ctx.font='900 34px "Courier New", monospace'; ctx.textAlign='center';
+        const gw=ctx.measureText(label).width+56;
+        ctx.fillStyle=cols[0]; ctx.fillRect(-gw/2,-30,gw,58);
+        ctx.strokeStyle=flash?'#fff':'#ffd24a'; ctx.lineWidth=gc.tier>=2?5:3; ctx.strokeRect(-gw/2,-30,gw,58);
+        ctx.fillStyle=cols[1]; ctx.lineWidth=6; ctx.strokeStyle='rgba(0,0,0,.45)'; ctx.strokeText(label,0,12); ctx.fillText(label,0,12);
+        if(gc.tier>=3){ctx.font='900 17px "Courier New", monospace';ctx.fillStyle=flash?'#c8102e':'#ffd24a';ctx.fillText('★ BIG GAIN ★',0,-42);}
+        ctx.restore(); ctx.globalAlpha=1;
+      }
+    }
     // broadcast scorebug (compact -- the field is the star, not the boxes)
     // pre-play score is recorded on newer rows; old rows fall back to subtracting
     // this play's points (the previous highlight's score is wrong whenever a
@@ -2356,6 +2432,16 @@ function simbotInit(g) {
     ctx.fillStyle = '#111827'; ctx.fillRect(bugX + 235, bugY, 150, 46);
     ctx.fillStyle = '#ffd24a'; ctx.font = '900 23px "Courier New", monospace'; ctx.textAlign = 'center';
     ctx.fillText(`${sc.q > 4 ? 'OT' : sc.q + 'Q'} ${Math.floor(clk / 60)}:${String(clk % 60).padStart(2, '0')}`, W / 2, bugY + 31);
+    if(sc.down){ // down-and-distance strip welded under the scorebug, every snap
+      const result=p>=.78?sc.downResult:'';
+      const dTxt=result||`${sbDownLabel(sc.down).toUpperCase()} & ${sc.togo>=100-start?'GOAL':sc.togo}`;
+      const hot=sc.down>=3, flash=sc.down===4&&Math.floor(now/280)%2===0;
+      ctx.font='900 21px "Courier New", monospace'; const dw=Math.max(190,ctx.measureText(dTxt).width+44);
+      ctx.fillStyle=result?(/FIRST|TOUCHDOWN/.test(result)?'#14532d':'#7a0d08'):flash?'#ff2d20':sc.down===3?'#ffd24a':'rgba(5,8,18,.96)';
+      ctx.fillRect(W/2-dw/2,bugY+46,dw,32);
+      ctx.strokeStyle=hot?'#fff':'rgba(255,255,255,.75)'; ctx.lineWidth=hot?3:2; ctx.strokeRect(W/2-dw/2,bugY+46,dw,32);
+      ctx.fillStyle=!result&&sc.down===3?'#111':'#fff'; ctx.textAlign='center'; ctx.fillText(dTxt,W/2,bugY+69);
+    }
     const ballOn = start <= 50 ? start : 100 - start, side = start < 50 ? abbr(off) : start > 50 ? abbr(def) : 'MID';
     ctx.font = '900 16px "Courier New", monospace';
     const spot = start === 50 ? 'BALL AT MIDFIELD' : `BALL ON ${side} ${Math.round(ballOn)}`;
@@ -2394,8 +2480,8 @@ function simbotInit(g) {
     ctx.fillStyle = '#ffd24a'; ctx.font = '900 15px "Courier New", monospace'; ctx.textAlign = 'left';
     ctx.fillText('SIMBOT', 20, H - 20);
     ctx.fillStyle = '#fff'; ctx.font = '600 23px Barlow, sans-serif';
-    const line = sc.txt.startsWith(cred.name) ? sc.txt : `${cred.name}: ${sc.txt}`;
-    ctx.fillText(line.length > 62 ? line.slice(0, 61) + '…' : line, 104, H - 12);
+    const line = `${sc.sit?sc.sit+' — ':''}${sc.txt.startsWith(cred.name) ? sc.txt : `${cred.name}: ${sc.txt}`}${p>=.78&&sc.downResult?' — '+sc.downResult:''}`;
+    ctx.fillText(line, 104, H - 12, W - 124);
   }
   const QNAME = q => q > 4 ? 'OVERTIME' : ['FIRST QUARTER', 'SECOND QUARTER', 'THIRD QUARTER', 'FOURTH QUARTER'][q - 1];
   function drawCard(entry, p, now) {
@@ -2544,7 +2630,7 @@ function simbotInit(g) {
     }
     idx = entry.i;
     const sc = scenes[idx], cred = teams[sc.team];
-    cap.innerHTML = `<b>${sc.q > 4 ? 'OT' : 'Q' + sc.q} ${Math.floor(sc.clock / 60)}:${String(sc.clock % 60).padStart(2, '0')} · Play ${idx + 1} of ${scenes.length}</b>${sc.sit ? ` <span class="mute">${esc(sc.sit)}</span>` : ''} <span class="dot" style="background:${esc(cred.colors[0])}"></span>${esc(sc.txt.startsWith(cred.name) ? sc.txt : cred.name + ': ' + sc.txt)} <span class="mute">(${sc.aws}-${sc.hs})</span>`;
+    cap.innerHTML = `<b>${sc.q > 4 ? 'OT' : 'Q' + sc.q} ${Math.floor(sc.clock / 60)}:${String(sc.clock % 60).padStart(2, '0')} · Play ${idx + 1} of ${scenes.length}</b>${sc.sit ? ` <b style="background:${sc.down===4?'#c8102e':sc.down===3?'#ffd24a':'#222'};color:${sc.down===3?'#111':'#fff'};padding:2px 8px;border-radius:99px">${esc(sc.sit)}</b>` : ''}${sc.downResult ? ` <b style="color:${/FIRST|TOUCHDOWN/.test(sc.downResult)?'#7ee787':'#ff9a8a'}">${esc(sc.downResult)}</b>` : ''} <span class="dot" style="background:${esc(cred.colors[0])}"></span>${esc(sc.txt.startsWith(cred.name) ? sc.txt : cred.name + ': ' + sc.txt)} <span class="mute">(${sc.aws}-${sc.hs})</span>`;
     const link = document.querySelectorAll('#sbList a')[listMode === 'every' ? idx : -1];
     if (link && playing) link.scrollIntoView({ block: 'nearest' });
     document.querySelectorAll('#sbList a').forEach((a, i) => a.style.fontWeight = i === idx ? '700' : '');
@@ -2565,7 +2651,7 @@ function simbotInit(g) {
     if (entry.kind === 'card') { if (entry.phase === 'final') drawFinal(p, now); else drawCard(entry, p, now); }
     else {
       idx = entry.i; draw(scenes[idx], p, now);
-      if (!fired && p >= .78) { fired = true; if (!scenes[idx].plain) sceneSound(scenes[idx].type); }   // cheer lands with the banner, not every snap
+      if (!fired && p >= .78) { fired = true; if (!scenes[idx].plain) sceneSound(scenes[idx].type); downSound(scenes[idx]); const gc=sbGainCallout(scenes[idx]); if(scenes[idx].plain&&gc&&gc.yds>=10){[784,988,1175].forEach((f,i)=>tone(f,i*.09,.14,'square',.035)); if(gc.yds>=20)horn(.25,.45);} }   // banner + money-down cue land together
     }
     const progW = Math.round(100 * (qi + p) / queue.length) + '%';
     if (prog._w !== progW) { prog._w = progW; prog.style.width = progW; }
