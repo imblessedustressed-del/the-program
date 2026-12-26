@@ -621,6 +621,82 @@ function sbGainCallout(sc){
   return null;
 }
 function sbAddDown(g,sc){sc.sit=sbSituation(g,sc.off,sc.down,sc.togo,sc.ball);sc.downResult=sbDownResult(sc);return sc}
+// ---------- CROWD PULSE (owner Dec 26, 2026: "how about the crowd meter gage") ----------
+// Original Simbot gauge: the home crowd as a living meter. Toughness is a
+// stadium rating (seats, program stars, fill, winning, computer rank) ranked
+// against every program in the league; the live pulse rises on money downs
+// (loudest when the visitors have the ball and the home defense can get off
+// the field), in the red zone, late in a close game, and erupts or goes quiet
+// on the result. Stateless by design -- a scene's pulse is a pure function of
+// the situation, the outcome and playback progress -- so scrubbing, skipping
+// quarters, highlights and rebuilt old games can never disagree with the gauge.
+function sbCrowdToughScore(t, fill){
+  if(!t) return 35;
+  const seats=Math.max(2000,t.seats||20000);
+  const seatScore=Math.max(0,Math.min(1,(Math.log(seats)-Math.log(4000))/(Math.log(130000)-Math.log(4000))));
+  const winPct=(t.w||0)+(t.l||0)?(t.w||0)/((t.w||0)+(t.l||0)):.5;
+  const rankScore=t.rank?Math.max(0,1-(t.rank-1)/60):.25;
+  const f=fill==null?.72:Math.max(0,Math.min(1,fill));
+  return Math.round(42*seatScore+20*Math.min(6,t.stars||2)/6+16*f+12*winPct+10*rankScore);
+}
+function sbCrowdToughness(g){
+  const home=T(g.home), neutral=!g.att;
+  const fill=neutral?.72:(home.seats?Math.min(1,g.att/home.seats):.72);
+  const score=sbCrowdToughScore(home,fill);
+  // rank the venue against the whole league on the same formula (each school
+  // at this game's fill, so it is the building/program being ranked)
+  const pool=(typeof TEAMS!=='undefined'&&TEAMS.length?TEAMS:[home]);
+  const rank=1+pool.filter(t=>t.id!==home.id&&sbCrowdToughScore(t,fill)>score).length;
+  return {score,rank,of:pool.length,fill,neutral,stadium:home.stadium||(home.name+' Stadium'),home};
+}
+function sbPulseLabel(level){
+  return level>=95?'EARTHQUAKE':level>=84?'DEAFENING':level>=68?'ROCKING':level>=50?'LOUD':level>=32?'BUZZING':'MURMUR';
+}
+function sbCrowdPulse(g,sc,p,tough){
+  tough=tough||sbCrowdToughness(g);
+  const off=sc.off==null?sc.team:sc.off, homeBall=off===0;
+  const preHs=sc.preHs==null?sc.hs:sc.preHs, preAws=sc.preAws==null?sc.aws:sc.preAws;
+  const margin=Math.abs((preHs||0)-(preAws||0));
+  let level=6+tough.score*.24+tough.fill*8;
+  if(margin<=3)level+=9; else if(margin<=8)level+=6; else if(margin<=16)level+=3;
+  if(sc.q>4)level+=14; else if(sc.q===4)level+=margin<=10?12:5;
+  else if(sc.q===3)level+=3;
+  if(sc.q>=4&&(sc.clock||900)<=180&&margin<=10)level+=7;      // late and close
+  if(sc.down===3)level+=homeBall?8:17;                          // money down:
+  if(sc.down===4)level+=homeBall?13:25;                         // visitors' ball = deafening
+  const ball=sc.ball||50;
+  if(ball>=80)level+=homeBall?10:13;                            // red zone / goal-line stand
+  else if(ball>=65)level+=5;
+  if(!homeBall&&ball<=12)level+=6;                             // backed up, safety in play
+  // pre-snap build: the meter climbs as the offense comes to the line
+  const build=p<.16?p/.16*.45:p<.56?.45+(p-.16)/.40*.55:1;
+  level*=0.72+0.28*build;
+  // resolution: erupt for the home side, stunned quiet for the visitors
+  const kind=sc.kind||sc.type||'', res=sc.downResult||'';
+  let swing=0;
+  if(sc.team===0){
+    if(kind.startsWith('td')||kind==='pick6'||kind==='fumtd')swing=30;
+    else if(['int','fum','safety'].includes(kind))swing=24;
+    else if(kind==='sack')swing=17;
+    else if(kind==='fg'||kind==='2pt')swing=16;
+    else if(/FIRST|TOUCHDOWN/.test(res))swing=13;
+    else if((sc.yds||0)>=20)swing=13; else if((sc.yds||0)>=10)swing=8; else if((sc.yds||0)>=5)swing=4;
+  } else {
+    if(kind.startsWith('td')||kind==='pick6'||kind==='fumtd')swing=-24;
+    else if(['int','fum','safety'].includes(kind))swing=-18;
+    else if(kind==='sack')swing=-11;
+    else if(kind==='fg'||kind==='2pt')swing=-10;
+    else if(/FIRST|TOUCHDOWN/.test(res))swing=-11;
+    else if((sc.yds||0)>=20)swing=-12; else if((sc.yds||0)>=10)swing=-7;
+  }
+  if(!homeBall&&/STOPPED|TURNOVER ON DOWNS/.test(res))swing=Math.max(swing,20);  // defense gets off the field
+  if(homeBall&&/STOPPED|TURNOVER ON DOWNS/.test(res))swing=Math.min(swing,-12);
+  if(tough.neutral)swing*=.55;                                  // split crowd, muted swings
+  const erupt=p<.56?0:Math.min(1,(p-.56)/.22);
+  level+=swing*(erupt*erupt*(3-2*erupt));
+  level=Math.max(4,Math.min(100,level));
+  return {level:Math.round(level),raw:level,label:sbPulseLabel(level),swing,build};
+}
 function simbotScenes(g) {
   const real = g.box && Array.isArray(g.box.ev) && g.box.ev.length;
   let scenes;
@@ -854,7 +930,7 @@ function simbotHtmlInner(g) {
   }).join('');
   const mins = Math.round(scenes.reduce((a, x) => a + (x.dur || 3000), 0) / 60000);
   return `<div class="card" id="simbotCard"><h2>🕹️ Simbot View</h2>
-  <p class="mute" style="margin-top:0"><b>Every play</b> runs the whole game snap by snap — formations, motion, play-action, the lot (about ${mins} minutes at 1×, faster at 2×/4×/8×). <b>Highlights</b> is the short reel. Pick a quarter to jump there. <b>🎥 Broadcast cam</b> is the angled TV view — huddle break, walk to the line, depth and shadows; <b>🕹️ Tecmo cam</b> is the flat old-school view. ${every.real ? 'Every snap recorded live by the sim as it happened.' : 'Full play-by-play rebuilt from this box score — same score, same scoring plays.'}</p>
+  <p class="mute" style="margin-top:0"><b>Every play</b> runs the whole game snap by snap — formations, motion, play-action, the lot (about ${mins} minutes at 1×, faster at 2×/4×/8×). <b>Highlights</b> is the short reel. Pick a quarter to jump there. The <b>🔊 CROWD PULSE</b> gauge is the home crowd — it climbs on 3rd and 4th down, in the red zone and late in a close one, erupts on home scores and stops, and goes quiet when the visitors strike; the stadium's toughness rank sits under the needle. <b>🎥 Broadcast cam</b> is the angled TV view — huddle break, walk to the line, depth and shadows; <b>🕹️ Tecmo cam</b> is the flat old-school view. ${every.real ? 'Every snap recorded live by the sim as it happened.' : 'Full play-by-play rebuilt from this box score — same score, same scoring plays.'}</p>
   <div id="sbQuarters" class="row" style="align-items:center;margin:0 0 10px">${qBtns}</div>
   <div style="background:#000;border:3px solid #333;border-radius:10px;overflow:hidden">
     <canvas id="sbCv" width="960" height="540" tabindex="0" role="img" aria-label="Simbot View full game replay" style="display:block;width:100%;height:auto"></canvas>
@@ -905,7 +981,8 @@ function simbotInit(g) {
   const cap = $('#sbCap'), prog = $('#sbProg'), playBtn = $('#sbPlay');
   let idx = -1, playing = false, speed = 1, sound = true, raf = 0, t0 = 0, pausedAt = 0, curEl = 0, AC = null;
   let camMode = 'iso'; try { camMode = localStorage.getItem('sbCam') === 'tecmo' ? 'tecmo' : 'iso'; } catch (e) {}
-  let queue = [], qi = 0, started = false, fired = false;
+  let queue = [], qi = 0, started = false, fired = false, firedPre = false;
+  const tough = sbCrowdToughness(g);   // CROWD PULSE stadium rating + league rank
   let master = null, crowdGain = null, noiseBuf = null;
   const DUR = 3900, CARD_DUR = 2300;
   const ease = x => x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
@@ -1798,6 +1875,49 @@ function simbotInit(g) {
     c.fillStyle = vig; c.fillRect(0, 0, W, H - 70);
     return overlayBase;
   }
+  // CROWD PULSE gauge: original arc meter, bottom-left over the field like a
+  // broadcast overlay. Needle, digital readout and toughness rank all read
+  // the same pulse object the shake and the crowd bed use.
+  function drawCrowdGauge(pulse, now) {
+    const gx = 14, gy = H - 212, gw = 196, gh = 134, cx = gx + gw / 2, cy = gy + 90, R = 50;
+    ctx.save();
+    ctx.fillStyle = 'rgba(5,8,18,.88)'; ctx.beginPath(); ctx.roundRect(gx, gy, gw, gh, 12); ctx.fill();
+    ctx.strokeStyle = pulse.level >= 84 ? '#ff2d20' : pulse.level >= 68 ? '#ffd24a' : 'rgba(255,255,255,.75)';
+    ctx.lineWidth = pulse.level >= 68 ? 3 : 2; ctx.stroke();
+    ctx.fillStyle = teams[0].colors[0]; ctx.fillRect(gx + 10, gy + 8, gw - 20, 5);
+    ctx.fillStyle = '#fff'; ctx.font = '900 16px "Courier New", monospace'; ctx.textAlign = 'center';
+    ctx.fillText('🔊 CROWD PULSE', cx, gy + 29);
+    // arc segments: green -> gold -> orange -> red, lit up to the needle
+    const a0 = Math.PI * 1.08, a1 = Math.PI * 1.92, seg = 24;
+    for (let i = 0; i < seg; i++) {
+      const f = i / (seg - 1), a = a0 + (a1 - a0) * f, lit = f * 100 <= pulse.raw;
+      ctx.strokeStyle = lit ? (f < .45 ? '#3ddc84' : f < .68 ? '#ffd24a' : f < .86 ? '#ff7a1a' : '#ff2d20') : 'rgba(255,255,255,.16)';
+      ctx.lineWidth = lit && f * 100 > pulse.raw - 9 ? 13 : 9;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * (R - 12), cy + Math.sin(a) * (R - 12));
+      ctx.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R);
+      ctx.stroke();
+    }
+    // needle with a live wobble that grows with the noise
+    const wob = Math.sin(now / 47) * (pulse.raw / 100) * .018 + Math.sin(now / 23) * (pulse.raw / 100) * .008;
+    const na = a0 + (a1 - a0) * (pulse.raw / 100) + wob;
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(na) * (R - 16), cy + Math.sin(na) * (R - 16)); ctx.stroke();
+    ctx.lineCap = 'butt';
+    ctx.fillStyle = '#ffd24a'; ctx.beginPath(); ctx.arc(cx, cy, 7, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.font = '900 11px "Courier New", monospace'; ctx.fillStyle = 'rgba(255,255,255,.75)';
+    ctx.textAlign = 'left'; ctx.fillText('0', gx + 16, cy + 4);
+    ctx.textAlign = 'right'; ctx.fillText('100', gx + gw - 16, cy + 4);
+    ctx.textAlign = 'center';
+    ctx.font = '900 21px "Courier New", monospace';
+    ctx.fillStyle = pulse.level >= 84 ? '#ff6b5e' : pulse.level >= 68 ? '#ffd24a' : '#fff';
+    ctx.fillText(pulse.level + ' ' + pulse.label, cx, gy + gh - 20);
+    ctx.font = '700 11px "Courier New", monospace'; ctx.fillStyle = 'rgba(255,255,255,.82)';
+    const toughTxt = (tough.neutral ? 'NEUTRAL CROWD · ' : '') + '#' + tough.rank + ' TOUGHEST · ' + tough.score + '/100';
+    ctx.fillText(toughTxt, cx, gy + gh - 6, gw - 16);
+    ctx.restore();
+  }
   function draw(sc, p, now) {
     // sc.team = credited team (banner/caption); sc.off = team with the ball at the snap.
     // On sacks/picks/fumbles/safeties they are different teams -- drawing the credited
@@ -1841,8 +1961,13 @@ function simbotInit(g) {
     else if (sc.type === 'sack') action = start - 5 - play * 2.4;
     const focus = (start - 2) + (action + Math.max(-4, Math.min(7, (end - start) * .1)) - start + 2) * clamp01(play * 1.25);
     const cam = Math.max(-12, Math.min(112 - viewW, focus - viewW * .42));
-    const hitShake = (sc.type === 'sack' || sc.type === 'fum' || sc.type === 'safety') && cel > 0 && cel < .45
-      ? Math.sin(now / 16) * 4 * (1 - cel / .45) : 0;
+    const pulse = sbCrowdPulse(g, sc, p, tough);
+    // the building shakes the camera when the pulse redlines -- money-down
+    // roar before the snap and the eruption after a home score/stop
+    const pulseShake = pulse.raw > 72
+      ? Math.sin(now / 19) * (pulse.raw - 72) / 28 * 2.6 + Math.sin(now / 31) * (pulse.raw - 72) / 28 * 1.4 : 0;
+    const hitShake = ((sc.type === 'sack' || sc.type === 'fum' || sc.type === 'safety') && cel > 0 && cel < .45
+      ? Math.sin(now / 16) * 4 * (1 - cel / .45) : 0) + pulseShake;
     const X = yd => (yd - cam) / viewW * W + hitShake;
     const fieldY = 98 + hitShake * .4, fieldH = H - 70 - fieldY, midY = fieldY + fieldH * .52;
     // Broadcast isometric camera (owner Dec 26, NCAA13 CPU-vs-CPU video, own
@@ -1860,10 +1985,10 @@ function simbotInit(g) {
     // stadium bowl behind the far sideline: prerendered base + live flashes,
     // flags, and a crowd wave only while a touchdown banner is up
     ctx.drawImage(getCrowdBase(oc, dc, oh, off, def), 0, hitShake * .4);
-    if (cel > 0 && sc.type.startsWith('td')) {
+    if (pulse.raw > 62 || (cel > 0 && sc.type.startsWith('td'))) {
       for (let r = 0; r < 3; r++) for (let i = 0; i < 160; i += 2) {
         if (i % 40 === 20) continue;
-        const wave = Math.max(0, Math.sin(now / 130 - i * .22)) * 4;
+        const wave = Math.max(0, Math.sin(now / 130 - i * .22)) * (2 + pulse.raw / 22);
         if (wave < .6) continue;
         const hsh = (i * 37 + r * 91 + (g.id || 0)) % 7;
         ctx.fillStyle = ['#c9a227', '#e8e8e8', oc, dc, '#8a93a6', '#d9a066', oh][hsh];
@@ -2560,6 +2685,7 @@ function simbotInit(g) {
         ctx.restore(); ctx.globalAlpha=1;
       }
     }
+    drawCrowdGauge(pulse, now);
     // broadcast scorebug (compact -- the field is the star, not the boxes)
     // pre-play score is recorded on newer rows; old rows fall back to subtracting
     // this play's points (the previous highlight's score is wrong whenever a
@@ -2638,6 +2764,11 @@ function simbotInit(g) {
     ctx.fillText(line, 104, H - 12, W - 124);
   }
   const QNAME = q => q > 4 ? 'OVERTIME' : ['FIRST QUARTER', 'SECOND QUARTER', 'THIRD QUARTER', 'FOURTH QUARTER'][q - 1];
+  function drawCardGauge(entry, p, now) {
+    const base = entry.phase === 'final' ? 62 : entry.phase === 'end' ? 48 : 44;
+    const lvl = Math.max(4, Math.min(100, base + tough.score * .22 + Math.sin(p * Math.PI) * 12));
+    drawCrowdGauge({ level: Math.round(lvl), raw: lvl, label: sbPulseLabel(lvl) }, now);
+  }
   function drawCard(entry, p, now) {
     const title = entry.phase === 'final' ? '★ FINAL ★'
       : entry.phase === 'end' ? (entry.q === 2 ? 'HALFTIME' : entry.q > 4 ? 'END OF OVERTIME' : 'END OF Q' + entry.q)
@@ -2690,6 +2821,7 @@ function simbotInit(g) {
     ctx.fillText('SIMBOT', 22, H - 42);
     ctx.fillStyle = '#fff'; ctx.font = '600 26px Barlow, sans-serif';
     ctx.fillText(`${teams[1].name} ${g.att ? 'at' : 'vs'} ${teams[0].name} — ${title.toLowerCase()}`, 22, H - 14);
+    drawCardGauge(entry, p, now);
   }
   function drawFinal(p, now) {
     const win = g.hs > g.aws ? teams[0] : teams[1];
@@ -2735,6 +2867,7 @@ function simbotInit(g) {
     sprite(W / 2 + 110, 438, wk, now / 78 + 4, { run: true, pose: 'celebrate', s: 1.18, num: 22, skin: 4, sleeve: true });
     sprite(W / 2 + 238, 456, lk, 0, { fall: .85, s: 1.1, num: 44, skin: 2 });
     sprite(W / 2 - 238, 456, lk, 0, { s: 1.1, num: 24, skin: 0, stance: .5 });
+    drawCardGauge({ phase: 'final' }, p, now);
   }
   // ---- quarter-by-quarter queue: a title card opens every quarter, the plays
   // follow, halftime / end-of-quarter cards close them out, final card last.
@@ -2784,7 +2917,8 @@ function simbotInit(g) {
     }
     idx = entry.i;
     const sc = scenes[idx], cred = teams[sc.team];
-    cap.innerHTML = `<b>${sc.q > 4 ? 'OT' : 'Q' + sc.q} ${Math.floor(sc.clock / 60)}:${String(sc.clock % 60).padStart(2, '0')} · Play ${idx + 1} of ${scenes.length}</b>${sc.sit ? ` <b style="background:${sc.down===4?'#c8102e':sc.down===3?'#ffd24a':'#222'};color:${sc.down===3?'#111':'#fff'};padding:2px 8px;border-radius:99px">${esc(sc.sit)}</b>` : ''}${sc.downResult ? ` <b style="color:${/FIRST|TOUCHDOWN/.test(sc.downResult)?'#7ee787':'#ff9a8a'}">${esc(sc.downResult)}</b>` : ''} <span class="dot" style="background:${esc(cred.colors[0])}"></span>${esc(sc.txt.startsWith(cred.name) ? sc.txt : cred.name + ': ' + sc.txt)} <span class="mute">(${sc.aws}-${sc.hs})</span>`;
+    const finalPulse = sbCrowdPulse(g, sc, 1, tough);
+    cap.innerHTML = `<b>${sc.q > 4 ? 'OT' : 'Q' + sc.q} ${Math.floor(sc.clock / 60)}:${String(sc.clock % 60).padStart(2, '0')} · Play ${idx + 1} of ${scenes.length}</b>${sc.sit ? ` <b style="background:${sc.down===4?'#c8102e':sc.down===3?'#ffd24a':'#222'};color:${sc.down===3?'#111':'#fff'};padding:2px 8px;border-radius:99px">${esc(sc.sit)}</b>` : ''}${sc.downResult ? ` <b style="color:${/FIRST|TOUCHDOWN/.test(sc.downResult)?'#7ee787':'#ff9a8a'}">${esc(sc.downResult)}</b>` : ''} <span class="dot" style="background:${esc(cred.colors[0])}"></span>${esc(sc.txt.startsWith(cred.name) ? sc.txt : cred.name + ': ' + sc.txt)} <span class="mute">(${sc.aws}-${sc.hs})</span> <b style="color:${finalPulse.level>=68?'#ffd24a':'#9fb4d8'}">🔊 CROWD PULSE ${finalPulse.level} ${finalPulse.label}</b>`;
     const link = document.querySelectorAll('#sbList a')[listMode === 'every' ? idx : -1];
     if (link && playing) link.scrollIntoView({ block: 'nearest' });
     document.querySelectorAll('#sbList a').forEach((a, i) => a.style.fontWeight = i === idx ? '700' : '');
@@ -2805,12 +2939,17 @@ function simbotInit(g) {
     if (entry.kind === 'card') { if (entry.phase === 'final') drawFinal(p, now); else drawCard(entry, p, now); }
     else {
       idx = entry.i; draw(scenes[idx], p, now);
+      // crowd bed breathes with the gauge; money downs roar before the snap
+      const pulseNow = sbCrowdPulse(g, scenes[idx], p, tough);
+      if (sound) crowdTo(.005 + pulseNow.raw / 100 * .034, .22);
+      if (!firedPre && p >= .18) { firedPre = true;
+        if (sound && scenes[idx].down >= 3) { noiseBurst(0, 1.15, .035 + pulseNow.raw / 100 * .075, 820, 1350); if (pulseNow.raw > 78) { drum(.05); drum(.3); } } }
       if (!fired && p >= .78) { fired = true; if (!scenes[idx].plain) sceneSound(scenes[idx].type); downSound(scenes[idx]); const gc=sbGainCallout(scenes[idx]); if(scenes[idx].plain&&gc&&gc.yds>=10){[784,988,1175].forEach((f,i)=>tone(f,i*.09,.14,'square',.035)); if(gc.yds>=20)horn(.25,.45);} }   // banner + money-down cue land together
     }
     const progW = Math.round(100 * (qi + p) / queue.length) + '%';
     if (prog._w !== progW) { prog._w = progW; prog.style.width = progW; }
     if (p >= 1) {
-      qi++; fired = false; t0 = now;
+      qi++; fired = false; firedPre = false; t0 = now;
       if (qi >= queue.length) { stop(true); return; }
       setCaption();
       if (queue[qi].kind === 'card') cardSound(queue[qi]);
@@ -2820,7 +2959,7 @@ function simbotInit(g) {
   function startAt(pos) {
     if (!queue.length) buildQueue();
     qi = Math.max(0, Math.min(queue.length - 1, pos || 0));
-    started = true; playing = true; pausedAt = 0; curEl = 0; fired = false;
+    started = true; playing = true; pausedAt = 0; curEl = 0; fired = false; firedPre = false;
     t0 = performance.now();
     ensureAudio(); crowdTo(.016, .4);
     playBtn.textContent = '⏸ Pause'; setCaption();
