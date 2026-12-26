@@ -587,11 +587,16 @@ function simbotScenes(g) {
   const real = g.box && Array.isArray(g.box.ev) && g.box.ev.length;
   let scenes;
   if (real) {
-    scenes = g.box.ev.map(e => ({ q: e[0], clock: e[1], team: e[2], type: e[3], txt: e[4], hs: e[5], aws: e[6], ball: e[7], yds: e[8] }));
+    scenes = g.box.ev.map(e => ({ q: e[0], clock: e[1], team: e[2], type: e[3], txt: e[4], hs: e[5], aws: e[6], ball: e[7], yds: e[8],
+      // e[9] = offense at the snap (newer rows). Old rows: credited team had the ball except
+      // on defensive plays, where the other team did -- inferring that fixes old reels too.
+      off: e[9] == null ? (['sack', 'int', 'fum', 'safety'].includes(e[3]) ? 1 - e[2] : e[2]) : e[9],
+      down: e[10] || (e[3] === 'fg' || e[3] === 'punt' || e[3].startsWith('fourth') ? 4 : 1), togo: e[11] || 10,
+      preHs: e[12], preAws: e[13] }));
     // keep the reel tight: scoring + turnovers always stay, trim sacks/small big plays past 26 scenes
     if (scenes.length > 26) {
-      const keep = scenes.filter(s => !['sack', 'big-pass', 'big-run'].includes(s.type));
-      const extra = scenes.filter(s => ['sack', 'big-pass', 'big-run'].includes(s.type))
+      const keep = scenes.filter(s => !['sack', 'big-pass', 'big-run', 'punt'].includes(s.type));
+      const extra = scenes.filter(s => ['sack', 'big-pass', 'big-run', 'punt'].includes(s.type))
         .sort((a, b) => (b.type === 'sack' ? 0 : Math.abs(b.yds)) - (a.type === 'sack' ? 0 : Math.abs(a.yds)))
         .slice(0, Math.max(0, 26 - keep.length));
       scenes = keep.concat(extra).sort((a, b) => a.q - b.q || b.clock - a.clock);
@@ -641,7 +646,9 @@ function simbotScenes(g) {
     scenes = raw.map(p => {
       if (p.pts) { if (p.team === 0) hs += p.pts; else aws += p.pts; }
       const sec = Math.floor(p.t * 3600);
-      return { q: Math.min(4, 1 + Math.floor(sec / 900)), clock: 900 - (sec % 900), team: p.team, type: p.type, txt: p.txt, hs, aws, ball: p.ball, yds: p.yds };
+      return { q: Math.min(4, 1 + Math.floor(sec / 900)), clock: 900 - (sec % 900), team: p.team, type: p.type, txt: p.txt, hs, aws, ball: p.ball, yds: p.yds,
+        off: ['sack', 'int', 'fum', 'safety'].includes(p.type) ? 1 - p.team : p.team,
+        down: p.type === 'fg' ? 4 : 1, togo: 10 };
     });
     // the reel must land on the real final score no matter what the old box line left out
     if (scenes.length && (hs !== g.hs || aws !== g.aws)) {
@@ -701,7 +708,7 @@ function simbotInit(g) {
   let idx = -1, playing = false, speed = 1, sound = true, raf = 0, t0 = 0, pausedAt = 0, curEl = 0, AC = null;
   let mode = 'full', queue = [], qi = 0, started = false, fired = false;
   let master = null, crowdGain = null, noiseBuf = null;
-  const DUR = 3400, CARD_DUR = 2300;
+  const DUR = 3900, CARD_DUR = 2300;
   const ease = x => x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
   const clamp01 = x => Math.max(0, Math.min(1, x));
   // ---- stadium sound, all synthesized (no audio files): a living crowd bed under
@@ -785,7 +792,8 @@ function simbotInit(g) {
       [392, 311, 233].forEach((f, i) => tone(f, .12 + i * .14, .2, 'triangle', .05));
     } else if (type === 'safety') {
       cheer(1.0, 2.3); horn(.03, .6); drum(0);
-    } else if (type === 'sack') {
+    } else if (type === 'punt') { cheer(.4, 1.2); tone(660, .05, .12, 'sine', .03); }
+    else if (type === 'sack') {
       drum(0); noiseBurst(0, .6, .09, 900, 480); tone(320, 0, .42, 'triangle', .04, 175); cheer(.45, 1.3);
     } else if (type === 'ot') {
       whistle(0); cheer(.9, 2.2);
@@ -829,7 +837,7 @@ function simbotInit(g) {
   })();
   function sprite(x, y, K, phase, opts) {
     opts = opts || {};
-    const s = (opts.s || 1) * 1.38 * (0.86 + Math.max(0, Math.min(1, y / H)) * 0.34);  // depth: nearer = bigger
+    const s = (opts.s || 1) * 1.30 * (0.86 + Math.max(0, Math.min(1, y / H)) * 0.34);  // depth: nearer = bigger
     const run = opts.run ? Math.sin(phase) : 0, fall = opts.fall || 0, stance = opts.stance || 0, pose = opts.pose || '';
     const skin = SKIN[(opts.skin || 0) % SKIN.length];
     const jump = pose === 'celebrate' ? Math.abs(Math.sin(phase * .72)) * 9 * s : pose === 'catch' ? 5 * s : 0;
@@ -988,29 +996,42 @@ function simbotInit(g) {
     ctx.restore(); ctx.lineCap = 'butt';
   }
   function draw(sc, p, now) {
-    const off = teams[sc.team], def = teams[1 - sc.team];
+    // sc.team = credited team (banner/caption); sc.off = team with the ball at the snap.
+    // On sacks/picks/fumbles/safeties they are different teams -- drawing the credited
+    // defense as the offense was the old bug (their QB got sacked / threw the pick).
+    const offIdx = sc.off == null ? sc.team : sc.off;
+    const off = teams[offIdx], def = teams[1 - offIdx], cred = teams[sc.team];
     const oc = off.colors[0], oh = off.colors[1] || '#fff', dc = def.colors[0], dh = def.colors[1] || '#fff';
-    const offK = kit(sc.team), defK = kit(1 - sc.team);
+    const cc = cred.colors[0], ch2 = cred.colors[1] || '#fff';
+    const offK = kit(offIdx), defK = kit(1 - offIdx);
     const play = clamp01((p - .16) / .58), cel = clamp01((p - .78) / .22), set_ = play === 0;   // pre-snap: linemen in a stance
     // where the ball starts and ends, in field yards (0 own goal, 100 theirs, end zones beyond)
     let start = Math.max(2, Math.min(98, sc.ball)), end = start + (sc.yds || 0);
     if (sc.type.startsWith('td')) end = 104;
     if (sc.type === 'fg') end = 108;
-    if (sc.type === 'int') end = start + 14;
-    if (sc.type === 'sack') { start = Math.max(8, start); end = start - 6; }
-    if (sc.type === 'safety') { start = 6; end = -5; }
+    if (sc.type === 'int') end = start + Math.max(5, Math.min(24, sc.yds || 14));
+    if (sc.type === 'sack') { start = Math.max(8, start); end = start + Math.max(-11, Math.min(-3, sc.yds || -6)); }
+    if (sc.type === 'safety') { start = Math.max(2, Math.min(9, start)); end = -4; }
+    if (sc.type === 'punt') end = Math.min(99, start + Math.max(25, sc.yds || 42));
     if (sc.type === 'ot') { start = 72; end = 104; }
     end = Math.max(-6, Math.min(108, end));
     const bx = start + (end - start) * ease(play);
     // broadcast camera: follows the action with lookahead, punches in on the finish,
     // and shakes a touch when a hit lands (sack / fumble / safety)
-    const viewW = 35 - cel * 4;
+    // deterministic per-play variety: same highlight always runs the same routes,
+    // hole, blitz side and celebration -- but no two plays look identical.
+    let seedH = 2166136261; const seedStr = sc.type + sc.txt + sc.ball;
+    for (let i = 0; i < seedStr.length; i++) { seedH ^= seedStr.charCodeAt(i); seedH = Math.imul(seedH, 16777619); }
+    const vary = n => ((seedH >>> (n * 4)) & 15) / 15;
+    const longPlay = Math.abs(end - start) > 34;
+    const viewW = (longPlay && cel === 0 ? 41 : 36.5) - cel * 4.5;   // widen for bombs, punch in on the finish
     let action = bx;
     if (['td-pass', 'big-pass', 'int'].includes(sc.type)) {
-      const cy2 = sc.type === 'int' ? start + 16 : Math.max(start + 9, sc.type.startsWith('td') ? end - 8 : end - 2);
+      const cy2 = sc.type === 'int' ? end : Math.max(start + 9, sc.type.startsWith('td') ? end - 8 : end - 2);
       action = play < .34 ? start - 5 : play < .7 ? (start - 5) + (cy2 - start + 5) * ((play - .34) / .36)
         : sc.type === 'int' ? cy2 - 17 * clamp01((play - .7) / .3) : cy2 + (end - cy2) * clamp01((play - .7) / .3);
     } else if (sc.type === 'fg') action = start + (109 - start) * clamp01((play - .32) / .68);
+    else if (sc.type === 'punt') action = start + (end - start) * clamp01((play - .3) / .7);
     else if (sc.type === 'sack') action = start - 5 - play * 2.4;
     const focus = (start - 2) + (action + Math.max(-4, Math.min(7, (end - start) * .1)) - start + 2) * clamp01(play * 1.25);
     const cam = Math.max(-12, Math.min(112 - viewW, focus - viewW * .42));
@@ -1060,7 +1081,7 @@ function simbotInit(g) {
     // end zones stay the turf color too instead of flipping with possession.
     for (let yd = Math.floor(cam / 5) * 5; yd < cam + viewW + 5; yd += 5) {
       const inEz = yd < 0 || yd >= 100;
-      ctx.fillStyle = inEz ? (turf ? (turf[2] || shade(turf[0], .8)) : (yd < 0 ? (sc.type === 'safety' ? oc : dc) : oc))
+      ctx.fillStyle = inEz ? (turf ? (turf[2] || shade(turf[0], .8)) : (yd < 0 ? oc : dc))
         : ((yd / 5) % 2 ? (turf ? turf[1] : '#3cb53a') : (turf ? turf[0] : '#2f9e2e'));
       ctx.fillRect(X(yd), fieldY, X(yd + 5) - X(yd) + 1, fieldH);
       if (inEz) { ctx.save(); ctx.beginPath(); ctx.rect(X(yd), fieldY, X(yd + 5) - X(yd) + 1, fieldH); ctx.clip();
@@ -1154,7 +1175,7 @@ function simbotInit(g) {
         ctx.lineWidth = 9; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.strokeText(nm, 0, fs * .36);
         ctx.fillStyle = '#fff'; ctx.fillText(nm, 0, fs * .36); ctx.restore();
       };
-      ez(105, teams[0], 1); ez(-5, teams[1], -1);
+      ez(105, def, 1); ez(-5, off, -1);   // attacked end zone carries the defending school
     }
     // proper college goalpost: padded base + gooseneck support behind the end
     // line, straight crossbar, two tall uprights (drawn as a broadcast elevation
@@ -1183,7 +1204,7 @@ function simbotInit(g) {
       ctx.fillStyle = '#ffe680';
       [-half, half].forEach(o => { ctx.beginPath(); ctx.arc(gx + o, topY, 4.6, 0, 7); ctx.fill(); });
       // padded base wrap in the home colors, with a white stripe
-      ctx.fillStyle = oc; ctx.fillRect(gx + 4, midY + 38, 17, 27);
+      ctx.fillStyle = dc; ctx.fillRect(gx + 4, midY + 38, 17, 27);
       ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(gx + 4, midY + 47, 17, 4);
       ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fillRect(gx + 17, midY + 38, 4, 27);
     }
@@ -1192,12 +1213,14 @@ function simbotInit(g) {
       ctx.fillStyle = '#ffb37a'; ctx.fillRect(X(py) - 4, pz - 11, 8, 3);
     });
     // line of scrimmage (blue) + line to gain (yellow) + down marker on the sideline
+    const gainYd = start + Math.max(1, Math.min(30, sc.togo || 10));
     ctx.fillStyle = 'rgba(70,150,255,.95)'; ctx.fillRect(X(start) - 2.5, fieldY + 11, 5, fieldH - 22);
-    if (start + 10 <= 100) { ctx.fillStyle = 'rgba(255,210,74,.95)'; ctx.fillRect(X(start + 10) - 2, fieldY + 11, 4, fieldH - 22); }
+    if (gainYd <= 100 && sc.type !== 'fg' && sc.type !== 'punt') { ctx.fillStyle = 'rgba(255,210,74,.95)'; ctx.fillRect(X(gainYd) - 2, fieldY + 11, 4, fieldH - 22); }
     // ---- players: real 11-on-11 choreography, drawn back-to-front by depth ----
     const phase = now / 78;
     const lane = k => midY + k;
-    const isPass = ['td-pass', 'big-pass', 'int'].includes(sc.type);
+    const isPass = ['td-pass', 'big-pass', 'int', 'fourth-pass'].includes(sc.type);
+    const isKick = sc.type === 'fg' || sc.type === 'punt';
     const isRet = sc.type === 'td-ret';
     const pre = clamp01(p / .16);                                   // pre-snap: motion + set
     const actors = [], fx = [];
@@ -1205,8 +1228,14 @@ function simbotInit(g) {
     const lerp = (a, b, t) => a + (b - a) * t;
     const qbX = start - 5, qbY = lane(8);
     // featured ball-carrier spot at this instant (everyone else reacts to him)
-    const throwAt = .34, catchAt = .7;
-    const catchYd = sc.type === 'int' ? start + 16 : Math.max(start + 9, sc.type.startsWith('td') ? end - 8 : end - 2);
+    const throwDist = Math.abs((sc.type === 'int' ? end : Math.max(start + 6, end - 3)) - start);
+    const throwAt = isPass ? Math.max(.24, Math.min(.42, .24 + throwDist / 160)) : .34;
+    const catchAt = isPass ? Math.max(.58, Math.min(.78, throwAt + .3 + throwDist / 220)) : .7;
+    // catch point follows the recorded play: a 4-yard TD is caught at the goal line,
+    // a 50-yard bomb deep -- not every pass caught at the same canned spot.
+    const catchYd = sc.type === 'int' ? end
+      : sc.type === 'td-pass' ? Math.max(start + 2, Math.min(101, end - Math.max(1, Math.min(9, (sc.yds || 12) * .22))))
+      : Math.max(start + 6, end - 3);
     let carYd = bx, carY = midY, carPose = 'carry', carNum = 22, carTag = '';
     if (isPass && play >= catchAt) {
       const rp = clamp01((play - catchAt) / .3);
@@ -1214,19 +1243,31 @@ function simbotInit(g) {
       carY = lane(sc.type === 'int' ? -18 + rp * 62 : -18 + rp * 14 + Math.sin(rp * 9) * 12 * (1 - rp));
       carPose = rp < .22 ? 'catch' : 'carry'; carNum = sc.type === 'int' ? 24 : 13;
       carTag = sc.type === 'int' ? '24 · PICKED!' : '13 · GOT IT!';
-    } else if (!isPass && sc.type !== 'fg' && sc.type !== 'sack') {
-      carY = lane(16 - 30 * ease(clamp01(play * 1.7)) + Math.sin(play * 9) * 17 * (1 - play));
+    } else if (!isPass && !isKick && sc.type !== 'sack' && sc.type !== 'safety') {
+      // RB starts behind the QB, takes the handoff, then hits the hole -- he does
+      // not teleport to the line of scrimmage already running at the snap.
+      if (!isRet) carYd = play < .16 ? lerp(start - 7.5, start - 4.6, ease(clamp01(play / .16)))
+        : lerp(start - 4.6, end, ease(clamp01((play - .16) / .84)));
+      const hole = (vary(5) - .5) * 76;   // hole varies: inside, off-tackle, bounce outside
+      carY = lane(30 + (hole - 30) * ease(clamp01(play * 1.5)) + Math.sin(play * 9) * 15 * (1 - play));
       carPose = play > .5 && play < .74 && sc.type !== 'fum' ? 'stiff' : 'carry';
       carNum = isRet ? 4 : 22; carTag = isRet ? '4 · RETURN' : '22 · RB';
       if (cel > 0 && sc.type.startsWith('td')) carPose = 'celebrate';
     }
     // receiver routes (go / post / out / TE seam), as [yards from LOS, lane] waypoints
     const routes = [
-      { num: 11, skin: 0, pts: [[0, -128], [14, -126], [30, -116], [54, -100]] },
-      { num: 13, skin: 4, pts: [[-1.5, -74], [9, -72], [17, -40], [30, -18], [54, -8]] },
-      { num: 5, skin: 2, pts: [[0, 120], [12, 118], [19, 134], [36, 128], [54, 110]] },
-      { num: 85, skin: 1, pts: [[-.3, 54], [9, 52], [20, 36], [38, 28], [54, 22]] },
+      { num: 11, skin: 0, pts: [[0, -140], [14, -138], [30, -122], [54, -104]] },
+      { num: 13, skin: 4, pts: [[-1.5, -84], [9, -82], [17, -46], [30, -20], [54, -10]] },
+      { num: 5, skin: 2, pts: [[0, 132], [12, 130], [19, 146], [36, 138], [54, 118]] },
+      { num: 85, skin: 1, pts: [[-.3, 62], [9, 60], [20, 42], [38, 32], [54, 24]] },
     ];
+    // non-target route variety by seed: go / post / out / curl, so the concept
+    // reads like a real play instead of four men running the same stem.
+    routes.forEach((r, i) => { if (i === 1) return; const v = vary(i + 2), dir = r.pts[0][1] < 0 ? -1 : 1;
+      if (v < .3) r.pts[3] = [34, dir * 58];                                   // post
+      else if (v < .55) r.pts[3] = [26, dir * 152];                            // out
+      else if (v < .75) { r.pts[2] = [15, dir * 104]; r.pts[3] = [13, dir * 96]; }  // curl, sit down
+    });
     const routeAt = (r, t) => {
       const seg = Math.min(r.pts.length - 2, Math.floor(t * (r.pts.length - 1)));
       const ft = t * (r.pts.length - 1) - seg;
@@ -1248,46 +1289,75 @@ function simbotInit(g) {
     } else {
       // offensive line drives into the defensive front; hands fight, one pancake on scores
       for (let i = 0; i < 5; i++) {
-        const ly = lane(-72 + i * 36), push = ease(clamp01(play * 1.6)) * 2.1;
+        const ly = lane(-88 + i * 44), push = isPass || sc.type === 'sack' || sc.type === 'safety'
+          ? -ease(clamp01(play * 1.6)) * 1.1          // pass set: linemen kick back, not drive
+          : ease(clamp01(play * 1.6)) * 2.4;          // run: drive them off the ball
         const jig = play > 0 && play < 1 ? Math.sin(now / 65 + i * 2.1) * .16 : 0;
         A(start - .4 + push + jig, ly, offK,
           { run: false, pose: play > 0 ? 'block' : '', stance: set_ ? 1 : 0, s: 1.13, bulk: 1.2, num: 72 + i, skin: i + 1, sleeve: i % 2 }, phase + i);
-        if (i < 4 && !(sc.type === 'sack' && i === 0)) {            // sack rusher gets his own path below
-          A(start + 1.6 + push * .55 - jig, lane(-54 + i * 36), defK,
+        if (i < 4 && !((sc.type === 'sack' || sc.type === 'safety') && i === 0)) {   // rusher gets his own path below
+          A(start + 1.6 + push * .55 - jig, lane(-66 + i * 44), defK,
             { pose: play > 0 ? 'block' : '', stance: set_ ? 1 : 0, flip: defFlip, s: 1.1, bulk: 1.15,
-              fall: cel > 0 && sc.type.startsWith('td') && i === 1 ? cel * .9 : 0, num: [94, 97, 99, 91][i], skin: i + 3 }, phase + i * 1.3);
+              fall: cel > 0 && ((sc.type.startsWith('td') && i === 1) || (!isPass && !isKick && i === 2)) ? cel * .9 : 0, num: [94, 97, 99, 91][i], skin: i + 3 }, phase + i * 1.3);
         }
       }
-      // receivers + the corners mirroring them step for step
-      routes.forEach((r, i) => {
+      // receivers + the corners mirroring them step for step (not on kicks: a field-goal
+      // unit is line + wings + holder + kicker, not four receivers running routes)
+      if (!isKick) routes.forEach((r, i) => {
         const isTarget = isPass && i === 1;
         const rt = isTarget ? clamp01(play / catchAt) * targetT : clamp01(play * 1.12 - i * .03);
-        const [rx, ry] = routeAt(r, rt);
+        let [rx, ry] = routeAt(r, rt);
+        if (isTarget) { const tt = clamp01(play / catchAt);   // target runs to the actual catch spot
+          rx = lerp(start - 1.5, catchYd - (sc.type === 'int' ? 1.6 : 0), ease(tt));
+          ry = lane(lerp(-74, -18, ease(tt)) + Math.sin(tt * Math.PI) * -14); }
+        if (i === 2 && play === 0 && !isKick) {               // pre-snap motion across the formation
+          rx = start - 3; ry = lane(lerp(-34, 132, ease(pre))); }
+        if (!isPass && !isKick && play > 0 && i < 3) {       // WR stalk-blocks his corner on runs
+          rx = Math.min(rx, start + 5 + play * 3); }
+        if (!isPass && !isKick && i === 3 && play > .16) {   // TE becomes the lead blocker through the hole
+          rx = carYd + 2.2; ry = carY + 24; }
+        if (cel > 0 && sc.type.startsWith('td')) {           // teammates converge to celebrate
+          rx = lerp(rx, carYd - 3 - i * 1.8, cel * .75); ry = lerp(ry, carY + (i - 1.5) * 30, cel * .75); }
+        if (sc.type === 'int' && play >= catchAt) {           // offense turns and chases the return
+          const ch = clamp01((play - catchAt) / .3);
+          rx = lerp(rx, carYd + 4 + i * 1.6, ch * .82); ry = lerp(ry, carY + (i - 1.5) * 26, ch * .8); }
         if (!(isTarget && play >= catchAt)) {
-          A(rx, ry, offK, { run: play > 0 && play < 1, pose: isTarget && play > catchAt - .09 ? 'catch' : '',
-            stance: set_ ? .45 : 0, bulk: i === 3 ? 1.08 : .93, tall: i === 3 ? 1.02 : 1.05, num: r.num, skin: r.skin }, phase + i * 2.2);
+          A(rx, ry, offK, { run: (play > 0 && play < 1) || (i === 2 && play === 0),
+            pose: cel > 0 && sc.type.startsWith('td') ? 'celebrate'
+              : isTarget && play > catchAt - .09 && play < catchAt + .1 ? 'catch'
+              : !isPass && !isKick && play > .1 ? 'block' : '',
+            stance: set_ && i !== 2 ? .45 : 0, bulk: i === 3 ? 1.08 : .93, tall: i === 3 ? 1.02 : 1.05, num: r.num, skin: r.skin }, phase + i * 2.2);
         }
-        if (i < 3) {                                                // corner in coverage, a step behind
-          const [cx2, cy2] = routeAt(r, clamp01(rt - .055));
+        if (i < 3 && !(sc.type === 'int' && i === 1 && play >= catchAt)) {   // corner in coverage, a step behind
+          let [cx2, cy2] = routeAt(r, clamp01(rt - .055));
+          if (isTarget) { const tt = clamp01(play / catchAt);
+            cx2 = lerp(start + .5, catchYd + (sc.type === 'int' ? .4 : 1.2), ease(tt));
+            cy2 = lane(lerp(-62, -30, ease(tt))); }
+          if (sc.type === 'int' && play >= catchAt) { const ch = clamp01((play - catchAt) / .3);
+            cx2 = lerp(cx2, carYd - 4 - i * 2, ch * .8); cy2 = lerp(cy2, carY + (i - 1) * 34, ch * .78); }
           const beaten = cel > 0 && sc.type.startsWith('td') && i === 1;
           A(cx2 + 1.1, cy2 + (cy2 < midY ? 11 : -11), defK,
             { run: play > 0 && play < 1 && !beaten, flip: defFlip, fall: beaten ? cel : 0, bulk: .94, tall: 1.04,
               num: [24, 21, 2][i], skin: i + 2, tag: isTarget && play > .5 && play < catchAt ? '21 · COVERAGE' : '' }, phase + i * 2.6);
         }
       });
-      // linebackers fill / drop, safeties rotate over the top -- pursuit angles, not a magnet
-      [[5, -46, 52], [5.5, 2, 44], [5, 48, 57]].forEach(([dx, dy, num], i) => {
+      // linebackers fill / drop, safeties rotate over the top -- pursuit angles, not a magnet.
+      // After a pick they are the return convoy, not tacklers chasing their own man.
+      if (!isKick) [[5, -58, 52], [5.5, 0, 44], [5, 58, 57]].forEach(([dx, dy, num], i) => {
         const ch = clamp01((play - .12) * (1.05 - i * .09));
-        const tx2 = sc.type === 'sack' ? start + 6 : isPass && play < catchAt ? start + 9 : carYd - 2.5 - i;
+        const tx2 = sc.type === 'sack' || sc.type === 'safety' ? start + 6 : isPass && play < catchAt ? start + 9 : sc.type === 'int' ? carYd - 5 - i * 2 : carYd - 2.5 - i;
         const ty2 = isPass && play < catchAt ? lane(dy * .7) : carY + (i - 1) * 24;
         const stiffed = carPose === 'stiff' && i === 1 && play > .58;
+        const tackleHit = cel > 0 && i === 1 && (sc.type.startsWith('big') || sc.type.startsWith('fourth') || sc.type === 'fum');
         A(lerp(start + dx, tx2, ch * .84), lerp(lane(dy), ty2, ch * .82), defK,
-          { run: play > 0 && play < 1 && !stiffed, flip: defFlip, fall: stiffed ? clamp01((play - .58) / .2) : 0,
+          { run: play > 0 && play < 1 && !stiffed, flip: defFlip,
+            fall: stiffed ? clamp01((play - .58) / .2) : tackleHit ? cel * .85 : 0,
+            pose: tackleHit && cel < .5 ? 'dive' : cel > 0 && ['int', 'fum', 'sack', 'safety'].includes(sc.type) ? 'celebrate' : '',
             bulk: 1.1, num, skin: i + 1 }, phase + i * 1.8);
       });
-      [[17, -54, 7], [18, 58, 9]].forEach(([dx, dy, num], i) => {
+      if (!isKick) [[17, -68, 7], [18, 72, 9]].forEach(([dx, dy, num], i) => {
         const ch = clamp01((play - .2) * .92);
-        A(lerp(start + dx, sc.type === 'sack' ? start + 12 : carYd + 3.5, ch * .8), lerp(lane(dy), sc.type === 'sack' ? lane(dy * .8) : carY + (i ? 30 : -30), ch * .78), defK,
+        A(lerp(start + dx, sc.type === 'sack' || sc.type === 'safety' ? start + 12 : sc.type === 'int' ? carYd - 7 : carYd + 3.5, ch * .8), lerp(lane(dy), sc.type === 'sack' || sc.type === 'safety' ? lane(dy * .8) : carY + (i ? 30 : -30), ch * .78), defK,
           { run: play > 0 && play < 1, flip: defFlip, fall: cel > 0 && sc.type.startsWith('td') && i === 0 ? cel * .85 : 0,
             bulk: .97, tall: 1.05, num, skin: i + 4 }, phase + i * 2.4);
       });
@@ -1308,6 +1378,28 @@ function simbotInit(g) {
         ballGround = lane(14);
       }
       if (cel > 0) fx.push(() => burst(X(109), lane(-30), cel, '#ffd24a'));
+      [[-96, 80], [96, 88]].forEach(([dy, num], i) => A(start - 1, lane(dy), offK,
+        { stance: set_ ? .8 : 0, pose: play > 0 ? 'block' : '', bulk: 1.05, num, skin: i + 2 }));   // kick wings
+    } else if (sc.type === 'punt') {
+      // punt unit: snapper/line, gunners release, punter kicks, coverage converges,
+      // returner waits under it and fair-catches (a return TD is its own td-ret scene).
+      A(start - 8.5 + ease(clamp01(play * 2.2)) * 1.6, lane(6), offK,
+        { run: play > 0 && play < .3, pose: play >= .2 ? 'kick' : '', throwP: clamp01((play - .22) / .16), num: 9, skin: 1, tag: play < .42 ? '9 · PUNTER' : '' });
+      [[-118, 11], [118, 5]].forEach(([dy, num], i) => {   // gunners
+        const gp = ease(clamp01((play - .18) / .82));
+        A(lerp(start, end - 3, gp), lane(dy * (1 - gp * .55)), offK,
+          { run: play > .18 && play < 1, bulk: .94, num, skin: i + 2 }, phase + i * 2);
+      });
+      A(end, lane(8), defK, { stance: play < .8 ? .35 : 0, pose: play >= .8 ? 'catch' : '', flip: true, num: 4, skin: 3, tag: play > .55 ? '4 · RETURNER' : '' });
+      [[-52, 21], [54, 24]].forEach(([dy, num], i) => A(end - 4, lane(dy), defK, { stance: .4, flip: true, num, skin: i }));
+      const fp = clamp01((play - .34) / .6);
+      const puntPos = t => [X(start - 6.9 + (end - start + 6.9) * t), lane(12) - Math.sin(t * Math.PI) * 190 - t * 8];
+      if (play < .34) { ballPx = X(start - 6.9); ballPy = lane(2); ballGround = lane(30); ballRot = -.4; }
+      else {
+        [ballPx, ballPy] = puntPos(fp); ballRot = fp * 11;
+        for (let k = 1; k <= 5; k++) if (fp - k * .035 > 0) { const tt = fp - k * .035; trail.push([...puntPos(tt), tt * 11, null]); }
+        ballGround = lane(34);
+      }
     } else if (isPass) {
       const drop = ease(clamp01(play / throwAt)) * 2.2;
       A(qbX - drop, qbY, offK, { run: play > 0 && play < throwAt * .8, pose: play > throwAt - .12 ? 'throw' : '',
@@ -1338,16 +1430,18 @@ function simbotInit(g) {
           fx.push(() => dust(X(carYd), carY, clamp01(play * 1.4) * (cel > 0 ? .4 : .8), 7));
         }
       }
-    } else if (sc.type === 'sack') {
+    } else if (sc.type === 'sack' || sc.type === 'safety') {
+      // QB drops to the recorded sack spot (into his own end zone on a safety) and
+      // the credited defense's rusher finishes -- colors follow possession, not credit.
       const hit = clamp01((play - .48) / .26);
-      A(qbX - play * 2.4, qbY, offK, { run: play > 0 && play < .48, fall: hit, tall: 1.07, num: 7, skin: 2, towel: true, tag: play < .48 ? '7 · QB' : '' });
-      // edge rusher bends around the tackle and finishes
+      const qbSpot = lerp(qbX, Math.max(-3, end + 1), ease(clamp01(play / .62)));
+      A(qbSpot, qbY, offK, { run: play > 0 && play < .48, fall: hit, tall: 1.07, num: 7, skin: 2, towel: true, tag: play < .48 ? '7 · QB' : '' });
       const rp = clamp01(play / .62);
-      A(lerp(start + 1.6, qbX - 1.6, ease(rp)), lerp(lane(-54), qbY - 4, ease(rp)) - Math.sin(rp * Math.PI) * 22, defK,
+      A(lerp(start + 1.6, qbSpot + 1.8, ease(rp)), lerp(lane(-54), qbY - 4, ease(rp)) - Math.sin(rp * Math.PI) * 22, defK,
         { run: play < .62, pose: hit > 0 && hit < 1 ? 'dive' : '', flip: play < .3, bulk: 1.12, num: 94, skin: 3, tag: play > .3 && play < .62 ? '94 · COMING!' : '' });
       A(start - 4 + play * 3, lane(34), offK, { run: play > 0 && play < .7, num: 22, skin: 3 });
-      ballPx = X(qbX - play * 2.4) + 16; ballPy = qbY - 12 + hit * 30; ballGround = qbY + 28;
-      if (hit > 0 && hit < 1) fx.push(() => { burst(X(qbX - 1.4), qbY - 14, 1 - hit, '#ff8a7a'); dust(X(qbX - 1), qbY, hit, 3); });
+      ballPx = X(qbSpot) + 16; ballPy = qbY - 12 + hit * 30; ballGround = qbY + 28;
+      if (hit > 0 && hit < 1) fx.push(() => { burst(X(qbSpot + 1.4), qbY - 14, 1 - hit, '#ff8a7a'); dust(X(qbSpot + 1), qbY, hit, 3); });
     } else {
       // runs, returns, fumbles, safeties, OT: handoff, fake, cutback, stiff-arm
       if (!isRet) {
@@ -1357,26 +1451,32 @@ function simbotInit(g) {
       }
       const handed = isRet || play >= .16;
       A(carYd, carY, offK, { run: play > 0 && play < 1, pose: handed ? carPose : '', s: 1.16, bulk: 1.02,
-        fall: (sc.type === 'fum' || sc.type === 'safety') ? cel : 0, num: carNum, skin: 3, sleeve: true,
+        fall: (sc.type === 'fum' || sc.type.startsWith('big') || sc.type.startsWith('fourth')) ? cel * .92 : 0, num: carNum, skin: 3, sleeve: true,
         tag: play > .16 && play < .86 ? carTag : '' });
       ballPx = X(carYd) + 17; ballPy = carY - 7; ballGround = carY + 28;
       if (!isRet && play < .16) { ballPx = X(qbX) + 15; ballPy = qbY - 16; ballGround = qbY + 26; }
-      if (sc.type === 'fum' && cel > 0) {                            // ball pops loose and bounces away
+      if (sc.type === 'fum' && cel > 0) {                            // ball pops loose...
         ballPx += cel * 58; ballPy += -Math.abs(Math.sin(cel * 11)) * 34 + cel * 38; ballRot = cel * 12;
         fx.push(() => dust(X(carYd), carY, cel, 5));
+        // ...and the credited defense actually recovers it, instead of the ball
+        // bouncing away while the banner credits a team nobody saw touch it.
+        A(carYd + 2.4, carY + 26, defK, { pose: cel < .55 ? 'dive' : 'celebrate', fall: cel < .55 ? cel * .8 : 0,
+          flip: true, bulk: 1.05, num: 52, skin: 1, tag: cel >= .55 ? '52 · RECOVERED!' : '' });
       }
       if (play > .3 && play < 1 && cel === 0) fx.push(() => dust(X(carYd) - 14, carY, .55, 9));
       if (carPose === 'stiff') fx.push(() => burst(X(carYd) + 34, carY - 16, .55, '#ffffff'));
     }
     // chain crew + officials on the near sideline; TD/FG signal when it counts
     const refK = { jersey: '#f2f2f2', pants: '#1c1c22', helmet: '#f2f2f2', trim: '#111111', num: '' };
-    A(start + 10 <= 100 ? start + 10 : start, fieldY + fieldH - 26, refK, { s: .54, num: null, skin: 1 });
+    A(gainYd <= 100 ? gainYd : start, fieldY + fieldH - 26, refK, { s: .54, num: null, skin: 1 });
+    A(Math.min(103, Math.max(start + 12, end - 2)), lane(-118), refK,
+      { s: .54, num: null, skin: 4, pose: cel > 0 && (sc.type.startsWith('td') || sc.type === 'fg') ? 'celebrate' : '' });  // back judge
     if (cel > 0 && (sc.type.startsWith('td') || sc.type === 'fg'))
       A(Math.min(103, end - 1), lane(112), refK, { s: .66, pose: 'celebrate', num: null, skin: 2 });
     // draw everyone back-to-front so near players overlap far ones like a real broadcast
     actors.sort((a, b) => a.y - b.y).forEach(a => {
       sprite(a.x, a.y, a.K, a.ph, a.opts);
-      if (a.opts.tag && cel === 0) {
+      if (a.opts.tag && (cel === 0 || /RECOVERED|PICKED/.test(a.opts.tag))) {
         ctx.font = '900 13px "Courier New", monospace'; ctx.textAlign = 'center';
         const tw = ctx.measureText(a.opts.tag).width + 14;
         ctx.fillStyle = 'rgba(0,0,0,.88)'; ctx.fillRect(a.x - tw / 2, a.y - 90, tw, 20);
@@ -1406,7 +1506,7 @@ function simbotInit(g) {
     trail.forEach(([tx3, ty3, tr, ts], i) => { ctx.globalAlpha = .34 - i * .04; ball(tx3, ty3, 1.05 - i * .03, tr, ts); });
     ctx.globalAlpha = 1;
     ball(ballPx, ballPy, 1.18, ballRot, ballSpin);
-    { // chunky original shield down marker at the line of scrimmage
+    if (sc.down) { // chunky original shield down marker at the line of scrimmage
       const mx = X(start), my = fieldY + fieldH - 58;
       ctx.fillStyle = 'rgba(0,0,0,.34)'; ctx.beginPath(); ctx.ellipse(mx + 3, my + 43, 27, 6, 0, 0, 7); ctx.fill();
       ctx.fillStyle = '#2b2b2b'; ctx.fillRect(mx - 3, my + 28, 6, 17);                              // marker post
@@ -1416,10 +1516,10 @@ function simbotInit(g) {
         ctx.quadraticCurveTo(mx - w, my + bot - 12, mx - w, my + 8); ctx.closePath(); ctx.fill(); };
       shield(27, -34, 38, '#ffffff'); shield(22, -29, 33, '#c8102e'); shield(22, -29, -8, 'rgba(255,255,255,.16)');
       ctx.fillStyle = '#fff'; ctx.font = '900 43px "Courier New", monospace'; ctx.textAlign = 'center';
-      ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.strokeText('1', mx, my + 15); ctx.fillText('1', mx, my + 15);
+      ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.strokeText(String(sc.down), mx, my + 15); ctx.fillText(String(sc.down), mx, my + 15);
     }
-    if (start + 10 <= 100) { // front chain stake at the line to gain
-      const mx = X(start + 10), my = fieldY + fieldH - 48;
+    if (gainYd <= 100 && sc.down && sc.type !== 'fg' && sc.type !== 'punt') { // front chain stake at the line to gain
+      const mx = X(gainYd), my = fieldY + fieldH - 48;
       ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(mx + 2, my + 34, 21, 5, 0, 0, 7); ctx.fill();
       ctx.fillStyle = '#2b2b2b'; ctx.fillRect(mx - 2.5, my + 20, 5, 15);
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(mx - 21, my - 26); ctx.lineTo(mx + 21, my - 26);
@@ -1436,15 +1536,15 @@ function simbotInit(g) {
     // so the name under the headline is that school: TOUCHDOWN / OKLAHOMA, etc.
     const banner = sc.type.startsWith('td') ? 'TOUCHDOWN!' : sc.type === 'fg' ? 'FIELD GOAL!' : sc.type === 'int' ? 'INTERCEPTION!' :
       sc.type === 'fum' ? 'FUMBLE!' : sc.type === 'sack' ? 'SACK!' : sc.type === 'safety' ? 'SAFETY!' : sc.type === 'ot' ? 'OVERTIME!' :
-      sc.type.startsWith('big') ? 'BIG PLAY!' : '';
+      sc.type.startsWith('big') ? 'BIG PLAY!' : sc.type === 'punt' ? 'BIG PUNT!' : sc.type.startsWith('fourth') ? 'FIRST DOWN!' : '';
     if (banner && cel > 0) {
       const scoring = sc.type.startsWith('td') || sc.type === 'fg';
       if (scoring) for (let i = 0; i < 80; i++) {
         const fx = (i * 137 + g.id * 31) % W, fy = ((now / 5.2 + i * 53) % 360) + 80;
         ctx.save(); ctx.translate(fx, fy); ctx.rotate(now / 300 + i);
-        ctx.fillStyle = ['#ffd24a', oc, '#fff', oh][i % 4]; ctx.fillRect(-3, -5, 6, 10); ctx.restore();
+        ctx.fillStyle = ['#ffd24a', cc, '#fff', ch2][i % 4]; ctx.fillRect(-3, -5, 6, 10); ctx.restore();
       }
-      const teamName = off.name.toUpperCase();
+      const teamName = cred.name.toUpperCase();
       const flash = Math.floor(now / 260) % 2 === 0;                 // strobe the name plate
       const slide = ease(clamp01(cel * 4.2)), pop = 1 + Math.sin(Math.min(1, cel * 2) * Math.PI) * .07;
       ctx.save(); ctx.translate(W / 2 - (1 - slide) * 340, 186); ctx.scale(pop, pop); ctx.globalAlpha = Math.min(1, cel * 4);
@@ -1458,7 +1558,7 @@ function simbotInit(g) {
       const bw = Math.min(W - 36, Math.max(ctx.measureText(banner).width, nameW) + 84);
       // plate: black body, team-color top bar, gold bottom bar, flashing border
       ctx.fillStyle = 'rgba(0,0,0,.90)'; ctx.fillRect(-bw / 2, -56, bw, 124);
-      ctx.fillStyle = oc; ctx.fillRect(-bw / 2, -56, bw, 10);
+      ctx.fillStyle = cc; ctx.fillRect(-bw / 2, -56, bw, 10);
       ctx.fillStyle = '#ffd24a'; ctx.fillRect(-bw / 2, 58, bw, 10);
       ctx.strokeStyle = flash ? '#ffd24a' : '#ffffff'; ctx.lineWidth = flash ? 5 : 3;
       ctx.strokeRect(-bw / 2, -56, bw, 124);
@@ -1466,9 +1566,9 @@ function simbotInit(g) {
       ctx.lineWidth = 10; ctx.strokeStyle = '#000'; ctx.strokeText(banner, 0, -2);
       ctx.fillStyle = scoring ? '#ffd24a' : '#ff9a8a'; ctx.fillText(banner, 0, -2);
       // team name on its own flashing color strip
-      ctx.fillStyle = flash ? oc : 'rgba(0,0,0,.65)';
+      ctx.fillStyle = flash ? cc : 'rgba(0,0,0,.65)';
       ctx.fillRect(-bw / 2 + 10, 12, bw - 20, 42);
-      ctx.strokeStyle = flash ? '#ffffff' : oc; ctx.lineWidth = 2;
+      ctx.strokeStyle = flash ? '#ffffff' : cc; ctx.lineWidth = 2;
       ctx.strokeRect(-bw / 2 + 10, 12, bw - 20, 42);
       ctx.font = `900 ${nameSize}px "Courier New", monospace`;
       ctx.lineWidth = 7; ctx.strokeStyle = '#000'; ctx.strokeText(teamName, 0, 12 + 21 + nameSize * .36);
@@ -1476,9 +1576,12 @@ function simbotInit(g) {
       ctx.restore(); ctx.globalAlpha = 1;
     }
     // broadcast scorebug (compact -- the field is the star, not the boxes)
+    // pre-play score is recorded on newer rows; old rows fall back to subtracting
+    // this play's points (the previous highlight's score is wrong whenever a
+    // non-highlight score happened between reels).
     const pts = sc.type.startsWith('td') ? 7 : sc.type === 'fg' ? 3 : sc.type === 'safety' ? 2 : 0;
-    const preHs = idx > 0 ? scenes[idx - 1].hs : Math.max(0, sc.hs - (sc.team === 0 ? pts : 0));
-    const preAws = idx > 0 ? scenes[idx - 1].aws : Math.max(0, sc.aws - (sc.team === 1 ? pts : 0));
+    const preHs = sc.preHs == null ? Math.max(0, sc.hs - (sc.team === 0 ? pts : 0)) : sc.preHs;
+    const preAws = sc.preAws == null ? Math.max(0, sc.aws - (sc.team === 1 ? pts : 0)) : sc.preAws;
     const bugHs = p < .8 ? preHs : sc.hs, bugAws = p < .8 ? preAws : sc.aws;
     const clk = Math.max(0, sc.clock - Math.floor(p * 24));
     const bugY = 7, bugW = 620, bugX = (W - bugW) / 2;
@@ -1507,10 +1610,10 @@ function simbotInit(g) {
     ctx.fillStyle = '#fff'; ctx.fillText(spot, W - 14 - sw / 2, fieldY + 32);
     { // featured-player plate, name taken from the recorded play text
       const m = /^([A-Z][A-Za-z.'-]+(?: [A-Z][A-Za-z.'-]+)+)/.exec(sc.txt || '');
-      const label = '★ ' + (m ? m[1].toUpperCase() : off.name.toUpperCase());
+      const label = '★ ' + (m && m[1] !== cred.name && m[1] !== off.name ? m[1].toUpperCase() : cred.name.toUpperCase());
       ctx.font = '900 16px "Courier New", monospace';
       const lw = Math.min(330, ctx.measureText(label).width + 26);
-      ctx.fillStyle = oc; ctx.fillRect(14, fieldY + 10, lw, 32);
+      ctx.fillStyle = cc; ctx.fillRect(14, fieldY + 10, lw, 32);
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.strokeRect(14, fieldY + 10, lw, 32);
       ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(label, 14 + lw / 2, fieldY + 32, lw - 14);
     }
@@ -1540,7 +1643,7 @@ function simbotInit(g) {
     ctx.fillStyle = '#ffd24a'; ctx.font = '900 15px "Courier New", monospace'; ctx.textAlign = 'left';
     ctx.fillText('SIMBOT', 20, H - 20);
     ctx.fillStyle = '#fff'; ctx.font = '600 23px Barlow, sans-serif';
-    const line = `${off.name}: ${sc.txt}`;
+    const line = sc.txt.startsWith(cred.name) ? sc.txt : `${cred.name}: ${sc.txt}`;
     ctx.fillText(line.length > 62 ? line.slice(0, 61) + '…' : line, 104, H - 12);
   }
   const QNAME = q => q > 4 ? 'OVERTIME' : ['FIRST QUARTER', 'SECOND QUARTER', 'THIRD QUARTER', 'FOURTH QUARTER'][q - 1];
@@ -1689,8 +1792,8 @@ function simbotInit(g) {
       return;
     }
     idx = entry.i;
-    const sc = scenes[idx], off = teams[sc.team];
-    cap.innerHTML = `<b>${sc.q > 4 ? 'OT' : 'Q' + sc.q} · Play ${idx + 1} of ${scenes.length}</b> <span class="dot" style="background:${esc(off.colors[0])}"></span>${esc(off.name)}: ${esc(sc.txt)} <span class="mute">(${sc.aws}-${sc.hs})</span>`;
+    const sc = scenes[idx], cred = teams[sc.team];
+    cap.innerHTML = `<b>${sc.q > 4 ? 'OT' : 'Q' + sc.q} · Play ${idx + 1} of ${scenes.length}</b> <span class="dot" style="background:${esc(cred.colors[0])}"></span>${esc(sc.txt.startsWith(cred.name) ? sc.txt : cred.name + ': ' + sc.txt)} <span class="mute">(${sc.aws}-${sc.hs})</span>`;
     document.querySelectorAll('#sbList a').forEach((a, i) => a.style.fontWeight = i === idx ? '700' : '');
   }
   function frame(now) {
