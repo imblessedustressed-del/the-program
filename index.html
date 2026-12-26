@@ -647,7 +647,7 @@ function sbCrowdToughness(g){
   // at this game's fill, so it is the building/program being ranked)
   const pool=(typeof TEAMS!=='undefined'&&TEAMS.length?TEAMS:[home]);
   const rank=1+pool.filter(t=>t.id!==home.id&&sbCrowdToughScore(t,fill)>score).length;
-  return {score,rank,of:pool.length,fill,neutral,stadium:home.stadium||(home.name+' Stadium'),home};
+  return {score,rank,of:pool.length,fill,neutral,att:g.att||0,seats:home.seats||0,stadium:home.stadium||(home.name+' Stadium'),home};
 }
 function sbPulseLabel(level){
   return level>=95?'EARTHQUAKE':level>=84?'DEAFENING':level>=68?'ROCKING':level>=50?'LOUD':level>=32?'BUZZING':'MURMUR';
@@ -662,15 +662,27 @@ function sbCrowdPulse(g,sc,p,tough){
   if(sc.q>4)level+=14; else if(sc.q===4)level+=margin<=10?12:5;
   else if(sc.q===3)level+=3;
   if(sc.q>=4&&(sc.clock||900)<=180&&margin<=10)level+=7;      // late and close
-  if(sc.down===3)level+=homeBall?8:17;                          // money down:
-  if(sc.down===4)level+=homeBall?13:25;                         // visitors' ball = deafening
+  // HOME DEFENSE WALL (owner Dec 26: "when I play a home game the crowd when
+  // I'm on defense should be full rocking having dang near 94,000 people
+  // against you"): a packed big building is already ROCKING on 1st down with
+  // the visitors' ball -- the wall scales with the actual crowd in the seats
+  // (attendance mass x fill), so a 95k sellout starts near the redline while
+  // a half-full 12k building stays honest. Money downs then push it over.
+  const crowdMass=tough.att?Math.max(0,Math.min(1,(Math.log(tough.att)-Math.log(4000))/(Math.log(130000)-Math.log(4000)))):0;
+  const defWall=(!homeBall&&!tough.neutral)?(6+36*crowdMass)*(.35+.65*tough.fill):0;
+  level+=defWall;
+  if(sc.down===2&&!homeBall)level+=5;
+  if(sc.down===3)level+=homeBall?8:19;                          // money down:
+  if(sc.down===4)level+=homeBall?13:27;                         // visitors' ball = deafening
   const ball=sc.ball||50;
   if(ball>=80)level+=homeBall?10:13;                            // red zone / goal-line stand
   else if(ball>=65)level+=5;
   if(!homeBall&&ball<=12)level+=6;                             // backed up, safety in play
   // pre-snap build: the meter climbs as the offense comes to the line
   const build=p<.16?p/.16*.45:p<.56?.45+(p-.16)/.40*.55:1;
-  level*=0.72+0.28*build;
+  // the defensive wall is already up during the huddle break -- it does not
+  // wait for the snap to get loud
+  level*=defWall>14?0.90+0.10*build:0.72+0.28*build;
   // resolution: erupt for the home side, stunned quiet for the visitors
   const kind=sc.kind||sc.type||'', res=sc.downResult||'';
   let swing=0;
@@ -682,8 +694,8 @@ function sbCrowdPulse(g,sc,p,tough){
     else if(/FIRST|TOUCHDOWN/.test(res))swing=13;
     else if((sc.yds||0)>=20)swing=13; else if((sc.yds||0)>=10)swing=8; else if((sc.yds||0)>=5)swing=4;
   } else {
-    if(kind.startsWith('td')||kind==='pick6'||kind==='fumtd')swing=-24;
-    else if(['int','fum','safety'].includes(kind))swing=-18;
+    if(kind.startsWith('td')||kind==='pick6'||kind==='fumtd')swing=-38;   // the wall collapses -- stunned
+    else if(['int','fum','safety'].includes(kind))swing=-28;
     else if(kind==='sack')swing=-11;
     else if(kind==='fg'||kind==='2pt')swing=-10;
     else if(/FIRST|TOUCHDOWN/.test(res))swing=-11;
@@ -1964,8 +1976,8 @@ function simbotInit(g) {
     const pulse = sbCrowdPulse(g, sc, p, tough);
     // the building shakes the camera when the pulse redlines -- money-down
     // roar before the snap and the eruption after a home score/stop
-    const pulseShake = pulse.raw > 72
-      ? Math.sin(now / 19) * (pulse.raw - 72) / 28 * 2.6 + Math.sin(now / 31) * (pulse.raw - 72) / 28 * 1.4 : 0;
+    const pulseShake = pulse.raw > 66
+      ? Math.sin(now / 19) * (pulse.raw - 66) / 34 * 3.4 + Math.sin(now / 31) * (pulse.raw - 66) / 34 * 1.8 : 0;
     const hitShake = ((sc.type === 'sack' || sc.type === 'fum' || sc.type === 'safety') && cel > 0 && cel < .45
       ? Math.sin(now / 16) * 4 * (1 - cel / .45) : 0) + pulseShake;
     const X = yd => (yd - cam) / viewW * W + hitShake;
@@ -1985,7 +1997,7 @@ function simbotInit(g) {
     // stadium bowl behind the far sideline: prerendered base + live flashes,
     // flags, and a crowd wave only while a touchdown banner is up
     ctx.drawImage(getCrowdBase(oc, dc, oh, off, def), 0, hitShake * .4);
-    if (pulse.raw > 62 || (cel > 0 && sc.type.startsWith('td'))) {
+    if (pulse.raw > 54 || (cel > 0 && sc.type.startsWith('td'))) {
       for (let r = 0; r < 3; r++) for (let i = 0; i < 160; i += 2) {
         if (i % 40 === 20) continue;
         const wave = Math.max(0, Math.sin(now / 130 - i * .22)) * (2 + pulse.raw / 22);
@@ -2941,9 +2953,10 @@ function simbotInit(g) {
       idx = entry.i; draw(scenes[idx], p, now);
       // crowd bed breathes with the gauge; money downs roar before the snap
       const pulseNow = sbCrowdPulse(g, scenes[idx], p, tough);
-      if (sound) crowdTo(.005 + pulseNow.raw / 100 * .034, .22);
+      if (sound) crowdTo(.005 + Math.pow(pulseNow.raw / 100, 1.35) * .05, .22);
       if (!firedPre && p >= .18) { firedPre = true;
-        if (sound && scenes[idx].down >= 3) { noiseBurst(0, 1.15, .035 + pulseNow.raw / 100 * .075, 820, 1350); if (pulseNow.raw > 78) { drum(.05); drum(.3); } } }
+        const defSnap = scenes[idx].off === 1 && !tough.neutral;
+        if (sound && (scenes[idx].down >= 3 || (defSnap && pulseNow.raw >= 62))) { noiseBurst(0, 1.15, .03 + pulseNow.raw / 100 * .085, 820, 1350); if (pulseNow.raw > 76) { drum(.05); drum(.3); } } }
       if (!fired && p >= .78) { fired = true; if (!scenes[idx].plain) sceneSound(scenes[idx].type); downSound(scenes[idx]); const gc=sbGainCallout(scenes[idx]); if(scenes[idx].plain&&gc&&gc.yds>=10){[784,988,1175].forEach((f,i)=>tone(f,i*.09,.14,'square',.035)); if(gc.yds>=20)horn(.25,.45);} }   // banner + money-down cue land together
     }
     const progW = Math.round(100 * (qi + p) / queue.length) + '%';
