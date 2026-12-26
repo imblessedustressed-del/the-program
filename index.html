@@ -1159,13 +1159,13 @@ function simbotInit(g) {
     ell(1, 33.8, 18.5, 5.1, 'rgba(0,0,0,.30)');
     if (running) ell(-8, 34.4, 15, 3.8, 'rgba(0,0,0,.13)');
 
-    const crouch = stance * 3.2 + (pose === 'block' ? 1.4 : 0);
+    const crouch = stance * 3.2 + (pose === 'block' ? 1.4 : pose === 'tackle' ? 2.0 : 0);
     const hipY = 2.6 + crouch;
     const shoulderY = -19.2 + crouch * .72 + breathe * .35;
     const sway = running ? gait * 1.05 : Math.sin(t * .52 + seed % 5) * .38;
     const lean = stance * .34 + (running ? .15 + gaitC * .018 : 0) +
       (pose === 'block' ? .27 : pose === 'throw' ? -.10 + (opts.throwP || 0) * .28
-        : pose === 'stiff' ? .20 : pose === 'carry' ? .10 : pose === 'kick' ? -.08 : 0);
+        : pose === 'stiff' ? .20 : pose === 'tackle' ? .36 : pose === 'carry' ? .10 : pose === 'kick' ? -.08 : 0);
 
     function cleat(ankle, angle, far) {
       ctx.save(); ctx.translate(ankle[0] * s, ankle[1] * s); ctx.rotate(angle); ctx.scale(.86, .86);
@@ -1202,6 +1202,9 @@ function simbotInit(g) {
           const f = (kp - .48) / .52;
           knee = mix([7.5, 13.2], [12.5, 7.5], f); ankle = mix([13, 22], [20, 1.5], f); footAngle = .1 - f * .75;
         }
+      } else if (pose === 'tackle' && !running) {
+        knee = side > 0 ? [12, 17.5] : [-3, 19.5]; ankle = side > 0 ? [15, 30.2] : [-13, 29.6];
+        footAngle = side > 0 ? .04 : -.14;
       } else if (pose === 'dive' || fall) {
         knee = [side * 6 - 5, 18]; ankle = [side * 8 - 16, 27]; footAngle = -.42;
       } else if (pose === 'celebrate') {
@@ -1288,6 +1291,8 @@ function simbotInit(g) {
         elbow = [side * 14.5, -25.5 + reach * .35];
         hand = pose === 'celebrate' ? [side * 17.5, -40 + reach] : [10.5 + side * 2.6, -36.5];
         gloveAngle = side > 0 ? -.25 : .25; open = true;
+      } else if (mode === 'tackle') {
+        elbow = [17, -5 + side * 2.5]; hand = [30, -1 + side * 5.5]; gloveAngle = 1.35; open = true;
       } else if (mode === 'stiff') {
         elbow = [20.5, -11.5]; hand = [31.5, -13.5]; gloveAngle = 1.35; open = true;
       } else if (mode === 'throw') {
@@ -1342,7 +1347,7 @@ function simbotInit(g) {
       ctx.save();
       ctx.translate(sway * .45 * s, hipY * s); ctx.rotate(lean); ctx.translate(-sway * .45 * s, -hipY * s);
 
-      const farMode = pose === 'block' ? 'block' : pose === 'catch' || pose === 'celebrate' ? 'up'
+      const farMode = pose === 'block' ? 'block' : pose === 'tackle' ? 'tackle' : pose === 'catch' || pose === 'celebrate' ? 'up'
         : pose === 'throw' ? '' : pose === 'carry' ? '' : '';
       arm(-1, farMode, true);
 
@@ -1430,7 +1435,7 @@ function simbotInit(g) {
 
       const nearMode = stance > .6 && !pose ? 'stance'
         : pose === 'block' ? 'block' : pose === 'catch' || pose === 'celebrate' ? 'up'
-        : pose === 'stiff' ? 'stiff' : pose === 'throw' ? 'throw' : pose === 'carry' ? 'carry' : '';
+        : pose === 'stiff' ? 'stiff' : pose === 'tackle' ? 'tackle' : pose === 'throw' ? 'throw' : pose === 'carry' ? 'carry' : '';
       arm(1, nearMode, false);
 
       // Head, stabilized against torso lean so the face does not flop around.
@@ -1666,6 +1671,7 @@ function simbotInit(g) {
       job(K, { ...base, pose: 'block' }, 0, 16);
       if ([11, 13, 5, 85, 24, 4].includes(opts.num)) job(K, { ...base, pose: 'catch' }, 0, 16);
       if ([52, 44, 57, 94, 24, 21].includes(opts.num)) job(K, { ...base, pose: 'dive' }, 0, 16, 4);
+      if ([52, 44, 57, 21, 7, 9, 94].includes(opts.num)) { job(K, { ...base, pose: 'tackle' }, 0, 16); job(K, { ...base, pose: 'tackle' }, 0, 16, 6); }
       [0, .5, 1].forEach(st => job(K, { ...base, stance: st }, 0, 16));
       job(K, { ...base }, 0, 16, 9);
       // Mirror kit: when possession flips, the same numbers wear the other
@@ -1808,7 +1814,7 @@ function simbotInit(g) {
     if (sc.type === 'sack') { start = Math.max(8, start); end = start + Math.max(-11, Math.min(-3, sc.yds || -6)); }
     if (sc.type === 'safety') { start = Math.max(2, Math.min(9, start)); end = -4; }
     if (sc.type === 'punt') end = Math.min(99, start + Math.max(25, sc.yds || 42));
-    if (sc.type === 'inc') end = Math.min(99, start + 13);
+    if (sc.type === 'inc') end = Math.min(103, start + (sc.screen ? 2 : sc.call === 'deep' || sc.call === 'pa-deep' ? 27 : sc.call === 'medium' || sc.call === 'pa-medium' ? 16 : sc.call === 'short' || sc.call === 'rpo-pass' ? 9 : 12) + 4);
     if (sc.type === 'ko') { start = Math.max(2, Math.min(60, sc.ball)); end = start + 9; }
     if (sc.screen) end = Math.max(2, start - 1 + Math.max(0, sc.yds || 0));
     if (sc.type === 'ot') { start = 72; end = 104; }
@@ -1825,7 +1831,7 @@ function simbotInit(g) {
     const viewW = (longPlay && cel === 0 ? 41 : 36.5) - cel * 4.5;   // widen for bombs, punch in on the finish
     let action = bx;
     if (['td-pass', 'big-pass', 'int', 'inc'].includes(sc.type)) {
-      const cy2 = sc.type === 'int' ? end : Math.max(start + 9, sc.type.startsWith('td') ? end - 8 : end - 2);
+      const cy2 = end;
       action = play < .34 ? start - 5 : play < .7 ? (start - 5) + (cy2 - start + 5) * ((play - .34) / .36)
         : sc.type === 'int' ? cy2 - 17 * clamp01((play - .7) / .3) : cy2 + (end - cy2) * clamp01((play - .7) / .3);
     } else if (sc.type === 'fg') action = start + (109 - start) * clamp01((play - .32) / .68);
@@ -2015,21 +2021,35 @@ function simbotInit(g) {
     const lerp = (a, b, t) => a + (b - a) * t;
     const qbDepth = ['i', 'single', 'goal', 'option'].includes(sc.form) ? 1.7 : /^pistol/.test(sc.form || '') ? 3.6 : 5;
     const qbX = start - qbDepth, qbY = lane(8);
-    // featured ball-carrier spot at this instant (everyone else reacts to him)
-    const throwDist = Math.abs((sc.type === 'int' ? end : Math.max(start + 6, end - 3)) - start);
-    const throwAt = isPass ? Math.max(.24, Math.min(.42, .24 + throwDist / 160)) : .34;
-    const catchAt = isPass ? Math.max(.58, Math.min(.78, throwAt + .3 + throwDist / 220)) : .7;
-    // catch point follows the recorded play: a 4-yard TD is caught at the goal line,
-    // a 50-yard bomb deep -- not every pass caught at the same canned spot.
+    // Catch point = real air yards, then run after the catch. A 2-yard gain is
+    // caught about a yard past the line and tackled -- the old canned spot
+    // (start+6 minimum) made short throws sail past the gain and the receiver
+    // run backwards to the end spot, which is the weirdness Bobby saw.
+    const gainYds = sc.yds || 0;
+    const airYds = sc.screen ? -1
+      : gainYds <= 0 ? gainYds - 1
+      : gainYds === 1 ? 0
+      : Math.min(gainYds - 1, Math.max(1.2, gainYds * .74));
     const catchYd = sc.type === 'int' ? end
-      : sc.screen ? Math.max(2, start - 1)
-      : sc.type === 'td-pass' ? Math.max(start + 2, Math.min(101, end - Math.max(1, Math.min(9, (sc.yds || 12) * .22))))
-      : Math.max(start + 6, end - 3);
+      : sc.type === 'inc' ? end - 4
+      : sc.type === 'td-pass' ? Math.min(101.5, start + Math.max(Math.min(2, (100 - start) * .6), Math.min(100 - start + 1.5, airYds + Math.max(0, (100 - start - gainYds)) * .5)))
+      : Math.max(1, start + airYds);
+    // target lane varies by concept/seed instead of every catch at the same spot
+    const catchLane = sc.screen ? 30 : sc.call === 'deep' || sc.call === 'pa-deep' ? -108 + vary(6) * 36
+      : -92 + vary(6) * 150;
+    const throwDist = Math.max(3, catchYd - (start - qbDepth));
+    const throwAt = !isPass ? .34 : sc.screen ? .24 : sc.pa ? .46
+      : sc.call === 'deep' || sc.call === 'pa-deep' ? .42 : sc.call === 'medium' || sc.call === 'pa-medium' ? .37 : .31;
+    const flight = Math.max(.2, Math.min(.34, .15 + throwDist / 110));
+    const catchAt = isPass ? Math.min(.84, throwAt + flight) : .7;
+    // contact phase: the play ends with an actual tackle, not everybody stopping
+    const contact = clamp01((play - .86) / .14);
+    const tackled = contact > 0 && !sc.type.startsWith('td') && !isKick && !['inc','sack','safety','pen'].includes(sc.type) && sc.kind !== '2pt';
     let carYd = bx, carY = midY, carPose = 'carry', carNum = 22, carTag = '';
     if (isPass && sc.type !== 'inc' && play >= catchAt) {
       const rp = clamp01((play - catchAt) / .3);
       carYd = sc.type === 'int' ? catchYd - 17 * ease(rp) : catchYd + (end - catchYd) * ease(rp);
-      carY = lane(sc.type === 'int' ? -18 + rp * 62 : -18 + rp * 14 + Math.sin(rp * 9) * 12 * (1 - rp));
+      carY = lane(sc.type === 'int' ? catchLane + rp * (44 - catchLane) : catchLane + rp * 14 + Math.sin(rp * 9) * 12 * (1 - rp));
       carPose = rp < .22 ? 'catch' : 'carry'; carNum = sc.type === 'int' ? 24 : 13;
       carTag = sc.type === 'int' ? '24 · PICKED!' : '13 · GOT IT!';
     } else if (!isPass && !isKick && sc.type !== 'sack' && sc.type !== 'safety') {
@@ -2040,7 +2060,7 @@ function simbotInit(g) {
         : lerp(start - rbBack, end, ease(clamp01((play - .16) / .84)));
       const hole = (vary(5) - .5) * 76;   // hole varies: inside, off-tackle, bounce outside
       carY = lane(30 + (hole - 30) * ease(clamp01(play * 1.5)) + Math.sin(play * 9) * 15 * (1 - play));
-      carPose = play > .5 && play < .74 && sc.type !== 'fum' ? 'stiff' : 'carry';
+      carPose = play > .5 && play < .74 && sc.type !== 'fum' ? 'stiff' : 'carry';   // stiff-arm, then the wrap at contact
       carNum = isRet ? 4 : sc.qbRun ? 7 : 22; carTag = isRet ? '4 · RETURN' : sc.qbRun ? '7 · QB KEEPER' : '22 · RB';
       if (cel > 0 && sc.type.startsWith('td')) carPose = 'celebrate';
     }
@@ -2078,8 +2098,13 @@ function simbotInit(g) {
       for (let i = 0; i < 7; i++) {
         const hx = start + 4 + i * 2.2, hy = lane(-105 + i * 34);
         const ch = clamp01(play * (1.02 - i * .045));
-        A(lerp(hx, carYd - 3 - i * .8, ch * .86), lerp(hy, carY + (i - 3) * 17, ch * .8), defK,
-          { run: play > 0 && play < 1, flip: defFlip, fall: cel > 0 && i % 2 ? cel : 0, num: [24, 21, 44, 52, 7, 9, 57][i], skin: i + 2 }, phase + i * 1.9);
+        const rPrim = i === 2 && tackled, rPile = i === 3 && tackled;
+        A(lerp(hx, rPrim ? carYd + 1.0 : carYd - 2 - i * .8, Math.max(ch * .9, rPrim ? contact : rPile ? cel * .85 : 0)),
+          lerp(hy, rPrim ? carY + 7 : carY + (i - 3) * 17, Math.max(ch * .88, rPrim ? contact : rPile ? cel * .85 : 0)), defK,
+          { run: play > 0 && play < 1 && !(rPrim && contact > .45), flip: defFlip,
+            pose: rPrim && contact > 0 ? 'tackle' : rPile && cel > 0 ? 'dive' : '',
+            fall: rPrim ? contact * .66 : rPile ? cel * .7 : cel > 0 && i % 2 ? cel * .6 : 0,
+            num: [24, 21, 44, 52, 7, 9, 57][i], skin: i + 2 }, phase + i * 1.9);
       }
     } else {
       // offensive line drives into the defensive front; hands fight, one pancake on scores
@@ -2102,9 +2127,10 @@ function simbotInit(g) {
         const isTarget = isPass && i === 1;
         const rt = isTarget ? clamp01(play / catchAt) * targetT : clamp01(play * 1.12 - i * .03);
         let [rx, ry] = routeAt(r, rt);
-        if (isTarget) { const tt = clamp01(play / catchAt);   // target runs to the actual catch spot
-          rx = lerp(start - 1.5, catchYd - (sc.type === 'int' ? 1.6 : 0), ease(tt));
-          ry = lane(lerp(-74, -18, ease(tt)) + Math.sin(tt * Math.PI) * -14); }
+        if (isTarget) { const tt = clamp01(play / catchAt);   // target runs in stride to the actual catch spot
+          const stride = tt * (1.18 - .18 * tt);
+          rx = lerp(start - 1.5, catchYd - (sc.type === 'int' ? 1.6 : 0), stride);
+          ry = lane(lerp(FORM_LANES[sc.form] ? FORM_LANES[sc.form][1] : -84, catchLane, stride) + Math.sin(tt * Math.PI) * -10); }
         if (i === 2 && play === 0 && !isKick && sc.motion !== false) {   // pre-snap motion across the formation
           rx = start - 3; ry = lane(lerp(-34, FORM_LANES[sc.form] ? FORM_LANES[sc.form][2] : 132, ease(pre))); }
         if (!isPass && !isKick && play > 0 && i < 3) {       // WR stalk-blocks his corner on runs
@@ -2115,24 +2141,34 @@ function simbotInit(g) {
           rx = lerp(rx, carYd - 3 - i * 1.8, cel * .75); ry = lerp(ry, carY + (i - 1.5) * 30, cel * .75); }
         if (sc.type === 'int' && play >= catchAt) {           // offense turns and chases the return
           const ch = clamp01((play - catchAt) / .3);
-          rx = lerp(rx, carYd + 4 + i * 1.6, ch * .82); ry = lerp(ry, carY + (i - 1.5) * 26, ch * .8); }
+          rx = lerp(rx, carYd + 4 + i * 1.6, ch * .82); ry = lerp(ry, carY + (i - 1.5) * 26, ch * .8);
+          if (i === 1 && contact > 0) { rx = lerp(rx, carYd + 2.2, contact); ry = lerp(ry, carY - 8, contact); } }
         if (!(isTarget && play >= catchAt)) {
-          A(rx, ry, offK, { run: (play > 0 && play < 1) || (i === 2 && play === 0),
+          A(rx, ry, offK, { run: ((play > 0 && play < 1) || (i === 2 && play === 0)) && !(sc.type === 'int' && i === 1 && contact > .45),
             pose: cel > 0 && sc.type.startsWith('td') ? 'celebrate'
-              : isTarget && play > catchAt - .09 && play < catchAt + .1 ? 'catch'
+              : sc.type === 'int' && i === 1 && contact > 0 ? 'tackle'
+              : isTarget && play > catchAt - flight * .45 && play < catchAt + .08 ? 'catch'
               : !isPass && !isKick && play > .1 ? 'block' : '',
+            fall: sc.type === 'int' && i === 1 ? contact * .62 : 0,
             stance: set_ && i !== 2 ? .45 : 0, bulk: i === 3 ? 1.08 : .93, tall: i === 3 ? 1.02 : 1.05, num: r.num, skin: r.skin }, phase + i * 2.2);
         }
         if (i < 3 && !(sc.type === 'int' && i === 1 && play >= catchAt)) {   // corner in coverage, a step behind
           let [cx2, cy2] = routeAt(r, clamp01(rt - .055));
           if (isTarget) { const tt = clamp01(play / catchAt);
-            cx2 = lerp(start + .5, catchYd + (sc.type === 'int' ? .4 : 1.2), ease(tt));
-            cy2 = lane(lerp(-62, -30, ease(tt))); }
+            const stride = tt * (1.18 - .18 * tt);
+            cx2 = lerp(start + .5, catchYd + (sc.type === 'int' ? .4 : 1.2), stride);
+            cy2 = lane(lerp(-62, catchLane - 13, stride)); }
+          if (isTarget && sc.type !== 'int' && play >= catchAt) {  // corner closes and wraps up
+            const close = clamp01((play - catchAt) / Math.max(.12, .86 - catchAt));
+            cx2 = lerp(cx2, carYd + 1.1, Math.max(close * .75, contact));
+            cy2 = lerp(cy2, carY - 9, Math.max(close * .75, contact)); }
           if (sc.type === 'int' && play >= catchAt) { const ch = clamp01((play - catchAt) / .3);
             cx2 = lerp(cx2, carYd - 4 - i * 2, ch * .8); cy2 = lerp(cy2, carY + (i - 1) * 34, ch * .78); }
           const beaten = cel > 0 && sc.type.startsWith('td') && i === 1;
-          A(cx2 + 1.1, cy2 + (cy2 < midY ? 11 : -11), defK,
-            { run: play > 0 && play < 1 && !beaten, flip: defFlip, fall: beaten ? cel : 0, bulk: .94, tall: 1.04,
+          A(cx2 + (isTarget && play >= catchAt ? 0 : 1.1), cy2 + (isTarget && play >= catchAt ? 0 : cy2 < midY ? 11 : -11), defK,
+            { run: play > 0 && play < 1 && !beaten && !(isTarget && contact > .45), flip: defFlip,
+              pose: isTarget && sc.type !== 'int' && contact > 0 ? 'tackle' : '',
+              fall: beaten ? cel : isTarget && sc.type !== 'int' ? contact * .6 : 0, bulk: .94, tall: 1.04,
               num: [24, 21, 2][i], skin: i + 2, tag: isTarget && play > .5 && play < catchAt ? '21 · COVERAGE' : '' }, phase + i * 2.6);
         }
       });
@@ -2144,20 +2180,28 @@ function simbotInit(g) {
         const ch = clamp01((play - .12) * (1.05 - i * .09));
         const bite = sc.pa && play < .45 ? -3.4 * Math.sin(clamp01(play / .45) * Math.PI) : 0;   // linebackers bite on play-action
         dx = goalFront ? 2.6 : blitzLook && i < 2 ? 1.8 : dx; dy = goalFront ? dy * .55 : dy;
-        const tx2 = (sc.type === 'sack' || sc.type === 'safety' ? start + 6 : isPass && play < catchAt ? start + 9 : sc.type === 'int' ? carYd - 5 - i * 2 : carYd - 2.5 - i) + bite;
+        const tx2 = (sc.type === 'sack' || sc.type === 'safety' ? start + 6 : isPass && play < catchAt ? start + 9 : sc.type === 'int' ? carYd - 5 - i * 2 : carYd + 1.6 - i * 2.2) + bite;
         const ty2 = isPass && play < catchAt ? lane(dy * .7) : carY + (i - 1) * 24;
-        const stiffed = carPose === 'stiff' && i === 1 && play > .58;
-        const tackleHit = cel > 0 && i === 1 && (sc.type.startsWith('big') || sc.type.startsWith('fourth') || sc.type === 'fum');
-        A(lerp(start + dx, tx2, ch * .84), lerp(lane(dy), ty2, ch * .82), defK,
-          { run: play > 0 && play < 1 && !stiffed, flip: defFlip,
-            fall: stiffed ? clamp01((play - .58) / .2) : tackleHit ? cel * .85 : 0,
-            pose: tackleHit && cel < .5 ? 'dive' : cel > 0 && ['int', 'fum', 'sack', 'safety'].includes(sc.type) ? 'celebrate' : '',
+        const stiffed = carPose === 'stiff' && i === 1 && play > .58 && contact === 0;
+        const primary = i === 1 && !isPass && sc.type !== 'int';
+        const pile = i === 0 && tackled;
+        let lx = lerp(start + dx, tx2, ch * .92), ly = lerp(lane(dy), ty2, ch * .9);
+        if (primary && contact > 0) { lx = lerp(lx, carYd + 1.0, contact); ly = lerp(ly, carY + 7, contact); }
+        if (pile && cel > 0) { lx = lerp(lx, carYd - .6, cel * .8); ly = lerp(ly, carY - 14, cel * .8); }
+        A(lx, ly, defK,
+          { run: play > 0 && play < 1 && !stiffed && !(primary && contact > .45), flip: defFlip,
+            fall: stiffed ? clamp01((play - .58) / .2) : primary ? contact * .66 : pile ? cel * .7 : 0,
+            pose: primary && contact > 0 ? 'tackle' : pile && cel > 0 ? 'dive'
+              : cel > 0 && ['int', 'fum', 'sack', 'safety'].includes(sc.type) ? 'celebrate' : '',
             bulk: 1.1, num, skin: i + 1 }, phase + i * 1.8);
       });
       if (!isKick) [[goalFront ? 8 : 17, -68, 7], [goalFront ? 8 : 18, 72, 9]].forEach(([dx, dy, num], i) => {
         const ch = clamp01((play - .2) * .92);
-        A(lerp(start + dx, sc.type === 'sack' || sc.type === 'safety' ? start + 12 : sc.type === 'int' ? carYd - 7 : carYd + 3.5, ch * .8), lerp(lane(dy), sc.type === 'sack' || sc.type === 'safety' ? lane(dy * .8) : carY + (i ? 30 : -30), ch * .78), defK,
-          { run: play > 0 && play < 1, flip: defFlip, fall: cel > 0 && sc.type.startsWith('td') && i === 0 ? cel * .85 : 0,
+        const sPile = i === 0 && tackled && isPass;
+        A(lerp(start + dx, sc.type === 'sack' || sc.type === 'safety' ? start + 12 : sc.type === 'int' ? carYd - 7 : carYd + 2.2, Math.max(ch * .88, sPile ? cel : 0)), lerp(lane(dy), sc.type === 'sack' || sc.type === 'safety' ? lane(dy * .8) : carY + (i ? 26 : sPile ? -16 : -26), Math.max(ch * .86, sPile ? cel : 0)), defK,
+          { run: play > 0 && play < 1 && !(sPile && cel > .4), flip: defFlip,
+            pose: sPile && cel > 0 ? 'dive' : '',
+            fall: cel > 0 && sc.type.startsWith('td') && i === 0 ? cel * .85 : sPile ? cel * .72 : 0,
             bulk: .97, tall: 1.05, num, skin: i + 4 }, phase + i * 2.4);
       });
     }
@@ -2200,37 +2244,57 @@ function simbotInit(g) {
         ballGround = lane(34);
       }
     } else if (isPass) {
-      const drop = ease(clamp01(play / throwAt)) * 2.2;
-      A(qbX - drop, qbY, offK, { run: play > 0 && play < throwAt * .8, pose: play > throwAt - .12 ? 'throw' : '',
-        throwP: clamp01((play - throwAt + .1) / .16), stance: set_ ? .5 : 0, tall: 1.07, num: 7, skin: 2, towel: true,
+      // drop, set, step into it: release happens exactly at throwAt with the
+      // arm at the release point of the throw cycle (throwP .45), not before.
+      const drop = ease(clamp01(play / Math.max(.12, throwAt - .1))) * 2.0;
+      const stepUp = clamp01((play - throwAt + .1) / .16) * .9;
+      const qbSpot = qbX - drop + stepUp;
+      const throwP = play < throwAt ? clamp01((play - throwAt + .18) / .18) * .45
+        : .45 + clamp01((play - throwAt) / .16) * .55;
+      A(qbSpot, qbY, offK, { run: play > 0 && play < throwAt - .14, pose: play > throwAt - .18 ? 'throw' : '',
+        throwP, stance: set_ ? .5 : 0, tall: 1.07, num: 7, skin: 2, towel: true,
         tag: play < throwAt ? '7 · QB' : '' });
       if (sc.form !== 'empty') A(sc.pa || sc.rpo ? lerp(qbX - 1, start - 1.5, ease(clamp01(play / .4))) : start - 4 + ease(clamp01(play * 1.4)) * 6.5,
         lane(sc.pa || sc.rpo ? 22 : 38), offK,
         { run: play > 0 && play < .8, pose: sc.pa && play > .35 ? 'block' : '', num: 22, skin: 3,
           tag: sc.pa && play > .12 && play < .42 ? 'PLAY-ACTION!' : sc.rpo && play < .3 ? 'RPO' : '' });   // fake / mesh / checkdown
-      const passPos = t => [X(qbX - 2.2) + (X(catchYd) - X(qbX - 2.2)) * t,
-        (qbY - 26) + (lane(-18) - qbY + 8) * t - Math.sin(t * Math.PI) * (34 + Math.abs(catchYd - start) * .85)];
+      // ball leaves the QB's hand (high, in front) and arrives at the receiver's
+      // hands in stride; arc height scales with distance -- touch on short
+      // throws, air under the deep ball, never a flat line drive at his chest.
+      const relX = X(qbX - 1.1) + 20, relY = qbY - 44;
+      const handX = X(catchYd) + 15, handY = lane(catchLane) - 40;
+      const arcH = Math.min(80, 13 + throwDist * 1.7);
+      const passPos = t => [relX + (handX - relX) * t,
+        relY + (handY - relY) * t - Math.sin(t * Math.PI) * arcH];
       // a spiral: nose locked to the flight path (tangent), spinning around
       // its own long axis -- never end-over-end like a punt
       const passAt = t => {
         const [px2, py2] = passPos(t), [ax2, ay2] = passPos(Math.max(0, t - .02)), [bx2, by2] = passPos(Math.min(1, t + .02));
         return [px2, py2, Math.atan2(by2 - ay2, bx2 - ax2), t * Math.PI * 15];
       };
-      if (play < throwAt) { ballPx = X(qbX - drop) + 15; ballPy = qbY - 20; ballGround = qbY + 26; ballRot = -.5; }
+      if (play < throwAt) { const wp = clamp01((play - throwAt + .18) / .18);
+          ballPx = lerp(X(qbSpot) + 14, relX, wp); ballPy = lerp(qbY - 24, relY, wp);
+          ballGround = qbY + 26; ballRot = -.5 + wp * .4; }
       else {
         const fp = clamp01((play - throwAt) / (catchAt - throwAt));
         if (fp < 1) {
           [ballPx, ballPy, ballRot, ballSpin] = passAt(fp); ballGround = lane(-18) + 26;
           for (let k = 1; k <= 7; k++) if (fp - k * .032 > 0) trail.push(passAt(fp - k * .032));
         } else if (sc.type === 'inc') {
-          [ballPx, ballPy] = passPos(1); ballPy += (fp - 1) * 0 + 34; ballGround = lane(-18) + 34; ballRot = .9;
-          fx.push(() => dust(X(catchYd), lane(-18), .5, 4));
+          const over = clamp01((play - catchAt) / .18);   // sails past his hands and bounces away
+          ballPx = handX + over * 74; ballPy = handY + over * over * 86 - Math.abs(Math.sin(over * 9)) * 12 * (1 - over);
+          ballGround = lane(catchLane) + 34; ballRot = .9 + over * 5;
+          if (over > .55) fx.push(() => dust(ballPx, ballGround - 6, .5, 4));
         } else {
           A(carYd, carY, sc.type === 'int' ? defK : offK,
-            { run: play < 1, pose: cel > 0 && sc.type !== 'int' ? 'celebrate' : carPose, flip: sc.type === 'int',
+            { run: play < 1 && contact < .4, pose: cel > 0 && sc.type !== 'int' && !tackled ? 'celebrate' : carPose, flip: sc.type === 'int',
+              fall: tackled ? contact * .8 : 0,
               s: 1.16, bulk: .95, tall: 1.05, num: carNum, skin: 4, tag: carTag });
-          ballPx = X(carYd) + (sc.type === 'int' ? -16 : 16); ballPy = carY - 8; ballGround = carY + 28;
-          if (play < catchAt + .12) fx.push(() => burst(X(catchYd), lane(-24), 1 - (play - catchAt) / .12, '#ffffff'));
+          const tuck = clamp01((play - catchAt) / .1);
+          ballPx = lerp(handX, X(carYd) + (sc.type === 'int' ? -16 : 16), tuck);
+          ballPy = lerp(handY, carY - 8 + contact * 22, tuck); ballGround = carY + 28;
+          if (play < catchAt + .12) fx.push(() => burst(handX, handY, 1 - (play - catchAt) / .12, '#ffffff'));
+          if (contact > 0 && contact < 1) fx.push(() => { burst(X(carYd + .8), carY - 16, 1 - contact, '#ffffff'); dust(X(carYd), carY, contact, 11); });
           fx.push(() => dust(X(carYd), carY, clamp01(play * 1.4) * (cel > 0 ? .4 : .8), 7));
         }
       }
@@ -2242,7 +2306,7 @@ function simbotInit(g) {
       A(qbSpot, qbY, offK, { run: play > 0 && play < .48, fall: hit, tall: 1.07, num: 7, skin: 2, towel: true, tag: play < .48 ? '7 · QB' : '' });
       const rp = clamp01(play / .62);
       A(lerp(start + 1.6, qbSpot + 1.8, ease(rp)), lerp(lane(-54), qbY - 4, ease(rp)) - Math.sin(rp * Math.PI) * 22, defK,
-        { run: play < .62, pose: hit > 0 && hit < 1 ? 'dive' : '', flip: play < .3, bulk: 1.12, num: 94, skin: 3, tag: play > .3 && play < .62 ? '94 · COMING!' : '' });
+        { run: play < .55, pose: hit > 0 ? 'tackle' : '', fall: hit * .55, flip: play < .3, bulk: 1.12, num: 94, skin: 3, tag: play > .3 && play < .62 ? '94 · COMING!' : '' });
       A(start - 4 + play * 3, lane(34), offK, { run: play > 0 && play < .7, num: 22, skin: 3 });
       ballPx = X(qbSpot) + 16; ballPy = qbY - 12 + hit * 30; ballGround = qbY + 28;
       if (hit > 0 && hit < 1) fx.push(() => { burst(X(qbSpot + 1.4), qbY - 14, 1 - hit, '#ff8a7a'); dust(X(qbSpot + 1), qbY, hit, 3); });
@@ -2254,14 +2318,15 @@ function simbotInit(g) {
           { run: play > 0 && play < .75, tall: 1.07, num: 7, skin: 2, towel: true, tag: play < .2 ? '7 · QB' : '' });
       }
       const handed = isRet || play >= .16;
-      A(carYd, carY, offK, { run: play > 0 && play < 1, pose: handed ? carPose : '', s: 1.16, bulk: 1.02,
-        fall: (sc.type === 'fum' || sc.type.startsWith('big') || sc.type.startsWith('fourth')) ? cel * .92 : 0, num: carNum, skin: 3, sleeve: true,
+      A(carYd, carY, offK, { run: play > 0 && play < 1 && contact < .4, pose: handed ? carPose : '', s: 1.16, bulk: 1.02,
+        fall: tackled ? contact * .82 : 0, num: carNum, skin: 3, sleeve: true,
         tag: play > .16 && play < .86 ? carTag : '' });
-      ballPx = X(carYd) + 17; ballPy = carY - 7; ballGround = carY + 28;
+      ballPx = X(carYd) + 17; ballPy = carY - 7 + contact * 22; ballGround = carY + 28;
+      if (contact > 0 && contact < 1 && sc.type !== 'fum') fx.push(() => { burst(X(carYd + .8), carY - 16, 1 - contact, '#ffffff'); dust(X(carYd), carY, contact, 13); });
       if (!isRet && play < .16) { ballPx = X(qbX) + 15; ballPy = qbY - 16; ballGround = qbY + 26; }
-      if (sc.type === 'fum' && cel > 0) {                            // ball pops loose...
-        ballPx += cel * 58; ballPy += -Math.abs(Math.sin(cel * 11)) * 34 + cel * 38; ballRot = cel * 12;
-        fx.push(() => dust(X(carYd), carY, cel, 5));
+      if (sc.type === 'fum' && contact > 0) {                        // hit pops it loose...
+        ballPx += contact * 58; ballPy += -Math.abs(Math.sin(contact * 11)) * 34 + contact * 38; ballRot = contact * 12;
+        fx.push(() => dust(X(carYd), carY, contact, 5));
         // ...and the credited defense actually recovers it, instead of the ball
         // bouncing away while the banner credits a team nobody saw touch it.
         A(carYd + 2.4, carY + 26, defK, { pose: cel < .55 ? 'dive' : 'celebrate', fall: cel < .55 ? cel * .8 : 0,
