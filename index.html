@@ -674,10 +674,10 @@ function simbotHtmlInner(g) {
       rows.map(({ x, i }) => `<p style="margin:3px 0"><a href="#" data-sb="${i}" style="text-decoration:none"><span class="mute">${qLabel(x.q)} ${Math.floor(x.clock / 60)}:${String(x.clock % 60).padStart(2, '0')}</span> <span class="dot" style="background:${esc(T(x.team === 0 ? g.home : g.away).colors[0])}"></span>${esc(x.txt)} <span class="mute">(${x.aws}-${x.hs})</span></a></p>`).join('');
   }).join('');
   return `<div class="card" id="simbotCard"><h2>🕹️ Simbot View</h2>
-  <p class="mute" style="margin-top:0">16-bit broadcast highlights, quarter by quarter — pick Q1, Q2, Q3 or Q4, or run the full game. Crowd, horns and touchdown cheers included (sound on; tap it off any time). ${real ? 'Recorded live by the sim as it happened.' : 'Retro replay rebuilt from this box score.'} ${scenes.length} plays on the reel.</p>
+  <p class="mute" style="margin-top:0">Broadcast-style highlights, quarter by quarter — pick Q1, Q2, Q3 or Q4, or run the full game. Crowd, horns and touchdown cheers included (sound on; tap it off any time). ${real ? 'Recorded live by the sim as it happened.' : 'Retro replay rebuilt from this box score.'} ${scenes.length} plays on the reel.</p>
   <div id="sbQuarters" class="row" style="align-items:center;margin:0 0 10px">${qBtns}</div>
   <div style="background:#000;border:3px solid #333;border-radius:10px;overflow:hidden">
-    <canvas id="sbCv" width="960" height="540" tabindex="0" role="img" aria-label="Simbot View retro highlight replay" style="display:block;width:100%;height:auto;image-rendering:pixelated"></canvas>
+    <canvas id="sbCv" width="960" height="540" tabindex="0" role="img" aria-label="Simbot View retro highlight replay" style="display:block;width:100%;height:auto"></canvas>
   </div>
   <div style="height:8px;background:#222;border-radius:99px;margin:10px 0 6px;overflow:hidden"><div id="sbProg" style="height:100%;width:0%;background:#c9a227"></div></div>
   <p id="sbCap" style="margin:4px 0 10px;min-height:24px"><b>Pick a quarter, or press play for the full game</b> <span class="mute">— ${esc(T(g.away).name)} ${g.att ? 'at' : 'vs'} ${esc(T(g.home).name)}${g.att ? '' : ' (neutral site)'}, final ${g.aws}-${g.hs}</span></p>
@@ -694,7 +694,7 @@ function simbotHtmlInner(g) {
 function simbotInit(g) {
   const cv = $('#sbCv'); if (!cv) return;
   const { scenes } = simbotScenes(g);
-  const ctx = cv.getContext('2d'), W = 960, H = 540; ctx.imageSmoothingEnabled = false;
+  let ctx = cv.getContext('2d'); const W = 960, H = 540; ctx.imageSmoothingEnabled = true;
   const teams = [T(g.home), T(g.away)];   // 0 home, 1 away -- offense always attacks left to right
   // Grandfathered colored turf follows the designated home team -- NOT g.att:
   // neutral-site/postseason rows publish att 0, which used to strip Boise's
@@ -805,8 +805,10 @@ function simbotInit(g) {
     cheer(entry.phase === 'final' ? 1.25 : entry.phase === 'end' ? .7 : .5, entry.phase === 'final' ? 2.8 : 1.7);
     if (entry.phase === 'final') { horn(.15, 1.0); [523, 659, 784, 1047].forEach((f, i) => tone(f, .2 + i * .14, .24, 'square', .045)); }
   }
-  // ---- sprite player: detailed 16-bit style (owner Dec 22: "better graphics, more realistic,
-  // not PlayStation 5" -- Tecmo-era look, all original art). Home wears color, away wears white. ----
+  // ---- sprite player: maximum-detail original broadcast athlete (owner Dec 26:
+  // "upgrade the players to the max looking realer"). Jointed proportions, shaded
+  // skin/hair/faces, helmet + facemask, pads, fabric, gloves, socks and cleats;
+  // run/throw/catch/block/tackle/stance animation. Home color, away white. ----
   const SKIN = ['#f2c79b', '#e0a878', '#c68642', '#8d5524', '#6b3f1d'];
   function shade(c, f) {
     const m = /^#([0-9a-f]{6})$/i.exec(c || ''); if (!m) return c;
@@ -835,113 +837,561 @@ function simbotInit(g) {
     }
     return c;
   })();
-  function sprite(x, y, K, phase, opts) {
+  function drawSpriteDetailed(x, y, K, phase, opts) {
     opts = opts || {};
-    const s = (opts.s || 1) * 1.30 * (0.86 + Math.max(0, Math.min(1, y / H)) * 0.34);  // depth: nearer = bigger
-    const run = opts.run ? Math.sin(phase) : 0, fall = opts.fall || 0, stance = opts.stance || 0, pose = opts.pose || '';
-    const skin = SKIN[(opts.skin || 0) % SKIN.length];
-    const jump = pose === 'celebrate' ? Math.abs(Math.sin(phase * .72)) * 9 * s : pose === 'catch' ? 5 * s : 0;
-    ctx.save(); ctx.translate(Math.round(x), Math.round(y) + (opts.run ? -Math.abs(Math.sin(phase)) * 3.4 * s : 0) - jump);
+    const depth = 0.86 + Math.max(0, Math.min(1, y / H)) * 0.34;
+    const s = (opts.s || 1) * 1.30 * depth;
+    const pose = opts.pose || '', stance = Math.max(0, Math.min(1, opts.stance || 0));
+    const fall = Math.max(0, Math.min(1, opts.fall || 0));
+    const running = !!opts.run && !fall && pose !== 'dive';
+    const official = opts.num == null && K.trim === '#111111' && K.jersey === '#f2f2f2';
+    const seed = ((Math.abs(+opts.num || 17) * 37) + ((opts.skin || 0) + 3) * 101 +
+      Math.round((opts.bulk || 1) * 100) * 7 + Math.round((opts.tall || 1) * 100)) >>> 0;
+    const vary = n => {
+      const v = Math.sin((seed + 1) * (12.9898 + n * 3.17)) * 43758.5453;
+      return v - Math.floor(v);
+    };
+    const skins = [
+      ['#ffd7b0', '#f0b98a', '#bd7c4e'], ['#f4c08d', '#dd9a62', '#a96a3d'],
+      ['#e5a66f', '#c47d45', '#8d552f'], ['#c9854e', '#a86635', '#74401f'],
+      ['#a96a3d', '#87502a', '#5d351b'], ['#8a552f', '#6f3f20', '#472612'],
+      ['#6f4023', '#553017', '#351c0d'], ['#4f2c18', '#3c2011', '#241207']
+    ];
+    const skin = skins[Math.abs((opts.skin || 0) + Math.floor(vary(1) * 2)) % skins.length];
+    const hair = ['#17110d', '#2b1a10', '#4a2c17', '#6d4420', '#8a6a3a', '#111111'][Math.floor(vary(2) * 6)];
+    const longHair = !official && vary(3) > .68;
+    const beard = !official && vary(4) > .58;
+    const visor = !official && vary(5) > .55;
+    const sleeve = !!opts.sleeve || vary(6) > .78;
+    const detail = s >= 1.62 ? 2 : s >= 1.02 ? 1 : 0;
+    const t = phase || 0;
+    const gait = Math.sin(t), gaitC = Math.cos(t);
+    const breathe = Math.sin(t * .52 + seed % 7) * .32;
+    const jump = pose === 'celebrate' ? Math.abs(Math.sin(t * .72)) * 8.5 * s
+      : pose === 'catch' ? 4.6 * s : 0;
+    const bob = running ? -Math.abs(gaitC) * 2.35 * s : breathe * s;
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.translate(x, y + bob - jump);
     if (opts.flip) ctx.scale(-1, 1);
-    ctx.scale(opts.bulk || 1, opts.tall || 1);   // linemen wide, receivers lean, QB tall
-    if (fall) { ctx.translate(0, 24 * s); ctx.rotate(fall * 1.42); ctx.translate(0, -24 * s); }   // tackled: pivot at the feet
-    if (pose === 'dive') ctx.rotate(.72);
-    const R = (rx, ry, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(rx * s), Math.round(ry * s), Math.max(1, Math.round(w * s)), Math.max(1, Math.round(h * s))); };
-    const P = (pts, c) => { ctx.fillStyle = c; ctx.beginPath(); pts.forEach(([px, py], i) => i ? ctx.lineTo(px * s, py * s) : ctx.moveTo(px * s, py * s)); ctx.closePath(); ctx.fill(); };
-    const E = (ex, ey, rx, ry, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(ex * s, ey * s, rx * s, ry * s, 0, 0, 7); ctx.fill(); };
-    // soft pixel shadow
-    ctx.fillStyle = 'rgba(0,0,0,.32)';
-    ctx.beginPath(); ctx.ellipse(1 * s, 28 * s, 20 * s, 5.6 * s, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = 'rgba(0,0,0,.18)';
-    ctx.beginPath(); ctx.ellipse(1 * s, 28 * s, 26 * s, 7.6 * s, 0, 0, 7); ctx.fill();
-    const lean = stance * 0.38 + (opts.run ? 0.17 : 0) + (pose === 'block' ? .3 : pose === 'throw' ? -.12 + (opts.throwP || 0) * .3 : pose === 'stiff' ? .22 : 0);
-    // legs: thigh (pants) + shin (sock) + cleat, swinging opposite each other
-    const leg = (hipX, ph) => {
-      const kick = pose === 'kick' && hipX > 0 ? -1.5 + (opts.throwP || 0) * 2.3 : 0;
-      ctx.save(); ctx.translate(hipX * s, 6 * s); ctx.rotate(ph * 0.85 - stance * 0.5 + kick);
-      P([[-5, -1], [5, -1], [4.2, 13], [-4.2, 13]], K.pants); R(-5, 0, 3.2, 13, shade(K.pants, .8));
-      R(2.6, 0, 2.2, 13, K.trim); E(0, 12.4, 4.5, 2.6, shade(K.pants, .9));                    // thigh, stripe, knee pad
-      ctx.translate(0, 12 * s); ctx.rotate(-ph * 0.72 + stance * 0.9 - Math.max(0, ph) * .35 - kick * .45);
-      P([[-4, 0], [4, 0], [3.2, 9], [-3.2, 9]], skin); R(-3.6, 4.8, 7.2, 4.4, '#ffffff');
-      R(-3.6, 4.8, 7.2, 1.5, K.trim);                                                              // calf + striped sock
-      P([[-4, 9], [4, 9], [8.5, 11.4], [8.5, 13.2], [-4, 13.2]], '#151515');
-      R(3.8, 11.2, 4.2, 1.7, '#f2f2f2'); R(-2.5, 13.2, 1.6, 1.5, '#d8d8d8'); R(3.5, 13.2, 1.6, 1.5, '#d8d8d8'); // cleat + spikes
-      ctx.restore();
+    ctx.scale(opts.bulk || 1, opts.tall || 1);
+    if (fall) {
+      ctx.translate(0, 33 * s); ctx.rotate(fall * 1.38); ctx.translate(0, -33 * s);
+    }
+    if (pose === 'dive') ctx.rotate(.66);
+
+    const pt = p => [p[0] * s, p[1] * s];
+    const mix = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+    const path = (pts, fill, stroke, lw) => {
+      ctx.beginPath();
+      pts.forEach((p, i) => i ? ctx.lineTo(p[0] * s, p[1] * s) : ctx.moveTo(p[0] * s, p[1] * s));
+      ctx.closePath();
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke && detail === 2) { ctx.strokeStyle = stroke; ctx.lineWidth = (lw || 1) * s; ctx.lineJoin = 'round'; ctx.stroke(); }
     };
-    leg(-5.5, stance > .55 ? run - .38 : run); leg(5.5, stance > .55 ? -run + .28 : -run);
-    // torso block leans from the hips (three-point stance pre-snap, forward lean running)
-    ctx.save(); ctx.translate(0, 8 * s); ctx.rotate(lean); ctx.translate(0, -8 * s);
-    // far arm (behind torso)
-    const arm = (ax, ph, down, mode) => {
-      // mode: pump (default) / block (both hands into the chest) / up (catch, celebrate)
-      //       stiff (locked out) / throw (wind back, whip over) / carry (tucked ball) / down
-      let sh = down ? 0.25 : ph * 0.85, el = down ? -0.15 : -ph * 0.75 - 0.55, len = down ? 15 : 10;
-      if (mode === 'block') { sh = -1.25; el = .35; len = 11; }
-      if (mode === 'up') { sh = 2.85; el = -.18; len = 11; }
-      if (mode === 'stiff') { sh = -1.5; el = .04; len = 13; }
-      if (mode === 'throw') { const tp = opts.throwP || 0; sh = 2.5 - tp * 4.1; el = -.9 + tp * .75; len = 11; }
-      if (mode === 'carry') { sh = -.55; el = -1.85; len = 9; }
-      if (mode === 'balance') { sh = 1.15; el = -.3; len = 11; }
-      ctx.save(); ctx.translate(ax * s, -13 * s); ctx.rotate(sh);
-      P([[-4.6, -1], [4.6, -1], [4, 9], [-4, 9]], K.jersey); R(-4.6, 0, 2.6, 9, shade(K.jersey, .78));
-      R(-4.2, 6.8, 8.4, 2.8, K.trim);                                                              // padded sleeve + cuff
-      ctx.translate(0, 9 * s); ctx.rotate(el);
-      P([[-3.7, 0], [3.7, 0], [3.1, len], [-3.1, len]], (opts.sleeve && mode !== 'up') ? K.trim : skin);
-      R(-3.7, 0, 2.2, len, 'rgba(0,0,0,.16)');                                                     // forearm shading
-      P([[-4, len - 1], [4.2, len - 1], [4.8, len + 3.8], [-3.4, len + 4.4]], '#f7f7f7');
-      R(-4, len - 1, 8.2, 1.8, K.trim); R(1.8, len + 1.2, 1.1, 3, 'rgba(0,0,0,.28)');              // glove + fingers
-      ctx.restore();
+    const smooth = (pts, fill, stroke, lw) => {
+      const n = pts.length; if (!n) return;
+      ctx.beginPath();
+      let m = mix(pts[n - 1], pts[0], .5); ctx.moveTo(m[0] * s, m[1] * s);
+      for (let i = 0; i < n; i++) {
+        const p = pts[i], q = pts[(i + 1) % n], mid = mix(p, q, .5);
+        ctx.quadraticCurveTo(p[0] * s, p[1] * s, mid[0] * s, mid[1] * s);
+      }
+      ctx.closePath();
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke && detail === 2) { ctx.strokeStyle = stroke; ctx.lineWidth = (lw || 1) * s; ctx.lineJoin = 'round'; ctx.stroke(); }
     };
-    const farMode = pose === 'block' || pose === 'catch' || pose === 'celebrate' ? (pose === 'block' ? 'block' : 'up')
-      : pose === 'carry' ? 'pump' : pose === 'throw' ? 'balance' : '';
-    arm(-14.5, -run, false, farMode);
-    // shoulder pads + jersey with shading and a real number
-    E(-11.5, -14.5, 7.5, 5.2, shade(K.jersey, .72)); E(11.5, -14.5, 7.5, 5.2, shade(K.jersey, .72)); // rounded pad caps
-    P([[-15.5, -17], [15.5, -17], [12.5, 7], [-12.5, 7]], shade(K.jersey, .8));                      // pad shelf
-    P([[-14, -15], [14, -15], [11.5, 7], [-11.5, 7]], K.jersey);                                     // tapered jersey
-    P([[5, -15], [14, -15], [11.5, 7], [4, 7]], shade(K.jersey, .8));                                // shaded side
-    P([[-14, -15], [-10.5, -15], [-9, 7], [-11.5, 7]], shade(K.jersey, 1.16));                       // lit edge
-    R(-12.2, 3.2, 24.4, 3.2, K.trim);                                                                // waist stripe
-    P([[-14, -15], [-11.5, -15], [-9.5, 7], [-11.5, 7]], K.trim);
-    P([[11.5, -15], [14, -15], [11.5, 7], [9.5, 7]], K.trim);                                        // side stripes
-    R(-15.5, -18, 31, 2, 'rgba(0,0,0,.5)'); R(-12.5, 6.4, 25, 2.2, 'rgba(0,0,0,.42)');               // outline + belt
-    // near arm by pose: block / catch / celebrate / stiff-arm / throw / carry / pump
-    const nearMode = pose === 'block' ? 'block' : pose === 'catch' || pose === 'celebrate' ? 'up'
-      : pose === 'stiff' ? 'stiff' : pose === 'throw' ? 'throw' : pose === 'carry' ? 'carry' : '';
-    if (stance > 0.6 && !pose) {
-      // true three-point stance: near arm reaches down-forward, glove on the turf
-      ctx.strokeStyle = skin; ctx.lineWidth = 7.2 * s; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(13.5 * s, -12 * s); ctx.quadraticCurveTo(17 * s, 5 * s, 18.5 * s, 22 * s); ctx.stroke();
-      ctx.lineCap = 'butt'; P([[10, -17], [17, -15], [15.5, -7], [9, -8]], K.jersey); R(9.4, -9.2, 6.4, 2.4, K.trim);
-      E(19, 24.5, 5.2, 3.2, '#f7f7f7'); R(15.5, 22.2, 7, 1.8, K.trim);
-    } else arm(14.5, run, false, nearMode);
-    if (opts.towel) { R(-4, 6, 5, 11, '#ffffff'); R(-4, 14, 5, 3, K.trim); }                        // QB towel
-    if (opts.num != null && opts.num !== '') {
-      ctx.save(); if (opts.flip) ctx.scale(-1, 1);
-      ctx.font = `900 ${Math.round(15.5 * s)}px "Courier New", monospace`; ctx.textAlign = 'center';
-      ctx.lineWidth = Math.max(2, 3 * s); ctx.strokeStyle = 'rgba(0,0,0,.6)';
-      ctx.strokeText(opts.num, -1.5 * s, -0.5 * s); ctx.fillStyle = K.num; ctx.fillText(opts.num, -1.5 * s, -0.5 * s);
+    const ell = (cx, cy, rx, ry, fill, rot, stroke, lw) => {
+      ctx.beginPath(); ctx.ellipse(cx * s, cy * s, Math.max(.4, rx * s), Math.max(.4, ry * s), rot || 0, 0, 7);
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke && detail === 2) { ctx.strokeStyle = stroke; ctx.lineWidth = (lw || 1) * s; ctx.stroke(); }
+    };
+    const line = (pts, color, width, cap) => {
+      ctx.beginPath();
+      pts.forEach((p, i) => i ? ctx.lineTo(p[0] * s, p[1] * s) : ctx.moveTo(p[0] * s, p[1] * s));
+      ctx.strokeStyle = color; ctx.lineWidth = Math.max(.7, width * s);
+      ctx.lineCap = cap || 'round'; ctx.lineJoin = 'round'; ctx.stroke(); ctx.lineCap = 'butt';
+    };
+    const curve = (a, c, b, color, width) => {
+      ctx.beginPath(); ctx.moveTo(a[0] * s, a[1] * s);
+      ctx.quadraticCurveTo(c[0] * s, c[1] * s, b[0] * s, b[1] * s);
+      ctx.strokeStyle = color; ctx.lineWidth = Math.max(.7, width * s); ctx.lineCap = 'round'; ctx.stroke(); ctx.lineCap = 'butt';
+    };
+    const gradFull = (x1, y1, x2, y2, stops) => {
+      const g = ctx.createLinearGradient(x1 * s, y1 * s, x2 * s, y2 * s);
+      stops.forEach(([o, c]) => g.addColorStop(o, c));
+      return g;
+    };
+    const grad = (x1, y1, x2, y2, stops) => detail === 2 ? gradFull(x1, y1, x2, y2, stops)
+      : stops[Math.floor(stops.length / 2)][1];
+    // Tapered, rounded limb segment with a dark contact edge and a lit ridge.
+    // This is the workhorse: thighs, calves, upper arms and forearms all get
+    // muscle volume instead of the old rectangular blocks.
+    const seg = (a, b, w1, w2, fill, dark, light) => {
+      const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.max(1, Math.hypot(dx, dy));
+      const nx = -dy / len, ny = dx / len;
+      const p1 = [a[0] + nx * w1 / 2, a[1] + ny * w1 / 2], p2 = [b[0] + nx * w2 / 2, b[1] + ny * w2 / 2];
+      const p3 = [b[0] - nx * w2 / 2, b[1] - ny * w2 / 2], p4 = [a[0] - nx * w1 / 2, a[1] - ny * w1 / 2];
+      const bulge = Math.min(2.2, len * .10);
+      ctx.beginPath();
+      ctx.moveTo(p1[0] * s, p1[1] * s);
+      ctx.quadraticCurveTo(((p1[0] + p2[0]) / 2 + nx * bulge) * s, ((p1[1] + p2[1]) / 2 + ny * bulge) * s, p2[0] * s, p2[1] * s);
+      ctx.quadraticCurveTo((b[0] + dx / len * w2 * .28) * s, (b[1] + dy / len * w2 * .28) * s, p3[0] * s, p3[1] * s);
+      ctx.quadraticCurveTo(((p3[0] + p4[0]) / 2 - nx * bulge * .55) * s, ((p3[1] + p4[1]) / 2 - ny * bulge * .55) * s, p4[0] * s, p4[1] * s);
+      ctx.quadraticCurveTo((a[0] - dx / len * w1 * .28) * s, (a[1] - dy / len * w1 * .28) * s, p1[0] * s, p1[1] * s);
+      ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
+      if (detail === 2) { ctx.strokeStyle = dark || 'rgba(0,0,0,.34)'; ctx.lineWidth = Math.max(.8, .85 * s); ctx.lineJoin = 'round'; ctx.stroke(); }
+      if (light && detail > 0) curve([a[0] + nx * w1 * .18, a[1] + ny * w1 * .18],
+        [(a[0] + b[0]) / 2 + nx * w1 * .24, (a[1] + b[1]) / 2 + ny * w1 * .24],
+        [b[0] + nx * w2 * .15, b[1] + ny * w2 * .15], light, Math.max(.8, w2 * .20));
+    };
+    const joint = (p, r, fill, dark) => ell(p[0], p[1], r, r * .92, fill, 0, dark || 'rgba(0,0,0,.25)', .7);
+
+    // Layered contact shadow: broad stadium-light falloff plus a dark core
+    // under the feet, stretched opposite the run direction.
+    ell(2, 34.2, 25, 6.8, 'rgba(0,0,0,.16)');
+    ell(1, 33.8, 18.5, 5.1, 'rgba(0,0,0,.30)');
+    if (running) ell(-8, 34.4, 15, 3.8, 'rgba(0,0,0,.13)');
+
+    const crouch = stance * 3.2 + (pose === 'block' ? 1.4 : 0);
+    const hipY = 2.6 + crouch;
+    const shoulderY = -19.2 + crouch * .72 + breathe * .35;
+    const sway = running ? gait * 1.05 : Math.sin(t * .52 + seed % 5) * .38;
+    const lean = stance * .34 + (running ? .15 + gaitC * .018 : 0) +
+      (pose === 'block' ? .27 : pose === 'throw' ? -.10 + (opts.throwP || 0) * .28
+        : pose === 'stiff' ? .20 : pose === 'carry' ? .10 : pose === 'kick' ? -.08 : 0);
+
+    function cleat(ankle, angle, far) {
+      ctx.save(); ctx.translate(ankle[0] * s, ankle[1] * s); ctx.rotate(angle); ctx.scale(.86, .86);
+      const upper = far ? '#20242b' : '#11151c';
+      const accent = official ? '#f2f2f2' : K.trim;
+      smooth([[-4.8, -1.7], [-1.5, -3.2], [3.8, -2.7], [8.8, -.5], [10.2, 1.3], [8.7, 2.7], [-4.2, 2.7], [-5.4, .8]],
+        grad(-5, -3, 9, 3, [[0, shade(upper, 1.55)], [.45, upper], [1, '#05070a']]), 'rgba(0,0,0,.55)', .8);
+      curve([-3.8, .8], [1.5, -.8], [8.4, .8], accent, 1.25);                 // generic speed slash
+      if (detail === 2) for (let i = 0; i < 4; i++) line([[.2 + i * 1.55, -2.55 + i * .18], [1.5 + i * 1.55, -.9 + i * .18]], 'rgba(255,255,255,.72)', .62);
+      path([[-5.2, 2.45], [9.6, 2.45], [9.9, 3.75], [-4.8, 3.75]], '#e8edf2', 'rgba(0,0,0,.35)', .55);
+      [-3.7, -.4, 3.2, 7.6].forEach(cx => path([[cx - .75, 3.7], [cx + .75, 3.7], [cx + .35, 5.15], [cx - .35, 5.15]], '#cfd6de'));
+      ell(7.6, -.6, 2.4, 1.15, 'rgba(255,255,255,.20)', -.25);
       ctx.restore();
     }
-    // head: face, helmet shell with stripe/ear hole, facemask
-    const hx = stance * 7;
-    P([[hx - 6, -28], [hx + 6, -28], [hx + 5, -17], [hx + 1, -15.5], [hx - 4.5, -16.5]], skin);       // face + jaw
-    R(hx + 1.8, -23.5, 3.6, 2, '#1a1a1a'); R(hx + 4.8, -20.5, 1.8, 2.8, shade(skin, .82));           // eye + nose
-    E(hx, -29.5, 9.6, 7.4, K.helmet); R(hx - 9.4, -30, 18.8, 5.5, K.helmet);                          // rounded shell
-    E(hx - 2.5, -33.2, 6.8, 3.2, shade(K.helmet, 1.28));                                             // shell highlight
-    P([[hx - 9.4, -29], [hx - 3.5, -29], [hx - 4.5, -17.5], [hx - 9, -18.5]], shade(K.helmet, .84)); // ear flap
-    E(hx - 6.2, -22.5, 1.7, 1.7, '#111');                                                            // ear hole
-    P([[hx - 1.9, -36.8], [hx + 1.9, -36.8], [hx + 1.5, -26], [hx - 1.5, -26]], K.trim);              // center stripe
-    R(hx - 9.4, -25.2, 18.8, 1.7, 'rgba(0,0,0,.38)');                                                // shell rim
-    P([[hx + 3.2, -27], [hx + 9.2, -26.2], [hx + 8.6, -23.2], [hx + 3.4, -23.8]], 'rgba(10,14,24,.78)'); // visor
-    R(hx - 2.5, -17.8, 10, 2.3, '#ffffff'); E(hx + 5.8, -16.8, 2.6, 2, '#ffffff');                   // chin strap + cup
-    ctx.strokeStyle = '#cfd4da'; ctx.lineWidth = Math.max(2, 2.8 * s);                             // facemask
-    ctx.beginPath();
-    ctx.moveTo((hx + 7) * s, -26 * s); ctx.lineTo((hx + 14) * s, -24 * s); ctx.lineTo((hx + 14) * s, -16.8 * s);
-    ctx.moveTo((hx + 7) * s, -20.5 * s); ctx.lineTo((hx + 14) * s, -20.5 * s);
-    ctx.moveTo((hx + 10.5) * s, -24.8 * s); ctx.lineTo((hx + 10.5) * s, -17.2 * s);
-    ctx.stroke();
-    ctx.restore();   // torso lean
+
+    function leg(side, far) {
+      const hip = [side * 4.6 + sway * .35, hipY];
+      let knee, ankle, footAngle = .03;
+      const ph = t + (side > 0 ? 0 : Math.PI);
+      if (stance > .58 && !pose) {
+        knee = side > 0 ? [10, 18.6] : [-6, 17.8];
+        ankle = side > 0 ? [16, 30.4] : [-14, 29.8];
+        footAngle = side > 0 ? .02 : -.10;
+      } else if (stance > .22 && !running) {
+        knee = [side * 8.6, 18.2 + stance * 1.2];
+        ankle = [side * (12 + stance * 2), 30.2];
+        footAngle = side > 0 ? .02 : -.05;
+      } else if (pose === 'kick' && side > 0) {
+        const kp = Math.max(0, Math.min(1, opts.throwP || 0));
+        if (kp < .48) {
+          const f = kp / .48;
+          knee = mix([-7, 14.5], [7.5, 13.2], f); ankle = mix([-16, 20], [13, 22], f); footAngle = -.65 + f * .75;
+        } else {
+          const f = (kp - .48) / .52;
+          knee = mix([7.5, 13.2], [12.5, 7.5], f); ankle = mix([13, 22], [20, 1.5], f); footAngle = .1 - f * .75;
+        }
+      } else if (pose === 'dive' || fall) {
+        knee = [side * 6 - 5, 18]; ankle = [side * 8 - 16, 27]; footAngle = -.42;
+      } else if (pose === 'celebrate') {
+        const lift = Math.max(0, Math.sin(t * .72 + (side > 0 ? 0 : Math.PI))) * 5;
+        knee = [side * 9, 18.2 - lift * .45]; ankle = [side * 11.5, 30 - lift]; footAngle = -.08 - lift * .025;
+      } else if (running) {
+        const swing = Math.sin(ph), drive = Math.cos(ph);
+        const lift = Math.max(0, Math.sin(ph + .45));
+        ankle = [drive * 16.5 + side * 1.2, 30.3 - lift * 11];
+        knee = [(hip[0] + ankle[0]) / 2 + 5.6 + lift * 5.2, 18.4 - lift * 4.4 + Math.max(0, -swing) * 1.2];
+        footAngle = -.28 + lift * .48 + Math.max(0, -drive) * .22;
+      } else {
+        const idle = Math.sin(t * .52 + (side > 0 ? 0 : Math.PI)) * .7;
+        knee = [side * 7.2, 18.5]; ankle = [side * 9 + idle, 30.3]; footAngle = side > 0 ? .02 : -.04;
+      }
+      const pants = far ? shade(K.pants, .78) : K.pants;
+      const pantsLight = far ? 'rgba(255,255,255,.10)' : 'rgba(255,255,255,.24)';
+      // Thigh in padded pants, with a side stripe that follows the leg.
+      seg(hip, knee, official ? 8.2 : 10.2, official ? 6.2 : 7.4, pants,
+        'rgba(0,0,0,.38)', pantsLight);
+      if (!official) {
+        const stripeOff = side > 0 ? 3.4 : -3.4;
+        curve([hip[0] + stripeOff, hip[1] + 1], [(hip[0] + knee[0]) / 2 + stripeOff, (hip[1] + knee[1]) / 2],
+          [knee[0] + stripeOff * .72, knee[1] - .5], K.trim, 1.65);
+        curve([hip[0] - 2.5, hip[1] + 4], [(hip[0] + knee[0]) / 2 - 1, (hip[1] + knee[1]) / 2 + 1],
+          [knee[0] - 2, knee[1] - 2], 'rgba(0,0,0,.16)', .75);
+      }
+      joint(knee, official ? 3.4 : 4.15, pants, 'rgba(0,0,0,.34)');
+      if (!official) {
+        ell(knee[0] + 1.2, knee[1] + .2, 3.7, 3.15, grad(knee[0] - 3, knee[1] - 3, knee[0] + 4, knee[1] + 3,
+          [[0, shade(pants, 1.18)], [1, shade(pants, .72)]]), .18, 'rgba(0,0,0,.30)', .7);
+        curve([knee[0] - 2.2, knee[1] - 1.6], [knee[0] + .8, knee[1] - 2.4], [knee[0] + 3.2, knee[1] - .8], 'rgba(255,255,255,.28)', .8);
+      }
+      // Calf: skin above a compression sock, or full official trouser leg.
+      const sockTop = mix(knee, ankle, official ? 0 : .38);
+      if (!official) {
+        seg(knee, sockTop, 6.4, 5.2, skin[1], 'rgba(0,0,0,.30)', 'rgba(255,255,255,.22)');
+        ell(mix(knee, sockTop, .42)[0] - .7, mix(knee, sockTop, .42)[1], 3.1, 4.2, 'rgba(0,0,0,.13)', .35);
+      }
+      seg(sockTop, ankle, official ? 6.0 : 5.4, 4.0, official ? '#1c1c22' : '#eef1f4',
+        'rgba(0,0,0,.34)', 'rgba(255,255,255,.35)');
+      if (!official) {
+        const band1 = mix(sockTop, ankle, .12), band2 = mix(sockTop, ankle, .30);
+        line([[band1[0] - 2.7, band1[1]], [band1[0] + 2.7, band1[1] + .5]], K.trim, 1.55);
+        line([[band2[0] - 2.45, band2[1]], [band2[0] + 2.45, band2[1] + .45]], shade(K.trim, .82), 1.05);
+        const tape = mix(sockTop, ankle, .86);
+        line([[tape[0] - 2.25, tape[1]], [tape[0] + 2.25, tape[1] + .35]], '#ffffff', 1.35);
+      }
+      cleat(ankle, footAngle, far);
+    }
+
+    function glove(hand, angle, far, open) {
+      ctx.save(); ctx.translate(hand[0] * s, hand[1] * s); ctx.rotate(angle); ctx.scale(.84, .84);
+      const base = official ? skin[1] : (far ? '#dfe5eb' : '#f7f9fb');
+      smooth([[-3.4, -2.8], [1.8, -3.5], [4.4, -1.2], [4.1, 2.7], [.5, 4.3], [-3.2, 3.2]],
+        grad(-4, -4, 5, 4, [[0, '#ffffff'], [.55, base], [1, '#aeb8c2']]), 'rgba(0,0,0,.38)', .75);
+      if (!official) {
+        path([[-3.7, 2.2], [3.9, 2.7], [3.5, 4.7], [-3.1, 4.4]], K.trim, 'rgba(0,0,0,.28)', .55);
+        ell(.8, -.2, 2.5, 2.0, 'rgba(0,0,0,.10)', -.25);
+        const spread = open ? .85 : .5;
+        for (let i = 0; detail > 0 && i < 4; i++) {
+          const fx = -2.2 + i * 1.55, len = (open ? 4.1 : 3.0) - Math.abs(i - 1.5) * .4;
+          line([[fx, -2.7], [fx + (i - 1.5) * spread, -2.7 - len]], base, 1.35);
+          ell(fx + (i - 1.5) * spread, -2.7 - len, .72, .72, '#ffffff');
+        }
+        line([[3.7, .8], [6.0, -1.4]], base, 1.45);                              // thumb
+      } else {
+        for (let i = 0; i < 4; i++) line([[-2 + i * 1.35, -2.5], [-2.4 + i * 1.55, -5.4]], skin[1], 1.15);
+      }
+      ctx.restore();
+    }
+
+    function arm(side, mode, far) {
+      const shoulder = [side * 11.8 + sway * .55, shoulderY + 1.6];
+      let elbow, hand, gloveAngle = side > 0 ? .55 : -.55, open = false;
+      const ph = t + (side > 0 ? Math.PI : 0);
+      if (mode === 'stance') {
+        elbow = [17.5, 9]; hand = [20.5, 30.8]; gloveAngle = 2.85;
+      } else if (mode === 'block') {
+        elbow = [side * 15.5, -7.5 + crouch * .3]; hand = [22, -11.5 + side * 3.0 + crouch * .3];
+        gloveAngle = 1.25; open = true;
+      } else if (mode === 'up') {
+        const reach = pose === 'celebrate' ? Math.sin(t * .72 + (side > 0 ? 0 : 1.2)) * 2.2 : 0;
+        elbow = [side * 14.5, -25.5 + reach * .35];
+        hand = pose === 'celebrate' ? [side * 17.5, -40 + reach] : [10.5 + side * 2.6, -36.5];
+        gloveAngle = side > 0 ? -.25 : .25; open = true;
+      } else if (mode === 'stiff') {
+        elbow = [20.5, -11.5]; hand = [31.5, -13.5]; gloveAngle = 1.35; open = true;
+      } else if (mode === 'throw') {
+        const tp = Math.max(0, Math.min(1, opts.throwP || 0));
+        if (tp < .45) {
+          const f = tp / .45;
+          elbow = mix([-15.5, -24], [7, -30], f); hand = mix([-18, -34], [16, -37], f);
+        } else {
+          const f = (tp - .45) / .55;
+          elbow = mix([7, -30], [17, -15], f); hand = mix([16, -37], [23, -2], f);
+        }
+        gloveAngle = -.8 + tp * 1.7; open = tp > .38;
+      } else if (mode === 'balance') {
+        elbow = [-19.5, -8.5]; hand = [-27.5, -15.5]; gloveAngle = -.9; open = true;
+      } else if (mode === 'carry') {
+        elbow = [15.5, -2.5]; hand = [8.2, -10.5]; gloveAngle = 2.45;
+      } else if (pose === 'dive') {
+        elbow = [side * 13 + 8, -18]; hand = [25 + side * 3, -22 + side * 3]; gloveAngle = 1.15; open = true;
+      } else if (running) {
+        const swing = Math.cos(ph), lift = Math.max(0, Math.sin(ph));
+        elbow = [side * 14.8 + swing * 5.2, -6.2 - lift * 1.7];
+        hand = [side * 10 - swing * 9.4, 2.2 - lift * 5.8];
+        gloveAngle = side > 0 ? .75 - swing * .35 : -.75 + swing * .35;
+      } else {
+        const idle = Math.sin(t * .52 + (side > 0 ? 0 : Math.PI)) * 1.1;
+        elbow = [side * 14.8, -6.8 + stance * 1.5];
+        hand = [side * 12.2 + idle, 5.4 - stance * 2.2];
+        gloveAngle = side > 0 ? .45 : -.45;
+      }
+      const jersey = far ? shade(K.jersey, .76) : K.jersey;
+      // Deltoid and padded sleeve.
+      ell(shoulder[0], shoulder[1] - .6, official ? 5.0 : 6.6, official ? 4.5 : 5.4,
+        jersey, side * .18, 'rgba(0,0,0,.36)', .8);
+      seg(shoulder, elbow, official ? 7.0 : 8.8, official ? 5.6 : 6.7, jersey,
+        'rgba(0,0,0,.38)', 'rgba(255,255,255,.25)');
+      const cuffA = mix(shoulder, elbow, .76), cuffB = mix(shoulder, elbow, .94);
+      seg(cuffA, cuffB, 7.5, 6.8, official ? '#111111' : K.trim, 'rgba(0,0,0,.30)', 'rgba(255,255,255,.22)');
+      joint(elbow, 3.55, sleeve && !official ? shade(K.trim, .9) : skin[1], 'rgba(0,0,0,.28)');
+      // Forearm with a real muscle belly; compression sleeve on some players.
+      const fore = sleeve && !official ? shade(K.trim, .92) : skin[1];
+      seg(elbow, hand, 6.4, 4.35, fore, 'rgba(0,0,0,.32)', 'rgba(255,255,255,.24)');
+      if (!sleeve || official) {
+        const muscle = mix(elbow, hand, .34);
+        ell(muscle[0] - .8, muscle[1], 2.65, 4.1, 'rgba(0,0,0,.13)', Math.atan2(hand[1] - elbow[1], hand[0] - elbow[0]));
+      }
+      const wrist = mix(elbow, hand, .88);
+      line([[wrist[0] - 2.1, wrist[1]], [wrist[0] + 2.1, wrist[1] + .4]], '#ffffff', 1.25);
+      glove(hand, gloveAngle, far, open);
+    }
+
+    function torsoAndHead() {
+      ctx.save();
+      ctx.translate(sway * .45 * s, hipY * s); ctx.rotate(lean); ctx.translate(-sway * .45 * s, -hipY * s);
+
+      const farMode = pose === 'block' ? 'block' : pose === 'catch' || pose === 'celebrate' ? 'up'
+        : pose === 'throw' ? '' : pose === 'carry' ? '' : '';
+      arm(-1, farMode, true);
+
+      // Pelvis / padded pants top.
+      smooth([[-10.8, -.8], [10.8, -.8], [11.8, 6.2], [7, 9.4], [-7, 9.4], [-11.8, 6.2]],
+        grad(-13, 1, 13, 11, [[0, shade(K.pants, 1.14)], [.52, K.pants], [1, shade(K.pants, .72)]]),
+        'rgba(0,0,0,.38)', .85);
+      if (!official) {
+        line([[-10.6, 1.2], [10.6, 1.2]], 'rgba(0,0,0,.42)', 1.5);             // belt
+        ell(0, 1.2, 2.1, 1.25, '#d7dde5', 0, 'rgba(0,0,0,.35)', .55);          // buckle
+        curve([-7, 3.2], [0, 6.8], [7, 3.2], 'rgba(0,0,0,.18)', .8);
+      }
+
+      // Jersey body: broad padded shoulders tapering to an athletic waist.
+      const jerseyPts = [[-14.8, shoulderY + .5], [-8.5, shoulderY - 2.4], [8, shoulderY - 2.4], [14.8, shoulderY + .5],
+        [13.2, shoulderY + 10], [10.2, 1.2], [11.3, 5.8], [-11.3, 5.8], [-10.2, 1.2], [-13.2, shoulderY + 10]];
+      smooth(jerseyPts, gradFull(-16, shoulderY - 3, 16, 8,
+        [[0, shade(K.jersey, 1.20)], [.38, K.jersey], [.76, shade(K.jersey, .86)], [1, shade(K.jersey, .64)]]),
+        'rgba(0,0,0,.44)', .95);
+
+      // Clipped fabric detail: mesh, wrinkles, side panel and chest shading.
+      ctx.save();
+      ctx.beginPath();
+      jerseyPts.forEach((p, i) => i ? ctx.lineTo(p[0] * s, p[1] * s) : ctx.moveTo(p[0] * s, p[1] * s));
+      ctx.closePath(); ctx.clip();
+      path([[8.2, shoulderY - 3], [15.5, shoulderY], [12, 7], [7.2, 7]], 'rgba(0,0,0,.20)');
+      if (official) {
+        for (let sx = -14; sx <= 14; sx += 4.2) path([[sx, shoulderY - 4], [sx + 2.1, shoulderY - 4], [sx + 1.2, 8], [sx - .9, 8]], '#15151b');
+      } else {
+        ctx.fillStyle = 'rgba(0,0,0,.13)';
+        if (detail === 2) for (let yy = shoulderY + 3; yy < 6; yy += 3.1)
+          for (let xx = -12; xx <= 12; xx += 3.1)
+            if (((xx + yy) % 6.2) < 3.1) ctx.fillRect(xx * s, yy * s, .75 * s, .75 * s);
+        curve([-13, shoulderY + 8], [-5, shoulderY + 11], [3, shoulderY + 8], 'rgba(255,255,255,.20)', .9);
+        curve([-11, -2], [-2, 1.5], [9, -2.5], 'rgba(0,0,0,.20)', .95);
+        curve([-9, 4.5], [0, 6.8], [10, 4.2], 'rgba(255,255,255,.14)', .8);
+        curve([10.5, shoulderY + 5], [8.8, -2], [10.2, 6], 'rgba(0,0,0,.24)', 1.05);
+      }
+      ell(-6.5, shoulderY + 4.5, 8.5, 5.2, 'rgba(255,255,255,.13)', -.25);
+      ctx.restore();
+
+      // Shoulder-pad caps with segmented ridges.
+      [-1, 1].forEach(side => {
+        ell(side * 12.4, shoulderY + 1.2, official ? 5.2 : 6.8, official ? 4.5 : 5.4,
+          grad(side * 12.4 - 7, shoulderY - 5, side * 12.4 + 7, shoulderY + 7,
+            [[0, shade(K.jersey, 1.26)], [.55, K.jersey], [1, shade(K.jersey, .62)]]),
+          side * .16, 'rgba(0,0,0,.42)', .85);
+        if (!official) {
+          curve([side * 6.8, shoulderY - 1.8], [side * 12.4, shoulderY - 3.2], [side * 17.6, shoulderY + .8], 'rgba(255,255,255,.28)', .9);
+          curve([side * 7.8, shoulderY + 2.8], [side * 12.6, shoulderY + 1.2], [side * 17.2, shoulderY + 4.6], 'rgba(0,0,0,.24)', .85);
+          line([[side * 9.6, shoulderY + 5.8], [side * 16.6, shoulderY + 6.4]], K.trim, 1.45);
+        }
+      });
+
+      // Collar, neck opening and a small generic chest mark.
+      smooth([[-5.8, shoulderY - 2.2], [5.8, shoulderY - 2.2], [2.8, shoulderY + 3.8], [0, shoulderY + 5.2], [-2.8, shoulderY + 3.8]],
+        official ? '#15151b' : shade(K.trim, .9), 'rgba(0,0,0,.36)', .7);
+      smooth([[-3.7, shoulderY - 1.7], [3.7, shoulderY - 1.7], [0, shoulderY + 3.2]], skin[1]);
+      if (!official) ell(8.7, shoulderY + 4.2, 1.55, 1.55, K.trim, 0, 'rgba(255,255,255,.55)', .55);
+
+      if (opts.towel && !official) {
+        const swayT = Math.sin(t * .9 + 1.2) * (running ? 2.6 : 1.1);
+        smooth([[-5.5, 4.2], [.5, 4.2], [1.4 + swayT, 16.2], [-1.8 + swayT, 17.9], [-5.2 + swayT * .55, 15.9]],
+          grad(-6, 6, 2, 19, [[0, '#ffffff'], [1, '#c8d0d8']]), 'rgba(0,0,0,.30)', .7);
+        line([[-4.6 + swayT * .7, 14.5], [.8 + swayT, 15.1]], K.trim, 1.5);
+        curve([-2.6, 5.4], [-2.2 + swayT * .5, 11], [-2.4 + swayT * .8, 16.5], 'rgba(0,0,0,.16)', .75);
+      }
+
+      // Jersey number with stitched outline, drop shadow and slight fabric skew.
+      if (!official && opts.num != null && opts.num !== '') {
+        ctx.save();
+        ctx.translate(-.7 * s, (shoulderY + 13.6) * s);
+        if (opts.flip) ctx.scale(-1, 1);
+        ctx.transform(.86, 0, -.035, 1, 0, 0);
+        ctx.font = `900 ${Math.round(16.2 * s)}px Oswald, "Arial Black", sans-serif`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.lineWidth = Math.max(2.2, 3.4 * s); ctx.strokeStyle = shade(K.trim, .72); ctx.lineJoin = 'round';
+        ctx.strokeText(String(opts.num), 1.1 * s, 1.3 * s);
+        ctx.strokeStyle = 'rgba(0,0,0,.58)'; ctx.strokeText(String(opts.num), 0, 0);
+        ctx.fillStyle = K.num; ctx.fillText(String(opts.num), 0, 0);
+        if (detail === 2) { ctx.globalAlpha = .22; ctx.fillStyle = '#ffffff';
+          ctx.fillText(String(opts.num), -.7 * s, -.9 * s); ctx.globalAlpha = 1; }
+        ctx.restore();
+      }
+
+      const nearMode = stance > .6 && !pose ? 'stance'
+        : pose === 'block' ? 'block' : pose === 'catch' || pose === 'celebrate' ? 'up'
+        : pose === 'stiff' ? 'stiff' : pose === 'throw' ? 'throw' : pose === 'carry' ? 'carry' : '';
+      arm(1, nearMode, false);
+
+      // Head, stabilized against torso lean so the face does not flop around.
+      const headX = 1.4 + stance * 4.6 + sway * .35;
+      const headY = shoulderY - 9.6 + breathe * .25 - (running ? Math.abs(gaitC) * .55 : 0);
+      ctx.save();
+      ctx.translate(headX * s, (shoulderY - 2) * s); ctx.rotate(-lean * .48); ctx.scale(.92, .94);
+      ctx.translate(-headX * s, -(shoulderY - 2) * s);
+
+      // Trapezius and neck.
+      smooth([[headX - 7.5, shoulderY + 1.5], [headX - 3.8, headY + 6.5], [headX + 3.8, headY + 6.2],
+        [headX + 7.2, shoulderY + 1.8], [headX + 2.5, shoulderY + 4.2], [headX - 3.2, shoulderY + 4.2]],
+        grad(headX - 7, headY + 5, headX + 7, shoulderY + 4, [[0, skin[0]], [.55, skin[1]], [1, skin[2]]]),
+        'rgba(0,0,0,.28)', .7);
+      if (longHair) {
+        smooth([[headX - 7.2, headY - 2], [headX - 4.2, headY + 2], [headX - 5.8, shoulderY + 8],
+          [headX - 9.2, shoulderY + 7], [headX - 9.6, headY + 3]], hair, 'rgba(0,0,0,.35)', .7);
+        for (let i = 0; i < 4; i++)
+          curve([headX - 7.8 + i * .9, headY + 1], [headX - 8.6 + i * .8, shoulderY + 3],
+            [headX - 7.6 + i * .9, shoulderY + 7.4], 'rgba(255,255,255,.13)', .65);
+      }
+
+      // Face in three-quarter profile: forehead, nose, lips, chin and jaw.
+      smooth([[headX - 5.8, headY - 5.8], [headX + 1.5, headY - 7.2], [headX + 5.2, headY - 4.8],
+        [headX + 6.1, headY - 1.2], [headX + 7.6, headY + 1.5], [headX + 6.2, headY + 2.7],
+        [headX + 6.5, headY + 4.4], [headX + 5.2, headY + 6.8], [headX + 1.8, headY + 8.0],
+        [headX - 3.6, headY + 7.2], [headX - 6.2, headY + 3.5]],
+        grad(headX - 7, headY - 7, headX + 8, headY + 8, [[0, skin[0]], [.52, skin[1]], [1, skin[2]]]),
+        'rgba(0,0,0,.34)', .75);
+      ell(headX + 2.8, headY + 2.6, 3.2, 2.5, 'rgba(255,255,255,.13)', -.25);       // cheek light
+      ell(headX - 2.4, headY + .8, 1.65, 2.25, skin[1], .12, 'rgba(0,0,0,.28)', .6); // ear
+      curve([headX - 3.1, headY -.4], [headX - 1.8, headY + .8], [headX - 2.7, headY + 2.1], skin[2], .65);
+      // Brow, eye and nose shading.
+      curve([headX + 2.2, headY - 2.7], [headX + 4.4, headY - 3.25], [headX + 6.0, headY - 2.7], hair, 1.05);
+      ell(headX + 4.35, headY - 1.25, 1.55, .82, '#ffffff', -.08);
+      ell(headX + 4.85, headY - 1.22, .62, .62, '#17120e');
+      ell(headX + 5.05, headY - 1.45, .22, .22, '#ffffff');
+      curve([headX + 5.7, headY - .7], [headX + 7.25, headY + 1.25], [headX + 6.15, headY + 2.65], skin[2], .8);
+      ell(headX + 6.15, headY + 2.35, .48, .34, 'rgba(0,0,0,.35)');
+      if (beard) {
+        smooth([[headX - 3.8, headY + 3.2], [headX + 1.2, headY + 4.6], [headX + 6.1, headY + 4.0],
+          [headX + 5.5, headY + 7.0], [headX + 1.4, headY + 8.35], [headX - 3.8, headY + 7.3]],
+          hair, 'rgba(0,0,0,.28)', .55);
+        for (let i = 0; i < 5; i++)
+          curve([headX - 2.8 + i * 1.65, headY + 4.7], [headX - 2.2 + i * 1.55, headY + 6.2],
+            [headX - 2.7 + i * 1.5, headY + 7.7], 'rgba(255,255,255,.12)', .55);
+      }
+      // Mouth / mouthguard.
+      if (official) curve([headX + 3.9, headY + 4.7], [headX + 5.2, headY + 5.15], [headX + 6.2, headY + 4.65], '#6d3527', .8);
+      else {
+        smooth([[headX + 3.5, headY + 4.25], [headX + 6.7, headY + 4.15], [headX + 7.0, headY + 5.65], [headX + 4.0, headY + 5.9]],
+          K.trim, 'rgba(0,0,0,.38)', .6);
+        line([[headX + 4.2, headY + 4.9], [headX + 6.55, headY + 4.82]], 'rgba(255,255,255,.55)', .65);
+      }
+
+      if (official) {
+        // Official's cap and whistle instead of a helmet.
+        smooth([[headX - 7.2, headY - 3.6], [headX - 5.2, headY - 8.6], [headX + 1.8, headY - 10.2],
+          [headX + 6.8, headY - 7.2], [headX + 7.0, headY - 3.8]], '#15151b', 'rgba(0,0,0,.45)', .8);
+        smooth([[headX + 4.8, headY - 4.2], [headX + 11.2, headY - 3.4], [headX + 10.6, headY - 1.7], [headX + 5.2, headY - 2.4]], '#050508');
+        curve([headX - 4.5, headY - 7.8], [headX + .5, headY - 9.2], [headX + 5.2, headY - 6.8], 'rgba(255,255,255,.22)', .8);
+        line([[headX + 1, shoulderY + 1], [headX + 3.2, shoulderY + 7]], '#111111', .75);
+        ell(headX + 3.6, shoulderY + 8, 1.7, 1.25, '#d7dde5', .3, 'rgba(0,0,0,.4)', .55);
+      } else {
+        // Helmet shell: domed crown, ear flap, jaw pad, vents and ridge.
+        smooth([[headX - 8.6, headY + 2.8], [headX - 8.9, headY - 3.8], [headX - 5.4, headY - 9.4],
+          [headX + 1.8, headY - 11.4], [headX + 7.4, headY - 8.6], [headX + 9.0, headY - 3.4],
+          [headX + 7.2, headY + 1.8], [headX + 3.2, headY + 3.2], [headX - 2.8, headY + 3.4], [headX - 6.8, headY + 5.2]],
+          gradFull(headX - 9, headY - 11, headX + 9, headY + 5,
+            [[0, shade(K.helmet, 1.34)], [.34, shade(K.helmet, 1.08)], [.72, K.helmet], [1, shade(K.helmet, .58)]]),
+          'rgba(0,0,0,.50)', .95);
+        // Ear flap and jaw pad.
+        smooth([[headX - 8.4, headY - .5], [headX - 3.2, headY - .8], [headX - 3.8, headY + 6.8],
+          [headX - 7.8, headY + 6.2]], shade(K.helmet, .88), 'rgba(0,0,0,.38)', .7);
+        ell(headX - 5.7, headY + 2.2, 1.55, 1.55, '#0b0d12', 0, 'rgba(255,255,255,.28)', .55);
+        smooth([[headX + .6, headY + 3.4], [headX + 4.9, headY + 3.2], [headX + 4.7, headY + 6.6], [headX + 1.2, headY + 7.0]],
+          shade(K.helmet, .82), 'rgba(0,0,0,.34)', .65);
+        // Center stripe(s), crown ridge, vents and glossy highlight.
+        path([[headX - 1.65, headY - 11.15], [headX + 1.65, headY - 11.15], [headX + 1.25, headY - 3.2], [headX - 1.25, headY - 3.2]], K.trim);
+        if (vary(7) > .55) {
+          path([[headX - 3.15, headY - 10.7], [headX - 2.25, headY - 10.85], [headX - 2.05, headY - 3.3], [headX - 2.9, headY - 3.3]], 'rgba(255,255,255,.82)');
+          path([[headX + 2.25, headY - 10.85], [headX + 3.15, headY - 10.7], [headX + 2.9, headY - 3.3], [headX + 2.05, headY - 3.3]], 'rgba(255,255,255,.82)');
+        }
+        curve([headX - 7.2, headY - 6.8], [headX - 1, headY - 10.6], [headX + 6.8, headY - 7.4], 'rgba(255,255,255,.34)', 1.15);
+        ell(headX - 3.8, headY - 7.8, 4.7, 2.15, 'rgba(255,255,255,.30)', -.38);
+        if (detail > 0) [[-5.9, -6.4], [-2.9, -8.2], [3.9, -8.0], [6.4, -5.7]].forEach(([vx, vy]) =>
+          ell(headX + vx, headY + vy, 1.05, .52, 'rgba(0,0,0,.48)', -.35));
+        // Plain side number decal, no school logo.
+        if (opts.num != null && opts.num !== '') {
+          ctx.save(); ctx.translate((headX - 5.4) * s, (headY - 4.4) * s);
+          if (opts.flip) ctx.scale(-1, 1);
+          ctx.font = `900 ${Math.round(5.4 * s)}px Oswald, "Arial Black", sans-serif`;
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.lineWidth = Math.max(1.2, 1.7 * s); ctx.strokeStyle = 'rgba(0,0,0,.55)';
+          ctx.strokeText(String(opts.num), 0, 0); ctx.fillStyle = '#ffffff'; ctx.fillText(String(opts.num), 0, 0);
+          ctx.restore();
+        }
+        // Front bumper.
+        smooth([[headX + 3.6, headY - 6.7], [headX + 8.7, headY - 5.7], [headX + 8.9, headY - 3.7], [headX + 4.0, headY - 4.5]],
+          '#f2f4f7', 'rgba(0,0,0,.38)', .6);
+        line([[headX + 5.1, headY - 5.35], [headX + 7.8, headY - 4.9]], K.trim, 1.0);
+        if (visor) {
+          smooth([[headX + 2.4, headY - 4.0], [headX + 8.8, headY - 3.5], [headX + 9.2, headY + .8],
+            [headX + 6.4, headY + 1.8], [headX + 3.0, headY + .6]], 'rgba(8,14,26,.58)', 'rgba(190,220,255,.45)', .65);
+          curve([headX + 3.4, headY - 2.9], [headX + 6.2, headY - 1.6], [headX + 8.5, headY - 2.4], 'rgba(210,235,255,.55)', .9);
+        }
+        // Facemask: mounts, brow bar, verticals, mouth bar and chin bar.
+        const mask = '#d9e0e8', maskDark = 'rgba(20,26,34,.72)';
+        const bars = [
+          [[headX + 6.8, headY - 4.6], [headX + 13.8, headY - 3.6], [headX + 14.4, headY + 1.2], [headX + 13.6, headY + 7.2]],
+          [[headX + 7.2, headY + .6], [headX + 14.3, headY + 1.2]],
+          [[headX + 6.6, headY + 5.4], [headX + 13.6, headY + 7.2]],
+          [[headX + 10.4, headY - 4.0], [headX + 10.9, headY + 6.7]],
+          [[headX + 13.9, headY - 3.7], [headX + 14.4, headY + 1.2], [headX + 13.6, headY + 7.2]]
+        ];
+        bars.forEach(b => line(b, maskDark, 2.55));
+        bars.forEach(b => line(b, mask, 1.55));
+        [[6.8, -4.6], [7.2, .6], [6.6, 5.4]].forEach(([mx, my]) =>
+          ell(headX + mx, headY + my, 1.05, 1.05, '#f4f7fa', 0, 'rgba(0,0,0,.42)', .55));
+        // Chin strap and cup.
+        curve([headX - 6.8, headY + 3.8], [headX - .5, headY + 7.8], [headX + 5.8, headY + 7.2], '#ffffff', 1.65);
+        smooth([[headX + 3.4, headY + 6.2], [headX + 7.4, headY + 6.5], [headX + 6.7, headY + 8.8], [headX + 3.8, headY + 8.7]],
+          '#f7f9fb', 'rgba(0,0,0,.36)', .6);
+      }
+      ctx.restore(); // head stabilization
+      ctx.restore(); // torso lean
+    }
+
+    leg(-1, true);
+    torsoAndHead();
+    leg(1, false);
+    ctx.restore();
+  }
+  // Player-frame cache: the maximum-detail athlete is rendered once per
+  // quantized animation frame (12-step run cycle, pose, kit, number, skin,
+  // build) at supersampled detail, then blitted. A full 11-on-11 play reuses
+  // a few hundred small frames instead of redrawing thousands of paths at
+  // 60fps on a phone. Falls/dives draw direct (rare, wide silhouettes).
+  function sprite(x, y, K, phase, opts) {
+    opts = opts || {};
+    if ((opts.fall || 0) > .02 || opts.pose === 'dive' || typeof document === 'undefined') {
+      drawSpriteDetailed(x, y, K, phase, opts); return;
+    }
+    const cache = sprite._cache || (sprite._cache = new Map());
+    const q = (v, step) => Math.round((v || 0) / step);
+    const phaseQ = Math.round((((phase || 0) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) / (Math.PI / 6)) % 12 * (Math.PI / 6);
+    const key = [K.jersey, K.pants, K.helmet, K.trim, K.num, opts.num, opts.skin || 0,
+      q(opts.bulk || 1, .03), q(opts.tall || 1, .03), opts.pose || '', opts.run ? 1 : 0,
+      q(opts.stance, .25), q(opts.throwP, .125), opts.sleeve ? 1 : 0, opts.towel ? 1 : 0,
+      Math.round(phaseQ * 20)].join('|');
+    let frame = cache.get(key);
+    if (!frame) {
+      frame = document.createElement('canvas'); frame.width = 190; frame.height = 210;
+      const mainCtx = ctx; ctx = frame.getContext('2d');
+      // y=115 gives depth .932; opts.s chosen so the baked scale is 1.75,
+      // safely in full-detail territory, then drawn down to broadcast size.
+      drawSpriteDetailed(95, 115, K, phaseQ, { ...opts, flip: false, fall: 0, s: 1.444 });
+      ctx = mainCtx;
+      if (cache.size >= 512) cache.delete(cache.keys().next().value);
+      cache.set(key, frame);
+    } else { cache.delete(key); cache.set(key, frame); }   // LRU touch
+    const depth = 0.86 + Math.max(0, Math.min(1, y / H)) * 0.34;
+    const scale = ((opts.s || 1) * 1.30 * depth) / 1.75;
+    ctx.save(); ctx.imageSmoothingEnabled = true;
+    ctx.translate(x, y); if (opts.flip) ctx.scale(-1, 1);
+    ctx.drawImage(frame, -95 * scale, -115 * scale, 190 * scale, 210 * scale);
     ctx.restore();
   }
   // rot aims the long axis. With spin set, the ball spirals AROUND that axis
