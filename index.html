@@ -2779,25 +2779,36 @@ const pages = {
   },
   async recruit() {
     if (!TEAM) return jobs();
-    const t = TEAM, c = t.colors, board = (() => { try { const saved = JSON.parse(localStorage.getItem('board-' + t.id + '-' + LEAGUE.season) || 'null'); if (saved && saved.round >= (LEAGUE.round || 0)) return saved.list; } catch (e) {} return (t.detail.board || []).slice(); })(), tab = sessionStorage.rtab || 'list';
+    const t = TEAM, c = t.colors, tab = sessionStorage.rtab || 'list', seq = (pages._recruitSeq = (pages._recruitSeq || 0) + 1);
+    const localBoard = (() => { try { const saved = JSON.parse(localStorage.getItem('board-' + t.id + '-' + LEAGUE.season) || 'null'); if (saved && saved.round >= (LEAGUE.round || 0)) return saved.list || []; } catch (e) {} return []; })();
     const pos = sessionStorage.rpos || '', st = sessionStorage.rst || '';
     const MAX = { QB: 4, RB: 5, WR: 9, TE: 4, LT: 3, LG: 3, C: 3, RG: 3, RT: 3, DE: 6, DT: 6, LB: 9, CB: 7, S: 6, K: 2, P: 2, ATH: 0 };
     // every uncommitted recruit, five stars down to one: fetched in batches, shown as you scroll
     const fetchAll = async () => { const out = []; for (let from = 0; ; from += 1000) { let q = sb.from('recruits').select('id,pos,name,stars,state,ovr,top,committed,ht,wt,town').eq('season', LEAGUE.season).is('committed', null).order('id').range(from, from + 999);
       if (pos) q = q.eq('pos', pos); if (st) q = q.eq('stars', +st);
       const { data } = await q; out.push(...(data || [])); if (!data || data.length < 1000) break; } return out; };
+    // Canonical board (owner Dec 25: Recruiting said 16/25, Prospect List 25/25):
+    // sources used to merge capped at 25 BEFORE committed kids were pruned, so a stale
+    // board full of committed kids blocked the refill entries from entering, pruning then
+    // dropped it to 16, and the next load merged the refill into the pruned board = 25.
+    // Now: gather every source (last saved action first -- it is the newest refill/edit,
+    // then this device, then the published staff board), drop committed kids from ALL of
+    // them, and only then merge up to 25. Same board on every tab, every load.
+    let actBoard = [];
     try { const { data: acts } = await sb.from('actions').select('payload').eq('team', t.id).eq('kind', 'recruit').order('id', { ascending: false }).limit(1);
-      // merge every board source (server/staff refill, this device, last saved action) --
-      // Dec 24 night: a stale local board hid the staff's refill and the page then saved
-      // the shrunken board back over it, so the board never refilled on screen
-      const seen = new Set(board.map(b => b.id));
-      for (const b of (t.detail.board || [])) if (!seen.has(b.id) && board.length < 25) { board.push(b); seen.add(b.id); }
-      if (acts && acts[0] && acts[0].payload && acts[0].payload.season === LEAGUE.season && acts[0].payload.list)
-        for (const b of acts[0].payload.list) if (!seen.has(b.id) && board.length < 25) { board.push(b); seen.add(b.id); } } catch (e) {}
+      if (acts && acts[0] && acts[0].payload && acts[0].payload.season === LEAGUE.season && acts[0].payload.list) actBoard = acts[0].payload.list; } catch (e) {}
+    const sources = [actBoard, localBoard, t.detail.board || []];
+    const unionIds = [...new Set(sources.flatMap(s => s.map(b => b.id)))];
     const [list, { data: mine }, { data: signed }] = await Promise.all([fetchAll(),
-      board.length ? sb.from('recruits').select('*').eq('season', LEAGUE.season).in('id', board.map(b => b.id)) : { data: [] },
+      unionIds.length ? sb.from('recruits').select('*').eq('season', LEAGUE.season).in('id', unionIds) : { data: [] },
       sb.from('recruits').select('*').eq('season', LEAGUE.season).eq('committed', t.id)]);
-    { const gone = new Set((mine || []).filter(r => r.committed != null).map(r => r.id)); if (gone.size) { for (let i = board.length - 1; i >= 0; i--) if (gone.has(board[i].id)) board.splice(i, 1); TEAM.detail.board = board.slice(); try { localStorage.setItem('board-' + t.id + '-' + LEAGUE.season, JSON.stringify({ round: (LEAGUE.round || 0) - 1, list: board })); } catch (e) {} } } // never save the shrunken board back: it overwrites the staff refill (Dec 24 night)
+    if (seq !== pages._recruitSeq) return;   // a newer Recruiting load superseded this one; don't draw stale
+    const gone = new Set((mine || []).filter(r => r.committed != null).map(r => r.id)), board = [], seen = new Set();
+    for (const src of sources) for (const b of src) if (!gone.has(b.id) && !seen.has(b.id) && board.length < 25) { board.push(b); seen.add(b.id); }
+    TEAM.detail.board = board.slice();
+    try { localStorage.setItem('board-' + t.id + '-' + LEAGUE.season, JSON.stringify({ round: LEAGUE.round || 0, list: board })); } catch (e) {}
+    // local cache only -- never save this merged board back as an action: it would
+    // overwrite the staff refill server-side (Dec 24 night)
     const keep = {}; for (const p of t.detail.roster) if (p[2] !== 'SR') keep[p[1]] = (keep[p[1]] || 0) + 1;
     const got = {}; for (const r of signed || []) { const pp = r.pos === 'OL' ? OL5[Math.floor(gemHashOf(r, 'olspot') * 5) % 5] : r.pos; got[pp] = (got[pp] || 0) + 1; }
     const posOf = r => r.pos === 'OL' ? OL5[Math.floor(gemHashOf(r, 'olspot') * 5) % 5] : r.pos;   // generic OL rows (pre-spot publish) count at their derived spot
