@@ -854,7 +854,7 @@ function simbotHtmlInner(g) {
   }).join('');
   const mins = Math.round(scenes.reduce((a, x) => a + (x.dur || 3000), 0) / 60000);
   return `<div class="card" id="simbotCard"><h2>🕹️ Simbot View</h2>
-  <p class="mute" style="margin-top:0"><b>Every play</b> runs the whole game snap by snap — formations, motion, play-action, the lot (about ${mins} minutes at 1×, faster at 2×/4×/8×). <b>Highlights</b> is the short reel. Pick a quarter to jump there. ${every.real ? 'Every snap recorded live by the sim as it happened.' : 'Full play-by-play rebuilt from this box score — same score, same scoring plays.'}</p>
+  <p class="mute" style="margin-top:0"><b>Every play</b> runs the whole game snap by snap — formations, motion, play-action, the lot (about ${mins} minutes at 1×, faster at 2×/4×/8×). <b>Highlights</b> is the short reel. Pick a quarter to jump there. <b>🎥 Broadcast cam</b> is the angled TV view — huddle break, walk to the line, depth and shadows; <b>🕹️ Tecmo cam</b> is the flat old-school view. ${every.real ? 'Every snap recorded live by the sim as it happened.' : 'Full play-by-play rebuilt from this box score — same score, same scoring plays.'}</p>
   <div id="sbQuarters" class="row" style="align-items:center;margin:0 0 10px">${qBtns}</div>
   <div style="background:#000;border:3px solid #333;border-radius:10px;overflow:hidden">
     <canvas id="sbCv" width="960" height="540" tabindex="0" role="img" aria-label="Simbot View full game replay" style="display:block;width:100%;height:auto"></canvas>
@@ -868,6 +868,7 @@ function simbotHtmlInner(g) {
     <button id="sbSkipQ" class="ghost" ${btn}>Skip quarter ⏭⏭</button>
     <button id="sbSpeed" class="ghost" ${btn}>1× speed</button>
     <button id="sbSound" class="ghost" ${btn}>🔊 Sound on</button>
+    <button id="sbCam" class="ghost" ${btn}>🎥 Broadcast cam</button>
   </div>
   <details style="margin-top:10px"><summary><b>Play-by-play</b> <span class="mute">(${scenes.length} plays — tap one to jump there)</span></summary>
   <div id="sbList" style="margin-top:6px">${listHtml}</div></details></div>`;
@@ -903,6 +904,7 @@ function simbotInit(g) {
   const abbr = t => (t.abbr || t.name.split(/\s+/).map(w => w[0]).join('').slice(0, 4)).toUpperCase();
   const cap = $('#sbCap'), prog = $('#sbProg'), playBtn = $('#sbPlay');
   let idx = -1, playing = false, speed = 1, sound = true, raf = 0, t0 = 0, pausedAt = 0, curEl = 0, AC = null;
+  let camMode = 'iso'; try { camMode = localStorage.getItem('sbCam') === 'tecmo' ? 'tecmo' : 'iso'; } catch (e) {}
   let queue = [], qi = 0, started = false, fired = false;
   let master = null, crowdGain = null, noiseBuf = null;
   const DUR = 3900, CARD_DUR = 2300;
@@ -1828,7 +1830,7 @@ function simbotInit(g) {
     for (let i = 0; i < seedStr.length; i++) { seedH ^= seedStr.charCodeAt(i); seedH = Math.imul(seedH, 16777619); }
     const vary = n => ((seedH >>> (n * 4)) & 15) / 15;
     const longPlay = Math.abs(end - start) > 34;
-    const viewW = (longPlay && cel === 0 ? 41 : 36.5) - cel * 4.5;   // widen for bombs, punch in on the finish
+    const viewW = ((longPlay && cel === 0 ? 41 : 36.5) + (camMode === 'iso' ? 9 : 0)) - cel * 4.5;   // widen for bombs, punch in on the finish
     let action = bx;
     if (['td-pass', 'big-pass', 'int', 'inc'].includes(sc.type)) {
       const cy2 = end;
@@ -1843,6 +1845,18 @@ function simbotInit(g) {
       ? Math.sin(now / 16) * 4 * (1 - cel / .45) : 0;
     const X = yd => (yd - cam) / viewW * W + hitShake;
     const fieldY = 98 + hitShake * .4, fieldH = H - 70 - fieldY, midY = fieldY + fieldH * .52;
+    // Broadcast isometric camera (owner Dec 26, NCAA13 CPU-vs-CPU video, own
+    // style): the field is projected like a TV sideline camera -- far sideline
+    // shifted right and compressed, near sideline wide, yard lines diagonal,
+    // players depth-scaled. Tecmo mode keeps the flat projection untouched.
+    const iso = camMode === 'iso';
+    const isoT = y => Math.max(0, Math.min(1, (y - fieldY) / fieldH));
+    const PY = y => iso ? fieldY + 16 + isoT(y) * (fieldH - 30) : y;
+    const PX = (yd, y) => X(yd) + (iso ? (.5 - isoT(y)) * 104 : 0);
+    const isoPoly = (yd1, yd2) => { ctx.beginPath();
+      ctx.moveTo(PX(yd1, fieldY), PY(fieldY)); ctx.lineTo(PX(yd2, fieldY), PY(fieldY));
+      ctx.lineTo(PX(yd2, fieldY + fieldH), PY(fieldY + fieldH)); ctx.lineTo(PX(yd1, fieldY + fieldH), PY(fieldY + fieldH));
+      ctx.closePath(); };
     // stadium bowl behind the far sideline: prerendered base + live flashes,
     // flags, and a crowd wave only while a touchdown banner is up
     ctx.drawImage(getCrowdBase(oc, dc, oh, off, def), 0, hitShake * .4);
@@ -1876,8 +1890,9 @@ function simbotInit(g) {
       const inEz = yd < 0 || yd >= 100;
       ctx.fillStyle = inEz ? (turf ? (turf[2] || shade(turf[0], .8)) : (yd < 0 ? oc : dc))
         : ((yd / 5) % 2 ? (turf ? turf[1] : '#3cb53a') : (turf ? turf[0] : '#2f9e2e'));
-      ctx.fillRect(X(yd), fieldY, X(yd + 5) - X(yd) + 1, fieldH);
-      if (inEz) { ctx.save(); ctx.beginPath(); ctx.rect(X(yd), fieldY, X(yd + 5) - X(yd) + 1, fieldH); ctx.clip();
+      if (iso) { isoPoly(yd, yd + 5.02); ctx.fill(); }
+      else ctx.fillRect(X(yd), fieldY, X(yd + 5) - X(yd) + 1, fieldH);
+      if (inEz) { ctx.save(); ctx.beginPath(); ctx.rect(X(yd) - 60, fieldY, X(yd + 5) - X(yd) + 121, fieldH); ctx.clip();
         ctx.strokeStyle = 'rgba(255,255,255,.13)'; ctx.lineWidth = 9;                    // end-zone diagonal stripes
         for (let d = -8; d < 14; d++) { ctx.beginPath();
           ctx.moveTo(X(yd) + d * 26, fieldY + fieldH); ctx.lineTo(X(yd) + d * 26 + fieldH * .55, fieldY); ctx.stroke(); }
@@ -1889,7 +1904,7 @@ function simbotInit(g) {
     ctx.fillStyle = light; ctx.fillRect(0, fieldY, W, fieldH);
     { // detailed grass blades, anchored to the field so they scroll naturally
       const pat = grassPat || (grassPat = ctx.createPattern(grassTile, 'repeat'));
-      ctx.save(); ctx.beginPath(); ctx.rect(0, fieldY, W, fieldH); ctx.clip();
+      ctx.save(); if (iso) { isoPoly(cam - 6, cam + viewW + 6); ctx.clip(); } else { ctx.beginPath(); ctx.rect(0, fieldY, W, fieldH); ctx.clip(); }
       ctx.translate(-((cam * W / viewW) % 192), 0); ctx.fillStyle = pat;
       ctx.fillRect(0, fieldY, W + 192, fieldH); ctx.restore();
       // worn patches and a soft diagonal mow sheen over the blades
@@ -1900,18 +1915,36 @@ function simbotInit(g) {
       }
     }
     // sidelines with team-color border
-    ctx.fillStyle = oc; ctx.fillRect(0, fieldY, W, 5); ctx.fillRect(0, fieldY + fieldH - 5, W, 5);
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, fieldY + 5, W, 6); ctx.fillRect(0, fieldY + fieldH - 11, W, 6);
+    if (iso) {
+      const side = (y, col, w) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath();
+        ctx.moveTo(PX(cam - 6, y), PY(y)); ctx.lineTo(PX(cam + viewW + 6, y), PY(y)); ctx.stroke(); };
+      side(fieldY + 2, oc, 7); side(fieldY + 9, '#ffffff', 6);
+      side(fieldY + fieldH - 2, oc, 9); side(fieldY + fieldH - 10, '#ffffff', 7);
+      // far-side ad boards + benches, near-side team area: broadcast dressing
+      for (let i = 0; i < 4; i++) { const bx2 = 30 + i * 238;
+        ctx.fillStyle = i % 2 ? dc : oc; ctx.fillRect(bx2, fieldY - 13, 226, 17);
+        ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.font = '900 13px "Courier New", monospace'; ctx.textAlign = 'center';
+        ctx.fillText((i % 2 ? def : off).name.toUpperCase() + '  ★  THE PROGRAM', bx2 + 113, fieldY); }
+      ctx.fillStyle = 'rgba(10,14,24,.55)'; ctx.fillRect(0, fieldY + fieldH - 1, W, 15);
+      for (let i = 0; i < 34; i++) { ctx.fillStyle = i % 3 ? oc : '#e8e8e8';
+        ctx.beginPath(); ctx.arc(16 + i * 28 + Math.sin(now / 300 + i) * 1.5, fieldY + fieldH + 6, 4.6, 0, 7); ctx.fill(); }
+    } else {
+      ctx.fillStyle = oc; ctx.fillRect(0, fieldY, W, 5); ctx.fillRect(0, fieldY + fieldH - 5, W, 5);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, fieldY + 5, W, 6); ctx.fillRect(0, fieldY + fieldH - 11, W, 6);
+    }
     // yard lines + big numbers (bottom numbers upside-down, like a real field)
     for (let yd = Math.ceil(cam / 5) * 5; yd < cam + viewW; yd += 5) {
       if (yd < 0 || yd > 100) continue;
       ctx.fillStyle = 'rgba(255,255,255,.95)';
-      ctx.fillRect(X(yd) - (yd % 10 === 0 ? 3.2 : 2), fieldY + 11, yd % 10 === 0 ? 6.4 : 4, fieldH - 22);
+      if (iso) { ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = yd % 10 === 0 ? 6 : 3.6;
+        ctx.beginPath(); ctx.moveTo(PX(yd, fieldY + 12), PY(fieldY + 12));
+        ctx.lineTo(PX(yd, fieldY + fieldH - 12), PY(fieldY + fieldH - 12)); ctx.stroke(); }
+      else ctx.fillRect(X(yd) - (yd % 10 === 0 ? 3.2 : 2), fieldY + 11, yd % 10 === 0 ? 6.4 : 4, fieldH - 22);
       if (yd % 10 === 0 && yd > 0 && yd < 100) {
         const num = String(yd <= 50 ? yd : 100 - yd);
         ctx.font = '900 54px "Courier New", monospace'; ctx.textAlign = 'center';
         ctx.fillStyle = 'rgba(255,255,255,.92)';
-        ctx.fillText(num, X(yd) + 28, fieldY + 74);
+        ctx.save(); if (iso) { ctx.translate(PX(yd, fieldY + 60) + 26, PY(fieldY + 74)); ctx.transform(1, 0, -.24, .82, 0, 0); ctx.fillText(num, 0, 0); ctx.restore(); } else { ctx.fillText(num, X(yd) + 28, fieldY + 74); ctx.restore(); }
         ctx.save(); ctx.translate(X(yd) - 28, fieldY + fieldH - 50); ctx.rotate(Math.PI);
         ctx.fillText(num, 0, 0); ctx.restore();
         // little arrowheads pointing at the nearest goal
@@ -1924,11 +1957,14 @@ function simbotInit(g) {
     ctx.fillStyle = 'rgba(255,255,255,.9)';
     for (let yd = Math.ceil(cam); yd < cam + viewW; yd++) {
       if (yd < 0 || yd > 100) continue;
-      ctx.fillRect(X(yd) - 2, midY - 70, 4, 17); ctx.fillRect(X(yd) - 2, midY + 53, 4, 17);
+      if (iso) { ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 3.6;
+        [[midY - 70, midY - 53], [midY + 53, midY + 70]].forEach(([y1, y2]) => { ctx.beginPath();
+          ctx.moveTo(PX(yd, y1), PY(y1)); ctx.lineTo(PX(yd, y2), PY(y2)); ctx.stroke(); }); }
+      else { ctx.fillRect(X(yd) - 2, midY - 70, 4, 17); ctx.fillRect(X(yd) - 2, midY + 53, 4, 17); }
     }
     // original midfield shield (no pro logos anywhere near this)
     if (cam < 56 && cam + viewW > 44) {
-      ctx.save(); ctx.translate(X(50), midY);
+      ctx.save(); ctx.translate(PX(50, midY), PY(midY)); if (iso) ctx.transform(.86, 0, -.22, .78, 0, 0);
       ctx.beginPath(); ctx.moveTo(-34, -44); ctx.lineTo(34, -44); ctx.lineTo(34, 6);
       ctx.quadraticCurveTo(34, 38, 0, 50); ctx.quadraticCurveTo(-34, 38, -34, 6); ctx.closePath();
       ctx.fillStyle = '#12244d'; ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = '#ffffff'; ctx.stroke();
@@ -2007,8 +2043,11 @@ function simbotInit(g) {
     });
     // line of scrimmage (blue) + line to gain (yellow) + down marker on the sideline
     const gainYd = start + Math.max(1, sc.togo || 10);
-    ctx.fillStyle = 'rgba(70,150,255,.95)'; ctx.fillRect(X(start) - 2.5, fieldY + 11, 5, fieldH - 22);
-    if (gainYd <= 100 && sc.type !== 'fg' && sc.type !== 'punt') { ctx.fillStyle = 'rgba(255,210,74,.95)'; ctx.fillRect(X(gainYd) - 2, fieldY + 11, 4, fieldH - 22); }
+    const losLine = (yd, col, w) => { if (iso) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath();
+        ctx.moveTo(PX(yd, fieldY + 12), PY(fieldY + 12)); ctx.lineTo(PX(yd, fieldY + fieldH - 12), PY(fieldY + fieldH - 12)); ctx.stroke(); }
+      else { ctx.fillStyle = col; ctx.fillRect(X(yd) - w / 2, fieldY + 11, w, fieldH - 22); } };
+    losLine(start, 'rgba(70,150,255,.95)', 5);
+    if (gainYd <= 100 && sc.type !== 'fg' && sc.type !== 'punt') losLine(gainYd, 'rgba(255,210,74,.95)', 4);
     // ---- players: real 11-on-11 choreography, drawn back-to-front by depth ----
     const phase = now / 78;
     const lane = k => midY + k;
@@ -2017,7 +2056,22 @@ function simbotInit(g) {
     const isRet = sc.type === 'td-ret' || sc.type === 'ko';
     const pre = clamp01(p / .16);                                   // pre-snap: motion + set
     const actors = [], fx = [];
-    const A = (yd, y, K, opts, ph) => actors.push({ x: X(yd), y, K, opts: opts || {}, ph: ph == null ? phase : ph });
+    const A = (yd, y, K, opts, ph) => {
+      opts = opts || {};
+      if (iso && p < .16 && !isKick) {
+        // huddle break: both units start clustered, then walk/jog to the line
+        const h = ease(clamp01(p / .16)), n = actors.length;
+        const offSide = K === offK;
+        const hx = start + (offSide ? -7.5 : 7.5) + ((n % 5) - 2) * 1.15;
+        const hy = midY + (offSide ? -16 : 16) + (Math.floor(n / 5) % 3 - 1) * 30 + ((n * 37) % 13);
+        yd = hx + (yd - hx) * h; y = hy + (y - hy) * h;
+        if (h > .04 && h < .96) { opts = { ...opts, run: true, stance: 0, pose: '' }; }
+        else if (h <= .04) { opts = { ...opts, run: false, stance: 0, pose: '' }; }
+      }
+      const t = isoT(y);
+      if (iso) opts = { ...opts, s: (opts.s || 1) * (.56 + t * .42), bulk: (opts.bulk || 1) * .92, tall: (opts.tall || 1) * 1.03 };
+      actors.push({ x: PX(yd, y), y: PY(y), K, opts, ph: ph == null ? phase : ph });
+    };
     const lerp = (a, b, t) => a + (b - a) * t;
     const qbDepth = ['i', 'single', 'goal', 'option'].includes(sc.form) ? 1.7 : /^pistol/.test(sc.form || '') ? 3.6 : 5;
     const qbX = start - qbDepth, qbY = lane(8);
@@ -2353,7 +2407,13 @@ function simbotInit(g) {
         ctx.fillStyle = '#fff'; ctx.fillText(a.opts.tag, a.x, a.y - 75);
       }
     });
-    fx.forEach(f => f());
+    if (iso) { const sh = (.5 - isoT(carY)) * 104;
+      ctx.save(); ctx.translate(sh, PY(carY) - carY); fx.forEach(f => f()); ctx.restore();
+      if (ballGround != null) { const bg = ballGround, bsh = (.5 - isoT(bg)) * 104;
+        ballPx += bsh; ballGround = PY(bg); ballPy = ballGround - (bg - ballPy) * .94; }
+      for (let i = 0; i < trail.length; i++) { const tr = trail[i];
+        trail[i] = [tr[0] + (.5 - isoT(tr[1])) * 104, PY(tr[1]) - 6, tr[2], tr[3]]; }
+    } else fx.forEach(f => f());
     // ball shadow on the turf, spiral trail, then the ball on top
     if (ballGround != null) {
       const hgt = Math.max(0, ballGround - ballPy);
@@ -2376,7 +2436,7 @@ function simbotInit(g) {
     ctx.globalAlpha = 1;
     ball(ballPx, ballPy, 1.18, ballRot, ballSpin);
     if (sc.down) { // chunky original shield down marker at the line of scrimmage
-      const mx = X(start), my = fieldY + fieldH - 58;
+      const mx = PX(start, fieldY + fieldH - 58), my = PY(fieldY + fieldH - 58);
       ctx.fillStyle = 'rgba(0,0,0,.34)'; ctx.beginPath(); ctx.ellipse(mx + 3, my + 43, 27, 6, 0, 0, 7); ctx.fill();
       ctx.fillStyle = '#2b2b2b'; ctx.fillRect(mx - 3, my + 28, 6, 17);                              // marker post
       const shield = (w, top, bot, col) => { ctx.fillStyle = col; ctx.beginPath();
@@ -2394,7 +2454,7 @@ function simbotInit(g) {
       ctx.fillStyle=sc.down===3?'#111':'#fff'; ctx.fillText(distTxt,mx,my+56);
     }
     if (gainYd <= 100 && sc.down && sc.type !== 'fg' && sc.type !== 'punt') { // front chain stake at the line to gain
-      const mx = X(gainYd), my = fieldY + fieldH - 48;
+      const mx = PX(gainYd, fieldY + fieldH - 48), my = PY(fieldY + fieldH - 48);
       ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(mx + 2, my + 34, 21, 5, 0, 0, 7); ctx.fill();
       ctx.fillStyle = '#2b2b2b'; ctx.fillRect(mx - 2.5, my + 20, 5, 15);
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(mx - 21, my - 26); ctx.lineTo(mx + 21, my - 26);
@@ -2405,6 +2465,35 @@ function simbotInit(g) {
       ctx.quadraticCurveTo(mx - 16, my + 16, mx - 16, my + 4); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#fff'; ctx.font = '900 17px "Courier New", monospace'; ctx.textAlign = 'center';
       ctx.fillText('1ST', mx, my + 7);
+    }
+    if (iso) {
+      // 2008 broadcast lighting: late-afternoon sun rake, far-side haze,
+      // soft vignette and a glossy sheen over the turf (cheap gradients only)
+      const sun = ctx.createLinearGradient(0, fieldY, W, fieldY + fieldH);
+      sun.addColorStop(0, 'rgba(255,236,180,.16)'); sun.addColorStop(.45, 'rgba(255,255,255,0)');
+      sun.addColorStop(1, 'rgba(0,20,60,.20)');
+      ctx.fillStyle = sun; ctx.fillRect(0, fieldY, W, fieldH);
+      const haze = ctx.createLinearGradient(0, fieldY, 0, fieldY + 120);
+      haze.addColorStop(0, 'rgba(190,215,255,.20)'); haze.addColorStop(1, 'rgba(190,215,255,0)');
+      ctx.fillStyle = haze; ctx.fillRect(0, fieldY, W, 120);
+      const vig = ctx.createRadialGradient(W / 2, H / 2, H * .42, W / 2, H / 2, W * .72);
+      vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(0,0,10,.34)');
+      ctx.fillStyle = vig; ctx.fillRect(0, 0, W, H);
+    }
+    if (iso && cel > .45 && !sc.plain) {
+      // broadcast closeup-ish featured player between plays, own style plate
+      const fp2 = clamp01((cel - .45) / .3), cx2 = W - 118, cy2 = fieldY + fieldH - 92;
+      ctx.save(); ctx.globalAlpha = fp2;
+      ctx.fillStyle = 'rgba(5,8,18,.88)'; ctx.beginPath(); ctx.arc(cx2, cy2, 62, 0, 7); ctx.fill();
+      ctx.lineWidth = 4; ctx.strokeStyle = cc; ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx2, cy2, 58, 0, 7); ctx.clip();
+      ctx.fillStyle = shade(cc, .55); ctx.fillRect(cx2 - 62, cy2 - 62, 124, 124);
+      sprite(cx2, cy2 + 34, kit(sc.team), now / 300, { s: 2.05, pose: 'celebrate', num: carNum, skin: 3 });
+      ctx.restore();
+      ctx.save(); ctx.globalAlpha = fp2;
+      ctx.fillStyle = cc; ctx.fillRect(cx2 - 62, cy2 + 52, 124, 24);
+      ctx.fillStyle = '#fff'; ctx.font = '900 14px "Courier New", monospace'; ctx.textAlign = 'center';
+      ctx.fillText(cred.name.toUpperCase().slice(0, 16), cx2, cy2 + 68); ctx.restore();
     }
     // touchdown / big-play banner: flashing team-name plate slides in, confetti tumbles.
     // sc.team is always the credited team (scorer, interceptor, sacker, safety...),
@@ -2763,6 +2852,14 @@ function simbotInit(g) {
     e.target.textContent = sound ? '🔊 Sound on' : '🔇 Sound off';
     if (sound) { ensureAudio(); cheer(.6, 1.4); }
     else if (AC && master) master.gain.setTargetAtTime(0, AC.currentTime, .03);
+  };
+  const camBtn = $('#sbCam');
+  const paintCam = () => { if (camBtn) camBtn.textContent = camMode === 'iso' ? '🎥 Broadcast cam' : '🕹️ Tecmo cam'; };
+  paintCam();
+  if (camBtn) camBtn.onclick = () => {
+    camMode = camMode === 'iso' ? 'tecmo' : 'iso'; paintCam();
+    try { localStorage.setItem('sbCam', camMode); } catch (e) {}
+    if (!playing) { idx = Math.max(0, idx); draw(scenes[idx], started ? clamp01(curEl / (scenes[idx].dur || DUR)) : .08, performance.now()); }
   };
   $('#sbSkipQ').onclick = () => {
     const curQ = queue[qi] ? queue[qi].q : 1;
