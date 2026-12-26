@@ -695,6 +695,20 @@ function simbotInit(g) {
   const cv = $('#sbCv'); if (!cv) return;
   const { scenes } = simbotScenes(g);
   let ctx = cv.getContext('2d'); const W = 960, H = 540; ctx.imageSmoothingEnabled = true;
+  // Backing store matches the displayed size (capped at the 960x540 design
+  // size): a phone showing the canvas ~390px wide was rasterizing 960x540
+  // and downscaling every frame, which is pure fill-rate waste and a real
+  // source of the lag Bobby reported. All drawing stays in 960x540 space.
+  let viewScale = 1;
+  function fitCanvas() {
+    const cssW = cv.clientWidth || W;
+    const target = Math.min(W, Math.max(560, cssW * Math.min(window.devicePixelRatio || 1, 2)));
+    const sc = target / W;
+    if (Math.abs(sc - viewScale) < .02 && cv.width === Math.round(W * sc)) return;
+    viewScale = sc;
+    cv.width = Math.round(W * sc); cv.height = Math.round(H * sc);
+    ctx.setTransform(sc, 0, 0, sc, 0, 0); ctx.imageSmoothingEnabled = true;
+  }
   const teams = [T(g.home), T(g.away)];   // 0 home, 1 away -- offense always attacks left to right
   // Grandfathered colored turf follows the designated home team -- NOT g.att:
   // neutral-site/postseason rows publish att 0, which used to strip Boise's
@@ -863,7 +877,7 @@ function simbotInit(g) {
     const beard = !official && vary(4) > .58;
     const visor = !official && vary(5) > .55;
     const sleeve = !!opts.sleeve || vary(6) > .78;
-    const detail = s >= 1.62 ? 2 : s >= 1.02 ? 1 : 0;
+    const detail = s >= 1.45 ? 2 : s >= 1.02 ? 1 : 0;
     const t = phase || 0;
     const gait = Math.sin(t), gaitC = Math.cos(t);
     const breathe = Math.sin(t * .52 + seed % 7) * .32;
@@ -1360,39 +1374,136 @@ function simbotInit(g) {
     ctx.restore();
   }
   // Player-frame cache: the maximum-detail athlete is rendered once per
-  // quantized animation frame (12-step run cycle, pose, kit, number, skin,
-  // build) at supersampled detail, then blitted. A full 11-on-11 play reuses
-  // a few hundred small frames instead of redrawing thousands of paths at
-  // 60fps on a phone. Falls/dives draw direct (rare, wide silhouettes).
+  // quantized animation frame, then blitted. Smoothness rules (owner Dec 26,
+  // "it looks glitchy or laggy" -- the first cache baked on demand, so a
+  // dozen ~1000-path players rasterized in the same frame every time the
+  // run cycle stepped, and falls/dives redrew full detail every frame):
+  //  - 16-step run cycle (was 12: limbs visibly stepped at ~24fps);
+  //  - static poses (block/stance/idle/throw/kick) are phase-locked, so a
+  //    lineman is ONE cached frame, not 12 breathing variants;
+  //  - falls and dives are cached too (quantized), never drawn direct;
+  //  - frames are cropped to the player's actual extent (~2.4x fewer
+  //    pixels to rasterize and store than the old 190x210);
+  //  - the exact roster seen on the poster frame is prewarmed in idle
+  //    chunks before playback, so pressing play does not bake mid-play;
+  //  - identity is kit+number+skin: the same #22 keeps one body across
+  //    carry/checkdown/celebrate instead of three near-duplicate caches.
+  const spriteCache = new Map(), spriteIds = new Map(), pendingBakes = new Map(), spriteById = new Map(), spriteByNum = new Map();
+  let prewarmJobs = null, prewarmTimer = 0, spriteBakeBudget = 99;
+  function spriteKey(K, opts, step, steps, fallQ) {
+    return [K.jersey, K.pants, K.helmet, K.trim, opts.num, opts.skin || 0,
+      opts.pose || '', opts.run ? 1 : 0, Math.round((opts.stance || 0) * 4),
+      Math.round((opts.throwP || 0) * 16), fallQ, steps, step].join('|');
+  }
+  function bakeSprite(key, K, opts, step, steps, fallQ) {
+    const wide = fallQ > 0 || opts.pose === 'dive';
+    const frame = document.createElement('canvas');
+    frame.width = wide ? 220 : 104; frame.height = wide ? 168 : 144;
+    frame._ax = wide ? 110 : 52; frame._ay = wide ? 84 : 82;
+    const mainCtx = ctx; ctx = frame.getContext('2d');
+    // Anchor y gives depth ~.93; opts.s chosen so the baked scale is 1.5,
+    // full-detail territory and still supersampled vs the ~1.0-1.16 display
+    // scale, without rasterizing pixels nobody can see.
+    drawSpriteDetailed(frame._ax, frame._ay, K, step * Math.PI * 2 / steps,
+      { ...opts, flip: false, fall: fallQ / 10, stance: Math.round((opts.stance || 0) * 4) / 4,
+        throwP: Math.round((opts.throwP || 0) * 16) / 16, s: 1.24 });
+    ctx = mainCtx;
+    if (spriteCache.size >= 1536) spriteCache.delete(spriteCache.keys().next().value);
+    spriteCache.set(key, frame);
+    const bk = [K.jersey, K.pants, opts.num].join('|');
+    if (!spriteByNum.has(bk)) spriteByNum.set(bk, frame);
+    return frame;
+  }
   function sprite(x, y, K, phase, opts) {
     opts = opts || {};
-    if ((opts.fall || 0) > .02 || opts.pose === 'dive' || typeof document === 'undefined') {
-      drawSpriteDetailed(x, y, K, phase, opts); return;
-    }
-    const cache = sprite._cache || (sprite._cache = new Map());
-    const q = (v, step) => Math.round((v || 0) / step);
-    const phaseQ = Math.round((((phase || 0) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) / (Math.PI / 6)) % 12 * (Math.PI / 6);
-    const key = [K.jersey, K.pants, K.helmet, K.trim, K.num, opts.num, opts.skin || 0,
-      q(opts.bulk || 1, .03), q(opts.tall || 1, .03), opts.pose || '', opts.run ? 1 : 0,
-      q(opts.stance, .25), q(opts.throwP, .125), opts.sleeve ? 1 : 0, opts.towel ? 1 : 0,
-      Math.round(phaseQ * 20)].join('|');
-    let frame = cache.get(key);
+    if (typeof document === 'undefined') { drawSpriteDetailed(x, y, K, phase, opts); return; }
+    const idKey = [K.jersey, K.pants, K.helmet, K.trim, opts.num, opts.skin || 0].join('|');
+    if (!spriteIds.has(idKey)) { spriteIds.set(idKey, { K, opts: { ...opts } });
+      if (prewarmJobs && !prewarmJobs.length) { prewarmJobs = null; schedulePrewarm(); } }
+    // Throw/kick/catch arms move via throwP/pose, not the run cycle: locking
+    // their phase stops a QB windup from minting 20x16 cache variants.
+    const animated = (opts.run && !['throw', 'kick', 'catch'].includes(opts.pose)) || opts.pose === 'celebrate';
+    const steps = opts.pose === 'celebrate' ? 10 : 16;
+    const step = animated
+      ? Math.round((((phase || 0) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) / (Math.PI * 2 / steps)) % steps
+      : 0;
+    const fallQ = Math.round(Math.max(0, Math.min(1, opts.fall || 0)) * 10);
+    const key = spriteKey(K, opts, step, steps, fallQ);
+    let frame = spriteCache.get(key);
     if (!frame) {
-      frame = document.createElement('canvas'); frame.width = 190; frame.height = 210;
-      const mainCtx = ctx; ctx = frame.getContext('2d');
-      // y=115 gives depth .932; opts.s chosen so the baked scale is 1.75,
-      // safely in full-detail territory, then drawn down to broadcast size.
-      drawSpriteDetailed(95, 115, K, phaseQ, { ...opts, flip: false, fall: 0, s: 1.444 });
-      ctx = mainCtx;
-      if (cache.size >= 512) cache.delete(cache.keys().next().value);
-      cache.set(key, frame);
-    } else { cache.delete(key); cache.set(key, frame); }   // LRU touch
+      if (spriteBakeBudget > 0) { spriteBakeBudget--; frame = bakeSprite(key, K, opts, step, steps, fallQ); }
+      else {
+        // Bake budget spent this frame (possession flipped, new kit/pose):
+        // show the nearest cached phase -- 1/20 of a run cycle off, invisible
+        // -- and queue the exact frame to bake over the next frames instead
+        // of rasterizing a dozen players in one frame and hitching.
+        for (let d = 1; d <= steps / 2 && !frame; d++)
+          frame = spriteCache.get(spriteKey(K, opts, (step + d) % steps, steps, fallQ))
+               || spriteCache.get(spriteKey(K, opts, (step - d + steps) % steps, steps, fallQ));
+        if (!frame) frame = spriteById.get(idKey)   // same player, nearby pose, for a frame or two
+          || spriteByNum.get([K.jersey, K.pants, opts.num].join('|'));
+        if (frame) pendingBakes.set(key, [K, { ...opts }, step, steps, fallQ]);
+        else frame = bakeSprite(key, K, opts, step, steps, fallQ);   // first sighting: must show
+      }
+    }
+    spriteById.set(idKey, frame);
+    spriteByNum.set([K.jersey, K.pants, opts.num].join('|'), frame);
     const depth = 0.86 + Math.max(0, Math.min(1, y / H)) * 0.34;
-    const scale = ((opts.s || 1) * 1.30 * depth) / 1.75;
+    const scale = ((opts.s || 1) * 1.30 * depth) / 1.5;
     ctx.save(); ctx.imageSmoothingEnabled = true;
     ctx.translate(x, y); if (opts.flip) ctx.scale(-1, 1);
-    ctx.drawImage(frame, -95 * scale, -115 * scale, 190 * scale, 210 * scale);
+    ctx.drawImage(frame, -frame._ax * scale, -frame._ay * scale, frame.width * scale, frame.height * scale);
     ctx.restore();
+  }
+  // Idle prewarm: bake the poster's exact roster (run + carry cycles,
+  // celebration, static poses) a few ms at a time while Bobby reads the box
+  // score, pausing during playback. This is what makes the first play as
+  // smooth as the tenth.
+  function buildPrewarm() {
+    prewarmJobs = [];
+    const kits = [kit(0), kit(1)];
+    spriteIds.forEach(({ K, opts }) => {
+      const base = { num: opts.num, skin: opts.skin, bulk: opts.bulk, tall: opts.tall,
+        sleeve: opts.sleeve, towel: opts.towel };
+      const job = (KK, o, step, steps, fallQ) => prewarmJobs.push([KK, o, step, steps, fallQ || 0]);
+      for (let i = 0; i < 16; i++) job(K, { ...base, run: true }, i, 16);
+      if ([22, 13, 24, 4, 11, 5, 85, 7].includes(opts.num))
+        for (let i = 0; i < 16; i++) job(K, { ...base, run: true, pose: 'carry' }, i, 16);
+      if (opts.num === 22)
+        for (let i = 0; i < 16; i++) job(K, { ...base, run: true, pose: 'stiff' }, i, 16);
+      for (let i = 0; i < 10; i++) job(K, { ...base, run: true, pose: 'celebrate' }, i, 10);
+      job(K, { ...base, pose: 'block' }, 0, 16);
+      if ([11, 13, 5, 85, 24, 4].includes(opts.num)) job(K, { ...base, pose: 'catch' }, 0, 16);
+      if ([52, 44, 57, 94, 24, 21].includes(opts.num)) job(K, { ...base, pose: 'dive' }, 0, 16, 4);
+      [0, .5, 1].forEach(st => job(K, { ...base, stance: st }, 0, 16));
+      job(K, { ...base }, 0, 16, 9);
+      // Mirror kit: when possession flips, the same numbers wear the other
+      // kit -- prewarm that run cycle too or the flip scene bakes 20 players
+      // in one frame.
+      const other = kits.find(k => k.jersey !== K.jersey || k.pants !== K.pants);
+      if (other) {
+        for (let i = 0; i < 16; i++) job(other, { ...base, run: true }, i, 16);
+        job(other, { ...base, pose: 'block' }, 0, 16);
+        job(other, { ...base, stance: 1 }, 0, 16);
+      }
+    });
+  }
+  function schedulePrewarm() {
+    if (prewarmTimer || typeof document === 'undefined') return;
+    const tick = () => {
+      prewarmTimer = 0;
+      if (!cv.isConnected) return;
+      if (playing || document.visibilityState === 'hidden') { prewarmTimer = setTimeout(tick, 600); return; }
+      if (!prewarmJobs) buildPrewarm();
+      const tEnd = performance.now() + 4;
+      while (prewarmJobs.length && performance.now() < tEnd) {
+        const [K, o, step, steps, fq] = prewarmJobs.shift();
+        const key = spriteKey(K, o, step, steps, fq);
+        if (!spriteCache.has(key)) bakeSprite(key, K, o, step, steps, fq);
+      }
+      if (prewarmJobs.length) prewarmTimer = setTimeout(tick, 30);
+    };
+    prewarmTimer = setTimeout(tick, 60);
   }
   // rot aims the long axis. With spin set, the ball spirals AROUND that axis
   // (a QB throw: nose on the flight path, laces rolling over the top) instead
@@ -1445,6 +1556,49 @@ function simbotInit(g) {
     ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.arc(0, 0, 5 + amt * 5, 0, 7); ctx.fill();
     ctx.restore(); ctx.lineCap = 'butt';
   }
+  // Static broadcast layers are prerendered once and blitted: the crowd bowl
+  // (480 rects/frame), the grass pattern object, and the CRT scanline +
+  // vignette overlay (118 rects + a radial gradient/frame) were repainting
+  // every frame for zero visual change.
+  let crowdBase = null, crowdKey = '', overlayBase = null, grassPat = null;
+  function getCrowdBase(oc, dc, oh, offT, defT) {
+    const key = oc + dc + oh + (g.id || 0);
+    if (crowdBase && crowdKey === key) return crowdBase;
+    crowdKey = key;
+    crowdBase = document.createElement('canvas'); crowdBase.width = W; crowdBase.height = 98;
+    const c = crowdBase.getContext('2d');
+    const sky = c.createLinearGradient(0, 0, 0, 98);
+    sky.addColorStop(0, '#0a1230'); sky.addColorStop(1, '#1b2a52');
+    c.fillStyle = sky; c.fillRect(0, 0, W, 98);
+    for (let r = 0; r < 3; r++) for (let i = 0; i < 160; i++) {
+      if (i % 40 === 20) continue;
+      const hsh = (i * 37 + r * 91 + (g.id || 0)) % 7;
+      c.fillStyle = ['#c9a227', '#e8e8e8', oc, dc, '#8a93a6', '#d9a066', oh][hsh];
+      c.fillRect(3 + i * 6, 57 + r * 8, 4, 6);
+    }
+    c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(0, 72, W, 3); c.fillRect(0, 54, W, 3);
+    [[70, oc, abbr(offT)], [W - 70, dc, abbr(defT)]].forEach(([bxp, col, txt]) => {
+      c.fillStyle = col; c.fillRect(bxp - 52, 58, 104, 17);
+      c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(bxp - 52, 58, 104, 3);
+      c.fillStyle = '#fff'; c.font = '900 13px "Courier New", monospace'; c.textAlign = 'center';
+      c.fillText(txt, bxp, 71);
+    });
+    c.fillStyle = '#0a0f22'; c.fillRect(0, 79, W, 19);
+    c.fillStyle = '#ffd24a'; c.font = '900 14px "Courier New", monospace'; c.textAlign = 'center';
+    c.fillText('★ THE PROGRAM ★ SIMBOT VIEW ★ THE PROGRAM ★ SIMBOT VIEW ★', W / 2, 93);
+    return crowdBase;
+  }
+  function getOverlay() {
+    if (overlayBase) return overlayBase;
+    overlayBase = document.createElement('canvas'); overlayBase.width = W; overlayBase.height = H - 70;
+    const c = overlayBase.getContext('2d');
+    c.fillStyle = 'rgba(0,0,0,.055)';
+    for (let yy = 0; yy < H - 70; yy += 4) c.fillRect(0, yy, W, 2);
+    const vig = c.createRadialGradient(W / 2, H / 2 - 30, H * .42, W / 2, H / 2 - 30, H * .95);
+    vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(0,0,0,.30)');
+    c.fillStyle = vig; c.fillRect(0, 0, W, H - 70);
+    return overlayBase;
+  }
   function draw(sc, p, now) {
     // sc.team = credited team (banner/caption); sc.off = team with the ball at the snap.
     // On sacks/picks/fumbles/safeties they are different teams -- drawing the credited
@@ -1489,32 +1643,24 @@ function simbotInit(g) {
       ? Math.sin(now / 16) * 4 * (1 - cel / .45) : 0;
     const X = yd => (yd - cam) / viewW * W + hitShake;
     const fieldY = 98 + hitShake * .4, fieldH = H - 70 - fieldY, midY = fieldY + fieldH * .52;
-    // stadium bowl behind the far sideline: two crowd tiers, stairs, team banners,
-    // waving flags, camera flashes, and a crowd wave when somebody scores
-    const sky = ctx.createLinearGradient(0, 0, 0, fieldY);
-    sky.addColorStop(0, '#0a1230'); sky.addColorStop(1, '#1b2a52');
-    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, fieldY);
-    for (let r = 0; r < 3; r++) for (let i = 0; i < 160; i++) {
-      if (i % 40 === 20) continue;                                   // stair aisles
-      const hsh = (i * 37 + r * 91 + (g.id || 0)) % 7;
-      ctx.fillStyle = ['#c9a227', '#e8e8e8', oc, dc, '#8a93a6', '#d9a066', oh][hsh];
-      const wave = cel > 0 && sc.type.startsWith('td') ? Math.max(0, Math.sin(now / 130 - i * .22)) * 4 : 0;
-      const bob = ((i + r) % 4 === 0) ? Math.sin(now / 240 + i) * 1.5 : 0;
-      ctx.fillRect(3 + i * 6, 57 + r * 8 + bob - wave, 4, 6);
+    // stadium bowl behind the far sideline: prerendered base + live flashes,
+    // flags, and a crowd wave only while a touchdown banner is up
+    ctx.drawImage(getCrowdBase(oc, dc, oh, off, def), 0, hitShake * .4);
+    if (cel > 0 && sc.type.startsWith('td')) {
+      for (let r = 0; r < 3; r++) for (let i = 0; i < 160; i += 2) {
+        if (i % 40 === 20) continue;
+        const wave = Math.max(0, Math.sin(now / 130 - i * .22)) * 4;
+        if (wave < .6) continue;
+        const hsh = (i * 37 + r * 91 + (g.id || 0)) % 7;
+        ctx.fillStyle = ['#c9a227', '#e8e8e8', oc, dc, '#8a93a6', '#d9a066', oh][hsh];
+        ctx.fillRect(3 + i * 6, 57 + r * 8 - wave + hitShake * .4, 4, 6);
+      }
     }
     for (let i = 0; i < 26; i++) {                                   // camera flashes
       if (((i * 53 + Math.floor(now / 420)) % 11) !== 0) continue;
       ctx.fillStyle = 'rgba(255,255,255,.95)';
       ctx.fillRect((i * 173 + 40) % W, 56 + (i * 29) % 22, 3, 3);
     }
-    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(0, 72, W, 3); ctx.fillRect(0, 54, W, 3); // tier breaks
-    // team banners hanging on the wall
-    [[70, oc, abbr(off)], [W - 70, dc, abbr(def)]].forEach(([bxp, col, txt]) => {
-      ctx.fillStyle = col; ctx.fillRect(bxp - 52, 58, 104, 17);
-      ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(bxp - 52, 58, 104, 3);
-      ctx.fillStyle = '#fff'; ctx.font = '900 13px "Courier New", monospace'; ctx.textAlign = 'center';
-      ctx.fillText(txt, bxp, 71);
-    });
     for (let i = 0; i < 6; i++) {                                    // flags on the rim
       const fx = 90 + i * 156, fw = Math.sin(now / 180 + i * 2) * 4;
       ctx.strokeStyle = '#cfd4da'; ctx.lineWidth = 2;
@@ -1522,9 +1668,6 @@ function simbotInit(g) {
       ctx.fillStyle = i % 2 ? dc : oc;
       ctx.beginPath(); ctx.moveTo(fx, 40); ctx.lineTo(fx + 18, 43 + fw); ctx.lineTo(fx, 48); ctx.closePath(); ctx.fill();
     }
-    ctx.fillStyle = '#0a0f22'; ctx.fillRect(0, fieldY - 19, W, 19);
-    ctx.fillStyle = '#ffd24a'; ctx.font = '900 14px "Courier New", monospace'; ctx.textAlign = 'center';
-    ctx.fillText('★ THE PROGRAM ★ SIMBOT VIEW ★ THE PROGRAM ★ SIMBOT VIEW ★', W / 2, fieldY - 5);
     // field: vivid 16-bit turf, mow stripes + pixel texture. Colored-turf schools
     // keep their field at home (Boise blue, Eastern Washington red, Coastal teal,
     // Eastern Michigan gray, Central Arkansas purple/gray stripes, New Haven blue);
@@ -1545,7 +1688,7 @@ function simbotInit(g) {
     light.addColorStop(1, 'rgba(0,0,0,.14)');
     ctx.fillStyle = light; ctx.fillRect(0, fieldY, W, fieldH);
     { // detailed grass blades, anchored to the field so they scroll naturally
-      const pat = ctx.createPattern(grassTile, 'repeat');
+      const pat = grassPat || (grassPat = ctx.createPattern(grassTile, 'repeat'));
       ctx.save(); ctx.beginPath(); ctx.rect(0, fieldY, W, fieldH); ctx.clip();
       ctx.translate(-((cam * W / viewW) % 192), 0); ctx.fillStyle = pat;
       ctx.fillRect(0, fieldY, W + 192, fieldH); ctx.restore();
@@ -1989,7 +2132,7 @@ function simbotInit(g) {
       sc.type.startsWith('big') ? 'BIG PLAY!' : sc.type === 'punt' ? 'BIG PUNT!' : sc.type.startsWith('fourth') ? 'FIRST DOWN!' : '';
     if (banner && cel > 0) {
       const scoring = sc.type.startsWith('td') || sc.type === 'fg';
-      if (scoring) for (let i = 0; i < 80; i++) {
+      if (scoring) for (let i = 0; i < 52; i++) {
         const fx = (i * 137 + g.id * 31) % W, fy = ((now / 5.2 + i * 53) % 360) + 80;
         ctx.save(); ctx.translate(fx, fy); ctx.rotate(now / 300 + i);
         ctx.fillStyle = ['#ffd24a', cc, '#fff', ch2][i % 4]; ctx.fillRect(-3, -5, 6, 10); ctx.restore();
@@ -2067,12 +2210,8 @@ function simbotInit(g) {
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.strokeRect(14, fieldY + 10, lw, 32);
       ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(label, 14 + lw / 2, fieldY + 32, lw - 14);
     }
-    // subtle CRT scanlines + vignette, like an old tube TV
-    ctx.fillStyle = 'rgba(0,0,0,.055)';
-    for (let yy = 0; yy < H - 70; yy += 4) ctx.fillRect(0, yy, W, 2);
-    const vig = ctx.createRadialGradient(W / 2, H / 2 - 30, H * .42, W / 2, H / 2 - 30, H * .95);
-    vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(0,0,0,.30)');
-    ctx.fillStyle = vig; ctx.fillRect(0, 0, W, H - 70);
+    // subtle CRT scanlines + vignette, like an old tube TV (prerendered)
+    ctx.drawImage(getOverlay(), 0, 0);
     // replay wipe between plays
     if (p < .055) {
       const wp = p / .055;
@@ -2253,12 +2392,19 @@ function simbotInit(g) {
     const el = (now - t0) * speed; curEl = el;
     const dur = entry.kind === 'card' ? (entry.phase === 'final' ? 4200 : CARD_DUR) : DUR;
     const p = clamp01(el / dur);
+    spriteBakeBudget = 2;   // cap mid-play rasterization; see sprite()
+    if (pendingBakes.size) {
+      const [pk, pv] = pendingBakes.entries().next().value;
+      pendingBakes.delete(pk);
+      if (!spriteCache.has(pk)) { bakeSprite(pk, pv[0], pv[1], pv[2], pv[3], pv[4]); spriteBakeBudget--; }
+    }
     if (entry.kind === 'card') { if (entry.phase === 'final') drawFinal(p, now); else drawCard(entry, p, now); }
     else {
       idx = entry.i; draw(scenes[idx], p, now);
       if (!fired && p >= .78) { fired = true; sceneSound(scenes[idx].type); }   // cheer lands with the banner
     }
-    prog.style.width = Math.round(100 * (qi + p) / queue.length) + '%';
+    const progW = Math.round(100 * (qi + p) / queue.length) + '%';
+    if (prog._w !== progW) { prog._w = progW; prog.style.width = progW; }
     if (p >= 1) {
       qi++; fired = false; t0 = now;
       if (qi >= queue.length) { stop(true); return; }
@@ -2286,6 +2432,7 @@ function simbotInit(g) {
   function stop(done) {
     playing = false; cancelAnimationFrame(raf); crowdTo(.005, .8);
     playBtn.textContent = done ? (mode === 'full' ? '↻ Replay full game' : '↻ Replay ' + (mode > 4 ? 'OT' : 'Q' + mode)) : '▶ Watch highlights';
+    schedulePrewarm();
     if (done) { prog.style.width = '100%'; qi = queue.length - 1; setCaption(); }
   }
   playBtn.onclick = () => {
@@ -2316,8 +2463,16 @@ function simbotInit(g) {
     if (!cv.isConnected) { playing = false; try { AC && AC.close(); } catch (e) {} AC = null; window.removeEventListener('hashchange', sbCleanup); }
   });
   buildQueue(); markQuarters();
-  // poster frame so the card looks alive before anyone presses play
+  fitCanvas();
+  window.addEventListener('resize', function sbFit() {
+    if (!cv.isConnected) { window.removeEventListener('resize', sbFit); return; }
+    fitCanvas();
+    if (!playing && !started) { idx = 0; draw(scenes[0], .08, 400); idx = -1; }
+  });
+  // poster frame so the card looks alive before anyone presses play; it also
+  // registers the exact roster the idle prewarm then bakes ahead of time
   idx = 0; draw(scenes[0], .08, 400); idx = -1;
+  schedulePrewarm();
   prog.style.width = '0%';
 }
 
