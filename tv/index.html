@@ -578,7 +578,7 @@ if(GMD&&GMD.scenes&&GMD.scenes.length){
  const WRS=['WR1','WR2','SL','TE','RB'];
  const clampYl=y=>Math.max(-9,Math.min(109,y));
  add(9,()=>{camMode='fly';letterbox(true);crowd(.5);drum(true);show('bar',0);show('cm',0);fdl.visible=los.visible=false;
-   card('<h1>COLLEGE FOOTBALL</h1><p>'+AN+' at '+HN+'</p><p style="font-size:15px;opacity:.8">'+stadName(HS)+' · '+HS[4]+', '+HS[5]+' · '+CAPH.toLocaleString()+' seats</p>',1);
+   card('<h1>COLLEGE FOOTBALL</h1><p>'+(GMD.ar?'#'+GMD.ar+' ':'')+AN+' at '+(GMD.hr?'#'+GMD.hr+' ':'')+HN+'</p><p style="font-size:15px;opacity:.8">'+stadName(HS)+' · '+HS[4]+', '+HS[5]+' · '+CAPH.toLocaleString()+' seats</p>',1);
    say('p','Welcome to '+stadName(HS)+' in '+HS[4]+'. '+AN+' visits '+HN+', and every snap of this one is coming your way.')},null);
  GMD.scenes.forEach((sc,i)=>{
   const o=sc.off,L=sc.ball,dn=['','1ST','2ND','3RD','4TH'][sc.down]||'';
@@ -647,7 +647,7 @@ if(GMD&&GMD.scenes&&GMD.scenes.length){
  add(30,()=>{camMode='fly';letterbox(true);show('bar',0);fdl.visible=los.visible=false;const f=GMD.scenes[GMD.scenes.length-1];G.sh=GMD.hs!=null?GMD.hs:f.hs;G.sa=GMD.as!=null?GMD.as:f.aws;setBar();
    card('<h1 style="color:#ffd24a">FINAL</h1><h1>'+AN.toUpperCase()+' '+G.sa+' · '+HN.toUpperCase()+' '+G.sh+'</h1><p><button onclick="location.reload()" style="font-size:16px;padding:8px 16px">Watch again</button></p>',1);
    crowd(G.sh>G.sa?1:.2);say('p','That is the final. '+(G.sh>G.sa?HN:AN)+' wins it, '+Math.max(G.sh,G.sa)+' to '+Math.min(G.sh,G.sa)+'.')},null);
- $('mt').textContent=AN+' at '+HN;$('tourBtn').style.display='none';$('live').textContent='LIVE · '+AN.toUpperCase()+' AT '+HN.toUpperCase();document.querySelectorAll('.rk').forEach(e=>e.textContent='');
+ $('mt').textContent=(GMD.ar?'#'+GMD.ar+' ':'')+AN+' at '+(GMD.hr?'#'+GMD.hr+' ':'')+HN;$('tourBtn').style.display='none';$('live').textContent='LIVE · '+AN.toUpperCase()+' AT '+HN.toUpperCase();{const rk=document.querySelectorAll('.rk');rk[0].textContent=GMD.ar?'#'+GMD.ar:'';rk[1].textContent=GMD.hr?'#'+GMD.hr:''}const RKA=GMD.ar?'#'+GMD.ar+' ':'',RKH=GMD.hr?'#'+GMD.hr+' ':'';
  document.querySelector('#start p').textContent=(GMD.when||'Every play of the game')+' · '+GMD.scenes.length+' plays';
  $('spd').style.display=$('nxt').style.display='';const SP=[1,2,4];let si=0;
  $('spd').onclick=()=>{si=(si+1)%3;window.SPEED=SP[si];$('spd').textContent='Speed '+SP[si]+'x'};
