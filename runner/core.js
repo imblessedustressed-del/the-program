@@ -397,15 +397,17 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     if (missing.length) { await chunked(db, 'games', missing, 4); note.push(missing.length + ' games from the game-day worker'); }
     else note.push('games already published, skipped duplicate insert');
     delete L.pendingGames; }
-  else if (doMain && publish && L.phase === 'regular' && L.round > 0 && L.schedule[L.round - 1]) {
+  if (doMain && publish && L.phase === 'regular' && L.round > 0 && L.schedule[L.round - 1]) {
     // Dec 26 heal: standings/polls advanced to round 9 (Oklahoma 8-0 #1) but
     // Week 9 game rows/box scores were missing and pendingGames already gone.
-    // Rebuild any missing latest-round rows from team game records in state
-    // (scores/attendance exact; box seeded by Simbot) -- never replay a day.
-    const rd = L.round, pairs = L.schedule[rd - 1], { data: have } = await db.from('games').select('home,away').eq('season', L.season).eq('round', rd);
+    // Rebuild any missing rows from team game records in state (scores/
+    // attendance exact; box seeded by Simbot) -- never replay a day. Runs
+    // even alongside a newer pendingGames round, pinned to round 9 in
+    // Season 2 so the Dec 27 morning run cannot strand Week 9 for good.
+    const rd = L.season === 2 && L.round > 9 ? 9 : L.round, pairs = L.schedule[rd - 1], { data: have } = await db.from('games').select('home,away').eq('season', L.season).eq('round', rd);
     const seen = new Set((have || []).map(g => g.home + '|' + g.away)), missing = [];
     for (const [h, a] of pairs) { if (seen.has(h.i + '|' + a.i)) continue;
-      const hg = [...h.games].reverse().find(g => g.opp === a), ag = [...a.games].reverse().find(g => g.opp === h);
+      const hg = [...h.games].reverse().find(g => g.opp && g.opp.i === a.i), ag = [...a.games].reverse().find(g => g.opp && g.opp.i === h.i);
       if (!hg || !ag || hg.us !== ag.them || hg.them !== ag.us) continue;
       missing.push({ season: L.season, round: rd, home: h.i, away: a.i, hs: hg.us, aws: hg.them, att: hg.att || ag.att || 0,
         conf: h.division === a.division && h.conference === a.conference && h.conference !== 'Independent', ot: 0,
