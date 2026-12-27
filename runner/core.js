@@ -391,11 +391,27 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
   }
   if (phaseBefore === 'off' && L.phase === 'regular') await db.from('managers').update({ offers: null }).not('offers', 'is', null);
   // publish (phases: main = stats/league/teams/games/news, recruits, coaches)
-  if (doMain && publish && L.pendingGames && L.pendingGames.length) {   // games first + dedupe: a CPU death later in main must not lose or double the round (Dec 24 #65)
-    const pg = L.pendingGames, { data: have } = await db.from('games').select('id').eq('season', pg[0].season).eq('round', pg[0].round).limit(1);
-    if (!have || !have.length) { await chunked(db, 'games', pg, 16); note.push(pg.length + ' games from the game-day worker'); }
+  if (doMain && publish && L.pendingGames && L.pendingGames.length) {   // games first + dedupe per matchup: Dec 26 round 9 -- one existing row must never skip the rest of the round
+    const pg = L.pendingGames, { data: have } = await db.from('games').select('home,away').eq('season', pg[0].season).eq('round', pg[0].round);
+    const seen = new Set((have || []).map(g => g.home + '|' + g.away)), missing = pg.filter(g => !seen.has(g.home + '|' + g.away));
+    if (missing.length) { await chunked(db, 'games', missing, 4); note.push(missing.length + ' games from the game-day worker'); }
     else note.push('games already published, skipped duplicate insert');
     delete L.pendingGames; }
+  else if (doMain && publish && L.phase === 'regular' && L.round > 0 && L.schedule[L.round - 1]) {
+    // Dec 26 heal: standings/polls advanced to round 9 (Oklahoma 8-0 #1) but
+    // Week 9 game rows/box scores were missing and pendingGames already gone.
+    // Rebuild any missing latest-round rows from team game records in state
+    // (scores/attendance exact; box seeded by Simbot) -- never replay a day.
+    const rd = L.round, pairs = L.schedule[rd - 1], { data: have } = await db.from('games').select('home,away').eq('season', L.season).eq('round', rd);
+    const seen = new Set((have || []).map(g => g.home + '|' + g.away)), missing = [];
+    for (const [h, a] of pairs) { if (seen.has(h.i + '|' + a.i)) continue;
+      const hg = [...h.games].reverse().find(g => g.opp === a), ag = [...a.games].reverse().find(g => g.opp === h);
+      if (!hg || !ag || hg.us !== ag.them || hg.them !== ag.us) continue;
+      missing.push({ season: L.season, round: rd, home: h.i, away: a.i, hs: hg.us, aws: hg.them, att: hg.att || ag.att || 0,
+        conf: h.division === a.division && h.conference === a.conference && h.conference !== 'Independent', ot: 0,
+        box: { st: [{ pts: hg.us }, { pts: hg.them }], players: [[], []], injuries: [], ev: [], pbp: [], pbpn: [], rebuilt: 1 }, post: null, div: null }); }
+    if (missing.length) { await chunked(db, 'games', missing, 4); note.push('healed ' + missing.length + ' missing round ' + rd + ' games from state'); }
+    if (L.season === 2 && rd === 9) L.healDec26Games = 1; }
   if (publish) L.publishPending = phase === 'coaches' ? null : 1;   // cleared only by last phase; a dead phase leaves it set so next run heals publish-only
   const ST = doMain ? stats(L) : null; if (ST && ST.pre && !L.teams.some(t => t.games.length)) L.preAwards = { season: L.season, data: ST.pre };
   // Dec 24 #68: the ~7MB state_put in EVERY phase timed out (runner_store 500)

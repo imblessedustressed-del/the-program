@@ -37,7 +37,8 @@ const publishAll = async () => {
     // one-time Dec 24 #67 partial publish (round 4 scores in, teams2 timed
     // out, recruits/coaches never ran, schedule migration maybe unlanded).
     const heal67 = peek0.season === 2 && peek0.round === 4 && !peek0.healDec24;
-    if ((peek0.pendingGames && peek0.pendingGames.length) || peek0.publishPending || heal67) {
+    const healDec26 = peek0.season === 2 && peek0.round === 9 && !peek0.healDec26Games;   // Dec 26: round 9 standings/polls in, game rows missing
+    if ((peek0.pendingGames && peek0.pendingGames.length) || peek0.publishPending || heal67 || healDec26) {
       console.log('heal publish only: pending', (peek0.pendingGames || []).length, 'publishPending', !!peek0.publishPending, 'heal67', heal67, 'season', peek0.season, 'round', peek0.round);
       await edge('?publish=1&auto=1');   // apply phase (preserves pendingGames)
       // GitHub-side full load so deferred migrations (Perfection schedule,
