@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Program — Stadiums</title>
+<style>
+html,body{margin:0;height:100%;background:#05070b;overflow:hidden;font-family:system-ui,Segoe UI,Arial,sans-serif;color:#fff}
+canvas{display:block}
+#ui{position:fixed;left:10px;top:10px;z-index:5;background:rgba(8,10,16,.82);border:1px solid #333;border-radius:8px;padding:10px;width:290px;max-width:calc(100vw - 40px)}
+#ui input,#ui select{width:100%;box-sizing:border-box;padding:7px;border-radius:5px;border:1px solid #444;background:#111;color:#fff;font-size:15px}
+#ui .row{display:flex;gap:6px;margin-top:7px;flex-wrap:wrap}
+#ui button{flex:1;padding:7px 6px;border:0;border-radius:5px;background:#2a2f3a;color:#fff;font-weight:700;cursor:pointer;font-size:13px}
+#ui button.on{background:#c8102e}
+#card{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);text-align:center;z-index:4;pointer-events:none;text-shadow:0 2px 8px #000}
+#card .lf{font-size:13px;letter-spacing:3px;color:#ffd24a;font-weight:800}
+#card h1{margin:4px 0;font-size:clamp(26px,5vw,52px);font-weight:900;letter-spacing:1px;font-style:italic}
+#card .sub{font-size:clamp(13px,2vw,18px);color:#ddd}
+#card .bar{height:6px;margin:8px auto 0;width:260px;border-radius:3px}
+#geo{font-size:12px;color:#9ab;margin-top:6px;line-height:1.35}
+#hide{position:fixed;right:10px;top:10px;z-index:6;padding:6px 10px;background:#2a2f3a;border:0;color:#fff;border-radius:5px;font-weight:700}
+small{color:#9aa}
+</style></head><body>
+<button id="hide">Hide panel</button>
+<div id="ui">
+ <b style="color:#ffd24a;letter-spacing:2px">THE PROGRAM · STADIUMS</b>
+ <input id="q" list="dl" placeholder="Type a school..." style="margin-top:6px"><datalist id="dl"></datalist>
+ <div class="row"><button id="prev">◀ Prev</button><button id="rnd">Random</button><button id="next">Next ▶</button></div>
+ <div class="row"><button id="night" class="on">Night game</button><button id="day">Day game</button></div>
+ <div class="row"><button data-cam="fly" class="on">Flyover</button><button data-cam="blimp">Blimp</button><button data-cam="side">Sideline</button></div>
+ <div style="margin-top:8px;font-size:13px">Stadium expansion: <b id="expv">+0</b> seats<input id="exp" type="range" min="0" max="40000" step="1000" value="0" style="padding:0"></div>
+ <div id="geo"></div>
+ <small>Drag to look around, wheel/pinch to zoom. Stadium designs and names are made up; sizes follow each school's real capacity.</small>
+</div>
+<div id="card"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="schools.js"></script>
+<script src="stad.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+// ---------- renderer ----------
+const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(2,devicePixelRatio));R.setSize(innerWidth,innerHeight);R.shadowMap.enabled=false;document.body.appendChild(R.domElement);
+const S=new THREE.Scene(),cam=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,1,6000);
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();R.setSize(innerWidth,innerHeight)});
+let world=null,NIGHT=true,CAM='fly',crowdMat=null,T=0,dragYaw=0,dragPitch=0,zoom=1,lastDrag=-9;
+const hemi=new THREE.HemisphereLight(0xffffff,0x334422,.6),sun=new THREE.DirectionalLight(0xffffff,.8);S.add(hemi,sun);
+// ---------- build ----------
+let CUR=0,STAD=null;
+function build(i){CUR=(i+SCH.length)%SCH.length;const s=SCH[CUR];location.hash=encodeURIComponent(s[0]);$('q').value=s[0];
+ if(world){S.remove(world);disposeAll(world)}world=new THREE.Group();S.add(world);
+ const lv=(window.LIVE||{})[s[0]]||{},cap=(lv.seats||s[6])+(+$('exp').value),bld=lv.build&&lv.build.seats?lv.build.seats:(+new URLSearchParams(location.search).get('build')||0),r=rng(hash(s[0])),b=biome(s[4],s[5]),turf=COLOR_TURF[s[0]];
+ buildSky(world,b);
+ const fm=new THREE.Mesh(new THREE.PlaneGeometry(120,53.3),new THREE.MeshStandardMaterial({map:fieldTex(s,turf),roughness:.9}));fm.rotation.x=-Math.PI/2;fm.position.y=.05;world.add(fm);
+ const ap=new THREE.Mesh(new THREE.PlaneGeometry(R0IN*2*RX,R0IN*2*RZ),M(turf?new THREE.Color(turf.c).multiplyScalar(.75):'#25632a'));ap.rotation.x=-Math.PI/2;ap.position.y=.02;world.add(ap);
+ STAD=buildStadium(world,s,cap,r);const R0=Math.max(STAD.rimR*RX+40,160);
+ if(bld)addConstruction(world,STAD,bld,s);
+ const H=buildTerrain(world,b,(hash(s[4])%1000)/100,R0);buildScenery(world,b,r,H,R0);
+ hemi.intensity=NIGHT?.45:.75;hemi.color.set(NIGHT?0x8899bb:0xffffff);sun.intensity=NIGHT?.0:.9;sun.position.set(300,500,200);
+ if(NIGHT){const fl=new THREE.PointLight(0xfff6e0,1.6,500,1.2);fl.position.set(0,140,0);world.add(fl);
+  const glow=canvasTex(128,128,(x,W)=>{const g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,250,230,1)');g.addColorStop(.3,'rgba(255,240,200,.5)');g.addColorStop(1,'rgba(255,240,200,0)');x.fillStyle=g;x.fillRect(0,0,128,128)});
+  STAD.lights.forEach(p=>{const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:glow,blending:THREE.AdditiveBlending,depthWrite:false}));sp.position.copy(p);sp.scale.setScalar(34);world.add(sp)})}
+ $('card').innerHTML=`<div class="lf">LIVE FROM ${s[4].toUpperCase()}, ${s[5]}</div><h1>${stadName(s)}</h1><div class="sub">${s[0]} ${s[1]} · ${s[3]} · ${s[2]} · ${cap.toLocaleString()} seats${turf?' · signature colored turf':''}${bld?' · 🏗️ +'+bld.toLocaleString()+' seats under construction':''}</div><div class="bar" style="background:linear-gradient(90deg,${s[7]},${s[8]})"></div>`;
+ $('geo').innerHTML='<b>Around the stadium:</b> '+b.desc;
+ T=0;dragYaw=dragPitch=0;zoom=1}
+
+// ---------- camera ----------
+const look=new THREE.Vector3();
+function frame(){requestAnimationFrame(frame);const dt=1/60;T+=dt;if(crowdMat&&crowdMat.userData.sh)crowdMat.userData.sh.uniforms.uT.value=T;
+ const span=STAD?Math.max(STAD.rimR*RX,90):120;const auto=(T-lastDrag>4)?1:0;if(auto)dragYaw+=dt*.06;
+ let p;if(CAM==='fly'){const a=-.6+dragYaw+T*.05,d=span*2.1*zoom,h=span*.5*zoom+34+dragPitch*200;p=new THREE.Vector3(Math.cos(a)*d,h,Math.sin(a)*d*.85);look.set(0,span*.05,0)}
+ else if(CAM==='blimp'){const a=dragYaw,d=span*.9*zoom;p=new THREE.Vector3(Math.cos(a)*d,span*2.6*zoom+dragPitch*200,Math.sin(a)*d);look.set(0,0,0)}
+ else{const a=dragYaw*.6;p=new THREE.Vector3(Math.sin(a)*40,6*zoom+dragPitch*40,-34);look.set(Math.sin(a)*40+Math.sin(a)*10,10,30)}
+ cam.position.lerp(p,.06);cam.lookAt(look);R.render(S,cam)}
+let dn=null;R.domElement.addEventListener('pointerdown',e=>{dn=[e.clientX,e.clientY]});addEventListener('pointerup',()=>dn=null);
+addEventListener('pointermove',e=>{if(!dn)return;dragYaw+=(e.clientX-dn[0])*.005;dragPitch=Math.max(-.3,Math.min(1,dragPitch-(e.clientY-dn[1])*.003));dn=[e.clientX,e.clientY];lastDrag=T});
+R.domElement.addEventListener('wheel',e=>{zoom=Math.max(.35,Math.min(2.5,zoom*(e.deltaY>0?1.1:.9)));lastDrag=T},{passive:true});
+let pinch=0;R.domElement.addEventListener('touchmove',e=>{if(e.touches.length===2){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);if(pinch)zoom=Math.max(.35,Math.min(2.5,zoom*pinch/d));pinch=d;lastDrag=T}},{passive:true});R.domElement.addEventListener('touchend',()=>pinch=0);
+
+// ---------- UI ----------
+$('dl').innerHTML=SCH.map(s=>`<option value="${s[0]}">`).join('');
+$('q').addEventListener('change',()=>{const i=SCH.findIndex(s=>s[0].toLowerCase()===$('q').value.toLowerCase());if(i>=0)build(i)});
+$('prev').onclick=()=>build(CUR-1);$('next').onclick=()=>build(CUR+1);$('rnd').onclick=()=>build(Math.floor(Math.random()*SCH.length));
+$('night').onclick=()=>{NIGHT=true;$('night').classList.add('on');$('day').classList.remove('on');build(CUR)};
+$('day').onclick=()=>{NIGHT=false;$('day').classList.add('on');$('night').classList.remove('on');build(CUR)};
+document.querySelectorAll('[data-cam]').forEach(bt=>bt.onclick=()=>{CAM=bt.dataset.cam;document.querySelectorAll('[data-cam]').forEach(x=>x.classList.toggle('on',x===bt));dragYaw=dragPitch=0;zoom=1});
+$('exp').oninput=()=>{$('expv').textContent='+'+(+$('exp').value).toLocaleString()};$('exp').onchange=()=>build(CUR);
+$('hide').onclick=()=>{const u=$('ui');u.style.display=u.style.display==='none'?'':'none';$('hide').textContent=u.style.display==='none'?'Show panel':'Hide panel'};
+window.LIVE={};
+(async()=>{try{const sb=supabase.createClient('https://zvvratnamsheikbroixu.supabase.co','sb_publishable_4Z8diXh-IRmori8goTVEcw_RBj4L5ZL');
+ const {data}=await sb.from('teams').select('name,seats,colors,build:detail->ev->build');if(data&&data.length){data.forEach(t=>{LIVE[t.name]={seats:t.seats,build:t.build}});build(CUR)}}catch(e){console.warn(e)}})();
+const start=SCH.findIndex(s=>s[0]===decodeURIComponent(location.hash.slice(1)));build(start>=0?start:SCH.findIndex(s=>s[0]==='Oklahoma'));frame();
+addEventListener('hashchange',()=>{const i=SCH.findIndex(s=>s[0]===decodeURIComponent(location.hash.slice(1)));if(i>=0&&i!==CUR)build(i)});
+</script></body></html>
