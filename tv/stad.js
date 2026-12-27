@@ -28,7 +28,7 @@ function biome(city,st){const b={mtn:0,snow:0,hills:0,desert:0,plains:0,pines:0,
  if(b.city)b.desc+=', city skyline';if(b.ocean)b.desc+=', ocean';if(b.lake)b.desc+=', lake';
  return b}
 const initials=s=>{const w=s.replace(/[^A-Za-z &.-]/g,'').split(/[ -]+/).filter(x=>x&&!/^(of|the|at|&)$/i.test(x));return w.length===1?w[0].slice(0,4).toUpperCase():w.map(x=>x[0]).join('').slice(0,4).toUpperCase()};
-const stadName=s=>{const n=s[1].split(' ');return n[n.length-1].replace(/s$/,'')+' Field'};
+const stadName=s=>s[10]||(()=>{const n=s[1].split(' ');return n[n.length-1].replace(/s$/,'')+' Field'})();
 function rng(seed){let x=seed>>>0||1;return()=>{x^=x<<13;x^=x>>>17;x^=x<<5;return(x>>>0)/4294967296}}
 const hash=s=>{let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0};
 
