@@ -127,8 +127,10 @@ function finishStadium(G,s,cap,r,stands,fans,rimR,rimY,P,Q,opt){
  const sbx=Math.max(rimR*RX,88)+8;sb.position.set(sbx,Math.max(rimY,10)+sbH/2+4,0);sb.rotation.y=-Math.PI/2;G.add(sb);
  const post=new THREE.Mesh(new THREE.BoxGeometry(2,Math.max(rimY,10)+4,2),M('#555'));post.position.set(sbx+.5,(Math.max(rimY,10)+4)/2,0);G.add(post);
  // light towers
- const lt=cap<22000?[[-40,1],[40,1],[-40,-1],[40,-1]]:[[-70,1],[70,1],[-70,-1],[70,-1],[0,1],[0,-1]];const lights=[];
- lt.forEach(([x,sz])=>{const z=sz*(rimR*RZ+(cap<22000?8:2));const h=Math.max(rimY+22,32);const pole=new THREE.Mesh(new THREE.CylinderGeometry(.6,.9,h,6),M('#777'));pole.position.set(x,h/2,z);G.add(pole);
+ const outR=Math.max(rimR,...stands.map(sd=>sd.tr||0));const lights=[];
+ // light towers stand OUTSIDE every deck (upper decks included): placed on an ellipse beyond the outermost facade
+ const lt=cap<22000?[[-40,1],[40,1],[-40,-1],[40,-1]].map(([x,sz])=>[x,sz*(outR*RZ+8)]):[.62,Math.PI-.62,Math.PI+.62,-.62,0,Math.PI].map(a=>[Math.sin(a)*(outR+9)*RX,Math.cos(a)*(outR+9)*RZ]);
+ lt.forEach(([x,z])=>{const h=Math.max(rimY+22,32);const pole=new THREE.Mesh(new THREE.CylinderGeometry(.6,.9,h,6),M('#777'));pole.position.set(x,h/2,z);G.add(pole);
   const head=new THREE.Mesh(new THREE.BoxGeometry(10,6,1),new THREE.MeshBasicMaterial({color:NIGHT?0xfffbe8:0x9a9a9a}));head.position.set(x,h+2,z);head.lookAt(0,0,0);G.add(head);lights.push(head.position.clone())});
  // goalposts, field apron
  if(!opt.noCrowd)[-60,60].forEach(x=>{const gm=M('#ffd400',{roughness:.4});const base=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,4,8),gm);base.position.set(x,2,0);const cb=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,6.2,8),gm);cb.rotation.x=Math.PI/2;cb.position.set(x,4,0);G.add(base,cb);
