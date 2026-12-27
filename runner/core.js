@@ -62,6 +62,44 @@ const teamRow = (t, L) => ({
   },
 });
 
+
+// Dec 27: healed rows carried only points (Team Stats undefined, players empty).
+// Rebuild full box from state: team season totals/game scaled to actual score,
+// player season lines/game likewise. Seeded by matchup so rewrites are stable.
+function rebuiltBox(h, a, hs, aws) {
+  let sd = ((h.i + 1) * 2654435761 + (a.i + 1) * 97 + hs * 131 + aws) % 4294967296;
+  const rr = () => { sd = (sd * 1664525 + 1013904223) % 4294967296; return sd / 4294967296; };
+  const side = (t, pts) => {
+    const ts = t.ts || {}, gp = Math.max(1, ts.g || t.games.length || 8);
+    const ratio = Math.max(.55, Math.min(1.6, pts / Math.max(7, (ts.pf || 210) / gp)));
+    const passY = Math.round(((ts.py || 2000) / gp) * ratio * (.9 + rr() * .2));
+    const rushY = Math.round(((ts.ry || 1300) / gp) * ratio * (.9 + rr() * .2));
+    const passA = Math.max(12, Math.round(passY / 7.1)), rushA = Math.max(14, Math.round(rushY / 4.4));
+    const third = 11 + Math.round(rr() * 4);
+    const st = { pts, plays: passA + rushA, yds: passY + rushY, passA, passC: Math.round(passA * (.58 + rr() * .1)), passY,
+      passTD: Math.max(0, Math.round(pts / 14)), int: rr() < .45 ? 1 : 0, rushA, rushY, rushTD: Math.max(0, Math.round(pts / 16)),
+      sacks: Math.round(rr() * 3), fumL: rr() < .3 ? 1 : 0, third, thirdC: Math.round(third * (.3 + rr() * .3)),
+      fourth: 1, fourthC: rr() < .5 ? 1 : 0, fga: Math.round(rr() * 2), fgm: 0, punts: Math.max(2, Math.round(7 - pts / 9)),
+      pen: 4 + Math.round(rr() * 5), penY: 0, fd: Math.round((passY + rushY) / 17) };
+    st.fgm = Math.min(st.fga, Math.max(0, Math.round((pts % 7) / 3)));
+    const R = t.roster.filter(x => x.ss).map(x => {
+      const gpp = Math.max(1, x.ss.gp || gp), o = { n: x.name, pos: x.pos === 'OL' ? (x.spot || 'OL') : x.pos };
+      for (const k of ['cmp','att','py','ptd','int','car','ry','rtd','rec','recy','rectd','sk','defint','tk','solo','tfl','pbu','fga','fgm','xpa','xpm','punts','puntY','in20','pan','ska'])
+        o[k] = Math.round(((x.ss[k] || 0) / gpp) * ratio * (.85 + rr() * .3));
+      if (o.cmp > o.att) o.cmp = o.att; if (o.xpm > o.xpa) o.xpm = o.xpa; if (o.fgm > o.fga) o.fgm = o.fga;
+      return o;
+    });
+    const off = R.filter(x => x.att || x.car >= 3 || x.rec >= 2).sort((x,y) => (y.py+y.ry+y.recy)-(x.py+x.ry+x.recy)).slice(0,8);
+    const def = R.filter(x => x.tk >= 3 || x.sk || x.defint || x.pbu >= 2).sort((x,y) => (y.tk+y.sk*4+y.defint*4)-(x.tk+x.sk*4+x.defint*4)).slice(0,6);
+    const line = R.filter(x => x.pan >= 3 || x.ska).sort((x,y) => y.pan-x.pan).slice(0,3);
+    const kick = R.filter(x => x.fga || x.xpa || x.punts >= 2);
+    const seen = new Set();
+    return { st, players: [...off,...def,...line,...kick].filter(x => !seen.has(x.n) && seen.add(x.n)).slice(0, 18) };
+  };
+  const H = side(h, hs), A = side(a, aws);
+  return { st: [H.st, A.st], players: [H.players, A.players], injuries: [], ev: [], pbp: [], pbpn: [], rebuilt: 1 };
+}
+
 // season stats: player leaders, team stats, head coach records
 function stats(L) {
   const P = []; for (const t of L.teams) for (const p of t.roster) if (p.ss) P.push([p, t]);
@@ -400,18 +438,21 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
   if (doMain && publish && L.phase === 'regular' && L.round > 0 && L.schedule[L.round - 1]) {
     // Dec 26 heal: standings/polls advanced to round 9 (Oklahoma 8-0 #1) but
     // Week 9 game rows/box scores were missing and pendingGames already gone.
-    // Rebuild any missing rows from team game records in state (scores/
-    // attendance exact; box seeded by Simbot) -- never replay a day. Runs
-    // even alongside a newer pendingGames round, pinned to round 9 in
-    // Season 2 so the Dec 27 morning run cannot strand Week 9 for good.
-    const rd = L.season === 2 && L.round > 9 ? 9 : L.round, pairs = L.schedule[rd - 1], { data: have } = await db.from('games').select('home,away').eq('season', L.season).eq('round', rd);
+    // Rebuild any missing latest-round rows from team game records in state
+    // (scores/attendance exact; box seeded by Simbot) -- never replay a day.
+    const rd = L.round, pairs = L.schedule[rd - 1], { data: have } = await db.from('games').select('id,home,away,hs,aws,box').eq('season', L.season).eq('round', rd);
+    for (const row of have || []) {   // Dec 27: rewrite healed rows that carry only points
+      if (row.box && row.box.st && row.box.st[0] && row.box.st[0].yds != null && row.box.players && row.box.players[0] && row.box.players[0].length) continue;
+      const h = L.teams[row.home], a = L.teams[row.away]; if (!h || !a) continue;
+      const { error: ue } = await db.from('games').update({ box: rebuiltBox(h, a, row.hs, row.aws) }).eq('id', row.id);
+      if (!ue) note.push('rebuilt box stats ' + a.name + ' at ' + h.name); }
     const seen = new Set((have || []).map(g => g.home + '|' + g.away)), missing = [];
     for (const [h, a] of pairs) { if (seen.has(h.i + '|' + a.i)) continue;
-      const hg = [...h.games].reverse().find(g => g.opp && g.opp.i === a.i), ag = [...a.games].reverse().find(g => g.opp && g.opp.i === h.i);
+      const hg = [...h.games].reverse().find(g => g.opp === a), ag = [...a.games].reverse().find(g => g.opp === h);
       if (!hg || !ag || hg.us !== ag.them || hg.them !== ag.us) continue;
       missing.push({ season: L.season, round: rd, home: h.i, away: a.i, hs: hg.us, aws: hg.them, att: hg.att || ag.att || 0,
         conf: h.division === a.division && h.conference === a.conference && h.conference !== 'Independent', ot: 0,
-        box: { st: [{ pts: hg.us }, { pts: hg.them }], players: [[], []], injuries: [], ev: [], pbp: [], pbpn: [], rebuilt: 1 }, post: null, div: null }); }
+        box: rebuiltBox(h, a, hg.us, hg.them), post: null, div: null }); }
     if (missing.length) { await chunked(db, 'games', missing, 4); note.push('healed ' + missing.length + ' missing round ' + rd + ' games from state'); }
     if (L.season === 2 && rd === 9) L.healDec26Games = 1; }
   if (publish) L.publishPending = phase === 'coaches' ? null : 1;   // cleared only by last phase; a dead phase leaves it set so next run heals publish-only

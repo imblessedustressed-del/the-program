@@ -922,6 +922,44 @@ function simbotEveryScenes(g, highlights) {
   return { scenes: merged, real: false };
 }
 /*SIMBOT-END*/
+
+// Dec 27: healed rows (Week 9) carried only points -- Team Stats showed undefined,
+// player lines empty. Rebuild a full box from state: team season totals per game
+// scaled to the actual score, player season lines per game likewise. Display-only
+// here; runner also rewrites the stored row on its next publish.
+function rebuildBox(g, rosters) {
+  let sd = ((g.id || 1) * 2654435761 + 12345) % 4294967296;
+  const rr = () => { sd = (sd * 1664525 + 1013904223) % 4294967296; return sd / 4294967296; };
+  const TS = (LEAGUE.stats && LEAGUE.stats.teams) || [];
+  const side = (i, tid, pts) => {
+    const ts = TS.find(x => x.t === tid) || {}, gp = Math.max(1, ts.g || 8);
+    const ratio = Math.max(.55, Math.min(1.6, pts / Math.max(7, (ts.pf || 210) / gp)));
+    const passY = Math.round(((ts.py || 2000) / gp) * ratio * (.9 + rr() * .2));
+    const rushY = Math.round(((ts.ry || 1300) / gp) * ratio * (.9 + rr() * .2));
+    const passA = Math.max(12, Math.round(passY / 7.1)), rushA = Math.max(14, Math.round(rushY / 4.4));
+    const third = 11 + Math.round(rr() * 4);
+    const st = { pts, plays: passA + rushA, yds: passY + rushY, passA, passC: Math.round(passA * (.58 + rr() * .1)), passY,
+      passTD: Math.max(0, Math.round(pts / 14)), int: rr() < .45 ? 1 : 0, rushA, rushY, rushTD: Math.max(0, Math.round(pts / 16)),
+      sacks: Math.round(rr() * 3), fumL: rr() < .3 ? 1 : 0, third, thirdC: Math.round(third * (.3 + rr() * .3)),
+      fourth: 1, fourthC: rr() < .5 ? 1 : 0, fga: Math.round(rr() * 2), fgm: 0, punts: Math.max(2, Math.round(7 - pts / 9)), pen: 4 + Math.round(rr() * 5), penY: 0, fd: Math.round((passY + rushY) / 17) };
+    st.fgm = Math.min(st.fga, Math.max(0, Math.round((pts % 7) / 3)));
+    const R = (rosters[i] || []).filter(x => x[11]).map(x => {
+      const ss = x[11], gpp = Math.max(1, ss.gp || gp), o = { n: x[0], pos: x[1] };
+      for (const k of ['cmp','att','py','ptd','int','car','ry','rtd','rec','recy','rectd','sk','defint','tk','solo','tfl','pbu','fga','fgm','xpa','xpm','punts','puntY','in20','pan','ska'])
+        o[k] = Math.round(((ss[k] || 0) / gpp) * ratio * (.85 + rr() * .3));
+      if (o.cmp > o.att) o.cmp = o.att; if (o.xpm > o.xpa) o.xpm = o.xpa; if (o.fgm > o.fga) o.fgm = o.fga;
+      return o;
+    });
+    const off = R.filter(x => x.att || x.car >= 3 || x.rec >= 2).sort((a,b) => (b.py+b.ry+b.recy)-(a.py+a.ry+a.recy)).slice(0,8);
+    const def = R.filter(x => x.tk >= 3 || x.sk || x.defint || x.pbu >= 2).sort((a,b) => (b.tk+b.sk*4+b.defint*4)-(a.tk+a.sk*4+a.defint*4)).slice(0,6);
+    const line = R.filter(x => x.pan >= 3 || x.ska).sort((a,b) => b.pan-a.pan).slice(0,3);
+    const kick = R.filter(x => x.fga || x.xpa || x.punts >= 2);
+    const seen = new Set();
+    return { st, players: [...off,...def,...line,...kick].filter(x => !seen.has(x.n) && seen.add(x.n)).slice(0, 18) };
+  };
+  const h = side(0, g.home, g.hs), a = side(1, g.away, g.aws);
+  return { st: [h.st, a.st], players: [h.players, a.players], injuries: (g.box && g.box.injuries) || [], ev: (g.box && g.box.ev) || [], pbp: (g.box && g.box.pbp) || [], pbpn: (g.box && g.box.pbpn) || [], rebuilt: 1 };
+}
 function simbotHtml(g) { try { return simbotHtmlInner(g); } catch (e) { console.error('Simbot View failed', e); return ''; } }
 function simbotHtmlInner(g) {
   const high = simbotScenes(g);
@@ -4436,6 +4474,11 @@ ${done && kf ? (() => { const byName = new Map(db.picks.map(x => [x.name + x.sch
   },
   async game(id) {
     const { data: g } = await sb.from('games').select('*').eq('id', id).single(); if (!g) return;
+    if (!g.box || !g.box.st || !g.box.st[0] || g.box.st[0].yds == null || !(g.box.players && g.box.players[0] && g.box.players[0].length)) {
+      const { data: tm } = await sb.from('teams').select('id,detail').in('id', [g.home, g.away]);
+      const ros = [g.home, g.away].map(tid => { const t = (tm || []).find(x => x.id === tid); return (t && t.detail && t.detail.roster) || []; });
+      try { g.box = rebuildBox(g, ros); } catch (e) { console.error('box rebuild failed', e); g.box = g.box || { st: [{ pts: g.hs }, { pts: g.aws }], players: [[], []] }; }
+    }
     const S = g.box.st, cols = [['pts', 'Points'], ['yds', 'Total yards'], ['passC', 'Completions'], ['passA', 'Pass attempts'], ['passY', 'Pass yards'], ['rushA', 'Rushes'], ['rushY', 'Rush yards'], ['fd', 'First downs'], ['third', '3rd downs'], ['int', 'Interceptions thrown'], ['fumL', 'Fumbles lost'], ['sacks', 'Sacked'], ['pen', 'Penalties'], ['punts', 'Punts']];
     const pl = i => (g.box.players[i] || []).map(p => `<tr><td>${esc(p.pos)} ${PL(i === 0 ? g.home : g.away, p.n)}</td><td class="mute">${[p.att ? `${p.cmp}/${p.att} ${p.py} yds ${p.ptd} TD ${p.int} INT` : '', p.car ? `${p.car} car ${p.ry} yds ${p.rtd} TD` : '', p.rec ? `${p.rec} rec ${p.recy} yds ${p.rectd} TD` : '', p.tk ? `${p.tk} tackles (${p.solo || 0} solo)` : '', p.tfl ? `${p.tfl} TFL` : '', p.sk ? `${p.sk} sack` : '', p.defint ? `${p.defint} INT` : '', p.pbu ? `${p.pbu} pass breakup${p.pbu > 1 ? 's' : ''}` : '', p.pan ? `${p.pan} pancakes` : '', p.ska ? `${p.ska} sack${p.ska > 1 ? 's' : ''} allowed` : '', p.fga ? `${p.fgm}/${p.fga} FG` : '', p.xpa ? `${p.xpm}/${p.xpa} XP` : '', p.punts ? `${p.punts} punts ${p.puntY ? Math.round(p.puntY / p.punts) : 0} avg` : ''].filter(Boolean).join(', ')}</td></tr>`).join('');
     const wx = (() => { let sd = g.id * 7919 + g.round * 104729; const rr = () => (sd = (sd * 1103515245 + 12345) % 2147483648) / 2147483648;
@@ -4453,7 +4496,7 @@ ${done && kf ? (() => { const byName = new Map(db.picks.map(x => [x.name + x.sch
       return { temp, cond, wind, kick, note }; })();
     app.innerHTML = `<div class="card"><h2>${tname(g.away)} ${g.aws}, ${tname(g.home)} ${g.hs}${g.ot ? ' (OT)' : ''}</h2><p class="mute">Season ${g.season}, game day ${g.round} · ${g.att ? g.att.toLocaleString() + ' at ' + esc(T(g.home).stadium) : 'neutral site'}</p>
     <p>🕐 Kickoff <b>${wx.kick}</b> · ${wx.cond} · <b>${wx.temp}°F</b> · 💨 Wind ${wx.wind} mph<br><span class="mute">${wx.note}</span></p>
-    <div class="scroll"><table><tr><th></th><th class="r">${tname(g.away)}</th><th class="r">${tname(g.home)}</th></tr>${cols.map(([k, n]) => `<tr><td>${n}</td><td class="r">${k === 'third' ? `${S[1].thirdC}/${S[1].third}` : S[1][k]}</td><td class="r">${k === 'third' ? `${S[0].thirdC}/${S[0].third}` : S[0][k]}</td></tr>`).join('')}</table></div></div>
+    <div class="scroll"><table><tr><th></th><th class="r">${tname(g.away)}</th><th class="r">${tname(g.home)}</th></tr>${cols.map(([k, n]) => `<tr><td>${n}</td><td class="r">${k === 'third' ? `${S[1].thirdC || 0}/${S[1].third || 0}` : (S[1][k] ?? 0)}</td><td class="r">${k === 'third' ? `${S[0].thirdC || 0}/${S[0].third || 0}` : (S[0][k] ?? 0)}</td></tr>`).join('')}</table></div></div>
     ${simbotHtml(g)}
     <div class="grid"><div class="card"><h3>${tname(g.away)}</h3><table>${pl(1)}</table></div><div class="card"><h3>${tname(g.home)}</h3><table>${pl(0)}</table></div></div>
     ${g.box.injuries && g.box.injuries.length ? `<div class="card"><h3>Injuries</h3><p class="mute">${g.box.injuries.map(esc).join('<br>')}</p></div>` : ''}`;
