@@ -306,7 +306,7 @@ const CLIP={idle:'Idle',set:'Idle',stance:'Crouch idle',block:'Push',run:'Run',c
 const ONCE={throw:1,catch:1,down:1,kick:1};
 function animReal(p,st,dt){const U=p.m.userData,name=CLIP[st]||'Idle',a=U.acts[name];if(!a)return;
  if(U.cur!==name){const prev=U.acts[U.cur];a.reset();a.setLoop(ONCE[st]?THREE.LoopOnce:THREE.LoopRepeat);a.clampWhenFinished=true;a.enabled=true;a.setEffectiveWeight(1);a.play();if(prev)prev.crossFadeTo(a,.18,false);U.cur=name}
- if(st==='run'||st==='carry')a.timeScale=Math.max(.25,Math.min(1.7,p.spd/6.2));else a.timeScale=1;
+ if(st==='run'||st==='carry')a.timeScale=Math.max(.55,Math.min(2.1,p.spd/4.4));else a.timeScale=1;
  if(st==='throw'||st==='kick'){a.paused=true;a.time=Math.max(0,Math.min(1,p.k))*a.getClip().duration*.9}else a.paused=false;
  U.mixer.update(dt);if(st==='throw')qbArm(p)}
 // a real quarterback's throw, posed by aiming the arm bones in world space (works for any rig)
@@ -473,8 +473,11 @@ function closeIn(car,t,tEnd,lead){if(!car||car.st==='down'||car.st==='celebrate'
  if(t>tEnd-1.6){d.st='run';const ld=lead||1.2;d.tgt.set(car.pos.x+Math.cos(car.face)*ld*car.spd*.25,0,car.pos.z-Math.sin(car.face)*ld*car.spd*.25);d.spd=Math.max(d.spd,7.5)}
  return d}
 function tackle(car,who,yds,txt,cv){if(car.tk&&car.tk.st!=='down'&&car.tk.pos.distanceTo(car.pos)<who.pos.distanceTo(car.pos))who=car.tk;car.tk=null;
- const second=nearestD(car,who);if(second&&second.pos.distanceTo(car.pos)<9){later(.35,()=>{second.st='down';second.k=0;second.dive=new THREE.Vector3(car.pos.x-.4,0,car.pos.z-.7)})}
- car.st='down';car.k=0;who.st='down';who.k=0;who.dive=new THREE.Vector3(car.pos.x+.7,0,car.pos.z+.3);who.face=Math.atan2(-(car.pos.z-who.pos.z),car.pos.x-who.pos.x);car.pos.x+=.6;hit();later(.3,whistle);crowd(cv);gainPop((yds>=0?'+':'')+yds+' YDS',yds>=0?'#fff':'#ff6b5b');if(txt)say('p',txt)}
+ const second=nearestD(car,who);if(second&&second.pos.distanceTo(car.pos)<9){later(.35,()=>{second.st='down';second.k=0;second.face=Math.atan2(-(car.pos.z-second.pos.z),car.pos.x-second.pos.x)+Math.PI;second.dive=new THREE.Vector3(car.pos.x-.4,0,car.pos.z-.7)})}
+ car.st='down';car.k=0;who.st='down';who.k=0;{const dx=car.pos.x-who.pos.x,dz=car.pos.z-who.pos.z,dl=Math.hypot(dx,dz)||1,ux=dx/dl,uz=dz/dl;
+ // the clip falls backward: carrier faces his tackler so he is knocked back; tackler faces away so he lands on the carrier
+ car.face=Math.atan2(uz,-ux);who.face=Math.atan2(-uz,ux)+Math.PI;
+ car.dive=new THREE.Vector3(car.pos.x+ux*1.1,0,car.pos.z+uz*1.1);who.dive=new THREE.Vector3(car.pos.x-ux*.2,0,car.pos.z-uz*.2);car.spd=who.spd=0}hit();later(.3,whistle);crowd(cv);gainPop((yds>=0?'+':'')+yds+' YDS',yds>=0?'#fff':'#ff6b5b');if(txt)say('p',txt)}
 let recSeg=-1;const rec=[];
 function play(o){
  add(3.6,()=>{lineUp(o.los);fdl.visible=los.visible=true;fdl.position.x=X(o.fd);camMode='ea';G.clock=o.clock;setBar();$('dd').textContent=TX(o.down);callBanner(o.call,o.form);crowd(o.crowdPre||.45);if(o.pre)say(o.preWho||'p',o.pre)},
@@ -555,7 +558,7 @@ function frame(now){requestAnimationFrame(frame);const dt=last?Math.min(.05,(now
    else if(ball.holder){const h=ball.holder;if(h.st==='throw'&&h.m.userData.b&&h.m.userData.b.rh){h.m.userData.b.rh.getWorldPosition(_hp);tmpV.copy(_hp).sub(h.pos)}else if(h.st==='throw'){const w=Math.min(1,h.k/.55);tmpV.set(Math.cos(h.face)*(-.25*w),1.55+.45*w,-Math.sin(h.face)*(-.25*w)+.38)}else if(h.st==='catch'){tmpV.set(Math.cos(h.face)*.45,1.9,-Math.sin(h.face)*.45)}else tmpV.set(Math.cos(h.face)*.3,1.2,-Math.sin(h.face)*.3+.22);ball.pos.copy(h.pos).add(tmpV);if(h.st==='down')ball.pos.y=.4}
    {const bx=ball.pos.x;refs[0].tgt.set(Math.min(bx-11,los.position.x-11),0,4);refs[1].tgt.set(bx,0,-28.5);refs[2].tgt.set(Math.max(bx+6,los.position.x+16),0,28.5);refs.forEach(r=>{r.st=r.spd>.6?'run':'idle'})}
    if(seg===recSeg)rec.push({t:segT,p:ALL.map(p=>[p.pos.x,p.pos.z,p.face,p.st,p.ph,p.k,p.spd]),b:[ball.pos.x,ball.pos.y,ball.pos.z]})}}
- ALL.concat(refs).forEach(p=>{if(p.dive){p.pos.lerp(p.dive,Math.min(1,dt*9));if(p.pos.distanceTo(p.dive)<.05)p.dive=null}p.m.position.set(p.pos.x,0,p.pos.z);p.m.rotation.y=p.face;const st=((p.st==='run'||p.st==='carry')&&p.spd<.25)?'idle':p.st;if(p.m.userData.real)animReal(p,st,replayOn?dt*.55:dt);else pose(p.m,st,p.ph,Math.min(1,p.spd/8),p.k)});
+ ALL.concat(refs).forEach(p=>{if(p.dive){p.pos.lerp(p.dive,Math.min(1,dt*7));if(p.pos.distanceTo(p.dive)<.05)p.dive=null}p.m.position.set(p.pos.x,0,p.pos.z);p.m.rotation.y=p.face;const st=((p.st==='run'||p.st==='carry')&&p.spd<.25)?'idle':p.st;if(p.m.userData.real)animReal(p,st,replayOn?dt*.55:dt);else pose(p.m,st,p.ph,Math.min(1,p.spd/8),p.k)});
  ballMesh.position.copy(ball.pos);if(ball.fly&&!replayOn){dirV.subVectors(ball.pos,prevB);if(dirV.lengthSq()>1e-6){ballMesh.lookAt(tmpV.copy(ball.pos).add(dirV));ballMesh.rotateY(Math.PI/2);ballMesh.rotateX(ball.spin)}}else if(ball.holder){ballMesh.rotation.set(0,ball.holder.face,.3)}
  key.position.set(ball.pos.x-60,140,80);key.target.position.set(ball.pos.x,0,0);
  const b=ball.pos;
