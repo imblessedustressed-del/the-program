@@ -964,12 +964,27 @@ function rebuildBox(g, rosters) {
 // every play of the box score goes to tv/ through localStorage (same site), played in the home team's 3D stadium.
 function simbotHtml(g) { try { return tvHtml(g); } catch (e) { console.error('TV view failed', e); try { return simbotHtmlInner(g); } catch (e2) { return ''; } } }
 function tvHtml(g) {
-  const high = simbotScenes(g), scenes = simbotEveryScenes(g, high.scenes).scenes;
+  const high = simbotScenes(g), every = simbotEveryScenes(g, high.scenes), raw = every.scenes;
+  // keep possession honest: a kickoff after every score, and in rebuilt (seeded) games the scorer never keeps the ball
+  const scenes = [], SCORE = /^(td-pass|td-run|td-ret|pick6|fumtd)$/, TRY = /^(xp|xp-miss|2pt|2pt-miss)$/;
+  let flipFrom = null;
+  raw.forEach((s0, i) => {
+    const s1 = Object.assign({}, s0);
+    if (!every.real && flipFrom != null) { if (s1.off === flipFrom && !/^ko$/.test(s1.kind)) s1.off = 1 - flipFrom; else flipFrom = null; }
+    scenes.push(s1);
+    const nx = raw[i + 1];
+    const scored = /^(fg|safety)$/.test(s1.kind) || TRY.test(s1.kind) || (SCORE.test(s1.kind) && !(nx && TRY.test(nx.kind)));
+    if (scored && (!nx || nx.kind !== 'ko')) {
+      const kicker = s1.kind === 'safety' ? s1.off : (s1.kind === 'pick6' || s1.kind === 'fumtd') ? 1 - s1.off : s1.off;
+      scenes.push({ q: s1.q, clock: s1.clock, off: kicker, kind: 'ko', ball: 35, yds: 0, down: 1, togo: 10, hs: s1.hs, aws: s1.aws, preHs: s1.hs, preAws: s1.aws, txt: 'Kickoff', call: '', form: '' });
+      flipFrom = kicker;
+    }
+  });
   if (!scenes.length) return '';
   const keep = ['q','clock','off','kind','ball','yds','down','togo','hs','aws','preHs','preAws','txt','call','form','screen'];
   const tvRank = id => { const t = T(id); if (!t) return null; if (t.division === 'FCS') { const r = t.rank ? TEAMS.filter(x => x.division === 'FCS' && x.rank && x.rank < t.rank).length + 1 : null; return r && r <= 25 ? r : null; }
     const i = ((LEAGUE.polls || {}).ap || []).findIndex(r => r.t === id); return i >= 0 && i < 25 ? i + 1 : null; };
-  const data = { hr: tvRank(g.home), ar: tvRank(g.away), home: T(g.home).name, away: T(g.away).name, seats: T(g.home).seats, hs: g.hs, as: g.aws, when: (g.post ? g.post + ' · ' : 'Game day ' + g.round + ' · ') + 'every play',
+  const data = { neu: !g.att || !!g.post, hr: tvRank(g.home), ar: tvRank(g.away), home: T(g.home).name, away: T(g.away).name, seats: T(g.home).seats, hs: g.hs, as: g.aws, when: (g.post ? g.post + ' · ' : 'Game day ' + g.round + ' · ') + 'every play',
     scenes: scenes.map(x => { const o = {}; keep.forEach(k => { if (x[k] !== undefined && x[k] !== '') o[k] = x[k]; }); return o; }) };
   try { Object.keys(localStorage).filter(k => k.startsWith('tvg:') && k !== 'tvg:' + g.id).slice(0, -6).forEach(k => localStorage.removeItem(k)); localStorage.setItem('tvg:' + g.id, JSON.stringify(data)); } catch (e) { console.warn(e); }
   const src = 'tv/?game=' + g.id;
