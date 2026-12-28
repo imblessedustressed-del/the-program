@@ -81,7 +81,6 @@ function buildScenery(G,b,r,H,R0){const pos=(minD,maxD,avoidCity)=>{for(let k=0;
   const g=new THREE.BoxGeometry(1,1,1);g.translate(0,.5,0);const mat=new THREE.MeshStandardMaterial({color:0x8a93a3,map:win,emissiveMap:win,emissive:new THREE.Color(NIGHT?0xffffff:0x000000),emissiveIntensity:NIGHT?1:0,roughness:.5,metalness:.3});
   const big=b.city?70:0;inst(g,mat,big,o=>{const a=cityA+(r()-.5)*1.1,d=900+r()*700;const x=Math.cos(a)*d,z=Math.sin(a)*d;const ctr=1-Math.abs(a-cityA)/.55;o.position.set(x,H(x,z)-2,z);const hgt=40+r()*120+Math.max(0,ctr)*220*r();o.scale.set(25+r()*35,hgt,25+r()*35);o.rotation.y=r()*1.5;return 1})}
  // parking lots + town around
- const lot=new THREE.Mesh(new THREE.RingGeometry(R0*.55,R0*1.05,64),M('#3a3c40'));lot.rotation.x=-Math.PI/2;lot.position.y=.08;G.add(lot);
  const hg=new THREE.BoxGeometry(1,1,1);hg.translate(0,.5,0);inst(hg,M('#b8b2a6'),120,o=>{const p=pos(R0*1.2,R0*3.2,0);if(!p)return 0;o.position.set(...p);o.scale.set(10+r()*20,6+r()*14,10+r()*20);o.rotation.y=r()*6;return 1})}
 
 // ---------- stadium ----------
