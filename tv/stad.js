@@ -91,7 +91,7 @@ function planStands(cap){ // returns list of stands {p0,len,rows,r0,y0,metal}
  if(cap<22000)return[{p0:Math.PI-.75,len:1.5,rows:Math.round(12+cap/2400)},{p0:-.7,len:1.4,rows:Math.round(9+cap/2600),metal:cap<15000}];
  if(cap<42000)return[{p0:Math.PI-.95,len:1.9,rows:Math.round(16+cap/3000)},{p0:-.95,len:1.9,rows:Math.round(14+cap/3200)},{p0:-Math.PI/2-.55,len:1.1,rows:10,metal:1}];
  if(cap<68000)return[{p0:Math.PI/2+.5,len:full-1.0,rows:Math.round(22+cap/5000)}];
- const st=[{p0:0,len:full,rows:Math.min(40,Math.round(26+cap/9000))}];if(cap>84000){st.push({p0:0,len:full,rows:Math.min(18,Math.round(6+(cap-84000)/3000)),upper:1})}return st}
+ const st=[{p0:0,len:full,rows:Math.min(40,Math.round(26+cap/9000))}];if(cap>=118000){st.push({p0:0,len:full,rows:Math.min(18,Math.round(6+(cap-84000)/3000)),upper:1})}else if(cap>84000){st.push({p0:Math.PI-.85,len:1.7,rows:Math.round(8+(cap-84000)/2500),upper:1},{p0:-.85,len:1.7,rows:Math.round(6+(cap-84000)/3000),upper:1})}return st}
 const RX=1.32,RZ=.8,R0IN=62;
 function facadeMat(s,rx,ry){const t=canvasTex(256,256,(x,W,Hh)=>{x.fillStyle='#7d7a74';x.fillRect(0,0,W,Hh);x.fillStyle=s[7];x.fillRect(0,0,W,22);x.fillStyle='#55534f';for(let k=0;k<W;k+=64)x.fillRect(k,22,8,Hh);for(let yy=44;yy<Hh-10;yy+=42){x.fillStyle='#24252a';x.fillRect(0,yy,W,20);for(let k=12;k<W;k+=64){x.fillStyle='#ffe6a8';x.fillRect(k+6,yy+4,36,12)}}});t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);return new THREE.MeshStandardMaterial({map:t,emissiveMap:t,emissive:new THREE.Color(NIGHT?0xffffff:0),emissiveIntensity:NIGHT?.5:0,roughness:.85})}
 function fillGaps(stands){const main=stands.filter(sd=>!sd.upper),T2=Math.PI*2,cov=a=>main.some(sd=>(((a-sd.p0)%T2)+T2)%T2<sd.len),st=.01,runs=[];let start=null;
@@ -136,7 +136,12 @@ function finishStadium(G,s,cap,r,stands,fans,rimR,rimY,P,Q,opt){
  const home=stands[0];const pb=new THREE.Mesh(new THREE.BoxGeometry(cap<9000?22:Math.min(90,30+cap/1500),cap<9000?6:10,8),[M('#2b2e36'),M('#2b2e36'),M('#2b2e36'),M('#2b2e36'),new THREE.MeshStandardMaterial({map:canvasTex(1024,128,(x,W,Hh)=>{x.fillStyle=s[7];x.fillRect(0,0,W,Hh);x.fillStyle=s[8];x.font='italic 900 70px Impact,Arial Black';x.textAlign='center';x.textBaseline='middle';x.fillText(stadName(s).toUpperCase(),W/2,Hh/2+4)})}),M('#2b2e36')]);
  const hp=cap<68000?Math.PI:Math.PI;pb.position.set(0,(home.ty||10)+(cap<9000?3:8),-(home.tr||70)*RZ-2);G.add(pb);
  // end-zone club building rising behind the low end-zone seats
- stands.filter(sd=>sd.fill).forEach(sd=>{const ri=sd.tr-1.5,ro=ri+Math.min(14,Math.max(8,rimR-ri)),H=Math.max(sd.ty+8,rimY*.72),seg=Math.max(6,Math.round(sd.len*30)),p0=sd.p0+.01,len=sd.len-.02;
+ const clubs=stands.filter(sd=>sd.fill).map(sd=>{const ri=sd.tr-1.5;return{ri,ro:ri+Math.min(14,Math.max(8,rimR-ri)),yb:sd.ty+3,H:Math.max(sd.ty+8,rimY*.72),p0:sd.p0,len:sd.len}});
+ // between side upper decks: club buildings on top of the lower bowl rim so the upper level reads closed
+ {const ups=stands.filter(sd=>sd.upper);if(ups.length&&ups.every(u=>u.len<Math.PI*2-.01)){const lw=stands[0],T2=Math.PI*2,cov=a=>ups.some(u=>(((a-u.p0)%T2)+T2)%T2<u.len);let st0=null;const runs=[];
+  for(let a=0;a<T2+.005;a+=.01){const c=cov(a%T2);if(!c&&st0===null)st0=a;if(c&&st0!==null){runs.push([st0,a]);st0=null}}if(st0!==null){if(runs.length&&runs[0][0]<.005)runs[0][0]=st0-T2;else runs.push([st0,T2])}
+  const ri=R0IN+lw.rows*1.45-6,uro=Math.max(...ups.map(u=>u.tr)),uty=Math.max(...ups.map(u=>u.ty));runs.forEach(([a0,a1])=>{if(a1-a0<.15)return;clubs.push({ri,ro:Math.min(uro,ri+18),yb:lw.ty+3,H:lw.ty+(uty-lw.ty)*.7,p0:a0,len:a1-a0})})}}
+ clubs.forEach(sd=>{const ri=sd.ri,ro=sd.ro,H=sd.H,seg=Math.max(6,Math.round(sd.len*30)),p0=sd.p0+.01,len=sd.len-.02;sd.ty=sd.yb-3;
   const hold=new THREE.Group();hold.scale.set(RX,1,RZ);G.add(hold);
   hold.add(new THREE.Mesh(new THREE.LatheGeometry([new THREE.Vector2(ri,sd.ty+3),new THREE.Vector2(ri,H),new THREE.Vector2(ro,H),new THREE.Vector2(ro,0)],seg,p0,len),M('#34363b',{side:THREE.DoubleSide})));
   const lv=Math.max(2,Math.round((H-sd.ty)/7));const fm=facadeMat(s,Math.max(2,Math.round(len*ri/12)),lv/3*2);fm.side=THREE.DoubleSide;
