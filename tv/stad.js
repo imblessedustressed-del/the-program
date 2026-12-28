@@ -85,13 +85,20 @@ function buildScenery(G,b,r,H,R0){const pos=(minD,maxD,avoidCity)=>{for(let k=0;
  const hg=new THREE.BoxGeometry(1,1,1);hg.translate(0,.5,0);inst(hg,M('#b8b2a6'),120,o=>{const p=pos(R0*1.2,R0*3.2,0);if(!p)return 0;o.position.set(...p);o.scale.set(10+r()*20,6+r()*14,10+r()*20);o.rotation.y=r()*6;return 1})}
 
 // ---------- stadium ----------
-function planStands(cap){ // returns list of stands {p0,len,rows,r0,y0,metal}
- const full=Math.PI*2;
- if(cap<9000)return[{p0:Math.PI-.55,len:1.1,rows:Math.round(8+cap/900)},{p0:-.45,len:.9,rows:Math.round(4+cap/1800),metal:1}];
- if(cap<22000)return[{p0:Math.PI-.75,len:1.5,rows:Math.round(12+cap/2400)},{p0:-.7,len:1.4,rows:Math.round(9+cap/2600),metal:cap<15000}];
- if(cap<42000)return[{p0:Math.PI-.95,len:1.9,rows:Math.round(16+cap/3000)},{p0:-.95,len:1.9,rows:Math.round(14+cap/3200)},{p0:-Math.PI/2-.55,len:1.1,rows:10,metal:1}];
- if(cap<68000)return[{p0:Math.PI/2+.5,len:full-1.0,rows:Math.round(22+cap/5000)}];
- const st=[{p0:0,len:full,rows:Math.min(40,Math.round(26+cap/9000))}];if(cap>=118000){st.push({p0:0,len:full,rows:Math.min(18,Math.round(6+(cap-84000)/3000)),upper:1})}else if(cap>84000){st.push({p0:Math.PI-.85,len:1.7,rows:Math.round(8+(cap-84000)/2500),upper:1},{p0:-.85,len:1.7,rows:Math.round(6+(cap-84000)/3000),upper:1})}return st}
+function planStands(cap){ // a new look every ~10k seats, 1.5k grounds up to the 120k superbeast
+ const full=Math.PI*2,P=Math.PI,bowlRows=Math.min(40,Math.round(26+cap/9000));
+ if(cap<9000)return[{p0:P-.55,len:1.1,rows:Math.round(8+cap/900)},{p0:-.45,len:.9,rows:Math.round(4+cap/1800),metal:1}];
+ if(cap<20000)return[{p0:P-.8,len:1.6,rows:Math.round(12+cap/2400)},{p0:-.75,len:1.5,rows:Math.round(9+cap/2600),metal:cap<14000}];
+ if(cap<30000)return[{p0:P-.9,len:1.8,rows:Math.round(15+cap/2800)},{p0:-.9,len:1.8,rows:Math.round(13+cap/3000)},{p0:-P/2-.5,len:1,rows:9,metal:1}];
+ if(cap<40000)return[{p0:P-1.1,len:2.2,rows:Math.round(16+cap/3000)},{p0:-1.1,len:2.2,rows:Math.round(15+cap/3200)},{p0:-P/2-.55,len:1.1,rows:13}];
+ if(cap<50000)return[{p0:P/2+.6,len:full-1.2,rows:Math.round(20+cap/5000)}];
+ if(cap<60000)return[{p0:P/2+.45,len:full-.9,rows:Math.round(22+cap/5000)}];
+ if(cap<70000)return[{p0:0,len:full,rows:bowlRows}];
+ const st=[{p0:0,len:full,rows:bowlRows}];
+ if(cap<80000){st.push({p0:P-.6,len:1.2,rows:Math.round(5+(cap-70000)/2500),upper:1});return st}
+ if(cap<90000){const rr=Math.round(6+(cap-80000)/2500);st.push({p0:P-.75,len:1.5,rows:rr,upper:1},{p0:-.7,len:1.4,rows:rr-1,upper:1});return st}
+ if(cap<118000){const g=Math.min(1,(cap-90000)/28000),L=1.7+g*(P-.35-1.7),rr=Math.min(18,Math.round(9+(cap-90000)/3200));st.push({p0:P-L/2,len:L,rows:rr,upper:1},{p0:-L/2,len:L,rows:rr,upper:1});return st}
+ st.push({p0:0,len:full,rows:Math.min(18,Math.round(10+(cap-90000)/3000)),upper:1});return st}
 const RX=1.32,RZ=.8,R0IN=62;
 function facadeMat(s,rx,ry){const t=canvasTex(256,256,(x,W,Hh)=>{x.fillStyle='#7d7a74';x.fillRect(0,0,W,Hh);x.fillStyle=s[7];x.fillRect(0,0,W,22);x.fillStyle='#55534f';for(let k=0;k<W;k+=64)x.fillRect(k,22,8,Hh);for(let yy=44;yy<Hh-10;yy+=42){x.fillStyle='#24252a';x.fillRect(0,yy,W,20);for(let k=12;k<W;k+=64){x.fillStyle='#ffe6a8';x.fillRect(k+6,yy+4,36,12)}}});t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);return new THREE.MeshStandardMaterial({map:t,emissiveMap:t,emissive:new THREE.Color(NIGHT?0xffffff:0),emissiveIntensity:NIGHT?.5:0,roughness:.85})}
 function fillGaps(stands){const main=stands.filter(sd=>!sd.upper),T2=Math.PI*2,cov=a=>main.some(sd=>(((a-sd.p0)%T2)+T2)%T2<sd.len),st=.01,runs=[];let start=null;
