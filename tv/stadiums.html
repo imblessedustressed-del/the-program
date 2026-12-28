@@ -43,7 +43,7 @@ const $=id=>document.getElementById(id);const EMB=new URLSearchParams(location.s
 const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(EMB?1.5:2,devicePixelRatio));R.setSize(innerWidth,innerHeight);R.shadowMap.enabled=false;document.body.appendChild(R.domElement);
 const S=new THREE.Scene(),cam=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,1,6000);
 addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();R.setSize(innerWidth,innerHeight)});
-let world=null,NIGHT=true,CAM='fly',crowdMat=null,T=0,dragYaw=0,dragPitch=0,zoom=1,lastDrag=-9;
+let world=null,NIGHT=!EMB,CAM='fly',crowdMat=null,T=0,dragYaw=0,dragPitch=0,zoom=1,lastDrag=-9;
 const hemi=new THREE.HemisphereLight(0xffffff,0x334422,.6),sun=new THREE.DirectionalLight(0xffffff,.8);S.add(hemi,sun);
 // ---------- build ----------
 let CUR=0,STAD=null;
