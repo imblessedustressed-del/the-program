@@ -75,12 +75,20 @@ function committee(L) {
       if (c >= 2) common += d / c; }
     const recent = t.games.slice(-3).reduce((a, g) => a + (g.us > g.them ? 1 : -1), 0);
     const hurt = (t.roster || []).filter(p => p.inj > 0 && p.ovr >= 78).length;
-    // Dec 22 audit: losses bite harder (6.4), eye test/brand cannot swamp resume
-    feat.set(t, { resume: t.w * 2.2 - t.l * 6.4, eye: (t.power - 75) * .6, sos: n ? sos / n : 0, qw, bl, recent, brand: t.stars, h2h, common, hurt });   // no conference-tier benefit of the doubt (owner Dec 23, 2026): SOS/quality wins carry the schedule argument
+    // Dec 22 audit: losses bite harder (6.4), eye test/brand cannot swamp resume.
+    // Dec 28 (Bobby): SOS still seeded 7-5 over 9-3 (Michigan #23 over 9-3
+    // Virginia Tech; Texas A&M 7-5 #18 over 9-3 Pitt). The SOS term was
+    // avg opp win-diff x 2.3 x member weight -- up to ~20 pts, enough to
+    // erase two extra losses. Losses bite harder still, and every
+    // schedule/eye term is capped so it separates similar resumes instead
+    // of overturning the standings. SOS still matters, heavily, between
+    // teams with comparable records (Bobby Dec 17).
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    feat.set(t, { resume: t.w * 2.2 - t.l * 7.4, eye: clamp((t.power - 75) * .45, -5, 5), sos: clamp(n ? sos / n : 0, -2.4, 2.4), qw: Math.min(qw, 5), bl, recent, brand: t.stars, h2h: Math.min(h2h, 3), common: clamp(common, -3, 3), hurt });   // no conference-tier benefit of the doubt (owner Dec 23, 2026): SOS/quality wins carry the schedule argument
   }
   // each member's ballot: his style weights the same facts differently, plus a little human noise
   const ballots = MEMBERS.map(m => T.map(t => { const f = feat.get(t);
-    return [t, f.resume * m[1] + f.eye * m[2] + f.sos * 2.3 * m[3] + f.qw * 1.5 * m[4] - f.bl * 2.2 * m[5] + f.recent * .8 * m[6] + f.brand * .2 * m[7] + f.h2h * 1.2 + f.common * .5 - f.hurt * .7 + gauss() * .55];
+    return [t, f.resume * m[1] + f.eye * m[2] + f.sos * 1.15 * m[3] + f.qw * 1.5 * m[4] - f.bl * 2.2 * m[5] + f.recent * .8 * m[6] + f.brand * .2 * m[7] + f.h2h * 1.2 + f.common * .5 - f.hurt * .7 + gauss() * .55];
   }).sort((a, b) => b[1] - a[1]).map(x => x[0]));
   // seven rounds: list a pool of six, rank it, place the top group, carry the rest over
   const placed = [], left = new Set(T);
@@ -100,6 +108,15 @@ function committee(L) {
   // 4-loss teams slide to seed 9+ in their committee order.
   { const eligible = order.filter(t => t.l <= 3 || t.w + t.l < 11);   // cap binds once records are final-ish, not mid-season
     if (eligible.length >= 8) order = [...eligible.slice(0, 8), ...order.filter(t => !eligible.slice(0, 8).includes(t))]; }
+  // Dec 28 guardrail (Bobby): once records are final-ish, a 5-loss team
+  // never sits ahead of a 9-win team with 3 or fewer losses, whatever the
+  // schedule. 8-4 can still jump 9-3 on a gauntlet; 7-5 cannot. The
+  // highest-champion guarantee is applied later in seedPost and untouched.
+  { const strong = t => t.w >= 9 && t.l <= 3, weak = t => t.l >= 5 && t.w + t.l >= 11;
+    if (order.some(weak) && order.some(strong)) {
+      const lastStrong = Math.max(...order.map((t, i) => strong(t) ? i : -1));
+      order = [...order.slice(0, lastStrong + 1).filter(t => !weak(t)), ...order.slice(0, lastStrong + 1).filter(weak), ...order.slice(lastStrong + 1)];
+    } }
   const prev = new Map(((L.polls && L.polls.cfp) || []).map((r, i) => [r.t, i + 1]));
   return { order, top: order.slice(0, 28).map(t => ({ t: t.i, w: t.w, l: t.l, prev: prev.get(t.i) || null })) };
 }

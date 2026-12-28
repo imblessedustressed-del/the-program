@@ -355,10 +355,14 @@ function portalEnter(T, log) {
       // is the common case, but a starter chasing NIL/playing time/scheme fit, or
       // a star at a small program, enters too. Capped per team so rosters aren't gutted.
       const starter = i < RS.POS[pos][1];
-      if (totalOut >= 9 || (starter && startersOut >= 2)) return;
+      // Dec 28 (Bobby): portal was thin and starless (~1,430 in, ~14 at 80+,
+      // real FBS alone ~2,700). Entry roughly doubles: starters chase NIL/
+      // scheme/stage, buried backups chase playing time. Caps keep any one
+      // roster from being gutted (14 out, 4 starters).
+      if (totalOut >= 14 || (starter && startersOut >= 4)) return;
       let chance = starter
-        ? .014 + (p.ovr >= 85 ? .012 : 0) + (pos === 'QB' && i === 0 ? .014 : 0) + (p.stars > t.stars ? .03 : 0) + (t.churn || 0) * .05 + (t.w < t.l ? .012 : 0)
-        : .06 + (p.stars > t.stars ? .1 : 0) + (i >= RS.POS[pos][1] + 2 ? .06 : 0) + (t.churn || 0) * .04 + (t.w < t.l ? .03 : 0);
+        ? .045 + (p.ovr >= 85 ? .07 : p.ovr >= 82 ? .05 : p.ovr >= 80 ? .035 : 0) + (pos === 'QB' && i === 0 ? .035 : 0) + (p.stars > t.stars ? .06 : 0) + (t.churn || 0) * .06 + (t.w < t.l ? .025 : 0) + (t.division === 'FCS' && p.ovr >= 76 ? .05 : 0)
+        : .135 + (p.stars > t.stars ? .12 : 0) + (i >= RS.POS[pos][1] + 2 ? .07 : 0) + (t.churn || 0) * .05 + (t.w < t.l ? .04 : 0) + (p.ovr >= 78 ? .03 : 0);
       chance *= (1 - .07 * Math.min(5, (t.grit && t.grit.lvl) || 0));   // grit culture keeps kids home (max -35%)
       if (R() < chance) { p.portal = 1; p.from = t.name; p.fromI = t.i; if (!t.inPlayoff) p.noPost = 1; n++; totalOut++; if (starter) startersOut++; }   // bowl teams: he sits out the bowl; playoff teams: still eligible
     });
@@ -379,12 +383,18 @@ function portalBid(T, log, final) {   // schools recruit portal players; nights 
     for (const t of T) { if (t.i === p.fromI) continue; const m = info.get(t)[p.pos];
       const estCost = Math.max(4e4, Math.pow(Math.max(0, p.ovr - 64), 2) * 3800);
       const afford = !(t.division === 'FCS' && (estCost > 1.2e6 || (t.portalNilSpend || 0) + estCost > 1.6e6)) && !(p.ovr >= 80 && estCost > (t.nilLeft || 0) + Math.max(0, t.cash || 0) * .25);
-      const roomFor = afford && (signedCount.get(t) || 0) < 10 && m.len < RS.POS[p.pos][0] + 3 && (m.len < RS.POS[p.pos][0] + 1 || p.ovr > m.weak + 3) && t.roster.length + (signedCount.get(t) || 0) < 88 && m.weak < p.ovr;
+      // Dec 28: FBS rooms only took clear starter upgrades (weak < ovr), so
+      // 62% of signees landed FCS and small schools got no 78+ help. Real
+      // portal: FBS takes rotation/depth too, and the kid weighs playing
+      // time -- a small school where he starts beats a blue-blood bench.
+      const roomFor = afford && (signedCount.get(t) || 0) < 14 && m.len < RS.POS[p.pos][0] + 4 && (m.len < RS.POS[p.pos][0] + 1 || p.ovr > m.weak - 4) && t.roster.length + (signedCount.get(t) || 0) < 90 && m.weak < p.ovr + 5;
       if (roomFor) { const pursued = ((t.portalBids || []).includes(p.fromI + '|' + p.name + '|' + (p.pos === 'OL' ? (p.spot || 'OL') : p.pos)) || (t.portalBids || []).includes(p.fromI + '|' + p.name + '|' + p.pos) || (t.portalBids || []).includes(p.fromI + '|' + p.name));
         // Dec 22 audit: Pursue is a strong push, not a purchase -- bonus cut from
         // 2.5 (near-guaranteed) to 1.1, and the kid's own noise/contest is bigger.
-        const v = t.stars + Math.min(2, t.nil / 10e6) + .15 * Math.min(5, (t.grit && t.grit.lvl) || 0) + R() * 1.5 + (p.portalLead === t.i ? .4 : 0) + (pursued ? .8 : 0)   /* Dec 24 audit: 1.1 was near-purchase for blue bloods */
-          + (t.division === 'FCS' && p.ovr >= 78 ? -1.6 : 0);   // star transfers chase FBS money/stage
+        const playTime = Math.max(-1.2, Math.min(2.2, (p.ovr - m.weak) / 5));   // starts there = big draw; buried = pass
+        const v = t.stars * .7 + Math.min(1.5, t.nil / 14e6) + .15 * Math.min(5, (t.grit && t.grit.lvl) || 0) + R() * 1.5 + (p.portalLead === t.i ? .4 : 0) + (pursued ? .8 : 0)   /* Dec 24 audit: 1.1 was near-purchase for blue bloods */
+          + playTime + (m.weak < p.ovr - 6 ? 1.0 : 0)   // clear starter hole: small schools win some of these
+          + (t.division === 'FBS' ? (p.ovr >= 75 ? 1.7 : 1.0) : (p.ovr >= 80 ? -2.2 : p.ovr >= 76 ? -1.2 : p.ovr >= 72 ? -.5 : 0));   // stage/money pull, graduated
         if (v > bv) { bv = v; best = t; } } }
     if (best && final) { p.portalTo = best.i; info.get(best)[p.pos].len++; signedCount.set(best, (signedCount.get(best) || 0) + 1);
       // NIL money is real now: signing a transfer costs the collective, scaled by
