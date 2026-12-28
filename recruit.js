@@ -274,7 +274,7 @@ function bumpVictim(t, r) {
 function bumpCommit(r, t, log) {
   const victim = bumpVictim(t, r); if (!victim) return null;
   t.signed.splice(t.signed.indexOf(victim), 1);
-  victim.committed = null; victim.interest.delete(t);
+  victim.committed = null; victim.interest.delete(t); (victim.droppedFrom = victim.droppedFrom || []).push(t.i);
   commit(r, t, log);
   if (log) log.push(`🎓 ${t.name} makes room for ${r.stars}★ ${r.pos} ${r.name} (${r.ovr}): ${victim.stars}★ ${victim.pos} ${victim.name} (${victim.ovr}) loses his scholarship offer and is back on the market`);
   return victim;
@@ -295,19 +295,24 @@ function signingDay(T, cls, log) {
       // picks his next school later in this same pass
       if (blueRoom(t, r)) { const victim = bumpVictim(t, r);
         if (victim) { t.signed.splice(t.signed.indexOf(victim), 1); cnt.get(t)[victim.pos]--;
-          victim.committed = null; victim.interest.delete(t);
+          victim.committed = null; victim.interest.delete(t); (victim.droppedFrom = victim.droppedFrom || []).push(t.i);
           if (log) log.push(`🎓 ${t.name} makes room for ${r.stars}★ ${r.pos} ${r.name} (${r.ovr}): ${victim.stars}★ ${victim.pos} ${victim.name} (${victim.ovr}) loses his scholarship offer and is back on the market`);
           sign(r, t, log); break; } }
     }
   }
+  const eliteOnly = t => t.human && (t.recruitActs || []).length && t.recruitActs.every(a => (cls[a.id] || {}).stars >= 4);   // Dec 28: AD set elite-only -- signing day never floor-fills his class with leftovers
   for (const r of cls) if (!r.committed) { // nobody recruited him: lands with a school that needs his spot
-    let t = null, bt = 1e9; for (const s2 of T) if (room(s2, r.pos) && classRoom(s2, r)) { const sc = Math.abs(s2.stars - r.stars) + (r.stars >= 4 && s2.division === 'FCS' ? 3 : r.stars === 3 && s2.division === 'FCS' ? .7 : 0); if (sc < bt) { bt = sc; t = s2; } }
+    let t = null, bt = 1e9; for (const s2 of T) if (room(s2, r.pos) && classRoom(s2, r) && !eliteOnly(s2) && !(r.droppedFrom || []).includes(s2.i)) { const sc = Math.abs(s2.stars - r.stars) + (r.stars >= 4 && s2.division === 'FCS' ? 3 : r.stars === 3 && s2.division === 'FCS' ? .7 : 0); if (sc < bt) { bt = sc; t = s2; } }
     if (t) sign(r, t, null);
   }
   for (const t of T) { // audit Dec 19: every class fills to at least 20 (walk-on/late signees), cap 25
-    if (t.signed.length >= 20) continue;
-    const left = cls.filter(r => !r.committed && classRoom(t, r) && !(t.division === 'FCS' && r.stars >= 4)).sort((a,b)=>Math.abs(a.stars-t.stars)-Math.abs(b.stars-t.stars)||b.ovr-a.ovr);
-    for (const r of left) { if (t.signed.length >= 20) break; sign(r, t, null); }
+    // Dec 28 audit: floor respects actual open spots (was forcing 20 into
+    // full rooms, then trimRoster cut developed returners) and elite-only ADs.
+    const openSpots = Object.values(SL.get(t)).reduce((a, v) => a + v, 0);
+    const target = Math.min(20, t.signed.length + openSpots);
+    if (eliteOnly(t) || t.signed.length >= target) continue;
+    const left = cls.filter(r => !r.committed && room(t, r.pos) && classRoom(t, r) && !(r.droppedFrom || []).includes(t.i) && !(t.division === 'FCS' && r.stars >= 4)).sort((a,b)=>Math.abs(a.stars-t.stars)-Math.abs(b.stars-t.stars)||b.ovr-a.ovr);
+    for (const r of left) { if (t.signed.length >= target) break; sign(r, t, null); }
   }
   // pipelines (Dec 25 fix): update AFTER every signing-day assignment, so kids
   // who sign today count too -- before, only earlier commits grew a pipeline

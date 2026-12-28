@@ -94,7 +94,12 @@ function rebuiltBox(h, a, hs, aws) {
     const line = R.filter(x => x.pan >= 3 || x.ska).sort((x,y) => y.pan-x.pan).slice(0,3);
     const kick = R.filter(x => x.fga || x.xpa || x.punts >= 2);
     const seen = new Set();
-    return { st, players: [...off,...def,...line,...kick].filter(x => !seen.has(x.n) && seen.add(x.n)).slice(0, 18) };
+    const players = [...off,...def,...line,...kick].filter(x => !seen.has(x.n) && seen.add(x.n));
+    // Dec 28 audit: rebuilt boxes must foot -- team totals = player sums
+    const sum = k => players.reduce((a, x) => a + (x[k] || 0), 0);
+    st.passY = sum('py'); st.passA = Math.max(st.passC = sum('cmp'), sum('att')); st.rushY = sum('ry'); st.rushA = sum('car');
+    st.yds = st.passY + st.rushY; st.plays = st.passA + st.rushA; st.punts = sum('punts'); st.penY = st.pen * 7; st.passTD = sum('ptd'); st.rushTD = sum('rtd'); st.int = sum('int');
+    return { st, players };
   };
   const H = side(h, hs), A = side(a, aws);
   return { st: [H.st, A.st], players: [H.players, A.players], injuries: [], ev: [], pbp: [], pbpn: [], rebuilt: 1 };
@@ -169,10 +174,10 @@ function stats(L) {
     // Bell Kiper's board runs all season now (owner Dec 23: reset for the new season):
     // preseason board from seniors + draft-ready juniors, updated every game day as
     // production lands; once juniors declare (Day 5) only declared juniors stay on it.
-    kiper: (() => { const PV = { QB: 5, DE: 4, CB: 3.5, WR: 3, OL: 4.5, LT: 5.5, RT: 5, LG: 4, RG: 4, C: 4, DT: 2, TE: 2.5, LB: 0.5, S: 1.5, RB: 1.5, K: -4, P: -4 }; const pool = [];
+    kiper: (() => { const PV = { QB: 5, DE: 4, CB: 3.5, WR: 3, OL: 4.5, LT: 5.5, RT: 5, LG: 4, RG: 4, C: 4, DT: 2, TE: 2.5, LB: 0.5, S: 1.5, RB: 1.5, K: -1.5, P: -1.5 }; /* Dec 28 specialists */ const pool = [];
       const declared = new Set(); for (const t of L.teams) for (const d of t.draft || []) if (!d.kept) declared.add(t.i + '|' + d.name);
       for (const t of L.teams) for (const p of t.roster) if (p.yr === 'SR' || (p.yr === 'JR' && (declared.size ? declared.has(t.i + '|' + p.name) : p.ovr >= 84))) {
-        const ss = p.ss || {}, stat = Math.min(5, ((ss.py||0)/1100) + ((ss.ptd||0)/10) + ((ss.ry||0)/450) + ((ss.recy||0)/450) + ((ss.sk||0)/3.5) + ((ss.defint||0)/2.5) + ((ss.tk||0)/45) + ((ss.tfl||0)/8) + (((ss.rtd||0)+(ss.rectd||0))/7));
+        const ss = p.ss || {}, stat = Math.min(5, ((ss.py||0)/1100) + ((ss.ptd||0)/10) + ((ss.ry||0)/450) + ((ss.recy||0)/450) + ((ss.sk||0)/3.5) + ((ss.defint||0)/2.5) + ((ss.tk||0)/45) + ((ss.tfl||0)/8) + (((ss.rtd||0)+(ss.rectd||0))/7) + (p.pos==='OL' ? (ss.pan||0)/30 - (ss.ska||0)/2 : 0) + (p.pos==='K' && ss.fga ? (ss.fgm/ss.fga-.7)*4 : 0) + (p.pos==='P' && ss.punts ? Math.max(-2, Math.min(2, (ss.puntY/ss.punts-38)/4)) : 0));   // Dec 28: Kiper counts OL pancakes / kicking like draft night -- OL no longer vanish mid-season
         pool.push({ name: p.name, pos: p.pos === 'OL' ? (p.spot || 'OL') : p.pos, ovr: p.ovr, yr: p.yr, rs: p.redshirted ? 2 : p.rs ? 1 : 0, t: t.i, school: t.name, ss, g: p.ovr + (PV[p.pos === 'OL' ? (p.spot || 'OL') : p.pos] || 0) + stat + (t.division === 'FCS' ? -5 : 0) + (p.yr === 'JR' ? 1.2 : 0) }); // Kiper moves weekly, same scale the MFL clubs grade on (Dec 22 audit)
       }
       return pool.sort((a, b) => b.g - a.g).slice(0, 20); })(), pre: pre || (L.preAwards && L.preAwards.season === L.season ? L.preAwards.data : null) };
@@ -250,7 +255,7 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     L.welcomePkg = L.welcomePkg || {}; L.welcomeSeen = L.welcomeSeen || {}; L.firstSeen = L.firstSeen || {};
     for (const m of mgrs || []) {
       if (m.team == null || !L.teams[m.team]) continue;
-      if (L.welcomePkg[m.user_id]) { const n = LG.coachFloor(L.teams[m.team]); if (n) note.push(`welcome coach top-up ${m.name} ${L.teams[m.team].name} ${n} coaches floored`); continue; }   // Dec 24 audit: already-paid ADs (New Mexico) get coach floor, no second $10M
+      if (L.welcomePkg[m.user_id]) { const n = L.welcomePkg[m.user_id].season === L.season ? LG.coachFloor(L.teams[m.team]) : 0; /* Dec 28 welcome-season only */ if (n) note.push(`welcome coach top-up ${m.name} ${L.teams[m.team].name} ${n} coaches floored`); continue; }   // Dec 24 audit: already-paid ADs (New Mexico) get coach floor, no second $10M
       if (L.welcomeSeen[m.user_id] != null) continue;
       if (m.name === 'Bobby W' || (baseline && L.firstSeen[m.user_id] && L.firstSeen[m.user_id] < '2026-12-24')) { L.welcomeSeen[m.user_id] = m.team; continue; }
       const t = L.teams[m.team], r = LG.welcomePackage(t);
@@ -421,7 +426,7 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
   if (phaseBefore === 'post' && L.phase === 'off') for (const m of mgrs || []) {
     const t = m.team != null && L.teams[m.team]; if (!t || !t.history || !t.history.length) continue;
     const ad = { rep: m.rep, heat: m.heat, seasons: (m.history || []).length, history: m.history || [], school: t };
-    const inactive = m.name !== 'Bobby W' && Date.now() - (L.lastSeen && L.lastSeen[m.user_id] ? Date.parse(L.lastSeen[m.user_id]) : Date.parse((L.firstSeen||{})[m.user_id] || 0)) > 7 * 24 * 3600e3;
+    const seenAt = (L.lastSeen && L.lastSeen[m.user_id]) || (L.firstSeen || {})[m.user_id]; const inactive = m.name !== 'Bobby W' && !!seenAt && Date.now() - Date.parse(seenAt) > 7 * 24 * 3600e3;   // Dec 28: no timestamp on file is not proof of inactivity
     const fired = inactive || AD.adSeason(ad);
     await db.from('managers').update({ rep: Math.round(ad.rep), heat: Math.round(ad.heat), history: ad.history, team: fired ? null : m.team }).eq('user_id', m.user_id);
     if (fired) { await db.from('teams').update({ manager: null }).eq('id', t.i); t.human = 0; L.news.push({ s: L.season, txt: `${m.name} is ${inactive ? 'replaced as athletic director at' : 'fired as athletic director at'} ${t.name}${inactive ? ' after going inactive' : ''}` }); }

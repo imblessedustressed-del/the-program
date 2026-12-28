@@ -321,7 +321,7 @@ function apply(L, acts) {
     else if (a.portalBid) { t.portalBids = t.portalBids || []; const k = a.portalBid.from + '|' + a.portalBid.name + (a.portalBid.pos ? '|' + a.portalBid.pos : ''); if (!t.portalBids.includes(k)) t.portalBids.push(k); }
     else if (a.kind === 'sched' && !a.challenge && !a.challengeReply) { if (!SCHED_LEVELS.includes(a.level) || !schedRule(t).ok(a.level)) { out.push([a.id, 'not allowed']); continue; } t.schedNext = a.level; }
     else if (a.kind === 'prices') { const f = P.FAIR(t), pr = {}; for (const k of ['ticket', 'merch', 'conc', 'park']) { const v = +a[k]; if (v > 0) pr[k] = Math.max(f[k] * .3, Math.min(f[k] * 3, v)); } t.prices = { ...(t.prices || {}), ...pr }; }
-    else if (a.kind === 'nil') { const old = t.nil || 0; t.nil = Math.max(0, Math.min(40e6, +a.amount || 0)); if (t.nilLeft != null && t.nil > (t.nilHi || old)) { t.nilLeft += (t.nil - Math.max(old, t.nilHi || old)) * .5; t.nilHi = t.nil; } }
+    else if (a.kind === 'nil') { const old = t.nil || 0; t.nil = Math.max(0, Math.min(t.division === 'FCS' ? 6e6 : 40e6, +a.amount || 0)); /* Dec 28 FCS NIL clamp */; if (t.nilLeft != null && t.nil > (t.nilHi || old)) { t.nilLeft += (t.nil - Math.max(old, t.nilHi || old)) * .5; t.nilHi = t.nil; } }
     else if (a.kind === 'facilities') { const amt = Math.max(0, Math.min(t.cash, +a.amount || 0, Math.max(0, 100 - t.facilities) * 1.2e6)); t.cash -= amt; t.facilities = Math.min(100, t.facilities + amt / 1.2e6); }
     else if (a.kind === 'depth' && (a.pos === 'KR' || a.pos === 'PR')) { const k = a.pos.toLowerCase(); if (a.auto) delete t[k]; else t[k] = (a.order || [])[0]; }
     else if (a.kind === 'depth' && a.pos === 'OL') {   // the AD sets his starting five, LT..RT (first five names), bench order after
@@ -392,6 +392,10 @@ function delegateOps(L) {
       // are. Pinned NIL pitches stay NIL (they were being converted to visits), and pitch
       // counts are sane: at most 3 NIL and 7 visits across the whole board.
       const pinned = (t.recruitActs || []).filter(a => L.cls.some(x => x.id === a.id && !x.committed));
+      // Dec 28 audit: an all-elite pinned board is the AD's explicit direction
+      // (Bobby: 4/5-stars only, intentionally small) -- staff never refill it
+      // with 3-stars or pad it back to 25. Board stays exactly as set.
+      if (pinned.length && pinned.every(a => (L.cls[a.id] || {}).stars >= 4)) { t.recruitActs = pinned; continue; }
       const pinIds = new Set(pinned.map(a => a.id));
       const need = {}, onBoard = {};
       for (const pos in RS.POS) need[pos] = Math.max(0, RS.POS[pos][0] - t.roster.filter(p => p.pos === pos && p.yr !== 'SR').length - t.signed.filter(r => r.pos === pos).length);
@@ -400,7 +404,7 @@ function delegateOps(L) {
         const lead = top[0] ? top[0][1] : 0, mine = r.interest.get(t) || 0;
         const needW = (need[r.pos] || 0) > (onBoard[r.pos] || 0) ? 1.25 : .55;
         return RC.likes(r, t) * (r.ovr + r.stars * 8) * needW / (1 + Math.max(0, lead - mine) / 22); };
-      const pool = L.cls.filter(x => !x.committed && !pinIds.has(x.id) && x.stars >= 2)
+      const pool = L.cls.filter(x => !x.committed && !pinIds.has(x.id) && x.stars >= 2 && x.stars <= (t.division === 'FCS' ? Math.min(4, t.stars + 1) : Math.min(5, t.stars + 1))) /* Dec 28 level cap */
         .map(x => [x, score(x)]).sort((a, b) => b[1] - a[1]);
       const fill = [];
       for (const [x] of pool) { if (pinned.length + fill.length >= n) break;
@@ -578,16 +582,22 @@ function seedPost(L) {
   { const pc = (w, l) => w + l ? w / (w + l) : 0, best = {};
     for (const t of fbs) if (t.conference && t.conference !== 'Independent') { const b = best[t.conference]; if (!b || pc(t.cw, t.cl) > pc(b.cw, b.cl) || (pc(t.cw, t.cl) === pc(b.cw, b.cl) && (t.cw > b.cw || (t.cw === b.cw && (t.w > b.w || (t.w === b.w && t.rank < b.rank)))))) best[t.conference] = t; }   // Dec 24 audit: same tiebreak standings show (overall, then computer)
     const champs = Object.values(best), top = fbs.find(t => champs.includes(t));
-    if (top && fbs.indexOf(top) >= 24) { fbs.splice(fbs.indexOf(top), 1); fbs.splice(23, 0, top); L.news.push({ s: L.season, txt: `${top.name} is in as the highest-ranked conference champion` }); } }
+    if (top && fbs.indexOf(top) >= 24) { fbs.splice(fbs.indexOf(top), 1); fbs.splice(23, 0, top); top._guaranteed = 1; L.news.push({ s: L.season, txt: `${top.name} is in as the highest-ranked conference champion` }); } }
   { // Dec 24 audit: real FCS autobids -- every FCS conference champion makes the 24
     const pc2 = (w, l) => w + l ? w / (w + l) : 0, best2 = {};
     for (const t of fcs) if (t.conference && t.conference !== 'Independent') { const b = best2[t.conference];
       if (!b || pc2(t.cw, t.cl) > pc2(b.cw, b.cl) || (pc2(t.cw, t.cl) === pc2(b.cw, b.cl) && t.cw > b.cw)) best2[t.conference] = t; }
-    for (const c of Object.values(best2)) { const i = fcs.indexOf(c); if (i >= 24) { fcs.splice(i, 1); fcs.splice(23, 0, c); } } }
+    for (const c of Object.values(best2)) { const i = fcs.indexOf(c); if (i >= 24) { fcs.splice(i, 1); fcs.splice(23, 0, c); } c._guaranteed = 1; } }   // every autobid champ is protected in seeding below
   for (const [div, list] of [['FBS', fbs], ['FCS', fcs]]) {
     // Dec 22 audit: 4+ losses cannot earn a first-round bye in either division
-    const elig = list.filter(t => t.l <= 3);
-    const ordered = elig.length >= 8 ? [...elig.slice(0, 8), ...list.filter(t => !elig.slice(0, 8).includes(t))] : list;
+    // Dec 28 audit: pick the FIELD first (top 24 incl. guaranteed champs),
+    // then seed byes from inside it. The old reorder imported eligible teams
+    // from outside the 24 and pushed the guaranteed champ back out -- the
+    // news said he was in and he wasn't. FCS autobids had the same flaw.
+    const field = list.slice(0, 24);
+    const elig = field.filter(t => t.l <= 3);
+    const byes = elig.slice(0, 8);
+    const ordered = [...byes, ...field.filter(t => !byes.includes(t))];
     const seeds = ordered.slice(0, 24); seeds.forEach((t, i) => { t.seed = i + 1; t.inPlayoff = 1; t.playoffWins = 0; t.buzz = (t.buzz || 0) + .12; }); B[div] = { seeds: seeds.map(t => t.i) }; }
   for (const t of T) { t.out = 0; if (t.bowl === 'pending') t.bowl = 0; }
   B.bowlTeams = SE.pairBowls(fbs.filter(t => !t.inPlayoff && !t.banNow && t.w >= 6).concat(fbs.filter(t => !t.inPlayoff && !t.banNow && t.w === 5))).map(t => t.i);   // owner Dec 19: no same-conference bowls / rematches if avoidable
@@ -632,10 +642,10 @@ function rankAll(L) {
 }
 function gameRow(L, r, h, a, conf) {
   const g = r.g, top = (i) => { const all = [...g.players].filter(([p]) => L.teams[[h, a][i].i].roster.includes(p)).map(([p, s]) => ({ n: p.name, pos: p.pos, ...s }));
-    const off = all.filter(x => x.att || x.car >= 3 || x.rec >= 2).sort((x, y) => (y.py || 0) + (y.ry || 0) + (y.recy || 0) - (x.py || 0) - (x.ry || 0) - (x.recy || 0)).slice(0, 8);
+    const off = all.filter(x => x.att || x.car || x.rec).sort((x, y) => (y.py || 0) + (y.ry || 0) + (y.recy || 0) - (x.py || 0) - (x.ry || 0) - (x.recy || 0));   // Dec 28: every ball-handler listed so player sums foot to team totals
     const def = all.filter(x => x.tk >= 3 || x.sk || x.defint || x.pbu >= 2).sort((x, y) => (y.tk || 0) + (y.sk || 0) * 4 + (y.defint || 0) * 4 - (x.tk || 0) - (x.sk || 0) * 4 - (x.defint || 0) * 4).slice(0, 6);
     const line = all.filter(x => x.pan >= 3 || x.ska).sort((x, y) => (y.pan || 0) - (x.pan || 0)).slice(0, 3);
-    const kick = all.filter(x => x.fga || x.xpa || x.punts >= 2);
+    const kick = all.filter(x => x.fga || x.xpa || x.punts >= 1);
     const seen = new Set(); return [...off, ...def, ...line, ...kick].filter(x => !seen.has(x.n) && seen.add(x.n)); };
   return { season: L.season, round: L.round + 1, home: h.i, away: a.i, hs: r.score[0], as: r.score[1], att: r.att, conf, ot: g.ot,
     box: { st: g.st, players: [top(0), top(1)], injuries: g.injuries, ev: g.events || [], pbp: g.pbp || [], pbpn: g.pbpNames || [] } };

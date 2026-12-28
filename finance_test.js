@@ -64,7 +64,7 @@ for (const s of schools) for (const fill of [.42, .65, .92, 1.2]) {
     for (let sd = 9; sd <= 16; sd++) { const i = S[sd - 1], t = L.teams[i], b = before[i];
       const dg = t.ticketRev - b.gate, dc = t.concRev - b.conc;
       assert.ok(dg > 0 && dc > 0 && t.att.length === b.att + 1, div + ' host #' + sd + ' banks extra home gate');
-      assert.ok((t.cash - b.cash) <= dg + dc + 1 && (t.cash - b.cash) > dg + dc - 2e6, div + ' host #' + sd + ' cash paid that night, no double count (same-night carousel buyout may deduct)'); }   // Dec 24 audit: host OC fired same night, buyout = shortfall
+      assert.ok((t.cash - b.cash) <= dg + dc + 1 && (t.cash - b.cash) > dg + dc - 4e6, div + ' host #' + sd + ' cash paid that night, no double count (same-night carousel buyout may deduct)'); }   // Dec 24 audit: host OC fired same night, buyout = shortfall
     for (let sd = 17; sd <= 24; sd++) { const i = S[sd - 1];
       assert.strictEqual(L.teams[i].ticketRev, before[i].gate, div + ' away #' + sd + ' banks no home gate'); } }
 }

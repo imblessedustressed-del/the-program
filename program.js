@@ -174,7 +174,7 @@ function newProgram(school) {
 // Each has a "fair" market price; going higher sells fewer, lower sells more.
 const FAIR = p => ({ ticket: p.ticket, merch: 60 + p.stars * 12, conc: p.division === 'FCS' ? 6 : 9, park: p.division === 'FCS' ? 10 : 10 + p.stars * 4 });
 const PR = p => { const f = FAIR(p), x = k => ((p.prices && p.prices[k]) || f[k]) / f[k];
-  return { f, x, tDemand: clamp(1.35 - .35 * x('ticket'), .55, 1.18), conc: f.conc * x('conc') * clamp(1.8 - .8 * x('conc'), .15, 1.4),
+  return { f, x, tDemand: clamp(1.35 - .35 * x('ticket'), .25, 1.18), /* Dec 28 anti-gouging */ conc: f.conc * x('conc') * clamp(1.8 - .8 * x('conc'), .15, 1.4),
     park: f.park * x('park') * clamp(1.5 - .5 * x('park'), .2, 1.3) / 2.8, merch: x('merch') * clamp(2.4 - 1.4 * x('merch'), .1, 1.6), ticket: f.ticket * x('ticket') }; };
 // Fan mood (owner, Dec 12, 2026: "set your prices too high, fans get mad, especially if you're not winning"):
 // how far tickets/parking/food/jerseys sit above fair, weighted by tickets, and much worse when losing.
@@ -199,7 +199,7 @@ function recPrices(p, fill0) {
   // price above it by hand and take the consequences -- the advice can't.
   const otherIdx = (r.park / f.park) * .1 + (r.conc / f.conc) * .15 + (r.merch / f.merch) * .15;
   const maxTicketX = (1.09 - otherIdx) / .6;
-  r.ticket = best('ticket', xs.filter(x => x <= maxTicketX + 1e-9), x => Math.min(1, fill0 * clamp(1.35 - .35 * x, .55, 1.18)) * (f.ticket * x + per.conc + per.park));
+  r.ticket = best('ticket', xs.filter(x => x <= maxTicketX + 1e-9), x => Math.min(1, fill0 * clamp(1.35 - .35 * x, .25, 1.18)) * (f.ticket * x + per.conc + per.park));
   // rounding up to whole dollars can nudge the index back over the line
   // (that was the Fordham finance_test failure) -- walk it back down
   while (r.ticket > 1 && (r.ticket / f.ticket) * .6 + otherIdx > 1.09) r.ticket--;
@@ -220,7 +220,7 @@ function gameAttendance(p, rec, opp, noise = true) {
     + (rec.l === 0 && games >= 3 ? .06 : 0)   // still unbeaten
     + (games === 0 ? .03 : 0)                 // home opener excitement
     + (opp ? (opp.stars - 3) * .018 + (opp.hype - 50) / 1500 : 0) + gritLvl(p) * .015; // big-name visitor helps; cupcake trims a little
-  demand = clamp((demand + (noise ? (R() - .5) * .05 : 0)) * PR(p).tDemand * (1 - Math.min(.25, fanMood(p, rec.w, rec.l).anger / 200)), .12, 1.18);
+  demand = clamp((demand + (noise ? (R() - .5) * .05 : 0)) * PR(p).tDemand * (1 - Math.min(.45, fanMood(p, rec.w, rec.l).anger / 140)), /* Dec 28 */ .12, 1.18);
   const orig = p.capacity || p.seats, extra = Math.max(0, p.seats - orig);
   // Expansion still has diminishing returns -- new seats only fill when the buzz
   // is real (hype 100: ~all of them, 85: ~80%, 70: ~60%, 50: ~1/3, 30: almost

@@ -105,10 +105,10 @@ function seasonEnd(L, news) {
 // quarterbacks, position value like the pros (QBs/edge/corner rise, backs and
 // specialists wait), production at every position, an FCS discount, junior upside,
 // and Bell Kiper graded on his own board -- he is good, not perfect.
-const POSVAL = { QB: 5, DE: 4, CB: 3.5, WR: 3, OL: 4.5, LT: 5.5, RT: 5, LG: 4, RG: 4, C: 4, DT: 2, TE: 2.5, LB: 0.5, S: 1.5, RB: 1.5, K: -4, P: -4 };   // blindside tackle is a premium draft spot, guards/center a notch below (avg still 4.5)   // tuned Dec 22 sims: OL/TE were starved, LB/DT flooded, no specialists ever went
+const POSVAL = { QB: 5, DE: 4, CB: 3.5, WR: 3, OL: 4.5, LT: 5.5, RT: 5, LG: 4, RG: 4, C: 4, DT: 2, TE: 2.5, LB: 0.5, S: 1.5, RB: 1.5, K: -1.5, P: -1.5 };   // blindside tackle is a premium draft spot, guards/center a notch below (avg still 4.5)   // tuned Dec 22 sims: OL/TE were starved, LB/DT flooded, no specialists ever went
 const prod = p => { const s = p.ss || {}; return Math.min(5, (s.py || 0) / 1100 + (s.ptd || 0) / 10 + (s.ry || 0) / 450 + (s.recy || 0) / 450
   + (s.sk || 0) / 3.5 + (s.defint || 0) / 2.5 + (s.tk || 0) / 45 + (s.tfl || 0) / 8 + ((s.rtd || 0) + (s.rectd || 0)) / 7
-  + (p.pos === 'OL' ? (s.pan || 0) / 30 - (s.ska || 0) / 2 : 0) + (p.pos === 'K' && s.fga ? (s.fgm / s.fga - .7) * 4 : 0)); };
+  + (p.pos === 'OL' ? (s.pan || 0) / 30 - (s.ska || 0) / 2 : 0) + (p.pos === 'K' && s.fga ? (s.fgm / s.fga - .7) * 4 : 0) + (p.pos === 'P' && s.punts ? Math.max(-2, Math.min(2, (s.puntY / s.punts - 38) / 4)) : 0)); };
 const grade = (p, t) => p.ovr + (POSVAL[p.pos === 'OL' ? (p.spot || 'OL') : p.pos] || 0) + prod(p) + (t && t.division === 'FCS' ? -5 : 0) + (p.yr === 'JR' ? 1.2 : 0) - (p.inj ? 1 : 0);
 const MFL = [['Austin', 'Armadillos', '#bf5700'], ['Baltimore', 'Harbor', '#1c2f6e'], ['Boise', 'Riverhawks', '#0033a0'], ['Charlotte', 'Copperheads', '#0e7c61'],
   ['Chicago', 'Iron', '#c8102e'], ['Columbus', 'Founders', '#5b2d8e'], ['Dallas', 'Wranglers', '#003594'], ['Denver', 'Miners', '#fb4f14'],

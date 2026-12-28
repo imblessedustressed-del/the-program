@@ -955,144 +955,17 @@ function rebuildBox(g, rosters) {
     const line = R.filter(x => x.pan >= 3 || x.ska).sort((a,b) => b.pan-a.pan).slice(0,3);
     const kick = R.filter(x => x.fga || x.xpa || x.punts >= 2);
     const seen = new Set();
-    return { st, players: [...off,...def,...line,...kick].filter(x => !seen.has(x.n) && seen.add(x.n)).slice(0, 18) };
+    const players = [...off,...def,...line,...kick].filter(x => !seen.has(x.n) && seen.add(x.n));
+    // Dec 28 audit: rebuilt boxes must foot -- team totals = player sums
+    const sum = k => players.reduce((a, x) => a + (x[k] || 0), 0);
+    st.passY = sum('py'); st.passA = Math.max(st.passC = sum('cmp'), sum('att')); st.rushY = sum('ry'); st.rushA = sum('car');
+    st.yds = st.passY + st.rushY; st.plays = st.passA + st.rushA; st.punts = sum('punts'); st.penY = st.pen * 7; st.passTD = sum('ptd'); st.rushTD = sum('rtd'); st.int = sum('int');
+    return { st, players };
   };
   const h = side(0, g.home, g.hs), a = side(1, g.away, g.aws);
   return { st: [h.st, a.st], players: [h.players, a.players], injuries: (g.box && g.box.injuries) || [], ev: (g.box && g.box.ev) || [], pbp: (g.box && g.box.pbp) || [], pbpn: (g.box && g.box.pbpn) || [], rebuilt: 1 };
 }
-// 3D TV broadcast replaces the old Simbot View (owner Dec 27, 2026: "replace simbot view on the program with yours"):
-// every play of the box score goes to tv/ through localStorage (same site), played in the home team's 3D stadium.
-function simbotHtml(g) { try { return tvHtml(g); } catch (e) { console.error('TV view failed', e); try { return simbotHtmlInner(g); } catch (e2) { return ''; } } }
-// Game flow for the TV broadcast (owner Dec 28, 2026: no kickoff after a TD, same team kept the ball, "my quarterback punted twice").
-// Real play-by-play keeps its own possession; we add the opening, halftime and after-score kickoffs it doesn't record.
-// Rebuilt (seeded) games are re-threaded drive by drive: possession only changes on a kickoff, punt, turnover or failed 4th down,
-// every score is followed by a kickoff from the scorer, drives start where the last one ended, downs and distance are recounted.
-function tvFlow(raw, real, finalH, finalA) {
-  const out = [], SCORE = /^(td-pass|td-run|td-ret|pick6|fumtd)$/, TRY = /^(xp|xp-miss|2pt|2pt-miss)$/;
-  if (!raw.length) return out;
-  const ko = (s, kicker, hs, as) => ({ q: s.q, clock: s.clock, off: kicker, kind: 'ko', ball: 35, yds: 0, down: 1, togo: 10, hs, aws: as, preHs: hs, preAws: as, txt: 'Kickoff', call: '', form: '' });
-  const firstRecv = raw[0].off;
-  if (real) {
-    let half = false;
-    out.push(ko(raw[0], 1 - firstRecv, 0, 0));
-    raw.forEach((s0, i) => {
-      const s1 = Object.assign({}, s0), prev = out[out.length - 1];
-      if (!half && s1.q >= 3) { half = true; if (prev && prev.kind !== 'ko') out.push(ko(s1, firstRecv, s1.preHs ?? prev.hs, s1.preAws ?? prev.aws)); }
-      out.push(s1);
-      const nx = raw[i + 1];
-      const scored = /^(fg|safety)$/.test(s1.kind) || TRY.test(s1.kind) || (SCORE.test(s1.kind) && !(nx && TRY.test(nx.kind)));
-      if (scored && (!nx || nx.kind !== 'ko') && !(nx && nx.q >= 3 && s1.q <= 2)) {
-        const kicker = s1.kind === 'safety' ? s1.off : (s1.kind === 'pick6' || s1.kind === 'fumtd') ? 1 - s1.off : s1.off;
-        out.push(ko(s1, kicker, s1.hs, s1.aws));
-      }
-    });
-    return out;
-  }
-  const kindOf = s => {
-    if (s.kind) return s.kind;
-    const t = String(s.txt || '').toLowerCase();
-    if (/pick.?six/.test(t)) return 'pick6';
-    if (/return/.test(t) && /td|touchdown/.test(t)) return 'td-ret';
-    if (/td run|touchdown run|run for a td/.test(t)) return 'td-run';
-    if (/td|touchdown/.test(t)) return 'td-pass';
-    if (/field goal/.test(t)) return /miss|no good|wide|short/.test(t) ? 'fg-miss' : 'fg';
-    if (/intercept/.test(t)) return 'int';
-    if (/fumble/.test(t)) return 'fum';
-    if (/safety/.test(t)) return 'safety';
-    if (/sack/.test(t)) return 'sack';
-    if (/punt/.test(t)) return 'punt';
-    return / to /.test(t) ? 'pass' : 'run';
-  };
-  // the final score is the truth: plan every score so the running score ends exactly there (extra points / two-point tries fill the gap)
-  const SP = new Map(), fin = [finalH, finalA];
-  [0, 1].forEach(tm => {
-    const list = raw.filter(r => r.kind === undefined).map(r => ({ r, kind: kindOf(r) })).filter(x => /^(td-pass|td-run|td-ret|pick6|fumtd|fg|safety)$/.test(x.kind))
-      .map(x => ({ r: x.r, kind: /fg/.test(x.kind) ? 'fg' : x.kind === 'safety' ? 'safety' : 'td', team: x.kind === 'safety' || /pick6|fumtd/.test(x.kind) ? 1 - x.r.off : x.r.off })).filter(x => x.team === tm);
-    const base = l => l.reduce((a, x) => a + (x.kind === 'fg' ? 3 : x.kind === 'safety' ? 2 : 6), 0);
-    while (list.length && base(list) > fin[tm]) { const j = list.map(x => x.kind).lastIndexOf('td'); list.splice(j >= 0 ? j : list.length - 1, 1); }
-    let extra = Math.max(0, fin[tm] - base(list));
-    const tds = list.filter(x => x.kind === 'td');
-    tds.forEach(x => { x.tr = extra > 0 ? 'xp' : 'xp-miss'; if (extra > 0) extra--; });
-    tds.forEach(x => { if (extra > 0 && x.tr === 'xp') { x.tr = '2pt'; extra--; } });
-    list.forEach(x => { if (x) SP.set(x.r, { team: tm, pts: x.kind === 'fg' ? 3 : x.kind === 'safety' ? 2 : 6, kind: x.kind, tr: x.tr }); });
-  });
-  let pos = firstRecv, hs = 0, as = 0, ball = 25, down = 1, togo = 10, half = false, drive = 0;
-  out.push(ko(raw[0], 1 - firstRecv, 0, 0));
-  const turn = (s, spot) => { pos = 1 - pos; ball = Math.max(1, Math.min(99, Math.round(spot))); down = 1; togo = 10; };
-  const punt = (s) => { if (ball >= 55) { const fy = 117 - ball; out.push({ q: s.q, clock: s.clock, off: pos, kind: 'fg-miss', ball, yds: fy, down: 4, togo, hs, aws: as, preHs: hs, preAws: as, txt: fy + '-yard field goal is no good', call: '', form: '' }); return turn(s, 100 - Math.max(20, ball - 7)); }
-    const y = Math.max(28, Math.min(52, 100 - ball - 8)); out.push({ q: s.q, clock: s.clock, off: pos, kind: 'punt', ball, yds: y, down: 4, togo, hs, aws: as, preHs: hs, preAws: as, txt: 'Punt, ' + y + ' yards', call: '', form: '' }); turn(s, 100 - (ball + y)); };
-  raw.forEach(s0 => {
-    const s = Object.assign({}, s0); s.kind = kindOf(s);
-    if (s.kind === 'ko' || TRY.test(s.kind) || s.kind === 'pen' && false) return;
-    if (!half && s.q >= 3) { half = true; if (out[out.length - 1].kind === 'ko') out.pop(); out.push(ko(s, firstRecv, hs, as)); pos = 1 - firstRecv; ball = 25; down = 1; togo = 10; drive = 0; }
-    const k0 = s.kind, scoring = /^(td-pass|td-run|td-ret|pick6|fumtd|fg|safety)$/.test(k0) && s0.kind === undefined;
-    const plan = scoring ? SP.get(s0) : null, scored = !!plan;
-    const highlight = s0.kind === undefined;
-    if (s.off !== pos) {
-      if (highlight || scored) { punt(s); drive = 0; if (s.off !== pos) return; }
-      else { s.off = pos; s.txt = ''; }   // seeded filler from the other side: same snap, this offense, no names
-    }
-    if (!highlight && !scored) {
-      if (s.kind === 'punt' && down < 4) { s.kind = 'inc'; s.yds = 0; s.txt = ''; }
-      if (down === 4 && ball < 56) { s.kind = 'punt'; s.txt = 'Punt'; }
-      else if (down === 4 && (s.kind === 'punt' || (ball >= 62 && (s.yds || 0) < togo))) { s.kind = 'fg-miss'; s.yds = 117 - ball; s.txt = s.yds + '-yard field goal is no good'; }
-      if (s.kind === 'punt' && s.txt && !/punt/i.test(s.txt)) s.txt = 'Punt';
-    }
-    if (!s.txt) { const y = s.yds || 0; s.txt = s.kind === 'run' ? 'Run for ' + y : s.kind === 'pass' ? 'Pass complete for ' + y : s.kind === 'inc' ? 'Pass incomplete' : s.kind === 'sack' ? 'Sacked for ' + Math.abs(y) : s.kind === 'punt' ? 'Punt' : s.txt; }
-    if (scoring && !plan) { s.kind = /pass|td-ret/.test(k0) ? 'pass' : /fg/.test(k0) ? 'fg-miss' : 'run'; if (s.kind !== 'fg-miss') { s.yds = Math.min(s.yds || 0, 15); s.txt = (s.kind === 'run' ? 'Run for ' : 'Pass complete for ') + s.yds; } }
-    const offPts = plan && plan.team === s.off ? plan.pts : 0, defPts = plan && plan.team !== s.off ? plan.pts : 0;
-    if (offPts >= 6) { if (!/^td/.test(s.kind)) s.kind = /run/.test(s.kind) ? 'td-run' : 'td-pass'; }
-    else if (offPts === 3) s.kind = 'fg';
-    else if (defPts >= 6) { if (!/pick6|fumtd/.test(s.kind)) s.kind = s.kind === 'fum' ? 'fumtd' : 'pick6'; }
-    else if (defPts === 2) s.kind = 'safety';
-    else if (s.kind === 'fg') { s.kind = 'fg-miss'; if (!/no good/i.test(s.txt || '')) s.txt = (s.txt || 'Field goal') + ' is no good'; }
-    else if (SCORE.test(s.kind)) { s.kind = /pass/.test(s.kind) ? 'pass' : 'run'; s.yds = Math.min(s.yds || 0, 15); s.txt = (s.kind === 'run' ? 'Run for ' : 'Pass complete for ') + s.yds; }
-    // place the play on the field where the drive actually is (scores keep their own distance)
-    if (/^td-(run|pass)$/.test(s.kind)) { s.ball = Math.max(ball, Math.min(99, 100 - Math.abs(s.yds || 10))); s.yds = 100 - s.ball; }
-    else if (s.kind === 'fg' || s.kind === 'fg-miss') { const fy = Math.max(18, Math.min(60, s.yds || (117 - ball))); s.ball = Math.max(ball, 117 - fy); s.yds = 117 - s.ball; }
-    else if (!/pick6|fumtd|safety|td-ret/.test(s.kind)) { s.ball = ball; if (!/inc|punt/.test(s.kind)) s.yds = Math.min(s.yds || 0, 99 - ball); }
-    else s.ball = ball;
-    s.down = down; s.togo = Math.min(togo, 100 - s.ball);
-    if (s.kind === 'punt') s.yds = Math.max(25, Math.min(55, s.yds || 42));
-    s.preHs = hs; s.preAws = as; s.off = pos;
-    if (plan) { const six = plan.kind === 'fg' ? 3 : plan.kind === 'safety' ? 2 : 6; if (plan.team === 0) hs += six; else as += six; }
-    s.hs = hs; s.aws = as;
-    out.push(s); drive++;
-    if (plan && plan.tr) { const tp = plan.tr === '2pt' ? 2 : plan.tr === 'xp' ? 1 : 0, ph = hs, pa = as; if (plan.team === 0) hs += tp; else as += tp;
-      out.push({ q: s.q, clock: s.clock, off: plan.team, kind: plan.tr, ball: 97, yds: 0, down: 1, togo: 3, hs, aws: as, preHs: ph, preAws: pa, txt: plan.tr === 'xp' ? 'Extra point is good' : plan.tr === '2pt' ? 'Two-point try is good' : 'Extra point is no good', call: plan.tr === '2pt' ? 'inside-run' : '', form: '' }); }
-    if (offPts > 0 || s.kind === 'safety' || defPts >= 6) { drive = 0;
-      const kicker = s.kind === 'safety' ? s.off : defPts >= 6 ? 1 - s.off : s.off;
-      out.push(ko(s, kicker, hs, as)); pos = 1 - kicker; ball = 25; down = 1; togo = 10; return;
-    }
-    if (s.kind === 'punt') return turn(s, 100 - (s.ball + s.yds));
-    if (s.kind === 'int' || s.kind === 'fum') return turn(s, 100 - (s.ball + Math.max(0, s.yds || 0)));
-    if (s.kind === 'fg-miss') return turn(s, 100 - Math.max(20, s.ball - 7));
-    const gain = /inc|pen/.test(s.kind) ? (s.kind === 'pen' ? (s.yds || 0) : 0) : (s.yds || 0);
-    ball = Math.max(1, Math.min(99, s.ball + gain));
-    if (gain >= togo) { down = 1; togo = 10; }
-    else if (down >= 4) turn(s, 100 - ball);
-    else { down++; togo -= gain; if (togo < 1) togo = 1; }
-  });
-  return out;
-}
-function tvHtml(g) {
-  const high = simbotScenes(g), every = simbotEveryScenes(g, high.scenes), raw = every.scenes;
-  const scenes = tvFlow(raw, every.real, g.hs, g.aws);
-  if (!scenes.length) return '';
-  const keep = ['q','clock','off','kind','ball','yds','down','togo','hs','aws','preHs','preAws','txt','call','form','screen'];
-  const tvRank = id => { const t = T(id); if (!t) return null; if (t.division === 'FCS') { const r = t.rank ? TEAMS.filter(x => x.division === 'FCS' && x.rank && x.rank < t.rank).length + 1 : null; return r && r <= 25 ? r : null; }
-    const i = ((LEAGUE.polls || {}).ap || []).findIndex(r => r.t === id); return i >= 0 && i < 25 ? i + 1 : null; };
-  const data = { neu: !g.att || !!g.post, hr: tvRank(g.home), ar: tvRank(g.away), home: T(g.home).name, away: T(g.away).name, seats: T(g.home).seats, hs: g.hs, as: g.aws, when: (g.post ? g.post + ' · ' : 'Game day ' + g.round + ' · ') + 'every play',
-    scenes: scenes.map(x => { const o = {}; keep.forEach(k => { if (x[k] !== undefined && x[k] !== '') o[k] = x[k]; }); return o; }) };
-  try { Object.keys(localStorage).filter(k => k.startsWith('tvg:') && k !== 'tvg:' + g.id).slice(0, -6).forEach(k => localStorage.removeItem(k)); localStorage.setItem('tvg:' + g.id, JSON.stringify(data)); } catch (e) { console.warn(e); }
-  const src = 'tv/?game=' + g.id;
-  return `<div class="card" id="simbotCard"><h2>📺 Watch the game</h2>
-  <p class="mute" style="margin-top:0">Every snap (${scenes.length} plays) in 3D at ${esc(T(g.home).name)}'s stadium, with the crowd, scoreboard and commentary. Speed 1x/2x/4x and Next play buttons are in the top corner.</p>
-  <div style="position:relative;width:100%;aspect-ratio:16/9;background:#000;border:3px solid #333;border-radius:10px;overflow:hidden">
-    <iframe src="${src}" title="3D game broadcast" style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="fullscreen; autoplay" allowfullscreen loading="lazy"></iframe></div>
-  <p style="margin:8px 0 0"><a href="${src}" target="_blank" rel="noopener">⛶ Open full screen</a> · <a href="tv/stadiums.html#${encodeURIComponent(T(g.home).name)}" target="_blank" rel="noopener">🏟 Stadium tour</a></p></div>`;
-}
-function simbotHtmlOld(g) { try { return simbotHtmlInner(g); } catch (e) { console.error('Simbot View failed', e); return ''; } }
+function simbotHtml(g) { try { return simbotHtmlInner(g); } catch (e) { console.error('Simbot View failed', e); return ''; } }
 function simbotHtmlInner(g) {
   const high = simbotScenes(g);
   const every = simbotEveryScenes(g, high.scenes);
@@ -3255,7 +3128,6 @@ const pages = {
       <div class="desk hid" id="gdesk"><div class="logo">COLLEGE <span>GAME OF THE WEEK</span></div><div class="mu">${rk(G.ar)}${tname(A.id)} <span class="mute">at</span> ${rk(G.hr)}${tname(H.id)}</div><div class="where">Live from ${esc(H.stadium || G.stadium)} · ${esc(G.city)}, ${esc(G.state)} · ${G.seats.toLocaleString()} seats · game day ${G.round}</div></div>
       <div class="bug hid" id="gbug">🔴 LIVE</div><div class="ticker hid" id="gtick"><div>🏈 COLLEGE GAME OF THE WEEK &nbsp;•&nbsp; ${esc(A.name.toUpperCase())} AT ${esc(H.name.toUpperCase())} &nbsp;•&nbsp; LIVE FROM ${esc(G.city.toUpperCase())}, ${esc(G.state)} &nbsp;•&nbsp; GAME DAY ${G.round} &nbsp;•&nbsp; LEE CORSO'S HEADGEAR PICK AT THE END OF THE SHOW &nbsp;•&nbsp; SIGNS UP, AMERICA 🏈</div></div><div class="flash" id="gflash"></div><div class="fx" id="gfx"></div><div class="lower" id="glow"></div><button id="gm" class="hid" style="position:absolute;top:10px;right:10px;z-index:4;background:#000a;border:1px solid #fff4">🔊 Sound on</button><div class="intro" id="gi"><div class="mute">This week the show goes to</div><h1>? ? ?</h1><div class="mute" style="margin-top:6px">Game of the week: hidden until the show</div><button id="gg" style="margin-top:16px;font:700 20px Oswald;padding:12px 26px;background:${esc(hc[0])}">START THE SHOW</button></div></div>
     <div class="grid" style="margin-top:14px">
-      <div class="card"><h2>📺 Watch the broadcast</h2><p>See this matchup in 3D at the home team's stadium: crowd, colors, turf and scenery. (Demo plays for now; real plays from box scores are next.)</p><p><a style="display:inline-block;background:#f5d57a;color:#111;font-weight:700;padding:8px 14px;border-radius:8px;text-decoration:none;margin:4px 6px 0 0" href="tv/?home=${encodeURIComponent(H.name)}&away=${encodeURIComponent(A.name)}&seats=${H.seats||''}" target="_blank" rel="noopener">▶ Watch ${esc(A.name)} at ${esc(H.name)}</a> <a style="display:inline-block;background:#f5d57a;color:#111;font-weight:700;padding:8px 14px;border-radius:8px;text-decoration:none;margin:4px 6px 0 0" href="tv/stadiums.html#${encodeURIComponent(H.name)}" target="_blank" rel="noopener">🏟 Stadium tour</a></p></div>
       <div class="card"><h2>⏰ Next game day</h2><p>Game day ${G.round} — 8:00-8:45 AM and 8:00-8:45 PM Central. Kickoff weather and the full box score land right after the run.</p></div>
       <div class="card"><h2>🎩 Lee Corso's headgear pick</h2><p>Watch to the end of the show — the mascot head comes out and somebody gets picked. No spoilers.</p></div>
       <div class="card"><h2>📍 Why this game</h2><p>The show hunts ranked-vs-ranked, unbeaten-vs-unbeaten, and rivalry blood. Small schools with a story get visited too — earn the stage and the stage comes to you.</p></div>
@@ -3836,7 +3708,7 @@ const pages = {
           : [['AP Poll', rk(P.ap)], ['Coaches Poll', rk(P.coaches)], P.cfp && P.cfp.length ? ['Playoff Committee', rk(P.cfp)] : ['Computer', t.rank ? '#' + t.rank : 'NR']];
         return `<div style="display:flex;gap:10px;flex-wrap:wrap;margin:10px 0">${items.map(([k, v]) => `<a href="#rank" style="background:#000a;border:2px solid #f5d57a66;border-radius:12px;padding:8px 14px;text-align:center;color:#fff;text-decoration:none;min-width:96px"><div style="font:700 12px Oswald;opacity:.85;letter-spacing:1px">${k}</div><div style="font:700 clamp(24px,3.5vw,36px)/1 Oswald;color:${v === 'NR' ? '#ffb4a0' : '#f5d57a'}">${v}</div></a>`).join('')}</div>`; })()}
       <div><span class="st">${stars(t.stars)}</span> program${t.division === 'FCS' ? '' : t.rank ? ` · #${t.rank} in the computer ranking` : ''}${d.value ? ` · School value <b>${d.value >= 1e9 ? '$' + (d.value / 1e9).toFixed(2) + 'B' : M(d.value)}</b>` : ''}</div>
-      <div style="opacity:.9;margin-top:6px">${esc(t.stadium)}, ${esc(t.city)}, ${esc(t.state)} · ${t.seats.toLocaleString()} seats · <a href="tv/stadiums.html#${encodeURIComponent(t.name)}" target="_blank" rel="noopener" style="color:#f5d57a">🏟 View stadium</a> · AD ${m && m[0] ? esc(m[0].name) + ' (human)' : 'computer'}</div></div>
+      <div style="opacity:.9;margin-top:6px">${esc(t.stadium)}, ${esc(t.city)}, ${esc(t.state)} · ${t.seats.toLocaleString()} seats · AD ${m && m[0] ? esc(m[0].name) + ' (human)' : 'computer'}</div></div>
     <div class="grid teamgrid">
       <div class="card"><h2>Program history</h2><div style="display:flex;gap:10px;flex-wrap:wrap">${[['All-time record', aw + '-' + al + (at ? '-' + at : '')], ['Conference titles', RL.cc == null && !cc.length && !ccNow ? '—' : ccTotal + lastTag(ccLast)], [t.division === 'FCS' ? 'FCS national titles' : 'National titles', (() => { const f = (RL.fcs || 0) + (t.division === 'FCS' ? nc.length : 0);
         if (t.division === 'FCS') return f + (f ? lastTag(fcsLast) : '') + (RL.low ? ` <span style="font:600 13px Barlow">(D-II/small college ${RL.low})</span>` : '');
@@ -3904,7 +3776,7 @@ const pages = {
           <p class="mute" style="margin-top:8px">Scouting them? Take away the edge, go after the soft spot, and don't let their star beat you.</p>`; })()}</div></div>
       <div class="card"><h2>Coaching staff</h2>${['HC', 'OC', 'DC', 'RC', 'SC', 'ST'].map(k => S[k] ? `<p style="margin:5px 0"><span class="mute">${k}</span> <b>${CL(t.id, k, S[k].name)}</b> <span class="mute">${S[k].ovr} ovr${S[k].off ? ' · ' + esc(S[k].off) : ''}${S[k].def ? ' · ' + esc(S[k].def) : ''}</span></p>` : '').join('')}
         ${d.hc ? `<p class="mute">Head coach ${esc(d.hc.n)}: this season ${d.hc.sw || 0}-${d.hc.sl || 0} · career ${d.hc.cw}-${d.hc.cl} (${d.hc.cw + d.hc.cl ? Math.round(100 * d.hc.cw / (d.hc.cw + d.hc.cl)) : 0}% wins) · ${d.hc.ti || 0} national title${d.hc.ti === 1 ? '' : 's'} · ${d.hc.cc || 0} conference title${d.hc.cc === 1 ? '' : 's'}</p>` : ''}
-        <div style="text-align:center;margin-top:10px"><iframe class="stad3dv" src="tv/stadiums.html?embed=1&v=${Date.now()/36e5|0}&fill=${(()=>{const hg=(g||[]).filter(x=>x.home===t.id&&x.att);return hg.length?(hg.reduce((a,x)=>a+x.att,0)/hg.length/(t.seats||1)).toFixed(2):''})()}#${encodeURIComponent(t.name)}" loading="lazy" title="Stadium" style="width:100%;max-width:520px;aspect-ratio:16/10;border:0;border-radius:8px;background:#05070b"></iframe><canvas id="stad3d" width="680" height="380" style="display:none" data-seats="${t.seats || t.capacity || 20000}" data-fill="${Math.min(98, 45 + t.stars * 8 + (t.w || 0) * 2)}" data-state="${esc(t.state || '')}" data-color="${esc((t.colors || [])[0] || '#6d28a8')}" data-color2="${esc((t.colors || [])[1] || '#ffffff')}" data-name="${esc(t.name || '')}"></canvas>
+        <div style="text-align:center;margin-top:10px"><canvas id="stad3d" width="680" height="380" style="width:340px;max-width:100%;height:auto" data-seats="${t.seats || t.capacity || 20000}" data-fill="${Math.min(98, 45 + t.stars * 8 + (t.w || 0) * 2)}" data-state="${esc(t.state || '')}" data-color="${esc((t.colors || [])[0] || '#6d28a8')}" data-color2="${esc((t.colors || [])[1] || '#ffffff')}" data-name="${esc(t.name || '')}"></canvas>
         <div class="mute" style="font-size:13px">${esc(t.stadium || t.name + ' Stadium')} · ${(t.seats || t.capacity || 0).toLocaleString()} seats</div></div>
         <div style="border-top:1px solid #333;margin-top:12px;padding-top:10px"><h3 style="margin:4px 0">🏟️ Home field advantage</h3>${(() => { const hg = (g || []).filter(x => x.home === t.id && x.att); const att = hg.length ? Math.round(hg.reduce((a, x) => a + x.att, 0) / hg.length) : 0;
         const fill = t.seats ? Math.min(100, Math.round(100 * att / t.seats)) : 0;
@@ -4095,7 +3967,7 @@ const pages = {
           <div style="background:#1a1a1a;border-radius:6px;height:14px;margin:8px 0 4px"><div style="width:${fill}%;height:14px;border-radius:6px;background:${adv[1]}"></div></div>
           <div class="mute" style="font-size:13px">${att ? att.toLocaleString() + ' avg fans' : 'No home games yet'} · ${t.seats.toLocaleString()} seats · <b>${fill}% full</b>${mood ? ' · Fan mood: ' + esc(mood.txt) + ' (' + mood.score + '/100)' : ''}</div>
           <p class="mute" style="margin-top:6px">${adv[2]}</p>
-          <div style="text-align:center;margin-top:10px"><iframe class="stad3dv" src="tv/stadiums.html?embed=1&v=${Date.now()/36e5|0}&fill=${(()=>{const hg=(games||[]).filter(x=>x.home===t.id&&x.att);return hg.length?(hg.reduce((a,x)=>a+x.att,0)/hg.length/(t.seats||1)).toFixed(2):''})()}#${encodeURIComponent(t.name)}" loading="lazy" title="Stadium" style="width:100%;max-width:520px;aspect-ratio:16/10;border:0;border-radius:8px;background:#05070b"></iframe><canvas id="stad3d" width="680" height="380" style="display:none" data-seats="${t.seats}" data-fill="${att ? fill : ''}" data-state="${esc(t.state || '')}" data-color="${esc((t.colors || [])[0] || '#6d28a8')}" data-color2="${esc((t.colors || [])[1] || '#ffffff')}" data-name="${esc(t.name || '')}"></canvas>
+          <div style="text-align:center;margin-top:10px"><canvas id="stad3d" width="680" height="380" style="width:340px;max-width:100%;height:auto" data-seats="${t.seats}" data-fill="${att ? fill : ''}" data-state="${esc(t.state || '')}" data-color="${esc((t.colors || [])[0] || '#6d28a8')}" data-color2="${esc((t.colors || [])[1] || '#ffffff')}" data-name="${esc(t.name || '')}"></canvas>
           <div class="mute" style="font-size:13px">${esc(t.stadium || 'Your stadium')} · ${t.seats.toLocaleString()} seats — the bowl grows as you expand</div></div>
           </div>`; })()}`; })()}</div>
       <div class="card"><h2>🏆 Season outlook</h2>${(() => { const rem = (d.schedule || []).filter(([rd, o]) => o != null && rd > LEAGUE.round);
@@ -4359,7 +4231,10 @@ const pages = {
       sb.from('recruits').select('*').eq('season', LEAGUE.season).eq('committed', t.id)]);
     if (seq !== pages._recruitSeq) return;   // a newer Recruiting load superseded this one; don't draw stale
     const gone = new Set((mine || []).filter(r => r.committed != null).map(r => r.id)), board = [], seen = new Set();
-    for (const src of sources) for (const b of src) if (!gone.has(b.id) && !seen.has(b.id) && board.length < 25) { board.push(b); seen.add(b.id); }
+    // Dec 28 audit: an all-elite saved board is explicit direction -- never
+    // union the stale published 25 back over Bobby's elite-only trim.
+    const eliteSaved = actBoard.length && actBoard.every(b => { const r = (mine || []).find(x => x.id === b.id); return r && r.stars >= 4; });
+    for (const src of (eliteSaved ? [actBoard] : sources)) for (const b of src) if (!gone.has(b.id) && !seen.has(b.id) && board.length < 25) { board.push(b); seen.add(b.id); }
     TEAM.detail.board = board.slice();
     try { localStorage.setItem('board-' + t.id + '-' + LEAGUE.season, JSON.stringify({ round: LEAGUE.round || 0, list: board })); } catch (e) {}
     // local cache only -- never save this merged board back as an action: it would

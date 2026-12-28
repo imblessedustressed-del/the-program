@@ -60,7 +60,7 @@ function night(L, n) {
     if (t.human || busy(t, n) || t.fireCheck === L.season) continue;
     t.fireCheck = L.season;
     const exp = AD.EXPECT[t.stars], h = t.history || [], prev = h[h.length - 1], hc = t.staff.HC, yrs = tenure(hc, L.season);
-    const miss = exp - pct(t), prevMiss = yrs >= 2 && prev ? exp - prev.wins / Math.max(1, prev.wins + prev.losses) : 0;
+    const miss = exp - pct(t), prevMiss = yrs >= 2 && prev ? exp - (prev.w || 0) / Math.max(1, (prev.w || 0) + (prev.l || 0)) : 0;   // Dec 28: history is {w,l} -- prev.wins was NaN, two-straight-misses never fired
     const buyout = hc.years > 1 ? hc.salary * (hc.years - 1) * .5 : 0;
     let odds = clamp((miss - .04) * 2.1, 0, .92) * (yrs === 1 ? .06 : yrs === 2 ? .45 : yrs === 3 ? .85 : 1);
     if (prevMiss > .12 && miss > .05) odds += .2;                       // two straight misses: patience gone

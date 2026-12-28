@@ -250,7 +250,7 @@ function playGame(home, away, opts = {}) {
     if (r.sack) { const s = R() < .7 ? d && od && [...od.DE.slice(0, 2), ...od.DT.slice(0, 2)][Math.floor(R() * 4)] : od && od.LB[Math.floor(R() * 3)];
       if (s) { const S = ps(s); S.sk++; S.tk++; S.solo++; S.tfl++; }
       const o = d.OL && spotPick(d, [.30, .16, .14, .16, .24]); if (o) { ps(o).ska++; hurt(i, o, .3); }   // blindside LT gives up the most sacks, center the fewest
-      hurt(i, qb, .45); if (s) hurt(1 - i, s, .35); return { def: s && s.name, qb: qb && qb.name }; }
+      if (qb) { const Q = ps(qb); Q.car++; Q.ry += r.yds; } hurt(i, qb, .45); if (s) hurt(1 - i, s, .35); return { def: s && s.name, qb: qb && qb.name }; }
     if (r.pass) {
       const q = ps(qb); q.att++; if (r.int) { q.int++; const t = R() < .8 ? [...od.CB.slice(0, 3), ...od.S.slice(0, 2)][Math.floor(R() * 5)] : od.LB[Math.floor(R() * 3)]; if (t) ps(t).defint++; return { def: t && t.name, qb: qb && qb.name }; }
       if (!r.comp) { if (od && R() < .45) { const b = R() < .22 ? pickFrom(od, [['DE', .6], ['DT', .4]]) : pickFrom(od, [['CB', .5], ['S', .3], ['LB', .2]]);
@@ -341,7 +341,7 @@ function playGame(home, away, opts = {}) {
             row[8] = g.score[0] + a[0]; row[9] = g.score[1] + a[1]; }
           if (r.int || r.fum) { done = true; break; }
           const otBall = ball; ball += r.yds; togo -= r.yds;
-          if (ball >= 100) { const got = g.ot >= 3 ? (R() < .45 ? 2 : 0) : 7; a[t] += got;
+          if (ball >= 100) { const got = g.ot >= 3 ? 6 + (R() < .45 ? 2 : 0) : 7; /* Dec 28 OT3 fix */ a[t] += got;
             if (lastPbp) { lastPbp[8] = g.score[0] + a[0]; lastPbp[9] = g.score[1] + a[1]; }
             ev(r.pass ? 'td-pass' : 'td-run', t, `Overtime ${r.pass ? 'TD catch' : 'TD run'}`, otBall, 100 - otBall,
               { off: t, down, togo: togo + r.yds, hs: g.score[0] + (t === 0 ? a[0] : 0), aws: g.score[1] + (t === 1 ? a[1] : 0),
@@ -405,6 +405,7 @@ function playGame(home, away, opts = {}) {
       continue;
     }
     const call = callPlay(g, off, def), r = runPlay(g, off, def, call), was = { down: g.down, togo: g.togo }, ballAt = g.ball;
+    if (r.yds > 0) r.yds = Math.min(r.yds, 100 - g.ball); else if (r.yds < 0) r.yds = Math.max(r.yds, -g.ball);   // Dec 28: no phantom yards past the goal line in player/team stats
     S.plays++;
     r.td = !r.int && !r.sack && !(r.fum) && g.ball + r.yds >= 100;
     const who = credit(g.pos, r) || {};
@@ -429,7 +430,7 @@ function playGame(home, away, opts = {}) {
       if (!pick) ev('int', 1 - offTeam, `${who.def ? who.def + ' ' : ''}intercepts ${who.qb || off.name}`, ballAt, intSpot - ballAt, { off: offTeam, down: was.down, togo: was.togo });
       if (pick) { g.ball = 100; g.lastPlay = { name: who.def, yds: intSpot, ball: Math.max(2, 100 - intSpot), off: 1 - offTeam, down: was.down, togo: was.togo };
         playRow[6] = 'pick6'; lastPbp = playRow; score(6, 'pick-six'); } continue; }
-    if (r.sack) { S.sacks++; S.yds += r.yds; S.rushA += 0; }
+    if (r.sack) { S.sacks++; S.yds += r.yds; S.rushA++; S.rushY += r.yds; }   // NCAA: sack = QB rush loss, so Total = Pass + Rush
     if (r.pass && !r.sack) { S.passA++; if (r.comp) { S.passC++; S.passY += r.yds; } }
     if (!r.pass) { S.rushA++; S.rushY += r.yds; }
     if (!r.sack) S.yds += r.yds;
