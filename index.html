@@ -960,7 +960,41 @@ function rebuildBox(g, rosters) {
   const h = side(0, g.home, g.hs), a = side(1, g.away, g.aws);
   return { st: [h.st, a.st], players: [h.players, a.players], injuries: (g.box && g.box.injuries) || [], ev: (g.box && g.box.ev) || [], pbp: (g.box && g.box.pbp) || [], pbpn: (g.box && g.box.pbpn) || [], rebuilt: 1 };
 }
-function simbotHtml(g) { try { return simbotHtmlInner(g); } catch (e) { console.error('Simbot View failed', e); return ''; } }
+// 3D TV broadcast replaces the old Simbot View (owner Dec 27, 2026: "replace simbot view on the program with yours"):
+// every play of the box score goes to tv/ through localStorage (same site), played in the home team's 3D stadium.
+function simbotHtml(g) { try { return tvHtml(g); } catch (e) { console.error('TV view failed', e); try { return simbotHtmlInner(g); } catch (e2) { return ''; } } }
+function tvHtml(g) {
+  const high = simbotScenes(g), every = simbotEveryScenes(g, high.scenes), raw = every.scenes;
+  // keep possession honest: a kickoff after every score, and in rebuilt (seeded) games the scorer never keeps the ball
+  const scenes = [], SCORE = /^(td-pass|td-run|td-ret|pick6|fumtd)$/, TRY = /^(xp|xp-miss|2pt|2pt-miss)$/;
+  let flipFrom = null;
+  raw.forEach((s0, i) => {
+    const s1 = Object.assign({}, s0);
+    if (!every.real && flipFrom != null) { if (s1.off === flipFrom && !/^ko$/.test(s1.kind)) s1.off = 1 - flipFrom; else flipFrom = null; }
+    scenes.push(s1);
+    const nx = raw[i + 1];
+    const scored = /^(fg|safety)$/.test(s1.kind) || TRY.test(s1.kind) || (SCORE.test(s1.kind) && !(nx && TRY.test(nx.kind)));
+    if (scored && (!nx || nx.kind !== 'ko')) {
+      const kicker = s1.kind === 'safety' ? s1.off : (s1.kind === 'pick6' || s1.kind === 'fumtd') ? 1 - s1.off : s1.off;
+      scenes.push({ q: s1.q, clock: s1.clock, off: kicker, kind: 'ko', ball: 35, yds: 0, down: 1, togo: 10, hs: s1.hs, aws: s1.aws, preHs: s1.hs, preAws: s1.aws, txt: 'Kickoff', call: '', form: '' });
+      flipFrom = kicker;
+    }
+  });
+  if (!scenes.length) return '';
+  const keep = ['q','clock','off','kind','ball','yds','down','togo','hs','aws','preHs','preAws','txt','call','form','screen'];
+  const tvRank = id => { const t = T(id); if (!t) return null; if (t.division === 'FCS') { const r = t.rank ? TEAMS.filter(x => x.division === 'FCS' && x.rank && x.rank < t.rank).length + 1 : null; return r && r <= 25 ? r : null; }
+    const i = ((LEAGUE.polls || {}).ap || []).findIndex(r => r.t === id); return i >= 0 && i < 25 ? i + 1 : null; };
+  const data = { neu: !g.att || !!g.post, hr: tvRank(g.home), ar: tvRank(g.away), home: T(g.home).name, away: T(g.away).name, seats: T(g.home).seats, hs: g.hs, as: g.aws, when: (g.post ? g.post + ' · ' : 'Game day ' + g.round + ' · ') + 'every play',
+    scenes: scenes.map(x => { const o = {}; keep.forEach(k => { if (x[k] !== undefined && x[k] !== '') o[k] = x[k]; }); return o; }) };
+  try { Object.keys(localStorage).filter(k => k.startsWith('tvg:') && k !== 'tvg:' + g.id).slice(0, -6).forEach(k => localStorage.removeItem(k)); localStorage.setItem('tvg:' + g.id, JSON.stringify(data)); } catch (e) { console.warn(e); }
+  const src = 'tv/?game=' + g.id;
+  return `<div class="card" id="simbotCard"><h2>📺 Watch the game</h2>
+  <p class="mute" style="margin-top:0">Every snap (${scenes.length} plays) in 3D at ${esc(T(g.home).name)}'s stadium, with the crowd, scoreboard and commentary. Speed 1x/2x/4x and Next play buttons are in the top corner.</p>
+  <div style="position:relative;width:100%;aspect-ratio:16/9;background:#000;border:3px solid #333;border-radius:10px;overflow:hidden">
+    <iframe src="${src}" title="3D game broadcast" style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="fullscreen; autoplay" allowfullscreen loading="lazy"></iframe></div>
+  <p style="margin:8px 0 0"><a href="${src}" target="_blank" rel="noopener">⛶ Open full screen</a> · <a href="tv/stadiums.html#${encodeURIComponent(T(g.home).name)}" target="_blank" rel="noopener">🏟 Stadium tour</a></p></div>`;
+}
+function simbotHtmlOld(g) { try { return simbotHtmlInner(g); } catch (e) { console.error('Simbot View failed', e); return ''; } }
 function simbotHtmlInner(g) {
   const high = simbotScenes(g);
   const every = simbotEveryScenes(g, high.scenes);
@@ -3123,6 +3157,7 @@ const pages = {
       <div class="desk hid" id="gdesk"><div class="logo">COLLEGE <span>GAME OF THE WEEK</span></div><div class="mu">${rk(G.ar)}${tname(A.id)} <span class="mute">at</span> ${rk(G.hr)}${tname(H.id)}</div><div class="where">Live from ${esc(H.stadium || G.stadium)} · ${esc(G.city)}, ${esc(G.state)} · ${G.seats.toLocaleString()} seats · game day ${G.round}</div></div>
       <div class="bug hid" id="gbug">🔴 LIVE</div><div class="ticker hid" id="gtick"><div>🏈 COLLEGE GAME OF THE WEEK &nbsp;•&nbsp; ${esc(A.name.toUpperCase())} AT ${esc(H.name.toUpperCase())} &nbsp;•&nbsp; LIVE FROM ${esc(G.city.toUpperCase())}, ${esc(G.state)} &nbsp;•&nbsp; GAME DAY ${G.round} &nbsp;•&nbsp; LEE CORSO'S HEADGEAR PICK AT THE END OF THE SHOW &nbsp;•&nbsp; SIGNS UP, AMERICA 🏈</div></div><div class="flash" id="gflash"></div><div class="fx" id="gfx"></div><div class="lower" id="glow"></div><button id="gm" class="hid" style="position:absolute;top:10px;right:10px;z-index:4;background:#000a;border:1px solid #fff4">🔊 Sound on</button><div class="intro" id="gi"><div class="mute">This week the show goes to</div><h1>? ? ?</h1><div class="mute" style="margin-top:6px">Game of the week: hidden until the show</div><button id="gg" style="margin-top:16px;font:700 20px Oswald;padding:12px 26px;background:${esc(hc[0])}">START THE SHOW</button></div></div>
     <div class="grid" style="margin-top:14px">
+      <div class="card"><h2>📺 Watch the broadcast</h2><p>See this matchup in 3D at the home team's stadium: crowd, colors, turf and scenery. (Demo plays for now; real plays from box scores are next.)</p><p><a style="display:inline-block;background:#f5d57a;color:#111;font-weight:700;padding:8px 14px;border-radius:8px;text-decoration:none;margin:4px 6px 0 0" href="tv/?home=${encodeURIComponent(H.name)}&away=${encodeURIComponent(A.name)}&seats=${H.seats||''}" target="_blank" rel="noopener">▶ Watch ${esc(A.name)} at ${esc(H.name)}</a> <a style="display:inline-block;background:#f5d57a;color:#111;font-weight:700;padding:8px 14px;border-radius:8px;text-decoration:none;margin:4px 6px 0 0" href="tv/stadiums.html#${encodeURIComponent(H.name)}" target="_blank" rel="noopener">🏟 Stadium tour</a></p></div>
       <div class="card"><h2>⏰ Next game day</h2><p>Game day ${G.round} — 8:00-8:45 AM and 8:00-8:45 PM Central. Kickoff weather and the full box score land right after the run.</p></div>
       <div class="card"><h2>🎩 Lee Corso's headgear pick</h2><p>Watch to the end of the show — the mascot head comes out and somebody gets picked. No spoilers.</p></div>
       <div class="card"><h2>📍 Why this game</h2><p>The show hunts ranked-vs-ranked, unbeaten-vs-unbeaten, and rivalry blood. Small schools with a story get visited too — earn the stage and the stage comes to you.</p></div>
@@ -3703,7 +3738,7 @@ const pages = {
           : [['AP Poll', rk(P.ap)], ['Coaches Poll', rk(P.coaches)], P.cfp && P.cfp.length ? ['Playoff Committee', rk(P.cfp)] : ['Computer', t.rank ? '#' + t.rank : 'NR']];
         return `<div style="display:flex;gap:10px;flex-wrap:wrap;margin:10px 0">${items.map(([k, v]) => `<a href="#rank" style="background:#000a;border:2px solid #f5d57a66;border-radius:12px;padding:8px 14px;text-align:center;color:#fff;text-decoration:none;min-width:96px"><div style="font:700 12px Oswald;opacity:.85;letter-spacing:1px">${k}</div><div style="font:700 clamp(24px,3.5vw,36px)/1 Oswald;color:${v === 'NR' ? '#ffb4a0' : '#f5d57a'}">${v}</div></a>`).join('')}</div>`; })()}
       <div><span class="st">${stars(t.stars)}</span> program${t.division === 'FCS' ? '' : t.rank ? ` · #${t.rank} in the computer ranking` : ''}${d.value ? ` · School value <b>${d.value >= 1e9 ? '$' + (d.value / 1e9).toFixed(2) + 'B' : M(d.value)}</b>` : ''}</div>
-      <div style="opacity:.9;margin-top:6px">${esc(t.stadium)}, ${esc(t.city)}, ${esc(t.state)} · ${t.seats.toLocaleString()} seats · AD ${m && m[0] ? esc(m[0].name) + ' (human)' : 'computer'}</div></div>
+      <div style="opacity:.9;margin-top:6px">${esc(t.stadium)}, ${esc(t.city)}, ${esc(t.state)} · ${t.seats.toLocaleString()} seats · <a href="tv/stadiums.html#${encodeURIComponent(t.name)}" target="_blank" rel="noopener" style="color:#f5d57a">🏟 View stadium</a> · AD ${m && m[0] ? esc(m[0].name) + ' (human)' : 'computer'}</div></div>
     <div class="grid teamgrid">
       <div class="card"><h2>Program history</h2><div style="display:flex;gap:10px;flex-wrap:wrap">${[['All-time record', aw + '-' + al + (at ? '-' + at : '')], ['Conference titles', RL.cc == null && !cc.length && !ccNow ? '—' : ccTotal + lastTag(ccLast)], [t.division === 'FCS' ? 'FCS national titles' : 'National titles', (() => { const f = (RL.fcs || 0) + (t.division === 'FCS' ? nc.length : 0);
         if (t.division === 'FCS') return f + (f ? lastTag(fcsLast) : '') + (RL.low ? ` <span style="font:600 13px Barlow">(D-II/small college ${RL.low})</span>` : '');
@@ -3771,7 +3806,7 @@ const pages = {
           <p class="mute" style="margin-top:8px">Scouting them? Take away the edge, go after the soft spot, and don't let their star beat you.</p>`; })()}</div></div>
       <div class="card"><h2>Coaching staff</h2>${['HC', 'OC', 'DC', 'RC', 'SC', 'ST'].map(k => S[k] ? `<p style="margin:5px 0"><span class="mute">${k}</span> <b>${CL(t.id, k, S[k].name)}</b> <span class="mute">${S[k].ovr} ovr${S[k].off ? ' · ' + esc(S[k].off) : ''}${S[k].def ? ' · ' + esc(S[k].def) : ''}</span></p>` : '').join('')}
         ${d.hc ? `<p class="mute">Head coach ${esc(d.hc.n)}: this season ${d.hc.sw || 0}-${d.hc.sl || 0} · career ${d.hc.cw}-${d.hc.cl} (${d.hc.cw + d.hc.cl ? Math.round(100 * d.hc.cw / (d.hc.cw + d.hc.cl)) : 0}% wins) · ${d.hc.ti || 0} national title${d.hc.ti === 1 ? '' : 's'} · ${d.hc.cc || 0} conference title${d.hc.cc === 1 ? '' : 's'}</p>` : ''}
-        <div style="text-align:center;margin-top:10px"><canvas id="stad3d" width="680" height="380" style="width:340px;max-width:100%;height:auto" data-seats="${t.seats || t.capacity || 20000}" data-fill="${Math.min(98, 45 + t.stars * 8 + (t.w || 0) * 2)}" data-state="${esc(t.state || '')}" data-color="${esc((t.colors || [])[0] || '#6d28a8')}" data-color2="${esc((t.colors || [])[1] || '#ffffff')}" data-name="${esc(t.name || '')}"></canvas>
+        <div style="text-align:center;margin-top:10px"><iframe class="stad3dv" src="tv/stadiums.html?embed=1&v=${Date.now()/36e5|0}&fill=${(()=>{const hg=(g||[]).filter(x=>x.home===t.id&&x.att);return hg.length?(hg.reduce((a,x)=>a+x.att,0)/hg.length/(t.seats||1)).toFixed(2):''})()}#${encodeURIComponent(t.name)}" loading="lazy" title="Stadium" style="width:100%;max-width:520px;aspect-ratio:16/10;border:0;border-radius:8px;background:#05070b"></iframe><canvas id="stad3d" width="680" height="380" style="display:none" data-seats="${t.seats || t.capacity || 20000}" data-fill="${Math.min(98, 45 + t.stars * 8 + (t.w || 0) * 2)}" data-state="${esc(t.state || '')}" data-color="${esc((t.colors || [])[0] || '#6d28a8')}" data-color2="${esc((t.colors || [])[1] || '#ffffff')}" data-name="${esc(t.name || '')}"></canvas>
         <div class="mute" style="font-size:13px">${esc(t.stadium || t.name + ' Stadium')} · ${(t.seats || t.capacity || 0).toLocaleString()} seats</div></div>
         <div style="border-top:1px solid #333;margin-top:12px;padding-top:10px"><h3 style="margin:4px 0">🏟️ Home field advantage</h3>${(() => { const hg = (g || []).filter(x => x.home === t.id && x.att); const att = hg.length ? Math.round(hg.reduce((a, x) => a + x.att, 0) / hg.length) : 0;
         const fill = t.seats ? Math.min(100, Math.round(100 * att / t.seats)) : 0;
@@ -3962,7 +3997,7 @@ const pages = {
           <div style="background:#1a1a1a;border-radius:6px;height:14px;margin:8px 0 4px"><div style="width:${fill}%;height:14px;border-radius:6px;background:${adv[1]}"></div></div>
           <div class="mute" style="font-size:13px">${att ? att.toLocaleString() + ' avg fans' : 'No home games yet'} · ${t.seats.toLocaleString()} seats · <b>${fill}% full</b>${mood ? ' · Fan mood: ' + esc(mood.txt) + ' (' + mood.score + '/100)' : ''}</div>
           <p class="mute" style="margin-top:6px">${adv[2]}</p>
-          <div style="text-align:center;margin-top:10px"><canvas id="stad3d" width="680" height="380" style="width:340px;max-width:100%;height:auto" data-seats="${t.seats}" data-fill="${att ? fill : ''}" data-state="${esc(t.state || '')}" data-color="${esc((t.colors || [])[0] || '#6d28a8')}" data-color2="${esc((t.colors || [])[1] || '#ffffff')}" data-name="${esc(t.name || '')}"></canvas>
+          <div style="text-align:center;margin-top:10px"><iframe class="stad3dv" src="tv/stadiums.html?embed=1&v=${Date.now()/36e5|0}&fill=${(()=>{const hg=(games||[]).filter(x=>x.home===t.id&&x.att);return hg.length?(hg.reduce((a,x)=>a+x.att,0)/hg.length/(t.seats||1)).toFixed(2):''})()}#${encodeURIComponent(t.name)}" loading="lazy" title="Stadium" style="width:100%;max-width:520px;aspect-ratio:16/10;border:0;border-radius:8px;background:#05070b"></iframe><canvas id="stad3d" width="680" height="380" style="display:none" data-seats="${t.seats}" data-fill="${att ? fill : ''}" data-state="${esc(t.state || '')}" data-color="${esc((t.colors || [])[0] || '#6d28a8')}" data-color2="${esc((t.colors || [])[1] || '#ffffff')}" data-name="${esc(t.name || '')}"></canvas>
           <div class="mute" style="font-size:13px">${esc(t.stadium || 'Your stadium')} · ${t.seats.toLocaleString()} seats — the bowl grows as you expand</div></div>
           </div>`; })()}`; })()}</div>
       <div class="card"><h2>🏆 Season outlook</h2>${(() => { const rem = (d.schedule || []).filter(([rd, o]) => o != null && rd > LEAGUE.round);
