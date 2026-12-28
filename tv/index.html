@@ -86,6 +86,7 @@ button.alt{background:#222c;color:#fff}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
 <script src="schools.js"></script>
 <script src="stad.js"></script>
+<script src="campus.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -159,7 +160,7 @@ for(const s of[-1,1]){const p=new THREE.Group(),m=new THREE.MeshStandardMaterial
 
 // ---------- stadium: the home school's own park (shared builder) ----------
 const SB=buildStadium(S,HS,CAPH,rng(hash(HN)),{noCrowd:true});
-{const b=biome(HS[4],HS[5]),R0=Math.max(SB.rimR*RX+40,160);const H=buildTerrain(S,b,(hash(HS[4])%1000)/100,R0);buildScenery(S,b,rng(hash(HN)+7),H,R0)}
+{const b=biome(HS[4],HS[5]),R0=Math.max(SB.rimR*RX+40,160);const H=buildTerrain(S,b,(hash(HS[4])%1000)/100,R0);buildScenery(S,b,rng(hash(HN)+7),H,R0,HS)}
 // crowd: instanced fans, shader bounce driven by the crowd level
 const fanGeo=new THREE.BoxGeometry(.6,1.1,.42);fanGeo.translate(0,.55,0);
 const crowdU={time:{value:0},excite:{value:.2}};
