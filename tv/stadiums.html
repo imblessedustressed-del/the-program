@@ -17,7 +17,7 @@ canvas{display:block}
 #geo{font-size:12px;color:#9ab;margin-top:6px;line-height:1.35}
 #hide{position:fixed;right:10px;top:10px;z-index:6;padding:6px 10px;background:#2a2f3a;border:0;color:#fff;border-radius:5px;font-weight:700}
 small{color:#9aa}
-body.emb #ui,body.emb #hide{display:none}
+body.emb #ui,body.emb #hide,body.emb #card,body.emb #full{display:none!important}body.emb canvas{cursor:pointer}
 body.emb #card{bottom:8px}body.emb #card .lf{font-size:10px;letter-spacing:2px}body.emb #card h1{font-size:17px;margin:2px 0}body.emb #card .sub{font-size:11px}body.emb #card .bar{height:3px;width:120px;margin-top:4px}
 #full{display:none;position:fixed;right:6px;top:6px;z-index:6;padding:4px 8px;background:rgba(0,0,0,.6);border:1px solid #555;color:#ffd24a;border-radius:5px;font-size:11px;font-weight:700;text-decoration:none}body.emb #full{display:block}
 </style></head><body>
@@ -72,7 +72,7 @@ function frame(){requestAnimationFrame(frame);if(document.hidden)return;const dt
  else if(CAM==='blimp'){const a=dragYaw,d=span*.9*zoom;p=new THREE.Vector3(Math.cos(a)*d,span*2.6*zoom+dragPitch*200,Math.sin(a)*d);look.set(0,0,0)}
  else{const a=dragYaw*.6;p=new THREE.Vector3(Math.sin(a)*40,6*zoom+dragPitch*40,-34);look.set(Math.sin(a)*40+Math.sin(a)*10,10,30)}
  cam.position.lerp(p,.06);cam.lookAt(look);R.render(S,cam)}
-let dn=null;R.domElement.addEventListener('pointerdown',e=>{dn=[e.clientX,e.clientY]});addEventListener('pointerup',()=>dn=null);
+let dn=null,dn0=null;R.domElement.addEventListener('pointerdown',e=>{dn=[e.clientX,e.clientY];dn0=[e.clientX,e.clientY]});R.domElement.addEventListener('pointerup',e=>{if(EMB&&dn0&&Math.hypot(e.clientX-dn0[0],e.clientY-dn0[1])<6)window.open('stadiums.html'+location.hash,'_blank');dn0=null});addEventListener('pointerup',()=>dn=null);
 addEventListener('pointermove',e=>{if(!dn)return;dragYaw+=(e.clientX-dn[0])*.005;dragPitch=Math.max(-.3,Math.min(1,dragPitch-(e.clientY-dn[1])*.003));dn=[e.clientX,e.clientY];lastDrag=T});
 R.domElement.addEventListener('wheel',e=>{zoom=Math.max(.35,Math.min(2.5,zoom*(e.deltaY>0?1.1:.9)));lastDrag=T},{passive:true});
 let pinch=0;R.domElement.addEventListener('touchmove',e=>{if(e.touches.length===2){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);if(pinch)zoom=Math.max(.35,Math.min(2.5,zoom*pinch/d));pinch=d;lastDrag=T}},{passive:true});R.domElement.addEventListener('touchend',()=>pinch=0);
