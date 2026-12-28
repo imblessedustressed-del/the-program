@@ -17,8 +17,11 @@ canvas{display:block}
 #geo{font-size:12px;color:#9ab;margin-top:6px;line-height:1.35}
 #hide{position:fixed;right:10px;top:10px;z-index:6;padding:6px 10px;background:#2a2f3a;border:0;color:#fff;border-radius:5px;font-weight:700}
 small{color:#9aa}
+body.emb #ui,body.emb #hide{display:none}
+body.emb #card{bottom:8px}body.emb #card .lf{font-size:10px;letter-spacing:2px}body.emb #card h1{font-size:17px;margin:2px 0}body.emb #card .sub{font-size:11px}body.emb #card .bar{height:3px;width:120px;margin-top:4px}
+#full{display:none;position:fixed;right:6px;top:6px;z-index:6;padding:4px 8px;background:rgba(0,0,0,.6);border:1px solid #555;color:#ffd24a;border-radius:5px;font-size:11px;font-weight:700;text-decoration:none}body.emb #full{display:block}
 </style></head><body>
-<button id="hide">Hide panel</button>
+<button id="hide">Hide panel</button><a id="full" target="_blank" rel="noopener">⛶ Full view</a>
 <div id="ui">
  <b style="color:#ffd24a;letter-spacing:2px">THE PROGRAM · STADIUMS</b>
  <input id="q" list="dl" placeholder="Type a school..." style="margin-top:6px"><datalist id="dl"></datalist>
@@ -35,9 +38,9 @@ small{color:#9aa}
 <script src="stad.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
-const $=id=>document.getElementById(id);
+const $=id=>document.getElementById(id);const EMB=new URLSearchParams(location.search).has('embed');if(EMB){document.body.classList.add('emb');$('full').href='stadiums.html'+location.hash}
 // ---------- renderer ----------
-const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(2,devicePixelRatio));R.setSize(innerWidth,innerHeight);R.shadowMap.enabled=false;document.body.appendChild(R.domElement);
+const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(EMB?1.5:2,devicePixelRatio));R.setSize(innerWidth,innerHeight);R.shadowMap.enabled=false;document.body.appendChild(R.domElement);
 const S=new THREE.Scene(),cam=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,1,6000);
 addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();R.setSize(innerWidth,innerHeight)});
 let world=null,NIGHT=true,CAM='fly',crowdMat=null,T=0,dragYaw=0,dragPitch=0,zoom=1,lastDrag=-9;
@@ -63,7 +66,7 @@ function build(i){CUR=(i+SCH.length)%SCH.length;const s=SCH[CUR];location.hash=e
 
 // ---------- camera ----------
 const look=new THREE.Vector3();
-function frame(){requestAnimationFrame(frame);const dt=1/60;T+=dt;if(crowdMat&&crowdMat.userData.sh)crowdMat.userData.sh.uniforms.uT.value=T;
+function frame(){requestAnimationFrame(frame);if(document.hidden)return;const dt=1/60;T+=dt;if(crowdMat&&crowdMat.userData.sh)crowdMat.userData.sh.uniforms.uT.value=T;
  const span=STAD?Math.max(STAD.rimR*RX,90):120;const auto=(T-lastDrag>4)?1:0;if(auto)dragYaw+=dt*.06;
  let p;if(CAM==='fly'){const a=-.6+dragYaw+T*.05,d=span*2.1*zoom,h=span*.5*zoom+34+dragPitch*200;p=new THREE.Vector3(Math.cos(a)*d,h,Math.sin(a)*d*.85);look.set(0,span*.05,0)}
  else if(CAM==='blimp'){const a=dragYaw,d=span*.9*zoom;p=new THREE.Vector3(Math.cos(a)*d,span*2.6*zoom+dragPitch*200,Math.sin(a)*d);look.set(0,0,0)}
