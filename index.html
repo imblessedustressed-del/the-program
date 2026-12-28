@@ -963,23 +963,121 @@ function rebuildBox(g, rosters) {
 // 3D TV broadcast replaces the old Simbot View (owner Dec 27, 2026: "replace simbot view on the program with yours"):
 // every play of the box score goes to tv/ through localStorage (same site), played in the home team's 3D stadium.
 function simbotHtml(g) { try { return tvHtml(g); } catch (e) { console.error('TV view failed', e); try { return simbotHtmlInner(g); } catch (e2) { return ''; } } }
+// Game flow for the TV broadcast (owner Dec 28, 2026: no kickoff after a TD, same team kept the ball, "my quarterback punted twice").
+// Real play-by-play keeps its own possession; we add the opening, halftime and after-score kickoffs it doesn't record.
+// Rebuilt (seeded) games are re-threaded drive by drive: possession only changes on a kickoff, punt, turnover or failed 4th down,
+// every score is followed by a kickoff from the scorer, drives start where the last one ended, downs and distance are recounted.
+function tvFlow(raw, real, finalH, finalA) {
+  const out = [], SCORE = /^(td-pass|td-run|td-ret|pick6|fumtd)$/, TRY = /^(xp|xp-miss|2pt|2pt-miss)$/;
+  if (!raw.length) return out;
+  const ko = (s, kicker, hs, as) => ({ q: s.q, clock: s.clock, off: kicker, kind: 'ko', ball: 35, yds: 0, down: 1, togo: 10, hs, aws: as, preHs: hs, preAws: as, txt: 'Kickoff', call: '', form: '' });
+  const firstRecv = raw[0].off;
+  if (real) {
+    let half = false;
+    out.push(ko(raw[0], 1 - firstRecv, 0, 0));
+    raw.forEach((s0, i) => {
+      const s1 = Object.assign({}, s0), prev = out[out.length - 1];
+      if (!half && s1.q >= 3) { half = true; if (prev && prev.kind !== 'ko') out.push(ko(s1, firstRecv, s1.preHs ?? prev.hs, s1.preAws ?? prev.aws)); }
+      out.push(s1);
+      const nx = raw[i + 1];
+      const scored = /^(fg|safety)$/.test(s1.kind) || TRY.test(s1.kind) || (SCORE.test(s1.kind) && !(nx && TRY.test(nx.kind)));
+      if (scored && (!nx || nx.kind !== 'ko') && !(nx && nx.q >= 3 && s1.q <= 2)) {
+        const kicker = s1.kind === 'safety' ? s1.off : (s1.kind === 'pick6' || s1.kind === 'fumtd') ? 1 - s1.off : s1.off;
+        out.push(ko(s1, kicker, s1.hs, s1.aws));
+      }
+    });
+    return out;
+  }
+  const kindOf = s => {
+    if (s.kind) return s.kind;
+    const t = String(s.txt || '').toLowerCase();
+    if (/pick.?six/.test(t)) return 'pick6';
+    if (/return/.test(t) && /td|touchdown/.test(t)) return 'td-ret';
+    if (/td run|touchdown run|run for a td/.test(t)) return 'td-run';
+    if (/td|touchdown/.test(t)) return 'td-pass';
+    if (/field goal/.test(t)) return /miss|no good|wide|short/.test(t) ? 'fg-miss' : 'fg';
+    if (/intercept/.test(t)) return 'int';
+    if (/fumble/.test(t)) return 'fum';
+    if (/safety/.test(t)) return 'safety';
+    if (/sack/.test(t)) return 'sack';
+    if (/punt/.test(t)) return 'punt';
+    return / to /.test(t) ? 'pass' : 'run';
+  };
+  // the final score is the truth: plan every score so the running score ends exactly there (extra points / two-point tries fill the gap)
+  const SP = new Map(), fin = [finalH, finalA];
+  [0, 1].forEach(tm => {
+    const list = raw.filter(r => r.kind === undefined).map(r => ({ r, kind: kindOf(r) })).filter(x => /^(td-pass|td-run|td-ret|pick6|fumtd|fg|safety)$/.test(x.kind))
+      .map(x => ({ r: x.r, kind: /fg/.test(x.kind) ? 'fg' : x.kind === 'safety' ? 'safety' : 'td', team: x.kind === 'safety' || /pick6|fumtd/.test(x.kind) ? 1 - x.r.off : x.r.off })).filter(x => x.team === tm);
+    const base = l => l.reduce((a, x) => a + (x.kind === 'fg' ? 3 : x.kind === 'safety' ? 2 : 6), 0);
+    while (list.length && base(list) > fin[tm]) { const j = list.map(x => x.kind).lastIndexOf('td'); list.splice(j >= 0 ? j : list.length - 1, 1); }
+    let extra = Math.max(0, fin[tm] - base(list));
+    const tds = list.filter(x => x.kind === 'td');
+    tds.forEach(x => { x.tr = extra > 0 ? 'xp' : 'xp-miss'; if (extra > 0) extra--; });
+    tds.forEach(x => { if (extra > 0 && x.tr === 'xp') { x.tr = '2pt'; extra--; } });
+    list.forEach(x => { if (x) SP.set(x.r, { team: tm, pts: x.kind === 'fg' ? 3 : x.kind === 'safety' ? 2 : 6, kind: x.kind, tr: x.tr }); });
+  });
+  let pos = firstRecv, hs = 0, as = 0, ball = 25, down = 1, togo = 10, half = false, drive = 0;
+  out.push(ko(raw[0], 1 - firstRecv, 0, 0));
+  const turn = (s, spot) => { pos = 1 - pos; ball = Math.max(1, Math.min(99, Math.round(spot))); down = 1; togo = 10; };
+  const punt = (s) => { if (ball >= 55) { const fy = 117 - ball; out.push({ q: s.q, clock: s.clock, off: pos, kind: 'fg-miss', ball, yds: fy, down: 4, togo, hs, aws: as, preHs: hs, preAws: as, txt: fy + '-yard field goal is no good', call: '', form: '' }); return turn(s, 100 - Math.max(20, ball - 7)); }
+    const y = Math.max(28, Math.min(52, 100 - ball - 8)); out.push({ q: s.q, clock: s.clock, off: pos, kind: 'punt', ball, yds: y, down: 4, togo, hs, aws: as, preHs: hs, preAws: as, txt: 'Punt, ' + y + ' yards', call: '', form: '' }); turn(s, 100 - (ball + y)); };
+  raw.forEach(s0 => {
+    const s = Object.assign({}, s0); s.kind = kindOf(s);
+    if (s.kind === 'ko' || TRY.test(s.kind) || s.kind === 'pen' && false) return;
+    if (!half && s.q >= 3) { half = true; if (out[out.length - 1].kind === 'ko') out.pop(); out.push(ko(s, firstRecv, hs, as)); pos = 1 - firstRecv; ball = 25; down = 1; togo = 10; drive = 0; }
+    const k0 = s.kind, scoring = /^(td-pass|td-run|td-ret|pick6|fumtd|fg|safety)$/.test(k0) && s0.kind === undefined;
+    const plan = scoring ? SP.get(s0) : null, scored = !!plan;
+    const highlight = s0.kind === undefined;
+    if (s.off !== pos) {
+      if (highlight || scored) { punt(s); drive = 0; if (s.off !== pos) return; }
+      else { s.off = pos; s.txt = ''; }   // seeded filler from the other side: same snap, this offense, no names
+    }
+    if (!highlight && !scored) {
+      if (s.kind === 'punt' && down < 4) { s.kind = 'inc'; s.yds = 0; s.txt = ''; }
+      if (down === 4 && ball < 56) { s.kind = 'punt'; s.txt = 'Punt'; }
+      else if (down === 4 && (s.kind === 'punt' || (ball >= 62 && (s.yds || 0) < togo))) { s.kind = 'fg-miss'; s.yds = 117 - ball; s.txt = s.yds + '-yard field goal is no good'; }
+      if (s.kind === 'punt' && s.txt && !/punt/i.test(s.txt)) s.txt = 'Punt';
+    }
+    if (!s.txt) { const y = s.yds || 0; s.txt = s.kind === 'run' ? 'Run for ' + y : s.kind === 'pass' ? 'Pass complete for ' + y : s.kind === 'inc' ? 'Pass incomplete' : s.kind === 'sack' ? 'Sacked for ' + Math.abs(y) : s.kind === 'punt' ? 'Punt' : s.txt; }
+    if (scoring && !plan) { s.kind = /pass|td-ret/.test(k0) ? 'pass' : /fg/.test(k0) ? 'fg-miss' : 'run'; if (s.kind !== 'fg-miss') { s.yds = Math.min(s.yds || 0, 15); s.txt = (s.kind === 'run' ? 'Run for ' : 'Pass complete for ') + s.yds; } }
+    const offPts = plan && plan.team === s.off ? plan.pts : 0, defPts = plan && plan.team !== s.off ? plan.pts : 0;
+    if (offPts >= 6) { if (!/^td/.test(s.kind)) s.kind = /run/.test(s.kind) ? 'td-run' : 'td-pass'; }
+    else if (offPts === 3) s.kind = 'fg';
+    else if (defPts >= 6) { if (!/pick6|fumtd/.test(s.kind)) s.kind = s.kind === 'fum' ? 'fumtd' : 'pick6'; }
+    else if (defPts === 2) s.kind = 'safety';
+    else if (s.kind === 'fg') { s.kind = 'fg-miss'; if (!/no good/i.test(s.txt || '')) s.txt = (s.txt || 'Field goal') + ' is no good'; }
+    else if (SCORE.test(s.kind)) { s.kind = /pass/.test(s.kind) ? 'pass' : 'run'; s.yds = Math.min(s.yds || 0, 15); s.txt = (s.kind === 'run' ? 'Run for ' : 'Pass complete for ') + s.yds; }
+    // place the play on the field where the drive actually is (scores keep their own distance)
+    if (/^td-(run|pass)$/.test(s.kind)) { s.ball = Math.max(ball, Math.min(99, 100 - Math.abs(s.yds || 10))); s.yds = 100 - s.ball; }
+    else if (s.kind === 'fg' || s.kind === 'fg-miss') { const fy = Math.max(18, Math.min(60, s.yds || (117 - ball))); s.ball = Math.max(ball, 117 - fy); s.yds = 117 - s.ball; }
+    else if (!/pick6|fumtd|safety|td-ret/.test(s.kind)) { s.ball = ball; if (!/inc|punt/.test(s.kind)) s.yds = Math.min(s.yds || 0, 99 - ball); }
+    else s.ball = ball;
+    s.down = down; s.togo = Math.min(togo, 100 - s.ball);
+    if (s.kind === 'punt') s.yds = Math.max(25, Math.min(55, s.yds || 42));
+    s.preHs = hs; s.preAws = as; s.off = pos;
+    if (plan) { const six = plan.kind === 'fg' ? 3 : plan.kind === 'safety' ? 2 : 6; if (plan.team === 0) hs += six; else as += six; }
+    s.hs = hs; s.aws = as;
+    out.push(s); drive++;
+    if (plan && plan.tr) { const tp = plan.tr === '2pt' ? 2 : plan.tr === 'xp' ? 1 : 0, ph = hs, pa = as; if (plan.team === 0) hs += tp; else as += tp;
+      out.push({ q: s.q, clock: s.clock, off: plan.team, kind: plan.tr, ball: 97, yds: 0, down: 1, togo: 3, hs, aws: as, preHs: ph, preAws: pa, txt: plan.tr === 'xp' ? 'Extra point is good' : plan.tr === '2pt' ? 'Two-point try is good' : 'Extra point is no good', call: plan.tr === '2pt' ? 'inside-run' : '', form: '' }); }
+    if (offPts > 0 || s.kind === 'safety' || defPts >= 6) { drive = 0;
+      const kicker = s.kind === 'safety' ? s.off : defPts >= 6 ? 1 - s.off : s.off;
+      out.push(ko(s, kicker, hs, as)); pos = 1 - kicker; ball = 25; down = 1; togo = 10; return;
+    }
+    if (s.kind === 'punt') return turn(s, 100 - (s.ball + s.yds));
+    if (s.kind === 'int' || s.kind === 'fum') return turn(s, 100 - (s.ball + Math.max(0, s.yds || 0)));
+    if (s.kind === 'fg-miss') return turn(s, 100 - Math.max(20, s.ball - 7));
+    const gain = /inc|pen/.test(s.kind) ? (s.kind === 'pen' ? (s.yds || 0) : 0) : (s.yds || 0);
+    ball = Math.max(1, Math.min(99, s.ball + gain));
+    if (gain >= togo) { down = 1; togo = 10; }
+    else if (down >= 4) turn(s, 100 - ball);
+    else { down++; togo -= gain; if (togo < 1) togo = 1; }
+  });
+  return out;
+}
 function tvHtml(g) {
   const high = simbotScenes(g), every = simbotEveryScenes(g, high.scenes), raw = every.scenes;
-  // keep possession honest: a kickoff after every score, and in rebuilt (seeded) games the scorer never keeps the ball
-  const scenes = [], SCORE = /^(td-pass|td-run|td-ret|pick6|fumtd)$/, TRY = /^(xp|xp-miss|2pt|2pt-miss)$/;
-  let flipFrom = null;
-  raw.forEach((s0, i) => {
-    const s1 = Object.assign({}, s0);
-    if (!every.real && flipFrom != null) { if (s1.off === flipFrom && !/^ko$/.test(s1.kind)) s1.off = 1 - flipFrom; else flipFrom = null; }
-    scenes.push(s1);
-    const nx = raw[i + 1];
-    const scored = /^(fg|safety)$/.test(s1.kind) || TRY.test(s1.kind) || (SCORE.test(s1.kind) && !(nx && TRY.test(nx.kind)));
-    if (scored && (!nx || nx.kind !== 'ko')) {
-      const kicker = s1.kind === 'safety' ? s1.off : (s1.kind === 'pick6' || s1.kind === 'fumtd') ? 1 - s1.off : s1.off;
-      scenes.push({ q: s1.q, clock: s1.clock, off: kicker, kind: 'ko', ball: 35, yds: 0, down: 1, togo: 10, hs: s1.hs, aws: s1.aws, preHs: s1.hs, preAws: s1.aws, txt: 'Kickoff', call: '', form: '' });
-      flipFrom = kicker;
-    }
-  });
+  const scenes = tvFlow(raw, every.real, g.hs, g.aws);
   if (!scenes.length) return '';
   const keep = ['q','clock','off','kind','ball','yds','down','togo','hs','aws','preHs','preAws','txt','call','form','screen'];
   const tvRank = id => { const t = T(id); if (!t) return null; if (t.division === 'FCS') { const r = t.rank ? TEAMS.filter(x => x.division === 'FCS' && x.rank && x.rank < t.rank).length + 1 : null; return r && r <= 25 ? r : null; }
