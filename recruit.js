@@ -148,10 +148,16 @@ function aiBoard(t, cls, day) {
   const open = slots(t), board = [], lvl = t.division === 'FCS' ? Math.min(3, t.stars) : Math.min(5, t.stars), reach = day >= 6 ? 2 : 1;   // FCS boards aim at FCS-realistic talent   // later in the season he looks a level lower
   const mine = new Map(); for (const r of t.signed) mine.set(r.pos, (mine.get(r.pos) || 0) + 1);
   for (const pos in open) {
-    const need = open[pos] - (mine.get(pos) || 0); if (need <= 0) continue;
+    let need = open[pos] - (mine.get(pos) || 0);
+    // Dec 27 scholarship rule (owner, everyone): a full room can still hunt a
+    // 4-5 star -- if he commits, the lowest signed 3-star-or-under loses the
+    // scholarship to him (bumpVictim below). One elite slot per full position.
+    const bumpHunt = need <= 0 && t.signed.some(p => p.stars <= 3 && !p.sb && !p.hg);
+    if (bumpHunt) need = 1;
+    if (need <= 0) continue;
     const score = r => { const me = r.interest.get(t) || 0; let rivals = 0; for (const [s, v] of r.interest) if (s !== t && v > me) rivals++; return likes(r, t) * r.ovr / (1 + rivals * .5); };
     const lo = lvl - reach, byPos = cls._byPos && cls._byPos.get(pos) || cls.filter(r => r.pos === pos);
-    const c = []; for (const r of byPos) if (!r.committed && r.stars >= lo && r.stars <= lvl + 1) c.push([r, score(r)]);  // blue-chips get recruited by every big program, not just the top tier
+    const c = []; for (const r of byPos) if (!r.committed && r.stars >= (bumpHunt ? 4 : lo) && r.stars <= lvl + 1) c.push([r, score(r)]);  // blue-chips get recruited by every big program, not just the top tier
     c.sort((a, b) => b[1] - a[1]); for (let k = 0; k < c.length; k++) c[k] = c[k][0];
     board.push(...c.slice(0, need * 3));
   }
@@ -239,13 +245,40 @@ function recruitDay(T, cls, day, human, log) {
     if (r.committed) continue;
     const top = [...r.interest].sort((a, b) => b[1] - a[1]); if (!top.length) continue;
     const [t, v] = top[0], second = top[1] ? top[1][1] : 0;
-    if (v > (70 + r.stars * 28) * wave * starPace(r) * (t.division === 'FCS' ? (r.stars >= 4 ? 1.7 : .7) : 1) && v > second * margin && t.signed.filter(p => p.pos === r.pos).length < slots(t)[r.pos] && classRoom(t, r)) commit(r, t, log);
+    if (!(v > (70 + r.stars * 28) * wave * starPace(r) * (t.division === 'FCS' ? (r.stars >= 4 ? 1.7 : .7) : 1) && v > second * margin)) continue;
+    if (t.signed.filter(p => p.pos === r.pos).length < slots(t)[r.pos] && classRoom(t, r)) commit(r, t, log);
+    else if (blueRoom(t, r)) bumpCommit(r, t, log);   // full room/class: elite takes the lowest signed kid's scholarship
   }
 }
 // No program stockpiles five-stars past real life: 5 was the best 2025 haul, 7 is the modern
 // record, and 25 blue-chips was the best class. Caps also stop the current inflated class.
-const classRoom = (t, r) => t.signed.length < 25 && (r.stars < 5 || t.signed.filter(p => p.stars >= 5).length < 5) && (r.stars < 4 || t.signed.filter(p => p.stars >= 4).length < 26);
+const blueRoom = (t, r) => (r.stars < 5 || t.signed.filter(p => p.stars >= 5).length < 5) && (r.stars < 4 || t.signed.filter(p => p.stars >= 4).length < 26);
+const classRoom = (t, r) => t.signed.length < 25 && blueRoom(t, r);
 function commit(r, t, log) { r.committed = t; t.signed.push(r); if (log && r.stars >= 5) log.push(`5★ ${r.pos} ${r.name} commits to ${t.name}`); }
+// Scholarship rule (owner Dec 27, 2026, AI and human ADs alike): when a 4-5 star
+// is ready to commit but his position room (or the 25-man class) is full, the
+// lowest-overall signed 3-star-or-under on that team loses his scholarship
+// offer to the higher-ranked kid. Same position first (that frees the actual
+// room), otherwise the lowest signed kid anywhere. Hidden gems are never the
+// victim -- their stars lie, and no staff would cut the one kid they scouted.
+// The dropped kid returns to the pool at once with his other suitors' interest
+// intact (only the dropping school is wiped, so he can't bounce straight back),
+// and can commit elsewhere the same game day. Blue-chip caps still hold.
+function bumpVictim(t, r) {
+  if (r.stars < 4) return null;
+  const pool = t.signed.filter(p => p.stars <= 3 && p.ovr < r.ovr && !p.sb && !p.hg);
+  if (!pool.length) return null;
+  const same = pool.filter(p => p.pos === r.pos);
+  return (same.length ? same : pool).sort((a, b) => a.ovr - b.ovr || a.stars - b.stars)[0];
+}
+function bumpCommit(r, t, log) {
+  const victim = bumpVictim(t, r); if (!victim) return null;
+  t.signed.splice(t.signed.indexOf(victim), 1);
+  victim.committed = null; victim.interest.delete(t);
+  commit(r, t, log);
+  if (log) log.push(`🎓 ${t.name} makes room for ${r.stars}★ ${r.pos} ${r.name} (${r.ovr}): ${victim.stars}★ ${victim.pos} ${victim.name} (${victim.ovr}) loses his scholarship offer and is back on the market`);
+  return victim;
+}
 // signing day: the rest pick the best school that still has room; leftover spots are walk-ons
 function signingDay(T, cls, log) {
   const SL = new Map(T.map(t => [t, slots(t)])), cnt = new Map(T.map(t => [t, {}]));
@@ -255,7 +288,17 @@ function signingDay(T, cls, log) {
   for (const r of cls) {
     if (r.committed) continue;
     const ord = [...r.interest].sort((a, b) => b[1] - a[1]);
-    for (const [t] of ord) if (room(t, r.pos) && classRoom(t, r)) { sign(r, t, log); break; }
+    for (const [t] of ord) {
+      if (room(t, r.pos) && classRoom(t, r)) { sign(r, t, log); break; }
+      // signing-day version of the scholarship rule: his top school is full,
+      // so the lowest signed 3-star-or-under there loses the spot to him and
+      // picks his next school later in this same pass
+      if (blueRoom(t, r)) { const victim = bumpVictim(t, r);
+        if (victim) { t.signed.splice(t.signed.indexOf(victim), 1); cnt.get(t)[victim.pos]--;
+          victim.committed = null; victim.interest.delete(t);
+          if (log) log.push(`🎓 ${t.name} makes room for ${r.stars}★ ${r.pos} ${r.name} (${r.ovr}): ${victim.stars}★ ${victim.pos} ${victim.name} (${victim.ovr}) loses his scholarship offer and is back on the market`);
+          sign(r, t, log); break; } }
+    }
   }
   for (const r of cls) if (!r.committed) { // nobody recruited him: lands with a school that needs his spot
     let t = null, bt = 1e9; for (const s2 of T) if (room(s2, r.pos) && classRoom(s2, r)) { const sc = Math.abs(s2.stars - r.stars) + (r.stars >= 4 && s2.division === 'FCS' ? 3 : r.stars === 3 && s2.division === 'FCS' ? .7 : 0); if (sc < bt) { bt = sc; t = s2; } }
@@ -385,4 +428,4 @@ function trimRoster(T, cap = 85, log) {
   return cut;
 }
 function portal(T, log) { portalEnter(T, log); portalBid(T, log, true); return portalMove(T, log, true); }   // legacy one-shot (offseason fallback)
-module.exports = { markBradford, markHiddenGems, markAthletes, athFits, cpuAthMoves, HIDDEN_GEMS, gemHash, sbHash, pipe, setSeed: v => { x = v % 2147483646 + 1; }, makeClass, recruitDay, signingDay, toPlayer, classRank, portal, portalEnter, portalBid, portalMove, trimRoster, likes, points, confStates };
+module.exports = { markBradford, markHiddenGems, markAthletes, athFits, cpuAthMoves, HIDDEN_GEMS, gemHash, sbHash, pipe, setSeed: v => { x = v % 2147483646 + 1; }, makeClass, recruitDay, signingDay, bumpVictim, bumpCommit, toPlayer, classRank, portal, portalEnter, portalBid, portalMove, trimRoster, likes, points, confStates };

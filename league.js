@@ -466,7 +466,10 @@ function step(L) {
         t.otherRev = (t.otherRev || 0) + P.otherIncome(t, t.w) / rounds; P.settleCash(t); } }
     EV.afterDay(L, evNews); L.news.push(...evNews.map(txt => ({ s: L.season, txt })));
     RC.cpuAthMoves(T, []);   // CPU staffs plug thin rooms with buried athletes
-    RC.recruitDay(T, L.cls, L.round, null, []);
+    { const rl = []; RC.recruitDay(T, L.cls, L.round, null, rl);
+      // scholarship-rule bumps are news (owner Dec 27); 5-star commits stay out
+      // of the last-five news so a busy day can't flood it
+      L.news.push(...rl.filter(x => x.startsWith('🎓')).slice(0, 3).map(txt => ({ s: L.season, txt }))); }
     L.round++; L.day++;
     if (L.round >= L.schedule.length) L.phase = 'post';
     rankAll(L); PO.update(L); if (L.phase === 'post') { seedPost(L); decideAwards(L); }   // game 12 done: awards show this morning, playoffs tonight
