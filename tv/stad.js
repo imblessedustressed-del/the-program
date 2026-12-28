@@ -55,7 +55,7 @@ function noise(x,z,seed){return Math.sin(x*.004+seed)*Math.cos(z*.0037+seed*1.7)
 function buildTerrain(G,b,seed,R0){const geo=new THREE.PlaneGeometry(5200,5200,160,160);geo.rotateX(-Math.PI/2);const p=geo.attributes.position,cols=[],base=new THREE.Color(b.ground),snow=new THREE.Color('#f2f4f7'),rock=new THREE.Color(b.desert?'#a9714a':'#6d6a63'),sand=new THREE.Color('#d8c48f');
  const od=new THREE.Vector2(Math.cos(b.odir),Math.sin(b.odir));
  const amp=b.mtn?(b.snow?420:260):b.hills?70:b.desert?12:4;
- const H=(x,z)=>{const d=Math.hypot(x,z);if(d<R0*.9)return -1.5;if(d<R0)return -1.5*(R0-d)/(R0*.1);const f=Math.min(1,(d-R0)/(b.mtn?900:500));let h=(noise(x,z,seed)*.5+.6)*amp*f*f;if(b.mtn)h*=Math.min(1,Math.max(.15,(d-900)/900));
+ const H=(x,z)=>{const d=Math.hypot(x,z);if(d<R0*.9)return -.3;if(d<R0)return -.3*(R0-d)/(R0*.1);const f=Math.min(1,(d-R0)/(b.mtn?900:500));let h=(noise(x,z,seed)*.5+.6)*amp*f*f;if(b.mtn)h*=Math.min(1,Math.max(.15,(d-900)/900));
   if(b.ocean){const s=x*od.x+z*od.y;if(s>R0+180)h=Math.min(h,-(s-R0-180)*.08)}if(b.lake){const lx=x-Math.cos(seed)*700,lz=z-Math.sin(seed)*700;if(Math.hypot(lx,lz)<330)h=Math.min(h,-6)}return h};
  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),h=H(x,z);p.setY(i,h);let c=base.clone();const n=noise(x*3,z*3,seed+9)*.06;c.offsetHSL(0,0,n);
   if(b.mtn&&h>amp*.25)c.lerp(rock,Math.min(1,(h-amp*.25)/(amp*.3)));if(b.snow&&h>amp*.62)c.lerp(snow,Math.min(1,(h-amp*.62)/(amp*.12)));if(h<1.5&&(b.ocean||b.lake)&&Math.hypot(x,z)>R0+60)c.lerp(sand,.7);cols.push(c.r,c.g,c.b)}
