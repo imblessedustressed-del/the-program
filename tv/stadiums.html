@@ -49,7 +49,7 @@ const hemi=new THREE.HemisphereLight(0xffffff,0x334422,.6),sun=new THREE.Directi
 let CUR=0,STAD=null;
 function build(i){CUR=(i+SCH.length)%SCH.length;const s=SCH[CUR];location.hash=encodeURIComponent(s[0]);$('q').value=s[0];
  if(world){S.remove(world);disposeAll(world)}world=new THREE.Group();S.add(world);
- const lv=(window.LIVE||{})[s[0]]||{},cap=(lv.seats||s[6])+(+$('exp').value),bld=lv.build&&lv.build.seats?lv.build.seats:(+new URLSearchParams(location.search).get('build')||0),r=rng(hash(s[0])),b=biome(s[4],s[5]),turf=COLOR_TURF[s[0]];
+ {const fq=parseFloat(new URLSearchParams(location.search).get('fill'));window.FILL=isFinite(fq)&&fq>0?Math.min(1,fq):Math.min(.98,.55+s[9]*.08)}const lv=(window.LIVE||{})[s[0]]||{},cap=(lv.seats||s[6])+(+$('exp').value),bld=lv.build&&lv.build.seats?lv.build.seats:(+new URLSearchParams(location.search).get('build')||0),r=rng(hash(s[0])),b=biome(s[4],s[5]),turf=COLOR_TURF[s[0]];
  buildSky(world,b);
  const fm=new THREE.Mesh(new THREE.PlaneGeometry(120,53.3),new THREE.MeshStandardMaterial({map:fieldTex(s,turf),roughness:.9}));fm.rotation.x=-Math.PI/2;fm.position.y=.05;world.add(fm);
  const ap=new THREE.Mesh(new THREE.PlaneGeometry(R0IN*2*RX,R0IN*2*RZ),M(turf?new THREE.Color(turf.c).multiplyScalar(.75):'#25632a'));ap.rotation.x=-Math.PI/2;ap.position.y=.02;world.add(ap);

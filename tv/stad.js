@@ -84,10 +84,10 @@ function buildScenery(G,b,r,H,R0){const LW=R0*.5,LD=R0*.3,LOTS=[[1,1],[1,-1],[-1
  // parking lots: four tidy striped lots off the stadium corners, parked cars, light poles
  {const tex=canvasTex(512,320,(x,W,Hh)=>{x.fillStyle='#6b6e73';x.fillRect(0,0,W,Hh);for(let i=0;i<2600;i++){x.fillStyle=Math.random()<.5?'#64676c':'#73767b';x.fillRect(Math.random()*W,Math.random()*Hh,2,2)}
    x.strokeStyle='#e9e9e2';x.lineWidth=2;x.strokeRect(3,3,W-6,Hh-6);const rows=4;for(let rw=0;rw<rows;rw++){const y0=18+rw*(Hh-36)/rows,y1=y0+(Hh-36)/rows*.42;for(let xx=12;xx<W-12;xx+=14){x.beginPath();x.moveTo(xx,y0);x.lineTo(xx,y1);x.stroke()}x.beginPath();x.moveTo(12,y1);x.lineTo(W-12,y1);x.stroke()}});
-  const lm=new THREE.MeshStandardMaterial({map:tex,roughness:.95}),cg=new THREE.BoxGeometry(2.1,1.5,4.4);cg.translate(0,.75,0);const cm=new THREE.MeshStandardMaterial({roughness:.4,metalness:.35}),cars=[];
+  const LOTF=Math.min(.97,Math.max(.08,((typeof window!=='undefined'&&window.FILL)||.62)**1.3)),lm=new THREE.MeshStandardMaterial({map:tex,roughness:.95}),cg=new THREE.BoxGeometry(2.1,1.5,4.4);cg.translate(0,.75,0);const cm=new THREE.MeshStandardMaterial({roughness:.4,metalness:.35}),cars=[];
   const pg=new THREE.CylinderGeometry(.25,.3,12,5);pg.translate(0,6,0);const poles=[];
   LOTS.forEach(([cx,cz])=>{const y=H(cx,cz)+.15,lot=new THREE.Mesh(new THREE.PlaneGeometry(LW,LD),lm);lot.rotation.x=-Math.PI/2;lot.position.set(cx,y,cz);G.add(lot);
-   const rows=4,rh=(LD-LD*36/320)/rows,cols=Math.floor((LW*(1-24/512))/(LW*14/512));for(let rw=0;rw<rows;rw++)for(let c=0;c<cols;c++){if(r()>.62)continue;const x=cx-LW/2+LW*(12+7+c*14)/512,z=cz-LD/2+LD*(18+rw*((320-36)/rows)+((320-36)/rows)*.21)/320;cars.push([x,y,z])}
+   const rows=4,rh=(LD-LD*36/320)/rows,cols=Math.floor((LW*(1-24/512))/(LW*14/512));for(let rw=0;rw<rows;rw++)for(let c=0;c<cols;c++){if(r()>LOTF)continue;const x=cx-LW/2+LW*(12+7+c*14)/512,z=cz-LD/2+LD*(18+rw*((320-36)/rows)+((320-36)/rows)*.21)/320;cars.push([x,y,z])}
    for(let k=0;k<4;k++)poles.push([cx+(k%2?.3:-.3)*LW,y,cz+(k<2?.3:-.3)*LD])});
   const im=new THREE.InstancedMesh(cg,cm,cars.length),o=new THREE.Object3D(),col=new THREE.Color(),pal=['#f2f2f0','#1c1d20','#8d9196','#b5121b','#1d3f8a','#c9c3b4','#2e5b3a','#5a5f66'];cars.forEach((c,i)=>{o.position.set(...c);o.rotation.y=(r()-.5)*.06;o.updateMatrix();im.setMatrixAt(i,o.matrix);col.set(pal[Math.floor(r()*pal.length)]);im.setColorAt(i,col)});G.add(im);
   const pm=new THREE.InstancedMesh(pg,M('#8a8d92',{metalness:.5}),poles.length);poles.forEach((p,i)=>{o.position.set(...p);o.rotation.y=0;o.updateMatrix();pm.setMatrixAt(i,o.matrix)});G.add(pm)}
@@ -141,7 +141,7 @@ function buildStadium(G,s,cap,r,opt){opt=opt||{};const P=new THREE.Color(s[7]),Q
   sd.tr=tr;sd.ty=ty});
  if(opt.noCrowd)return finishStadium(G,s,cap,r,stands,fans,rimR,rimY,P,Q,opt);
  // crowd: fill depends on program stars
- const fill=Math.min(.98,.55+s[9]*.08);const geo=new THREE.BoxGeometry(.55,1.0,.45);geo.translate(0,.5,0);
+ const fill=(typeof window!=='undefined'&&window.FILL)?Math.min(.99,window.FILL):Math.min(.98,.55+s[9]*.08);const geo=new THREE.BoxGeometry(.55,1.0,.45);geo.translate(0,.5,0);
  const mat=new THREE.MeshLambertMaterial();mat.onBeforeCompile=sh=>{sh.uniforms.uT={value:0};mat.userData.sh=sh;sh.vertexShader='uniform float uT;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfloat ph=instanceMatrix[3].x*.37+instanceMatrix[3].z*.21;transformed.y+=max(0.,sin(uT*5.+ph))*.18*step(.5,fract(ph*.13));')};
  const im=new THREE.InstancedMesh(geo,mat,fans.length),o=new THREE.Object3D(),col=new THREE.Color(),neu=['#e8e2d6','#26282e','#7c6a58','#b0b4ba'];
  fans.forEach((f,i)=>{o.position.set(f[0],f[1],f[2]);o.rotation.y=f[3]+Math.PI;o.scale.set(1,.9+r()*.25,1);o.updateMatrix();im.setMatrixAt(i,o.matrix);
