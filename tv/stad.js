@@ -91,14 +91,27 @@ function planStands(cap){ // returns list of stands {p0,len,rows,r0,y0,metal}
  if(cap<22000)return[{p0:Math.PI-.75,len:1.5,rows:Math.round(12+cap/2400)},{p0:-.7,len:1.4,rows:Math.round(9+cap/2600),metal:cap<15000}];
  if(cap<42000)return[{p0:Math.PI-.95,len:1.9,rows:Math.round(16+cap/3000)},{p0:-.95,len:1.9,rows:Math.round(14+cap/3200)},{p0:-Math.PI/2-.55,len:1.1,rows:10,metal:1}];
  if(cap<68000)return[{p0:Math.PI/2+.5,len:full-1.0,rows:Math.round(22+cap/5000)}];
- const st=[{p0:0,len:full,rows:Math.min(40,Math.round(26+cap/9000))}];if(cap>84000){st.push({p0:Math.PI-.85,len:1.7,rows:Math.round(8+(cap-84000)/2500),upper:1},{p0:-.85,len:1.7,rows:Math.round(6+(cap-84000)/3000),upper:1})}return st}
+ const st=[{p0:0,len:full,rows:Math.min(40,Math.round(26+cap/9000))}];if(cap>84000){st.push({p0:0,len:full,rows:Math.min(18,Math.round(6+(cap-84000)/3000)),upper:1})}return st}
 const RX=1.32,RZ=.8,R0IN=62;
-function buildStadium(G,s,cap,r,opt){opt=opt||{};const P=new THREE.Color(s[7]),Q=new THREE.Color(s[8]);const stands=planStands(cap);const fans=[];const seatCol=P.clone().lerp(new THREE.Color('#333'),.45);
+function facadeMat(s,rx,ry){const t=canvasTex(256,256,(x,W,Hh)=>{x.fillStyle='#7d7a74';x.fillRect(0,0,W,Hh);x.fillStyle=s[7];x.fillRect(0,0,W,22);x.fillStyle='#55534f';for(let k=0;k<W;k+=64)x.fillRect(k,22,8,Hh);for(let yy=44;yy<Hh-10;yy+=42){x.fillStyle='#24252a';x.fillRect(0,yy,W,20);for(let k=12;k<W;k+=64){x.fillStyle='#ffe6a8';x.fillRect(k+6,yy+4,36,12)}}});t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);return new THREE.MeshStandardMaterial({map:t,emissiveMap:t,emissive:new THREE.Color(NIGHT?0xffffff:0),emissiveIntensity:NIGHT?.5:0,roughness:.85})}
+function fillGaps(stands){const main=stands.filter(sd=>!sd.upper),T2=Math.PI*2,cov=a=>main.some(sd=>(((a-sd.p0)%T2)+T2)%T2<sd.len),st=.01,runs=[];let start=null;
+ for(let a=0;a<T2+st/2;a+=st){const c=cov(a%T2);if(!c&&start===null)start=a;if(c&&start!==null){runs.push([start,a]);start=null}}
+ if(start!==null){if(runs.length&&runs[0][0]<st/2)runs[0][0]=start-T2;else runs.push([start,T2])}
+ const mr=Math.max(...main.map(sd=>sd.rows));runs.forEach(([a0,a1])=>{const len=a1-a0;if(len<.15)return;stands.push({p0:a0,len,rows:Math.max(6,Math.round(mr*.42)),fill:1})});return stands}
+function buildStadium(G,s,cap,r,opt){opt=opt||{};const P=new THREE.Color(s[7]),Q=new THREE.Color(s[8]);const stands=fillGaps(planStands(cap));const fans=[];const seatCol=P.clone().lerp(new THREE.Color('#333'),.45);
  let rimR=R0IN,rimY=0;
  stands.forEach(sd=>{let r0=R0IN,y0=1.2;if(sd.upper){const lower=stands[0];r0=R0IN+lower.rows*1.45-8;y0=1.2+lower.rows*.95+7}
   const pts=[];for(let i=0;i<=sd.rows;i++){const rr=r0+i*1.45,yy=y0+i*.95;pts.push(new THREE.Vector2(rr,yy));if(i<sd.rows)pts.push(new THREE.Vector2(rr+1.45,yy))}
   pts.push(new THREE.Vector2(r0+sd.rows*1.45+1,y0+sd.rows*.95+3),new THREE.Vector2(r0+sd.rows*1.45+1,0));
+  if(sd.upper){const lw=stands[0],lTr=R0IN+lw.rows*1.45+1.3,lTy=1.2+lw.rows*.95+3;pts.push(new THREE.Vector2(lTr,0),new THREE.Vector2(lTr,lTy),new THREE.Vector2(r0,y0-1.6))}else pts.push(new THREE.Vector2(r0,0));
   const seg=Math.max(8,Math.round(sd.len*30));const g=new THREE.LatheGeometry(pts,seg,sd.p0,sd.len);const m=new THREE.Mesh(g,M(sd.metal?'#9aa0a6':'#6f727a',{side:THREE.DoubleSide,metalness:sd.metal?.6:0,roughness:sd.metal?.4:.9}));m.scale.set(RX,1,RZ);G.add(m);
+  // solid end walls + stair/concession towers where a stand stops (no open air at the ends)
+  if(sd.len<Math.PI*2-.01&&!sd.fill){const capM=M('#5f5d59',{side:THREE.DoubleSide,roughness:.95}),twM=facadeMat(s,1,2),sh=new THREE.Shape(pts),cg=new THREE.ShapeGeometry(sh),hold=new THREE.Group();hold.scale.set(RX,1,RZ);G.add(hold);
+   [sd.p0,sd.p0+sd.len].forEach((ph,k)=>{const c=new THREE.Mesh(cg,capM);c.rotation.y=ph-Math.PI/2;hold.add(c);
+    const trr=r0+sd.rows*1.45-2,th=y0+sd.rows*.95+4,tw=sd.upper?9:Math.min(9,4+sd.rows*.25),a=ph+(k?1:-1)*(tw/2+1)/trr;
+    const tower=new THREE.Mesh(new THREE.BoxGeometry(tw,th,Math.min(14,sd.rows*1.45)),[twM,twM,M(P),capM,twM,twM]);tower.position.set(Math.sin(a)*trr*RX*.93,th/2,Math.cos(a)*trr*RZ*.93);tower.rotation.y=a;G.add(tower);
+    const band=new THREE.Mesh(new THREE.BoxGeometry(tw+.4,2.2,Math.min(14,sd.rows*1.45)+.4),M(P,{emissive:NIGHT?P:new THREE.Color(0),emissiveIntensity:NIGHT?.25:0}));band.position.set(tower.position.x,th-1.6,tower.position.z);band.rotation.y=a;G.add(band);
+    if(!sd.upper&&!sd.metal){const st=new THREE.Mesh(new THREE.BoxGeometry(8,4,6),M('#3d3a36'));const a2=a+(k?1:-1)*.05;st.position.set(Math.sin(a2)*(trr+8)*RX,2,Math.cos(a2)*(trr+8)*RZ);st.rotation.y=a2;G.add(st);const aw=new THREE.Mesh(new THREE.BoxGeometry(9,.5,7.5),M(Q));aw.position.set(st.position.x,4.3,st.position.z);aw.rotation.y=a2;G.add(aw)}})}
   // front wall in school color
   const wg=new THREE.CylinderGeometry(r0,r0,y0+.4,seg,1,true,sd.p0,sd.len);const w=new THREE.Mesh(wg,M(P,{side:THREE.DoubleSide}));w.scale.set(RX,1,RZ);w.position.y=(y0+.4)/2;G.add(w);
   // facade band at the top
@@ -122,6 +135,18 @@ function finishStadium(G,s,cap,r,stands,fans,rimR,rimY,P,Q,opt){
  // press box on the home side
  const home=stands[0];const pb=new THREE.Mesh(new THREE.BoxGeometry(cap<9000?22:Math.min(90,30+cap/1500),cap<9000?6:10,8),[M('#2b2e36'),M('#2b2e36'),M('#2b2e36'),M('#2b2e36'),new THREE.MeshStandardMaterial({map:canvasTex(1024,128,(x,W,Hh)=>{x.fillStyle=s[7];x.fillRect(0,0,W,Hh);x.fillStyle=s[8];x.font='italic 900 70px Impact,Arial Black';x.textAlign='center';x.textBaseline='middle';x.fillText(stadName(s).toUpperCase(),W/2,Hh/2+4)})}),M('#2b2e36')]);
  const hp=cap<68000?Math.PI:Math.PI;pb.position.set(0,(home.ty||10)+(cap<9000?3:8),-(home.tr||70)*RZ-2);G.add(pb);
+ // end-zone club building rising behind the low end-zone seats
+ stands.filter(sd=>sd.fill).forEach(sd=>{const ri=sd.tr-1.5,ro=ri+Math.min(14,Math.max(8,rimR-ri)),H=Math.max(sd.ty+8,rimY*.72),seg=Math.max(6,Math.round(sd.len*30)),p0=sd.p0+.01,len=sd.len-.02;
+  const hold=new THREE.Group();hold.scale.set(RX,1,RZ);G.add(hold);
+  hold.add(new THREE.Mesh(new THREE.LatheGeometry([new THREE.Vector2(ri,sd.ty+3),new THREE.Vector2(ri,H),new THREE.Vector2(ro,H),new THREE.Vector2(ro,0)],seg,p0,len),M('#34363b',{side:THREE.DoubleSide})));
+  const lv=Math.max(2,Math.round((H-sd.ty)/7));const fm=facadeMat(s,Math.max(2,Math.round(len*ri/12)),lv/3*2);fm.side=THREE.DoubleSide;
+  const wi=new THREE.Mesh(new THREE.CylinderGeometry(ri-.2,ri-.2,H-sd.ty-3,seg,1,true,p0,len),fm);wi.position.y=(H+sd.ty+3)/2;hold.add(wi);
+  const fo=facadeMat(s,Math.max(2,Math.round(len*ro/12)),Math.max(2,Math.round(H/7))/3*2);fo.side=THREE.DoubleSide;const wo=new THREE.Mesh(new THREE.CylinderGeometry(ro+.2,ro+.2,H,seg,1,true,p0,len),fo);wo.position.y=H/2;hold.add(wo);
+  [ri-.4,ro+.4].forEach(rr=>{const bd=new THREE.Mesh(new THREE.CylinderGeometry(rr,rr,2.4,seg,1,true,p0,len),M(P,{side:THREE.DoubleSide,emissive:NIGHT?P:new THREE.Color(0),emissiveIntensity:NIGHT?.3:0}));bd.position.y=H-1.2;hold.add(bd)});
+  const glass=new THREE.Mesh(new THREE.CylinderGeometry(ri-.35,ri-.35,3,seg,1,true,p0,len),new THREE.MeshStandardMaterial({color:0x1b2a3a,emissive:new THREE.Color(NIGHT?0xffd98a:0x000000),emissiveIntensity:NIGHT?.55:0,metalness:.5,roughness:.2,side:THREE.DoubleSide}));glass.position.y=H-5;hold.add(glass);
+  const can=new THREE.Mesh(new THREE.LatheGeometry([new THREE.Vector2(ri-2,0),new THREE.Vector2(ro+.6,.4)],seg,p0,len),M('#4a4d54',{side:THREE.DoubleSide,roughness:.9}));can.position.y=H+.05;hold.add(can);const trim=new THREE.Mesh(new THREE.CylinderGeometry(ri-2,ri-2,1,seg,1,true,p0,len),M(Q,{side:THREE.DoubleSide}));trim.position.y=H+.3;hold.add(trim);
+  for(let k=0;k<Math.max(2,Math.round(len*5));k++){const a=p0+(k+.5)/Math.max(2,Math.round(len*5))*len,rr=(ri+ro)/2;const u=new THREE.Mesh(new THREE.BoxGeometry(3,1.6,2.4),M('#8a8d92'));u.position.set(Math.sin(a)*rr*RX,H+.9,Math.cos(a)*rr*RZ);u.rotation.y=a;G.add(u)}
+  rimY=Math.max(rimY,H)});
  // scoreboard behind an end zone (open end for horseshoes)
  const sbW=Math.min(60,14+cap/2500),sbH=sbW*.42;const sb=new THREE.Mesh(new THREE.PlaneGeometry(sbW,sbH),new THREE.MeshBasicMaterial({map:canvasTex(1024,430,(x,W,Hh)=>{x.fillStyle='#07080b';x.fillRect(0,0,W,Hh);x.fillStyle=s[7];x.fillRect(0,0,W,70);x.fillStyle='#fff';x.font='bold 50px Arial Black';x.textAlign='center';x.fillText(s[0].toUpperCase(),W/2,52);x.font='italic 900 130px Impact';x.fillStyle=s[8]==='#FFFFFF'?'#ffd24a':s[8];x.fillText('WELCOME',W/2,230);x.fillStyle='#ddd';x.font='bold 46px Arial';x.fillText(cap.toLocaleString()+' FANS STRONG',W/2,330)})}));
  const sbx=Math.max(rimR*RX,88)+8;sb.position.set(sbx,Math.max(rimY,10)+sbH/2+4,0);sb.rotation.y=-Math.PI/2;G.add(sb);
