@@ -125,5 +125,62 @@ def main():
     sys.exit(4 if bad else 3 if (found and mode == 'fix') else 0)
 
 
-if __name__ == '__main__':
+if __name__ == '__main__' and sys.argv[1:2] != ['keep']:
     main()
+
+
+# ---- Permanent keep list (owner, Dec 28, 2026: "make sure my new stadiums and watch the game part ... is saved permanently")
+# Each file must keep these pieces. If a push removes one, `guard.py keep` brings it back:
+# a missing/broken tv/ file comes back whole from the last good version; for index.html it undoes
+# only the change to that file made by the commit that removed the piece.
+KEEP = {
+    'tv/index.html': ['GMD', 'qbArm', 'tvg:'],
+    'tv/stad.js': ['function buildScenery', 'fillGaps', 'buildCampus'],
+    'tv/campus.js': ['function buildCampus'],
+    'tv/stadiums.html': ['buildScenery', 'campus.js'],
+    'tv/schools.js': ['Palace on the Prairie'],
+    'tv/player.glb': [],
+    'index.html': ['function tvHtml(', 'function tvFlow(', 'stadiums.html?embed=1', 'Watch the game'],
+}
+
+
+def keep():
+    fixed, bad = 0, 0
+    for f, marks in KEEP.items():
+        cur = open(f, 'rb').read() if os.path.exists(f) else None
+        miss = [m for m in marks if cur is None or m.encode() not in cur] if marks else ([] if cur else ['(file)'])
+        if not miss:
+            continue
+        print(f'KEEP {f}: missing {miss}')
+        # last commit where the file had every piece
+        good = None
+        for h in git('log', '--format=%H', '-n', '300', '--', f).split():
+            b = blobc(h, f)
+            if b and all(m.encode() in b for m in marks):
+                good = h; break
+        if not good:
+            bad += 1; print('  no good version found'); continue
+        if f.startswith('tv/') or cur is None:
+            os.makedirs(os.path.dirname(f) or '.', exist_ok=True)
+            open(f, 'wb').write(blobc(good, f)); fixed += 1; print(f'  restored whole file from {good[:7]}'); continue
+        # index.html: undo only the breaking commit's change to this file, keep everything else
+        brk = git('log', '--format=%H', '--reverse', '--ancestry-path', f'{good}..HEAD', '--', f).split()
+        brk = next((c for c in brk if not all(m.encode() in (blobc(c, f) or b'') for m in marks)), None)
+        if not brk:
+            bad += 1; continue
+        with tempfile.TemporaryDirectory() as d:
+            o, b2, t = (os.path.join(d, x) for x in 'obt')
+            open(o, 'wb').write(cur); open(b2, 'wb').write(blobc(brk, f)); open(t, 'wb').write(blobc(brk + '^', f))
+            r = subprocess.run(['git', 'merge-file', '-p', o, b2, t], capture_output=True)
+        out = r.stdout if r.returncode == 0 else None
+        if out and all(m.encode() in out for m in marks):
+            open(f, 'wb').write(out); fixed += 1; print(f'  undid {brk[:7]}\'s change to {f}')
+        else:
+            bad += 1; print(f'  CONFLICT {f}: needs a person')
+    if not fixed and not bad: print('keep: stadiums and game broadcast all present')
+    return fixed, bad
+
+
+if __name__ == '__main__' and sys.argv[1:2] == ['keep']:
+    fx, bd = keep()
+    sys.exit(4 if bd else 3 if fx else 0)

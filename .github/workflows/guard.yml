@@ -21,6 +21,7 @@ jobs:
           before='${{ github.event.before }}'
           if git cat-file -e "$before^{commit}" 2>/dev/null; then commits=$(git rev-list "$before..HEAD"); else commits=$(git rev-list -n 10 HEAD); fi
           set +e; python3 tools/guard.py fix $commits | tee guard.log; code=${PIPESTATUS[0]}; set -e
+          python3 tools/guard.py keep | tee -a guard.log; k=${PIPESTATUS[0]}; [ "$k" = 4 ] && code=4
           echo "code=$code" >> $GITHUB_OUTPUT
           if git diff --quiet; then echo "nothing to restore"; exit 0; fi
           if git diff --name-only | grep -qE '^(runner/|[a-z_]+\.js$|data/)'; then npm ci --silent && sh build.sh; fi
