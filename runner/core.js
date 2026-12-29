@@ -344,7 +344,12 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
       note.push('removed inactive AD ' + m.name);
     }
   }
-  // policy (Bobby, Dec 18): no team picked in 48h = account removed; team AD inactive 48h = auto-delegated to staff
+  // policy (Bobby, Dec 18 + Dec 29): no team picked in 48h = account removed;
+  // team AD not logged in for 48h = unemployed (replaces auto-delegate and
+  // season-end replacement). His team returns to a computer AD, the account
+  // stays job-hunting and can pick another open team; the welcome package is
+  // once ever (L.welcomePkg) so it never re-pays on return. firstSeen resets
+  // so he gets a fresh 48h to pick a team before no-team removal applies.
   L.firstSeen = L.firstSeen || {};
   for (const m of doActs ? [...(mgrs || [])] : []) {
     if (m.name === 'Bobby W') continue;
@@ -354,7 +359,13 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
       await db.from('managers').delete().eq('user_id', m.user_id);
       const i = mgrs.indexOf(m); if (i >= 0) mgrs.splice(i, 1);
     } else if (m.team != null && L.teams[m.team] && Date.now() - seen > 48 * 3600e3) {
-      L.teams[m.team].delegate = { recruit: 1, plan: 1, prices: 1, depth: 1 }; L.teams[m.team].autoDelegate = 1;
+      const t = L.teams[m.team];
+      byTeam.delete(m.team); t.human = 0; delete t.delegate; delete t.autoDelegate;
+      await db.from('teams').update({ manager: null }).eq('id', m.team);
+      await db.from('managers').update({ team: null, offers: null }).eq('user_id', m.user_id);
+      L.news.push({ s: L.season, txt: `${m.name} is unemployed after 48 hours without logging in — ${t.name} returns to a computer AD` });
+      note.push('unemployed inactive AD ' + m.name + ' (' + t.name + ')');
+      m.team = null; m.offers = null; L.firstSeen[m.user_id] = new Date().toISOString();
     }
   }
   for (const m of [...(mgrs || [])]) { const tm = m.team != null && L.teams[m.team]; if (tm && tm.autoDelegate && L.lastSeen[m.user_id] && Date.now() - Date.parse(L.lastSeen[m.user_id]) <= 48 * 3600e3) { delete tm.delegate; delete tm.autoDelegate; } }   // returning AD takes his program back
@@ -427,7 +438,7 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
   if (phaseBefore === 'post' && (L.phase === 'off' || L.phase === 'regular')) for (const m of mgrs || []) {   // Dec 29: Day 4 goes post->regular (setup inside), offers/replacement still fire here
     const t = m.team != null && L.teams[m.team]; if (!t || !t.history || !t.history.length) continue;
     const ad = { rep: m.rep, heat: m.heat, seasons: (m.history || []).length, history: m.history || [], school: t };
-    const seenAt = (L.lastSeen && L.lastSeen[m.user_id]) || (L.firstSeen || {})[m.user_id]; const inactive = m.name !== 'Bobby W' && !!seenAt && Date.now() - Date.parse(seenAt) > 7 * 24 * 3600e3;   // Dec 28: no timestamp on file is not proof of inactivity
+    const seenAt = (L.lastSeen && L.lastSeen[m.user_id]) || (L.firstSeen || {})[m.user_id]; const inactive = m.name !== 'Bobby W' && !!seenAt && Date.now() - Date.parse(seenAt) > 48 * 3600e3;   // Dec 29: 48h unemployed rule (policy above normally catches this first); no timestamp on file is not proof of inactivity
     const fired = inactive || AD.adSeason(ad);
     await db.from('managers').update({ rep: Math.round(ad.rep), heat: Math.round(ad.heat), history: ad.history, team: fired ? null : m.team }).eq('user_id', m.user_id);
     if (fired) { await db.from('teams').update({ manager: null }).eq('id', t.i); t.human = 0; L.news.push({ s: L.season, txt: `${m.name} is ${inactive ? 'replaced as athletic director at' : 'fired as athletic director at'} ${t.name}${inactive ? ' after going inactive' : ''}` }); }
