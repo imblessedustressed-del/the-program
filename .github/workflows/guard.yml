@@ -31,5 +31,6 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
       - name: flag conflicts
         if: steps.g.outputs.code == '4'
-        run: gh issue create -R ${{ github.repository }} -t "Overwrite guard: a stale copy wiped work and it could not be merged back" -F guard.log
+        run: |
+          gh issue create -R ${{ github.repository }} -t "Overwrite guard - a stale copy wiped work and it could not be merged back" -F guard.log
         env: { GH_TOKEN: '${{ github.token }}' }
