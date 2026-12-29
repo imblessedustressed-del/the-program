@@ -20,11 +20,26 @@ const publishAll = async () => {
   const phases = ['?publish=1', '?publish=1&init=1', '?publish=1&init=1&auto=1',
     '?publish=1&init=1&repoll=1', '?publish=1&init=1&auto=1&repoll=1',
     '?publish=1&repoll=1', '?publish=1&auto=1&repoll=1'];
-  let failed = [];
-  for (const q of phases) { try { await edge(q); } catch (e) { console.log('publish phase failed, will retry:', q, e.message); failed.push(q); } }
-  if (failed.length) { const again = failed; failed = [];
-    for (const q of again) { try { await edge(q); } catch (e) { failed.push(q); } } }
-  if (failed.length) throw new Error('publish phases still failing: ' + failed.join(' '));
+  // Dec 29 GD14: main now inserts game rows in batches of 48 per edge
+  // invocation (finale round died whole); loop the publish phases in this
+  // same run until pendingGames drains and the latest round's rows are
+  // verified complete (gamesHealOk), instead of waiting for a later
+  // scheduled tick GitHub may drop for hours. Bounded; every phase is
+  // idempotent and no game day can play from here.
+  for (let round = 0; ; round++) {
+    let failed = [];
+    for (const q of round ? ['?publish=1'] : phases) { try { await edge(q); } catch (e) { console.log('publish phase failed, will retry:', q, e.message); failed.push(q); } }
+    if (failed.length) { const again = failed; failed = [];
+      for (const q of again) { try { await edge(q); } catch (e) { failed.push(q); } } }
+    if (failed.length) throw new Error('publish phases still failing: ' + failed.join(' '));
+    let peek = null;
+    try { peek = JSON.parse(await rpc('runner_fetch', { k: K })); } catch (e) { console.log('publish drain check failed:', e.message); }
+    if (!peek) return;
+    const pending = (peek.pendingGames || []).length;
+    const healOpen = peek.round > 0 && peek.gamesHealOk !== peek.season * 100 + peek.round;
+    console.log('publish round', round + 1, 'pendingGames', pending, 'healOpen', healOpen, 'season', peek.season, 'round', peek.round, 'phase', peek.phase);
+    if ((!pending && !healOpen) || round >= 5) return;
+  }
 };
 (async () => {
   const force = process.argv.includes('--force');
@@ -38,8 +53,9 @@ const publishAll = async () => {
     // out, recruits/coaches never ran, schedule migration maybe unlanded).
     const heal67 = peek0.season === 2 && peek0.round === 4 && !peek0.healDec24;
     const healDec26 = peek0.season === 2 && peek0.round === 9 && !peek0.healDec26Games;   // Dec 26: round 9 standings/polls in, game rows missing
-    if ((peek0.pendingGames && peek0.pendingGames.length) || peek0.publishPending || heal67 || healDec26) {
-      console.log('heal publish only: pending', (peek0.pendingGames || []).length, 'publishPending', !!peek0.publishPending, 'heal67', heal67, 'season', peek0.season, 'round', peek0.round);
+    const healGames = peek0.round > 0 && peek0.gamesHealOk !== peek0.season * 100 + peek0.round;   // Dec 29: latest round's rows not verified complete (finale flips phase to post, heal must still fire)
+    if ((peek0.pendingGames && peek0.pendingGames.length) || peek0.publishPending || heal67 || healDec26 || healGames) {
+      console.log('heal publish only: pending', (peek0.pendingGames || []).length, 'publishPending', !!peek0.publishPending, 'heal67', heal67, 'healGames', healGames, 'season', peek0.season, 'round', peek0.round);
       await edge('?publish=1&auto=1');   // apply phase (preserves pendingGames)
       // GitHub-side full load so deferred migrations (Perfection schedule,
       // JMU bump, OL/ATH) actually land in state before publish -- edge
