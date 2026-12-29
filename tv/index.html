@@ -84,10 +84,10 @@ button.alt{background:#222c;color:#fff}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
-<script src="schools.js?v=202612291346"></script>
-<script src="stad.js?v=202612291346"></script>
-<script src="campus.js?v=202612291346"></script>
-<script src="venues.js?v=202612291346"></script>
+<script src="schools.js?v=202612291359"></script>
+<script src="stad.js?v=202612291359"></script>
+<script src="campus.js?v=202612291359"></script>
+<script src="venues.js?v=202612291359"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -165,20 +165,17 @@ for(const s of[-1,1]){const p=new THREE.Group(),m=new THREE.MeshStandardMaterial
 const SB=buildStadium(S,VS,CAPH,rng(hash(VS[0])),{noCrowd:true});if(VEN&&typeof dressVenue==='function'){dressVenue(S,VEN,SB,{glass:true});window.VFW=venueFireworks(S,VEN,SB);window.VFW.show(14)}
 {const b=biome(VS[4],VS[5]),R0=Math.max(SB.rimR*RX+40,160);const H=buildTerrain(S,b,(hash(VS[4])%1000)/100,R0);buildScenery(S,b,rng(hash(VS[0])+7),H,R0,VEN||HS)}
 // crowd: instanced fans, shader bounce driven by the crowd level
-const fanGeo=new THREE.BoxGeometry(.6,1.1,.42);fanGeo.translate(0,.55,0);
 const crowdU={time:{value:0},excite:{value:.2}};
 const fanMat=new THREE.MeshLambertMaterial();
 fanMat.onBeforeCompile=sh=>{sh.uniforms.time=crowdU.time;sh.uniforms.excite=crowdU.excite;
  sh.vertexShader='attribute float ph;\nuniform float time;\nuniform float excite;\n'+sh.vertexShader.replace('#include <begin_vertex>',
- '#include <begin_vertex>\nfloat j=max(0.,sin(time*(7.+fract(ph*7.)*4.)+ph*6.283));\ntransformed.y+=excite*j*.55*step(.35,fract(ph*3.1));\ntransformed.y+=step(.92,excite)*.25*sin(time*20.+ph*40.);')};
+ '#include <begin_vertex>\nfloat fd=clamp(1.-(distance((modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz,cameraPosition)-70.)/110.,0.,1.);\nfloat j=max(0.,sin(time*(7.+fract(ph*7.)*4.)+ph*6.283));\ntransformed.y+=fd*excite*j*.55*step(.35,fract(ph*3.1));\ntransformed.y+=fd*step(.92,excite)*.12*sin(time*9.+ph*40.);')};
 const fans=SB.fans.map(([x,y,z,a])=>[x,y,z,-a-1.5*Math.PI]);
-const fanMesh=new THREE.InstancedMesh(fanGeo,fanMat,fans.length);
-{const ph=new Float32Array(fans.length),m4=new THREE.Matrix4(),q=new THREE.Quaternion(),col=new THREE.Color(),up=new THREE.Vector3(0,1,0);
- const palH=[HOME,HOME,HOME,0xf3e9d2,HOME,0xeeeeee,0x222222,HOME],palA=[AWAY,AWAY,0xffffff,AWAY,0x222222];
- fans.forEach(([x,y,z,a],i)=>{q.setFromAxisAngle(up,-a-Math.PI/2);m4.compose(new THREE.Vector3(x,y,z),q,new THREE.Vector3(1,.9+Math.random()*.25,1));fanMesh.setMatrixAt(i,m4);
-  const away=VEN?Math.cos(a)<0:(a>Math.PI*1.62&&a<Math.PI*1.86),pal=away?palA:palH;col.setHex(pal[Math.floor(Math.random()*pal.length)]);col.multiplyScalar(.45+Math.random()*.35);fanMesh.setColorAt(i,col);ph[i]=Math.random()});
- fanGeo.setAttribute('ph',new THREE.InstancedBufferAttribute(ph,1))}
-S.add(fanMesh);
+{const ph=new Float32Array(fans.length).map(()=>Math.random()),palH=[HOME,HOME,HOME,0xf3e9d2,HOME,0xeeeeee,0x222222,HOME],palA=[AWAY,AWAY,0xffffff,AWAY,0x222222];
+ const ppl=fans.map(([x,y,z,a])=>[x,y,z,-a-Math.PI/2]);
+ buildPeople(S,ppl,fanMat,i=>{const a=fans[i][3],away=VEN?Math.cos(a)<0:(a>Math.PI*1.62&&a<Math.PI*1.86),pal=away?palA:palH,team=away?AWAY:HOME,sh=new THREE.Color(pal[Math.floor(Math.random()*pal.length)]).multiplyScalar(.6+Math.random()*.35);
+  const cap=Math.random()<.22?new THREE.Color(Math.random()<.7?team:0x222222).multiplyScalar(.7):null;
+  return{shirt:sh,skin:SKIN[Math.floor(Math.random()*SKIN.length)].clone().multiplyScalar(.85),hair:HAIR[Math.floor(Math.random()*HAIR.length)],cap,arms:Math.random()<.14,scale:.92+Math.random()*.14}},ph)}
 const flashN=300,fp=new Float32Array(flashN*3);for(let i=0;i<flashN;i++){const f=fans[Math.floor(Math.random()*fans.length)];fp.set([f[0],f[1]+1.3,f[2]],i*3)}
 const flashGeo=new THREE.BufferGeometry();flashGeo.setAttribute('position',new THREE.BufferAttribute(fp,3));
 const flashMat=new THREE.PointsMaterial({color:0xffffff,size:1.6,transparent:true,opacity:0});S.add(new THREE.Points(flashGeo,flashMat));

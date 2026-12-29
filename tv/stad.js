@@ -156,11 +156,15 @@ function buildStadium(G,s,cap,r,opt){opt=opt||{};const P=new THREE.Color(s[7]),Q
  if(opt.noCrowd)return finishStadium(G,s,cap,r,stands,fans,rimR,rimY,P,Q,opt);
  // crowd: fill depends on program stars
  const fill=(typeof window!=='undefined'&&window.FILL)?Math.min(.99,window.FILL):Math.min(.98,.55+s[9]*.08);const geo=new THREE.BoxGeometry(.55,1.0,.45);geo.translate(0,.5,0);
- const mat=new THREE.MeshLambertMaterial();mat.onBeforeCompile=sh=>{sh.uniforms.uT={value:0};mat.userData.sh=sh;sh.vertexShader='uniform float uT;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfloat ph=instanceMatrix[3].x*.37+instanceMatrix[3].z*.21;transformed.y+=max(0.,sin(uT*5.+ph))*.18*step(.5,fract(ph*.13));')};
- const im=new THREE.InstancedMesh(geo,mat,fans.length),o=new THREE.Object3D(),col=new THREE.Color(),neu=['#e8e2d6','#26282e','#7c6a58','#b0b4ba'];
- fans.forEach((f,i)=>{o.position.set(f[0],f[1],f[2]);o.rotation.y=f[3]+Math.PI;o.scale.set(1,.9+r()*.25,1);o.updateMatrix();im.setMatrixAt(i,o.matrix);
-  const q=r();if(q>fill){col.copy(seatCol);o.scale.y=.25}else if(q<fill*.58)col.copy(P);else if(q<fill*.82)col.copy(Q);else col.set(neu[Math.floor(r()*4)]);col.offsetHSL(0,0,(r()-.5)*.08);im.setColorAt(i,col);if(q>fill){o.updateMatrix();im.setMatrixAt(i,o.matrix)}});
- G.add(im);crowdMat=mat;
+ const mat=new THREE.MeshLambertMaterial();mat.onBeforeCompile=sh=>{sh.uniforms.uT={value:0};mat.userData.sh=sh;sh.vertexShader='uniform float uT;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfloat ph=instanceMatrix[3].x*.37+instanceMatrix[3].z*.21;float fd=clamp(1.-(distance((modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz,cameraPosition)-70.)/110.,0.,1.);transformed.y+=fd*max(0.,sin(uT*5.+ph))*.18*step(.5,fract(ph*.13));')};
+ const neu=['#e8e2d6','#26282e','#7c6a58','#b0b4ba','#ffffff','#3a4a66'].map(c=>new THREE.Color(c)),empty=[];
+ const ppl=fans.map(f=>[f[0],f[1],f[2],f[3]+Math.PI]);
+ buildPeople(G,ppl,mat,i=>{const q=r();if(q>fill){empty.push(i);return null}
+  const shirt=(q<fill*.58?P.clone():q<fill*.82?Q.clone():neu[Math.floor(r()*neu.length)].clone()).offsetHSL(0,0,(r()-.5)*.1);
+  const cap=r()<.22?(r()<.6?P.clone():r()<.5?Q.clone():neu[Math.floor(r()*neu.length)].clone()):null;
+  return{shirt,skin:SKIN[Math.floor(r()*SKIN.length)],hair:HAIR[Math.floor(r()*HAIR.length)],cap,arms:r()<.12,scale:.92+r()*.14}});
+ if(empty.length){const eg=new THREE.BoxGeometry(.5,.28,.45);eg.translate(0,.14,0);const em=new THREE.InstancedMesh(eg,M(seatCol),empty.length),o=new THREE.Object3D();empty.forEach((i,j)=>{const f=fans[i];o.position.set(f[0],f[1],f[2]);o.rotation.set(0,f[3]+Math.PI,0);o.scale.set(1,1,1);o.updateMatrix();em.setMatrixAt(j,o.matrix)});G.add(em)}
+ crowdMat=mat;
  return finishStadium(G,s,cap,r,stands,fans,rimR,rimY,P,Q,opt)}
 function finishStadium(G,s,cap,r,stands,fans,rimR,rimY,P,Q,opt){
  // press box on the home side
@@ -214,3 +218,25 @@ function addConstruction(G,st,seats,s){const z=-(st.rimR*RZ+14),y0=st.rimY;const
  const deck=new THREE.Mesh(new THREE.BoxGeometry(w*.9,1,10),M('#7a7d82'));deck.position.set(0,y0+hgt*.55,z+4);G.add(deck);
  const ban=new THREE.Mesh(new THREE.PlaneGeometry(w*.8,w*.8*.12),new THREE.MeshBasicMaterial({side:THREE.DoubleSide,map:canvasTex(1024,123,(x,W,H)=>{x.fillStyle='#111';x.fillRect(0,0,W,H);x.fillStyle='#f2b705';for(let k=0;k<W;k+=60){x.fillRect(k,0,30,12);x.fillRect(k+30,H-12,30,12)}x.fillStyle='#fff';x.font='900 58px Arial Black';x.textAlign='center';x.textBaseline='middle';x.fillText('+'+seats.toLocaleString()+' SEATS · OPENING NEXT SEASON',W/2,H/2+2)})}));
  ban.position.set(0,y0+hgt+w*.06+3,z+9.5);G.add(ban)}
+
+// ---------- crowd people (owner Dec 29, 2026: "a more realistic looking crowd") ----------
+// One instance per fan across 3-4 instanced meshes that share the same transform: shirt/torso (school colors),
+// head (skin tones), hair or cap, and raised arms for cheering fans. All parts share one material so any
+// vertex-shader bounce applied to the material moves the whole person together.
+function _mergeGeos(list){let P=[],N=[];for(const g0 of list){const g=g0.index?g0.toNonIndexed():g0;P.push(...g.attributes.position.array);N.push(...g.attributes.normal.array)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));return g}
+const SKIN=['#f1d3bf','#e7bfa0','#d6a483','#bf8a64','#a06e4c','#83553a','#6a432d','#4f3122'].map(c=>new THREE.Color(c));
+const HAIR=['#1d1612','#2e2018','#4a3325','#6b4b2f','#8e6b45','#b49264','#3a3a3a','#8a8a8a'].map(c=>new THREE.Color(c));
+function buildPeople(G,fans,mat,pick,ph){
+ const torso=new THREE.CylinderGeometry(.24,.2,.62,5);torso.translate(0,.66,0);const shoulders=new THREE.SphereGeometry(.24,5,3,0,Math.PI*2,0,Math.PI/2);shoulders.scale(1.15,.45,.8);shoulders.translate(0,.96,0);
+ const bodyG=_mergeGeos([torso,shoulders]);bodyG.scale(1,1,.75);
+ const headG=new THREE.IcosahedronGeometry(.15,0);headG.scale(.95,1.08,1);headG.translate(0,1.18,0);
+ const topG=new THREE.SphereGeometry(.16,6,3,0,Math.PI*2,0,Math.PI*.45);topG.translate(0,1.2,-.01);
+ const capG=_mergeGeos([(()=>{const c=new THREE.SphereGeometry(.165,6,3,0,Math.PI*2,0,Math.PI*.5);c.translate(0,1.2,0);return c})(),(()=>{const b=new THREE.BoxGeometry(.2,.025,.16);b.translate(0,1.215,.17);return b})()]);
+ const armG=_mergeGeos([-1,1].map(sx=>{const a=new THREE.BoxGeometry(.09,.52,.09);a.rotateZ(sx*-.18);a.translate(sx*.27,1.24,0);return a}));
+ const sel={body:[],head:[],top:[],cap:[],arm:[]},C={body:[],head:[],top:[],cap:[],arm:[]},o=new THREE.Object3D();const mats=[];
+ fans.forEach((f,i)=>{const p=pick(i);if(!p)return;o.position.set(f[0],f[1],f[2]);o.rotation.set((Math.random()-.5)*.12,f[3]+(Math.random()-.5)*.5,(Math.random()-.5)*.08);const s=p.scale||1;o.scale.set(s,s*(.95+Math.random()*.1),s);o.updateMatrix();const m=o.matrix.clone();
+  sel.body.push([m,i]);C.body.push(p.shirt);sel.head.push([m,i]);C.head.push(p.skin);if(p.cap){sel.cap.push([m,i]);C.cap.push(p.cap)}else{sel.top.push([m,i]);C.top.push(p.hair)}if(p.arms){sel.arm.push([m,i]);C.arm.push(p.shirt)}});
+ const geos={body:bodyG,head:headG,top:topG,cap:capG,arm:armG},out=[];
+ for(const k in sel){const L=sel[k];if(!L.length)continue;const g=geos[k];if(ph){const a=new Float32Array(L.length);L.forEach(([m,i],j)=>a[j]=ph[i]);g.setAttribute('ph',new THREE.InstancedBufferAttribute(a,1))}
+  const im=new THREE.InstancedMesh(g,mat,L.length);L.forEach(([m],j)=>{im.setMatrixAt(j,m);im.setColorAt(j,C[k][j])});im.frustumCulled=false;G.add(im);out.push(im)}
+ return out}
