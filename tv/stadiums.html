@@ -34,10 +34,10 @@ body.emb #card{bottom:8px}body.emb #card .lf{font-size:10px;letter-spacing:2px}b
 </div>
 <div id="card"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="schools.js?v=202612291359"></script>
-<script src="stad.js?v=202612291359"></script>
-<script src="campus.js?v=202612291359"></script>
-<script src="venues.js?v=202612291359"></script>
+<script src="schools.js?v=202612291451"></script>
+<script src="stad.js?v=202612291451"></script>
+<script src="campus.js?v=202612291451"></script>
+<script src="venues.js?v=202612291451"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);const EMB=new URLSearchParams(location.search).has('embed');if(EMB){document.body.classList.add('emb');$('full').href='stadiums.html'+location.hash}
@@ -68,7 +68,7 @@ function build(i){CUR=(i+SCH.length)%SCH.length;const s=SCH[CUR];location.hash=e
 
 // ---------- camera ----------
 const look=new THREE.Vector3();
-function frame(){requestAnimationFrame(frame);if(document.hidden)return;const dt=1/60;T+=dt;if(window.venueBand)window.venueBand.offset.x-=dt*.02;if(window.VFW)window.VFW.update(dt);if(crowdMat&&crowdMat.userData.sh)crowdMat.userData.sh.uniforms.uT.value=T;
+let FC=0;function frame(){requestAnimationFrame(frame);if(document.hidden)return;if(EMB&&(++FC&1))return;const dt=EMB?1/30:1/60;T+=dt;if(window.venueBand)window.venueBand.offset.x-=dt*.02;if(window.VFW)window.VFW.update(dt);if(crowdMat&&crowdMat.userData.sh)crowdMat.userData.sh.uniforms.uT.value=T;
  const span=STAD?Math.max(STAD.rimR*RX,90):120;const auto=(T-lastDrag>4)?1:0;if(auto)dragYaw+=dt*.06;
  let p;if(CAM==='fly'){const a=-.6+dragYaw+T*.05,d=span*2.1*zoom,h=span*.5*zoom+34+dragPitch*200;p=new THREE.Vector3(Math.cos(a)*d,h,Math.sin(a)*d*.85);look.set(0,span*.05,0)}
  else if(CAM==='blimp'){const a=dragYaw,d=span*.9*zoom;p=new THREE.Vector3(Math.cos(a)*d,span*2.6*zoom+dragPitch*200,Math.sin(a)*d);look.set(0,0,0)}
