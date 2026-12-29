@@ -74,7 +74,19 @@ function buildScenery(G,b,r,H,R0,sc){const CE=sc&&typeof buildCampus==='function
  if(nPalm){const tg=new THREE.CylinderGeometry(.5,.8,18,5);tg.translate(0,9,0);const lg=new THREE.ConeGeometry(7,3,7);lg.translate(0,18.5,0);const pts=[];for(let i=0;i<nPalm;i++){const p=pos(R0+10,1400,1);if(p)pts.push([p,.7+r()*.6])}
   inst(tg,M('#7a5a3a'),pts.length,(o)=>{const q=pts[o.userData.i=(o.userData.i||0)];o.userData.i++;o.position.set(...q[0]);o.scale.setScalar(q[1]);return 1});
   inst(lg,M('#2f6b2a'),pts.length,(o)=>{const q=pts[o.userData.j=(o.userData.j||0)];o.userData.j++;o.position.set(...q[0]);o.scale.setScalar(q[1]);return 1})}
- if(b.desert){const g=new THREE.CylinderGeometry(1,1,1,7);inst(g,M('#a5653f'),40,o=>{const p=pos(900,2400,1);if(!p)return 0;const w=60+r()*160,h=30+r()*90;o.position.set(p[0],p[1]+h/2-4,p[2]);o.scale.set(w,h,w*(.5+r()*.6));o.rotation.y=r()*6;return 1});
+ if(b.desert){// buttes and mesas: tapered rock bodies buried deep (never float on slopes), banded strata, lighter caprock, talus skirt
+  const bodyG=new THREE.CylinderGeometry(.78,1,1,9,4);bodyG.translate(0,.5,0);{const q=bodyG.attributes.position;for(let i=0;i<q.count;i++){const y=q.getY(i);if(y>.02&&y<.98){const k=1+(Math.sin(i*12.9898)*43758.5453%1)*.08;q.setX(i,q.getX(i)*k);q.setZ(i,q.getZ(i)*k)}}bodyG.computeVertexNormals()}
+  const st=canvasTex(64,256,(x,W,Hh)=>{const c=['#9c5634','#b0683f','#a35d38','#c07a4c','#8f4d2e','#b86f43'];let y=0;while(y<Hh){const h=8+Math.random()*26;x.fillStyle=c[Math.floor(Math.random()*c.length)];x.fillRect(0,y,W,h);y+=h}for(let i=0;i<500;i++){x.fillStyle='rgba(0,0,0,'+Math.random()*.12+')';x.fillRect(Math.random()*W,Math.random()*Hh,1,3+Math.random()*8)}});
+  const rockM=new THREE.MeshStandardMaterial({map:st,roughness:.95}),capM=M('#c98d5e'),talusM=M('#b98b5c');
+  const capG=new THREE.CylinderGeometry(.8,.8,1,9);capG.translate(0,.5,0);const talG=new THREE.ConeGeometry(1,1,10,1,true);talG.translate(0,.5,0);
+  const B=[];for(let i=0;i<34;i++){const p=pos(900,2400,1);if(!p)continue;const w=40+r()*150,h=40+r()*110,sq=.5+r()*.5,rot=r()*6;
+   // sink to the lowest ground under the footprint
+   let lo=p[1];for(let k=0;k<8;k++){const a=k/8*Math.PI*2;lo=Math.min(lo,H(p[0]+Math.cos(a)*w,p[2]+Math.sin(a)*w*sq))}B.push({x:p[0],z:p[2],y:lo-25,w,h:h+(p[1]-lo)+25,sq,rot})}
+  const body=new THREE.InstancedMesh(bodyG,rockM,B.length),cap=new THREE.InstancedMesh(capG,capM,B.length),tal=new THREE.InstancedMesh(talG,talusM,B.length),o=new THREE.Object3D();
+  B.forEach((q,i)=>{o.rotation.set(0,q.rot,0);o.position.set(q.x,q.y,q.z);o.scale.set(q.w,q.h,q.w*q.sq);o.updateMatrix();body.setMatrixAt(i,o.matrix);
+   o.position.set(q.x,q.y+q.h,q.z);o.scale.set(q.w*.79,Math.min(8,q.h*.07),q.w*q.sq*.79);o.updateMatrix();cap.setMatrixAt(i,o.matrix);
+   o.position.set(q.x,q.y,q.z);o.scale.set(q.w*1.45,25+q.h*.35,q.w*q.sq*1.45);o.updateMatrix();tal.setMatrixAt(i,o.matrix)});
+  G.add(body,cap,tal);
   const cg=new THREE.CylinderGeometry(.8,.9,9,6);cg.translate(0,4.5,0);inst(cg,M('#3f6b3a'),160,o=>{const p=pos(R0+20,1200,1);if(!p)return 0;o.position.set(...p);o.scale.setScalar(.7+r()*.7);return 1})}
  if(b.plains){const g=new THREE.CylinderGeometry(4,4,24,10);g.translate(0,12,0);inst(g,M('#b9bcc0',{metalness:.6,roughness:.4}),18,o=>{const p=pos(500,1800,1);if(!p)return 0;o.position.set(...p);o.scale.setScalar(.8+r()*.6);return 1});
   const bg=new THREE.BoxGeometry(16,10,26);bg.translate(0,5,0);inst(bg,M('#8e2a22'),14,o=>{const p=pos(500,1800,1);if(!p)return 0;o.position.set(...p);o.rotation.y=r()*6;return 1})}
@@ -92,6 +104,7 @@ function buildScenery(G,b,r,H,R0,sc){const CE=sc&&typeof buildCampus==='function
   const im=new THREE.InstancedMesh(cg,cm,cars.length),o=new THREE.Object3D(),col=new THREE.Color(),pal=['#f2f2f0','#1c1d20','#8d9196','#b5121b','#1d3f8a','#c9c3b4','#2e5b3a','#5a5f66'];cars.forEach((c,i)=>{o.position.set(...c);o.rotation.y=(r()-.5)*.06;o.updateMatrix();im.setMatrixAt(i,o.matrix);col.set(pal[Math.floor(r()*pal.length)]);im.setColorAt(i,col)});G.add(im);
   const pm=new THREE.InstancedMesh(pg,M('#8a8d92',{metalness:.5}),poles.length);poles.forEach((p,i)=>{o.position.set(...p);o.rotation.y=0;o.updateMatrix();pm.setMatrixAt(i,o.matrix)});G.add(pm)}
  // town around: a real college town when campus.js is loaded
+ if(CE&&sc&&sc[2]==='VENUE'&&typeof buildVenueTown==='function'){buildVenueTown(G,b,r,H,R0,sc);return}
  if(CE){buildCampus(G,b,r,H,R0,sc);return}
  const hg=new THREE.BoxGeometry(1,1,1);hg.translate(0,.5,0);inst(hg,M('#b8b2a6'),120,o=>{const p=pos(R0*1.2,R0*3.2,0);if(!p)return 0;o.position.set(...p);o.scale.set(10+r()*20,6+r()*14,10+r()*20);o.rotation.y=r()*6;return 1})}
 
