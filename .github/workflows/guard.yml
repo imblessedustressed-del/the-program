@@ -1,0 +1,35 @@
+name: overwrite guard
+# Several sessions edit this repo. If a push was built on an old copy and wiped newer work,
+# tools/guard.py merges the lost work back in and pushes a "Guard:" commit (see CLAUDE.md, top).
+on:
+  push:
+    branches: [main]
+permissions: { contents: write, pages: write, issues: write }
+concurrency: { group: guard, cancel-in-progress: false }
+jobs:
+  guard:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 200 }
+      - name: find and repair stale overwrites
+        id: g
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          before='${{ github.event.before }}'
+          if git cat-file -e "$before^{commit}" 2>/dev/null; then commits=$(git rev-list "$before..HEAD"); else commits=$(git rev-list -n 10 HEAD); fi
+          set +e; python3 tools/guard.py fix $commits | tee guard.log; code=${PIPESTATUS[0]}; set -e
+          echo "code=$code" >> $GITHUB_OUTPUT
+          if git diff --quiet; then echo "nothing to restore"; exit 0; fi
+          if git diff --name-only | grep -qE '^(runner/|[a-z_]+\.js$|data/)'; then npm ci --silent && sh build.sh; fi
+          git add -A ':!guard.log'
+          git commit -q -m "Guard: restore work a stale copy overwrote" -m "$(cat guard.log)"
+          for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done
+          gh api -X POST repos/${{ github.repository }}/pages/builds >/dev/null || true
+        env: { GH_TOKEN: '${{ github.token }}' }
+      - name: flag conflicts
+        if: steps.g.outputs.code == '4'
+        run: gh issue create -R ${{ github.repository }} -t "Overwrite guard: a stale copy wiped work and it could not be merged back" -F guard.log
+        env: { GH_TOKEN: '${{ github.token }}' }
