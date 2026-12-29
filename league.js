@@ -20,7 +20,7 @@ function save(L) {
     cls: L.cls.map(r => ({ ...r, interest: [...r.interest].sort((a, b) => b[1] - a[1]).filter(([t], i) => i < 20 || t === r.committed || t.human).map(([t, v]) => [t.i, Math.round(v)]), visited: [...r.visited].map(ti), committed: ti(r.committed) })),   // top-20 interest only: state is ~7MB and runner_store times out (#68)
     news: L.news.slice(-5),   // owner Dec 23: league news keeps only the last five, everything else cleaned out
     last: L.last, pday: L.pday, bracket: L.bracket, post: L.post, polls: L.polls, cfpOrder: L.cfpOrder, awards: L.awards, preAwards: L.preAwards,
-    pendingGames: L.pendingGames || null, publishPending: L.publishPending || null, gamesHealOk: L.gamesHealOk || null, healDec24: L.healDec24 || null, healDec26Games: L.healDec26Games || null, schedFixDec24: L.schedFixDec24 || null, recOvrFixDec22: L.recOvrFixDec22 || null, realignDec23: L.realignDec23 || null, byeFixDec24: L.byeFixDec24 || null, perfectionDec24: L.perfectionDec24 || null, purgeInactiveDec24: L.purgeInactiveDec24 || null, realignNewsPending: L.realignNewsPending || null, neutralGames: L.neutralGames || [], challenges: L.challenges || [], series: L.series || [], lastSeen: L.lastSeen || {}, firstSeen: L.firstSeen || {}, welcomePkg: L.welcomePkg || {}, welcomeSeen: L.welcomeSeen || null, portalSeason: L.portalSeason || null, nfl: L.nfl || null, champ: L.champ ?? null, fcsChamp: L.fcsChamp ?? null, classes: L.classes || null, draftBoard: L.draftBoard || null, kiperFinal: L.kiperFinal || null, draftHistory: L.draftHistory || [], bugs: L.bugs || [], heisVotes: L.heisVotes || {}, preFcsCache: L.preFcsCache || null,
+    pendingGames: L.pendingGames || null, publishPending: L.publishPending || null, gamesHealOk: L.gamesHealOk || null, seasonEndSeason: L.seasonEndSeason || null, healDec24: L.healDec24 || null, healDec26Games: L.healDec26Games || null, schedFixDec24: L.schedFixDec24 || null, recOvrFixDec22: L.recOvrFixDec22 || null, realignDec23: L.realignDec23 || null, byeFixDec24: L.byeFixDec24 || null, perfectionDec24: L.perfectionDec24 || null, purgeInactiveDec24: L.purgeInactiveDec24 || null, realignNewsPending: L.realignNewsPending || null, neutralGames: L.neutralGames || [], challenges: L.challenges || [], series: L.series || [], lastSeen: L.lastSeen || {}, firstSeen: L.firstSeen || {}, welcomePkg: L.welcomePkg || {}, welcomeSeen: L.welcomeSeen || null, portalSeason: L.portalSeason || null, nfl: L.nfl || null, champ: L.champ ?? null, fcsChamp: L.fcsChamp ?? null, classes: L.classes || null, draftBoard: L.draftBoard || null, kiperFinal: L.kiperFinal || null, draftHistory: L.draftHistory || [], bugs: L.bugs || [], heisVotes: L.heisVotes || {}, preFcsCache: L.preFcsCache || null,
   };
 }
 const SKIP = new Set(['board', 'bonus', 'staff', 'games', 'signed', 'conference', 'nickname', 'stadium', '_confStates']);   // load() re-derives these every time; _confStates is a runtime Set (JSON would save it as {})
@@ -426,6 +426,24 @@ function decideAwards(L) {
   return aw;
 }
 
+// ---------- offseason setup (carousel settle, draft, aging, new season) ----------
+// Dec 29 (Bobby): postseason+offseason compressed 6 days -> 4, so this now
+// runs inside Day 4 right after the title games/books (legacy phase 'off'
+// saves still land here on their own step).
+function offseasonStep(L) {
+  const T = L.teams, log = [];
+  for (const t of T) { t.seasonNum = L.season; if (!t.human) AD.aiOffseason(t, L.pool, log, t.carousel === L.season); }
+  CA.settle(L, log);
+  { const gone = AD.agePool(L.pool, T); for (const { c, t } of gone) { const role = Object.keys(t.staff).find(k => t.staff[k] === c); if (!role) continue;
+    CA.interim(t, role, c); L.news.push({ s: L.season, txt: `👋 ${t.name} ${({ HC: 'head coach', OC: 'offensive coordinator', DC: 'defensive coordinator', SC: 'strength coach', RC: 'recruiting coordinator', ST: 'special teams coach' })[role]} ${c.name} retires at ${c.age}${c.titles ? ` with ${c.titles} national title${c.titles > 1 ? 's' : ''}` : ''}` }); }
+    CA.settle(L, log); } let id = Math.max(...L.pool.map(c => c.id || 0)) + 1; for (const c of L.pool) if (!c.id) c.id = id++;
+  for (const t of T) for (const k in t.staff) if (t.staff[k]) t.staff[k].years = Math.max(0, (t.staff[k].years || 0) - 1);   // contracts tick for every school (Dec 22 audit: CPU years never moved, buyouts stayed huge forever)
+  { const nw = []; EV.offseason(L, nw); L.news.push(...nw.map(txt => ({ s: L.season, txt }))); }
+  RC.portalMove(T, [], true);
+  SE.offseason(T, L.portalSeason === L.season); L.news.push(...log.slice(0, 60).map(txt => ({ s: L.season, txt })));
+  L.season++; L.day++; newSeason(L);
+}
+
 // ---------- one step ----------
 function step(L) {
   delegateOps(L);
@@ -478,7 +496,7 @@ function step(L) {
     if (L.round >= L.schedule.length) L.phase = 'post';
     rankAll(L); PO.update(L); if (L.phase === 'post') { seedPost(L); decideAwards(L); }   // game 12 done: awards show this morning, playoffs tonight
   } else if (L.phase === 'post') {
-    // postseason over 5 days: 1 first round + portal fills, 2 round of 16 + bowls + portal recruiting, 3 quarterfinals + portal recruiting, 4 semifinals + portal + HS signing day, 5 title games + the books
+    // postseason+offseason over 4 days (Bobby, Dec 29, was 6): 1 first round + portal fills, 2 round of 16 + bowls + portal recruiting, 3 portal + HS signing + quarterfinal/semifinal doubleheader + draft declarations, 4 title games + books + carousel/AD offers + MFL Draft + new-season setup
     const log = L.post = L.post && L.pday ? L.post : [], d = (L.pday || 0) + 1;
     let B = L.bracket = L.bracket || {}; const tm = i => T[i];
     const SITES = ['Rosewood Bowl', 'Sugarcane Bowl', 'Cotton Gin Bowl', 'Orange Grove Bowl', 'Peachtree Bowl', 'Sombrero Bowl']; let siteI = (L.season - 1) % 6;
@@ -489,22 +507,28 @@ function step(L) {
       const all = rankAll(L), fcs = all.filter(t => t.division === 'FCS' && !t.banNow);
       decideAwards(L);   // fallback only (season already in postseason when rule landed); normally decided game-12 morning, never re-decided
       seedPost(L); B = L.bracket;
-      { for (const t of T) t.portalBids = []; const n = RC.portalEnter(T, []); L.portalSeason = L.season; L.news.push({ s: L.season, txt: `🚪 Portal day 1: ${n} players entered the transfer portal. Recruit them days 2-3; they sign day 4 with the high school kids. Playoff players keep playing for their team; bowl players sit out.` }); }   // owner Dec 19: day 1 portal fills
+      { for (const t of T) t.portalBids = []; const n = RC.portalEnter(T, []); L.portalSeason = L.season; L.news.push({ s: L.season, txt: `🚪 Portal day 1: ${n} players entered the transfer portal. Recruit them day 2; they sign day 3 with the high school kids. Playoff players keep playing for their team; bowl players sit out.` }); }   // owner Dec 19: day 1 portal fills
       for (const div of ['FBS', 'FCS']) { const S = B[div].seeds.map(tm), r1 = []; for (let s2 = 9; s2 <= 16; s2++) r1.push(game(div, S[s2 - 1], S[32 - s2], 'First round', false)); B[div].r1 = r1.map(t => t.i); }
     } else if (d === 2) {
-      { RC.portalBid(T, [], false); L.news.push({ s: L.season, txt: '🚪 Portal day 2: transfer recruiting — leaders set, one more day to recruit, everybody signs day 4' }); }   // owner Dec 19: day 2 recruiting/bidding, Pursue counts
+      { RC.portalBid(T, [], false); L.news.push({ s: L.season, txt: '🚪 Portal day 2: transfer recruiting — leaders set, Pursue tonight, everybody signs tomorrow (day 3)' }); }   // owner Dec 19: day 2 recruiting/bidding, Pursue counts
       for (const div of ['FBS', 'FCS']) { const S = B[div].seeds.map(tm), r1 = B[div].r1.map(tm), r16 = []; for (let s2 = 1; s2 <= 8; s2++) r16.push(game(div, S[s2 - 1], r1[8 - s2], 'Round of 16', false)); B[div].r16 = r16.map(t => t.i); }
       const bt = B.bowlTeams.map(tm); for (let i = 0; i + 1 < bt.length && i / 2 < SE.BOWLS.length; i += 2) { const a = bt[i], b2 = bt[i + 1]; a.bowl = b2.bowl = 1; const r = SE.play(a, b2, { neutral: 1 }); (r.score[0] > r.score[1] ? a : b2).buzz = ((r.score[0] > r.score[1] ? a : b2).buzz || 0) + .06; a.bowlWin = r.score[0] > r.score[1] ? 1 : 0; b2.bowlWin = r.score[1] > r.score[0] ? 1 : 0; log.push(`${SE.BOWLS[i / 2]} Bowl: ${a.name} ${r.score[0]}, ${b2.name} ${r.score[1]}`); results.push({ ...gameRow(L, r, a, b2, false), round: L.schedule.length + d, post: SE.BOWLS[i / 2] + ' Bowl', div: 'FBS' }); }
     } else if (d === 3) {
-      { RC.portalBid(T, [], false); L.news.push({ s: L.season, txt: '🚪 Portal day 3: last day of transfer recruiting — leaders set, everybody signs tomorrow' }); }   // owner Dec 19: days 2-3 recruiting, day 4 signs
-      for (const div of ['FBS', 'FCS']) { const r = B[div].r16.map(tm), qf = []; for (let i = 0; i < 4; i++) qf.push(game(div, r[i], r[7 - i], 'Quarterfinal', true)); B[div].qf = qf.map(t => t.i); }
-    } else if (d === 4) {
-      { const pl = []; RC.portalBid(T, pl, true); L.news.push({ s: L.season, txt: '🚪 Portal day 4: all transfers signed with their new schools' }, ...pl.slice(0, 25).map(txt => ({ s: L.season, txt }))); }
-      { const sl = []; RC.signingDay(T, L.cls, sl); L.news.push({ s: L.season, txt: '✍️ Signing day: all high school recruiting classes are signed' }, ...sl.slice(0, 15).map(txt => ({ s: L.season, txt }))); }   // owner Dec 19: portal + HS sign day 4
-      for (const div of ['FBS', 'FCS']) { const q = B[div].qf.map(tm); B[div].sf = [game(div, q[0], q[3], 'Semifinal', true), game(div, q[1], q[2], 'Semifinal', true)].map(t => t.i); }
+      // Dec 29 compression: signing day + QF/SF doubleheader. Transfers sign
+      // before the games but still only move once their team's season ends
+      // (portalMove below / Day 4 force), so nobody plays for his new school
+      // this postseason. QF winners play their semifinal the same night.
+      { const pl = []; RC.portalBid(T, pl, true); L.news.push({ s: L.season, txt: '🚪 Portal day 3: all transfers signed with their new schools' }, ...pl.slice(0, 25).map(txt => ({ s: L.season, txt }))); }
+      { const sl = []; RC.signingDay(T, L.cls, sl); L.news.push({ s: L.season, txt: '✍️ Signing day: all high school recruiting classes are signed' }, ...sl.slice(0, 15).map(txt => ({ s: L.season, txt }))); }
+      for (const div of ['FBS', 'FCS']) { const r = B[div].r16.map(tm), qf = []; for (let i = 0; i < 4; i++) qf.push(game(div, r[i], r[7 - i], 'Quarterfinal', true)); B[div].qf = qf.map(t => t.i);
+        const q = B[div].qf.map(tm); B[div].sf = [game(div, q[0], q[3], 'Semifinal', true), game(div, q[1], q[2], 'Semifinal', true)].map(t => t.i); }
+      // Draft declarations + donor offers land tonight (was title night) so
+      // ADs still get a real window to pay to keep a junior / answer a donor
+      // before Day 4's draft + setup. Declared juniors still play the title.
+      if (L.seasonEndSeason !== L.season) { L.seasonEndSeason = L.season; const nw = []; EV.seasonEnd(L, nw); L.news.push(...nw.map(txt => ({ s: L.season, txt }))); }
     } else {
       const champ = game('FBS', tm(B.FBS.sf[0]), tm(B.FBS.sf[1]), 'NATIONAL CHAMPIONSHIP', true), fcsChamp = game('FCS', tm(B.FCS.sf[0]), tm(B.FCS.sf[1]), 'FCS CHAMPIONSHIP', true);
-      L.news.push(...CA.night(L, 5)); RC.portalMove(T, [], true);   // last transfers move after the title games
+      L.news.push(...CA.night(L, 4)); RC.portalMove(T, [], true);   // last transfers move after the title games
       const ccs = new Set(); { const by = {}; for (const t of T) if (t.conference && t.conference !== 'Independent') (by[t.conference] = by[t.conference] || []).push(t);
         const pc = (w, l) => w + l ? w / (w + l) : 0; for (const ts of Object.values(by)) { const c = ts.slice().sort((a, b) => pc(b.cw, b.cl) - pc(a.cw, a.cl) || b.cw - a.cw || pc(b.w, b.l) - pc(a.w, a.l) || (a.rank || 999) - (b.rank || 999))[0]; if (c) ccs.add(c); } }
       for (const t of T) P.settleCash(t);   // owner Dec 19: extra home playoff gate/concessions pay into cash now; books below subtract paidRev so it is not paid twice
@@ -540,30 +564,23 @@ function step(L) {
           else if (t.starPts >= 14 && t.stars < 6) { t.stars++; t.starPts = 0; t.starMovedSeason = L.season; L.news.push({ s: L.season, txt: `⭐ ${t.name} has earned its ${t.stars}${t.stars === 2 ? 'nd' : t.stars === 3 ? 'rd' : 'th'} star — years of proof, not one good season` }); }
           else if (t.starPts <= -14 && t.stars > 1) { t.stars--; t.starPts = 0; t.starMovedSeason = L.season; L.news.push({ s: L.season, txt: `⭐ ${t.name} loses a star, down to ${t.stars} — the program has slipped for years` }); }
         } }
-      { const nw = []; EV.seasonEnd(L, nw); L.news.push(...nw.map(txt => ({ s: L.season, txt }))); }   // after the books: invites/draft/donor judge this season too
+      if (L.seasonEndSeason !== L.season) { L.seasonEndSeason = L.season; const nw = []; EV.seasonEnd(L, nw); L.news.push(...nw.map(txt => ({ s: L.season, txt }))); }   // legacy saves that reached title night under the old 6-day format
       L.news.push({ s: L.season, txt: `${champ.name} win the national championship` }, { s: L.season, txt: `${fcsChamp.name} win the FCS championship` });
       if (champ.staff.HC) champ.staff.HC.titles = (champ.staff.HC.titles || 0) + 1;
       if (fcsChamp.staff.HC) fcsChamp.staff.HC.titles = (fcsChamp.staff.HC.titles || 0) + 1;
       for (const t of ccs) if (t.staff.HC) t.staff.HC.ccTitles = (t.staff.HC.ccTitles || 0) + 1;
       L.champ = champ.i; L.fcsChamp = fcsChamp.i; L.classes = RC.classRank(T).slice(0, 25).map(c => c.t.i);
-      L.phase = 'off'; L.pday = 0; L.day++; L.last = new Date().toISOString(); return results;
+      // Dec 29: Day 4 finishes the whole offseason -- carousel settle, MFL
+      // Draft, aging/freshmen, Season 3 setup -- in this same step. AD job
+      // offers/replacement fire in runner/core on the post->regular turn.
+      offseasonStep(L); L.last = new Date().toISOString(); return results;
     }
     for (const t of T) P.settleCash(t);   // owner Dec 19: home playoff games are an extra home game — gate/concessions/parking hit cash that night, all teams (also catches any backlog)
     RC.portalMove(T, [], false);   // transfers move once their team's season ends
     L.news.push(...CA.night(L, d));
     L.pday = d; L.day++;
-  } else { // offseason: AD moves, portal, aging, new season
-    const log = [];
-    for (const t of T) { t.seasonNum = L.season; if (!t.human) AD.aiOffseason(t, L.pool, log, t.carousel === L.season); }
-    CA.settle(L, log);
-    { const gone = AD.agePool(L.pool, T); for (const { c, t } of gone) { const role = Object.keys(t.staff).find(k => t.staff[k] === c); if (!role) continue;
-      CA.interim(t, role, c); L.news.push({ s: L.season, txt: `👋 ${t.name} ${({ HC: 'head coach', OC: 'offensive coordinator', DC: 'defensive coordinator', SC: 'strength coach', RC: 'recruiting coordinator', ST: 'special teams coach' })[role]} ${c.name} retires at ${c.age}${c.titles ? ` with ${c.titles} national title${c.titles > 1 ? 's' : ''}` : ''}` }); }
-      CA.settle(L, log); } let id = Math.max(...L.pool.map(c => c.id || 0)) + 1; for (const c of L.pool) if (!c.id) c.id = id++;
-    for (const t of T) for (const k in t.staff) if (t.staff[k]) t.staff[k].years = Math.max(0, (t.staff[k].years || 0) - 1);   // contracts tick for every school (Dec 22 audit: CPU years never moved, buyouts stayed huge forever)
-    { const nw = []; EV.offseason(L, nw); L.news.push(...nw.map(txt => ({ s: L.season, txt }))); }
-    RC.portalMove(T, [], true);
-    SE.offseason(T, L.portalSeason === L.season); L.news.push(...log.slice(0, 60).map(txt => ({ s: L.season, txt })));
-    L.season++; L.day++; newSeason(L);
+  } else { // legacy phase 'off' save: finish setup on its own step
+    offseasonStep(L);
   }
   L.last = new Date().toISOString();
   return results;

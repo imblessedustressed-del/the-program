@@ -24,7 +24,7 @@ function postNext(t, L) {
       return { label: 'Playoff first round', seed, opp: S[32 - seed], home: seed <= 16 ? 1 : 0 }; }   // 9v24 ... 16v17
     if (d === 1 && D.r1) { if (seed <= 8) return { label: 'Playoff round of 16', seed, opp: D.r1[8 - seed], home: 1 };
       const k = D.r1.indexOf(t.i); if (k >= 0) return { label: 'Playoff round of 16', seed, opp: S[7 - k], home: 0 }; }
-    const rounds = [[2, 'r16', 'Playoff quarterfinal', (r, k) => r[7 - k]], [3, 'qf', 'Playoff semifinal', (r, k) => r[k < 2 ? 3 - k : 5 - k]], [4, 'sf', div === 'FCS' ? 'FCS CHAMPIONSHIP' : 'NATIONAL CHAMPIONSHIP', (r, k) => r[1 - k]]];
+    const rounds = [[2, 'r16', 'Playoff quarterfinal + semifinal', (r, k) => r[7 - k]], [3, 'sf', div === 'FCS' ? 'FCS CHAMPIONSHIP' : 'NATIONAL CHAMPIONSHIP', (r, k) => r[1 - k]]];   // Dec 29: 4-day postseason, QF/SF doubleheader Day 3
     for (const [pd, key, label, oppOf] of rounds) if (d === pd && D[key]) { const k = D[key].indexOf(t.i); if (k >= 0) return { label, seed, opp: oppOf(D[key], k), home: 0 }; }
     return null; }
   if (div === 'FBS' && d <= 1 && B.bowlTeams) { const bt = B.bowlTeams.slice(0, require('../season').BOWLS.length * 2), i = bt.indexOf(t.i);
@@ -274,7 +274,8 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
   for (const a of (acts || []).filter(a => a.kind === 'job')) {
     const m = (mgrs || []).find(x => x.user_id === a.user_id), to = a.payload && a.payload.to, off = m && (m.offers || []).find(o => o.team === to);
     let r = 'not an offer you have';
-    if (off && !L.teams[to].human && L.phase !== 'regular') { const from = m.team; if (from != null) { byTeam.delete(from); L.teams[from].human = 0; await db.from('teams').update({ manager: null }).eq('id', from); }
+    if (off && !L.teams[to].human && (L.phase !== 'regular' || L.round < 2)) {   // Dec 29: offers land with Season 3 setup on Day 4, so the decision window is the first two game days
+      const from = m.team; if (from != null) { byTeam.delete(from); L.teams[from].human = 0; await db.from('teams').update({ manager: null }).eq('id', from); }
       m.team = to; m.offers = null; byTeam.set(to, m); L.teams[to].human = 1; await db.from('managers').update({ team: to, offers: null }).eq('user_id', m.user_id);
       L.news.push({ s: L.season, txt: `🤝 ${m.name} takes the athletic director job at ${L.teams[to].name}` }); r = 'hired'; }
     await db.from('actions').update({ status: 'done', result: r }).eq('id', a.id);
@@ -402,9 +403,9 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     const sh = new Date(now.getTime() - 8 * 3600e3);
     const day = sh.getFullYear() + '-' + String(sh.getMonth() + 1).padStart(2, '0') + '-' + String(sh.getDate()).padStart(2, '0'); let play = true;
     if (L.phase === 'regular' && L.wkKey !== wk) { L.wkKey = wk; L.wkN = 0; }
-    // Two game days a day in the regular season (8 AM and 8 PM Central). Postseason and
-    // offseason still run once a day in the evening, so the playoffs take their five days
-    // and everything offseason completes in that stretch.
+    // Two game days a day in the regular season (8 AM and 8 PM Central). Postseason
+    // runs once a day in the evening and now takes four days total, setup included
+    // (Bobby, Dec 29; was five postseason nights + a sixth setup day).
     const slot = sh.getHours() < 12 ? 'am' : 'pm';
     if (!L.night || L.night.d !== day) L.night = { d: day, am: 0, pm: 0 };
     if (auto) {
@@ -423,7 +424,7 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
   if (publish && repoll && L.polls) { PO.update(L); note.push('polls re-voted'); }   // Dec 24: old code rebuilt prev from r.prev (null after save bug -> NR for all); polls.update now keeps last round's lists
   if (doMain && !L.polls) PO.update(L);
   // human ADs after the season: reputation and the hot seat
-  if (phaseBefore === 'post' && L.phase === 'off') for (const m of mgrs || []) {
+  if (phaseBefore === 'post' && (L.phase === 'off' || L.phase === 'regular')) for (const m of mgrs || []) {   // Dec 29: Day 4 goes post->regular (setup inside), offers/replacement still fire here
     const t = m.team != null && L.teams[m.team]; if (!t || !t.history || !t.history.length) continue;
     const ad = { rep: m.rep, heat: m.heat, seasons: (m.history || []).length, history: m.history || [], school: t };
     const seenAt = (L.lastSeen && L.lastSeen[m.user_id]) || (L.firstSeen || {})[m.user_id]; const inactive = m.name !== 'Bobby W' && !!seenAt && Date.now() - Date.parse(seenAt) > 7 * 24 * 3600e3;   // Dec 28: no timestamp on file is not proof of inactivity
@@ -432,7 +433,7 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     if (fired) { await db.from('teams').update({ manager: null }).eq('id', t.i); t.human = 0; L.news.push({ s: L.season, txt: `${m.name} is ${inactive ? 'replaced as athletic director at' : 'fired as athletic director at'} ${t.name}${inactive ? ' after going inactive' : ''}` }); }
     const of = AD.offers(ad, L.teams, fired ? null : t); await db.from('managers').update({ offers: of.length ? of : null }).eq('user_id', m.user_id);
   }
-  if (phaseBefore === 'off' && L.phase === 'regular') await db.from('managers').update({ offers: null }).not('offers', 'is', null);
+  if ((phaseBefore === 'off' && L.phase === 'regular') || (phaseBefore === 'regular' && L.phase === 'regular' && L.round >= 2)) await db.from('managers').update({ offers: null }).not('offers', 'is', null);   // offers expire after the first two game days of the new season
   // publish (phases: main = stats/league/teams/games/news, recruits, coaches)
   // Dec 29 finale (GD14): standings/bracket advanced to postseason but no
   // game rows/box scores published. Main died around the games insert (the
