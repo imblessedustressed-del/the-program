@@ -129,26 +129,18 @@ function buildVenueTown(G,b,r,H,R0,v){const N=typeof NIGHT!=='undefined'&&NIGHT,
  const S=R0*.62,lines=[];for(let k=1;k*S<E;k++){lines.push(k*S,-k*S)}
  const asphalt=M('#3b3d42',{roughness:.9}),walk=M('#b5b1a8');
  for(const L of lines){for(const vert of[0,1]){const segs=Math.ceil(E*2/40);for(let i=0;i<segs;i++){const t=-E+i*40+20,x=vert?L:t,z=vert?t:L;if(nearStad(x,z,6)||inLot(x,z,4))continue;
-   const hgt=H(x,z);if(hgt<-.4&&(b.ocean||b.lake))continue;flat(vert?14:42,vert?42:14,walk,x,z,hgt);flat(vert?10:42,vert?42:10,asphalt,x,z,hgt+.03)}}}
- // 3) buildings on the blocks
- const win=canvasTex(64,256,(x,Wd,Hh)=>{x.fillStyle=N?'#1b1f27':'#b9c8d8';x.fillRect(0,0,Wd,Hh);for(let yy=3;yy<Hh;yy+=7)for(let xx=3;xx<Wd;xx+=7){if(N){if(Math.random()<.5){x.fillStyle=Math.random()<.6?'#ffe2a0':'#cfe2ff';x.fillRect(xx,yy,4,4)}}else{x.fillStyle=Math.random()<.5?'#e2ebf3':'#8fa6bd';x.fillRect(xx,yy,4,5)}}});win.wrapS=win.wrapT=THREE.RepeatWrapping;
- const glass=new THREE.MeshStandardMaterial({map:win,emissiveMap:win,emissive:new THREE.Color(N?0xffffff:0),emissiveIntensity:N?.9:0,roughness:.45,metalness:.1,color:W==='desert'?0xf3e4cc:0xffffff});
- const stoneT=canvasTex(64,128,(x,Wd,Hh)=>{x.fillStyle=W==='desert'?'#d7b98f':W==='warm'?'#e8e1d3':'#a9a49b';x.fillRect(0,0,Wd,Hh);for(let yy=6;yy<Hh;yy+=12)for(let xx=6;xx<Wd;xx+=14){x.fillStyle=N?(Math.random()<.45?'#ffd98f':'#2a2c31'):'#4b5561';x.fillRect(xx,yy,7,7)}});stoneT.wrapS=stoneT.wrapT=THREE.RepeatWrapping;
- const stone=new THREE.MeshStandardMaterial({map:stoneT,emissiveMap:stoneT,emissive:new THREE.Color(N?0xffffff:0),emissiveIntensity:N?.55:0,roughness:.85});
- const box=new THREE.BoxGeometry(1,1,1);box.translate(0,.5,0);const roofG=new THREE.BoxGeometry(1,1,1);roofG.translate(0,.5,0);
- const tall=[],low=[],tops=[];const dA=r()*Math.PI*2,dx=Math.cos(dA),dz=Math.sin(dA);
- for(let i=0;i<lines.length;i++)for(let j=0;j<lines.length;j++){const bx=[...lines].sort((a,b2)=>a-b2),cx0=bx[i],cz0=bx[j];
-   for(const cx of[cx0+S/2])for(const cz of[cz0+S/2]){if(Math.abs(cx)>E||Math.abs(cz)>E)continue;
-    const n=2+Math.floor(r()*3);for(let k=0;k<n;k++){const x=cx+(r()-.5)*S*.55,z=cz+(r()-.5)*S*.55,w=18+r()*26,d=18+r()*26;
-     if(nearStad(x,z,w)||inLot(x,z,w*.7)||inPlaza(x,z,w*.7)||tentZone(x,z,w*.7))continue;const g=H(x,z);if(g<-.4&&(b.ocean||b.lake))continue;
-     const toward=(x*dx+z*dz)/E,dist=Math.hypot(x,z)/E,tallness=Math.max(0,toward)*(1-dist*.35);
-     const far=Math.hypot(x,z)>R0*1.7,h=far&&tallness>.25&&r()<.8?50+r()*90+tallness*160:10+r()*(far?30:16);(h>45?tall:low).push([x,g-1,z,w,h,d,r()*.3]);if(h>45&&r()<.6)tops.push([x,g-1+h,z,w*.6,6+r()*14,d*.6])}}}
- const place=(arr,mat,geo)=>{const im=new THREE.InstancedMesh(geo,mat,arr.length),o=new THREE.Object3D();arr.forEach((q,i)=>{o.position.set(q[0],q[1],q[2]);o.scale.set(q[3],q[4],q[5]);o.rotation.y=q[6]||0;o.updateMatrix();im.setMatrixAt(i,o.matrix)});add(im);return im};
- if(tall.length)place(tall,glass,box);if(low.length)place(low,stone,box);if(tops.length)place(tops,M('#5d636c',{metalness:.4}),roofG);
- // red aircraft lights on the tallest towers at night
- if(N)tall.filter(q=>q[4]>140).forEach(q=>{const l=new THREE.Mesh(new THREE.SphereGeometry(1.2,6,4),new THREE.MeshBasicMaterial({color:0xff2a2a}));l.position.set(q[0],q[1]+q[4]+1,q[2]);add(l)});
+   const hgt=H(x,z);if(hgt<-.6&&(b.ocean||b.lake))continue;flat(vert?14:42,vert?42:14,walk,x,z,hgt);flat(vert?10:42,vert?42:10,asphalt,x,z,hgt+.03)}}}
+ // 3) buildings on the blocks: real-scale facades (cityBuildings below)
+ const specs=[];const dA=r()*Math.PI*2,dx=Math.cos(dA),dz=Math.sin(dA),style=W;
+ for(let i=0;i<lines.length;i++)for(let j=0;j<lines.length;j++){const bx=[...lines].sort((a,b2)=>a-b2),cx=bx[i]+S/2,cz=bx[j]+S/2;if(Math.abs(cx)>E||Math.abs(cz)>E)continue;
+    const n=2+Math.floor(r()*3);for(let k=0;k<n;k++){const x=cx+(r()-.5)*S*.55,z=cz+(r()-.5)*S*.55,w=18+r()*24,d=18+r()*24;
+     if(nearStad(x,z,w)||inLot(x,z,w*.7)||inPlaza(x,z,w*.7)||tentZone(x,z,w*.7))continue;const g=H(x,z);if(g<-.6&&(b.ocean||b.lake))continue;if((b.ocean||b.lake)&&[[w,d],[-w,d],[w,-d],[-w,-d]].some(([u,q])=>H(x+u/2,z+q/2)<-.6))continue;
+     const toward=(x*dx+z*dz)/E,dist=Math.hypot(x,z)/E,tallness=Math.max(0,toward)*(1-dist*.35),far=Math.hypot(x,z)>R0*1.7;
+     const h=far&&tallness>.25&&r()<.8?50+r()*90+tallness*160:far?12+r()*34:8+r()*16;
+     specs.push({x,y:g-.5,z,w,d,h,rot:Math.round(r()*2)*.0+(r()<.15?r()*.3:0),kind:h>48?'tower':h>22?'mid':'low',style})}}
+ cityBuildings(G,specs,r,N);
  // 4) street trees / palms along the avenues
- {const pts=[];for(const L of lines)for(let t=-E+20;t<E;t+=34)for(const vert of[0,1]){const x=vert?L+9:t,z=vert?t:L+9;if(nearStad(x,z,8)||inLot(x,z,8)||inPlaza(x,z,6))continue;const g=H(x,z);if(g<-.4&&(b.ocean||b.lake))continue;pts.push([x,g,z])}
+ {const pts=[];for(const L of lines)for(let t=-E+20;t<E;t+=34)for(const vert of[0,1]){const x=vert?L+9:t,z=vert?t:L+9;if(nearStad(x,z,8)||inLot(x,z,8)||inPlaza(x,z,6))continue;const g=H(x,z);if(g<-.6&&(b.ocean||b.lake))continue;pts.push([x,g,z])}
   const o=new THREE.Object3D();if(W!=='cool'){const tg=new THREE.CylinderGeometry(.35,.55,14,5);tg.translate(0,7,0);const lg=new THREE.ConeGeometry(5,2.5,7);lg.translate(0,14.5,0);
    const a=new THREE.InstancedMesh(tg,M('#7a5a3a'),pts.length),c=new THREE.InstancedMesh(lg,M('#2f6b2a'),pts.length);pts.forEach((p,i)=>{o.position.set(...p);o.scale.setScalar(.8+r()*.4);o.rotation.y=r()*6;o.updateMatrix();a.setMatrixAt(i,o.matrix);c.setMatrixAt(i,o.matrix)});add(a);add(c)}
   else{const tg=new THREE.IcosahedronGeometry(4.5,0);tg.translate(0,7,0);const a=new THREE.InstancedMesh(tg,M('#3d6a2c'),pts.length);pts.forEach((p,i)=>{o.position.set(...p);o.scale.setScalar(.8+r()*.4);o.updateMatrix();a.setMatrixAt(i,o.matrix)});add(a)}}
@@ -161,5 +153,48 @@ function buildVenueTown(G,b,r,H,R0,v){const N=typeof NIGHT!=='undefined'&&NIGHT,
  for(let i=0;i<28;i++){const a=i/28*Math.PI*2,x=Math.cos(a)*PA*.985,z=Math.sin(a)*PB*.985;if(inLot(x,z,8))continue;const g=H(0,0);
   const pole=new THREE.Mesh(new THREE.CylinderGeometry(.25,.3,13,5),M('#7d8188',{metalness:.5}));pole.position.set(x,g+6.5,z);add(pole);
   const ban=new THREE.Mesh(new THREE.PlaneGeometry(2.4,6),new THREE.MeshStandardMaterial({color:i%2?P:Q,side:THREE.DoubleSide,emissive:new THREE.Color(i%2?P:Q),emissiveIntensity:N?.35:0}));ban.position.set(x+1.3*Math.cos(a+Math.PI/2),g+9.5,z+1.3*Math.sin(a+Math.PI/2));ban.rotation.y=-a;add(ban)}
- // 7) beyond downtown: a few far city towers so the skyline continues past the grid
- if(b.city){const far=[];for(let i=0;i<40;i++){const a=dA+(r()-.5)*1.3,d=E+150+r()*600,x=Math.cos(a)*d,z=Math.sin(a)*d,g=H(x,z);if(g<-.4&&(b.ocean||b.lake))continue;far.push([x,g-2,z,24+r()*30,60+r()*200,24+r()*30,r()])}place(far,glass,box)}}
+ // 7) beyond downtown: more towers so the skyline continues past the grid
+ if(b.city){const far=[];for(let i=0;i<40;i++){const a=dA+(r()-.5)*1.3,d=E+150+r()*600,x=Math.cos(a)*d,z=Math.sin(a)*d,g=H(x,z);if(g<-.6&&(b.ocean||b.lake))continue;if((b.ocean||b.lake)&&[[20,20],[-20,20],[20,-20],[-20,-20]].some(([u,q])=>H(x+u,z+q)<-.6))continue;const hh=60+r()*200;far.push({x,y:g-2,z,w:24+r()*26,d:24+r()*26,h:hh,rot:r()*.4,kind:'tower',style})}cityBuildings(G,far,r,N)}}
+// ---------- realistic city buildings (owner Dec 29, 2026: "make the buildings look more realistic") ----------
+// Facades are real-scale tiles: one texture = 8 window bays x 16 floors, UVs come from world size, so windows
+// stay the same size on every building (no stretched windows). Each facade has a day/night color map and a
+// night-only window-light map. Buildings are merged into one geometry per facade (cheap to draw).
+const FAC_BAY=4.2,FAC_FLOOR=3.6,FAC_TILE=[8,16];const _facCache={};
+function facadeMats(N){const k=N?'n':'d';if(_facCache[k])return _facCache[k];const C=512,cw=C/8,ch=C/16;
+ const mk=(draw)=>{const col=document.createElement('canvas'),em=document.createElement('canvas');col.width=col.height=em.width=em.height=C;const x=col.getContext('2d'),e=em.getContext('2d');e.fillStyle='#000';e.fillRect(0,0,C,C);
+  for(let j=0;j<16;j++)for(let i=0;i<8;i++)draw(x,e,i*cw,j*ch,cw,ch,i,j);const t1=new THREE.CanvasTexture(col),t2=new THREE.CanvasTexture(em);[t1,t2].forEach(t=>{t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8});return[t1,t2]};
+ const lit=(e,x0,y0,w,h)=>{if(N&&Math.random()<.42){e.fillStyle=Math.random()<.7?'#ffdc96':'#d6e8ff';e.fillRect(x0,y0,w,h);return 1}return 0};
+ const T={
+  glass:mk((x,e,X,Y,W,Hh,i,j)=>{const g=x.createLinearGradient(X,Y,X+W,Y+Hh);const base=N?['#15202b','#1b2733']:['#6f93b0','#9fbbd0'];g.addColorStop(0,base[0]);g.addColorStop(1,base[1]);x.fillStyle=g;x.fillRect(X,Y,W,Hh);
+   if(!N&&Math.random()<.25){x.fillStyle='rgba(255,255,255,.18)';x.fillRect(X,Y,W,Hh)}x.fillStyle=N?'#0c1116':'#4c5d6b';x.fillRect(X,Y,W,3);x.fillRect(X,Y,2,Hh);lit(e,X+3,Y+4,W-5,Hh-6)}),
+  dark:mk((x,e,X,Y,W,Hh)=>{x.fillStyle=N?'#0e1013':'#2b3138';x.fillRect(X,Y,W,Hh);if(!N&&Math.random()<.2){x.fillStyle='rgba(180,200,220,.18)';x.fillRect(X,Y,W,Hh)}x.fillStyle='#6b5a43';x.fillRect(X,Y,W,3);x.fillRect(X,Y,3,Hh);lit(e,X+4,Y+4,W-6,Hh-6)}),
+  concrete:mk((x,e,X,Y,W,Hh)=>{x.fillStyle='#cdc8bd';x.fillRect(X,Y,W,Hh);x.fillStyle='#bdb7ab';x.fillRect(X,Y+Hh-5,W,5);x.fillStyle=N?'#141920':'#3d4955';x.fillRect(X+9,Y+6,W-18,Hh-14);x.fillStyle='#a49e92';x.fillRect(X+9,Y+Hh-8,W-18,2);if(!lit(e,X+9,Y+6,W-18,Hh-14)&&!N&&Math.random()<.3){x.fillStyle='#6d7f90';x.fillRect(X+9,Y+6,W-18,Hh-14)}}),
+  brick:mk((x,e,X,Y,W,Hh)=>{x.fillStyle='#93492f';x.fillRect(X,Y,W,Hh);x.fillStyle='rgba(60,30,20,.25)';for(let yy=Y+3;yy<Y+Hh;yy+=4)x.fillRect(X,yy,W,1);x.fillStyle='#e6dccb';x.fillRect(X+15,Y+5,W-30,3);x.fillStyle=N?'#161a20':'#2f3a45';x.fillRect(X+17,Y+8,W-34,Hh-12);x.fillStyle='#d9cfbd';x.fillRect(X+31,Y+8,2,Hh-12);lit(e,X+17,Y+8,W-34,Hh-12)}),
+  stucco:mk((x,e,X,Y,W,Hh)=>{x.fillStyle='#e2cba6';x.fillRect(X,Y,W,Hh);x.fillStyle='rgba(120,90,50,.08)';x.fillRect(X,Y,W,4);x.fillStyle=N?'#171a1e':'#4a4238';x.fillRect(X+20,Y+8,W-40,Hh-14);x.fillStyle='#8a5a3a';x.fillRect(X+18,Y+Hh-6,W-36,2);lit(e,X+20,Y+8,W-40,Hh-14)}),
+  shop:mk((x,e,X,Y,W,Hh,i,j)=>{if(j===15){x.fillStyle=N?'#20303c':'#7fa1b8';x.fillRect(X,Y,W,Hh);x.fillStyle='#2a2a2a';x.fillRect(X,Y,2,Hh);if(N){e.fillStyle='#ffe6b0';e.fillRect(X+2,Y+4,W-4,Hh-6)}}else{x.fillStyle='#d8d2c6';x.fillRect(X,Y,W,Hh);x.fillStyle=N?'#141920':'#47525e';x.fillRect(X+10,Y+6,W-20,Hh-12);lit(e,X+10,Y+6,W-20,Hh-12)}})};
+ const out={};for(const n in T){const[c,e]=T[n];out[n]=new THREE.MeshStandardMaterial({map:c,emissiveMap:e,emissive:new THREE.Color(N?0xffffff:0),emissiveIntensity:N?1:0,roughness:n==='glass'||n==='dark'?.3:.85,metalness:n==='glass'?.25:n==='dark'?.35:0})}
+ out.roof=new THREE.MeshStandardMaterial({color:0x8d8f92,roughness:.95});out.equip=new THREE.MeshStandardMaterial({color:0xb7bbbf,roughness:.6,metalness:.4});return _facCache[k]=out}
+// boxes into one merged geometry per material; uv = world meters / tile size so every window is real size
+function _mergeBoxes(list){const P=[],Nn=[],U=[],I=[],R=[],RN=[],RU=[],RI=[];const TW=FAC_BAY*FAC_TILE[0],TH=FAC_FLOOR*FAC_TILE[1];
+ for(const q of list){const[cx,y0,cz,w,h,d,rot,uOff]=q,c=Math.cos(rot||0),s=Math.sin(rot||0),T=(lx,lz)=>[cx+lx*c+lz*s,cz-lx*s+lz*c];const hw=w/2,hd=d/2;
+  const faces=[[[-hw,hd],[hw,hd],[0,1],w],[[hw,hd],[hw,-hd],[1,0],d],[[hw,-hd],[-hw,-hd],[0,-1],w],[[-hw,-hd],[-hw,hd],[-1,0],d]];let u0=(uOff||0);
+  for(const[a,b2,nrm,len]of faces){const base=P.length/3,A=T(...a),B=T(...b2),nx=nrm[0]*c+nrm[1]*s,nz=-nrm[0]*s+nrm[1]*c;
+   P.push(A[0],y0,A[1],B[0],y0,B[1],B[0],y0+h,B[1],A[0],y0+h,A[1]);for(let k=0;k<4;k++)Nn.push(nx,0,nz);
+   const ua=u0/TW,ub=(u0+len)/TW,va=y0/TH,vb=(y0+h)/TH;U.push(ua,va,ub,va,ub,vb,ua,vb);u0+=len;I.push(base,base+1,base+2,base,base+2,base+3)}
+  const rb=R.length/3,cs=[[-hw,-hd],[hw,-hd],[hw,hd],[-hw,hd]].map(p=>T(...p));cs.forEach(p=>{R.push(p[0],y0+h,p[1]);RN.push(0,1,0);RU.push(0,0)});RI.push(rb,rb+2,rb+1,rb,rb+3,rb+2)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(Nn,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);
+ const r=new THREE.BufferGeometry();r.setAttribute('position',new THREE.Float32BufferAttribute(R,3));r.setAttribute('normal',new THREE.Float32BufferAttribute(RN,3));r.setAttribute('uv',new THREE.Float32BufferAttribute(RU,2));r.setIndex(RI);return[g,r]}
+// specs: {x,y,z,w,d,h,rot,kind:'tower'|'mid'|'low', style:'cool'|'warm'|'desert'}; rnd = seeded random
+function cityBuildings(G,specs,rnd,N){const mats=facadeMats(N),by={},equip=[],spires=[];const put=(m,box)=>(by[m]=by[m]||[]).push(box);
+ const pick=(sp)=>{const v=rnd();if(sp.kind==='tower')return v<.55?'glass':v<.8?'dark':'concrete';if(sp.kind==='mid')return sp.style==='desert'?(v<.6?'stucco':'concrete'):v<.4?'concrete':v<.7?'brick':v<.85?'glass':'stucco';return sp.style==='desert'?(v<.7?'stucco':'shop'):v<.45?'brick':v<.75?'shop':v<.9?'concrete':'stucco'};
+ for(const sp of specs){const{x,y,z,w,d,rot}=sp;let h=Math.max(FAC_FLOOR*2,Math.round(sp.h/FAC_FLOOR)*FAC_FLOOR),f=pick(sp),uo=rnd()*40;
+  if(sp.kind==='tower'){// podium base, shaft, setbacks, mechanical penthouse, sometimes a spire
+   const pod=FAC_FLOOR*(2+Math.floor(rnd()*3));put(rnd()<.5?'shop':'concrete',[x,y,z,w*1.3,pod,d*1.3,rot,uo]);
+   const steps=h>120?(rnd()<.65?3:1):h>80&&rnd()<.5?2:1;let cur=y,ww=w,dd=d;
+   for(let s2=0;s2<steps;s2++){const seg=s2===steps-1?y+h-cur:Math.round(h*(steps===3?[.62,.24][s2]:.72)/FAC_FLOOR)*FAC_FLOOR;put(f,[x,cur,z,ww,seg,dd,rot,uo]);cur+=seg;ww*=.8;dd*=.8}
+   put('concrete',[x,cur,z,ww*.55,FAC_FLOOR*1.5,dd*.55,rot,uo]);if(h>140&&rnd()<.45)spires.push([x,cur+FAC_FLOOR*1.5,z,10+rnd()*25]);sp.top=cur+FAC_FLOOR*1.5}
+  else{put(f,[x,y,z,w,h,d,rot,uo]);sp.top=y+h;const n=1+Math.floor(rnd()*3);for(let k=0;k<n;k++){const ex=(rnd()-.5)*w*.6,ez=(rnd()-.5)*d*.6,c=Math.cos(rot),s=Math.sin(rot);equip.push([x+ex*c+ez*s,y+h,z-ex*s+ez*c,2+rnd()*4,1.5+rnd()*2,2+rnd()*4,rot])}}}
+ for(const m in by){const[g,r]=_mergeBoxes(by[m]);G.add(new THREE.Mesh(g,mats[m]));G.add(new THREE.Mesh(r,mats.roof))}
+ if(equip.length){const bg=new THREE.BoxGeometry(1,1,1);bg.translate(0,.5,0);const im=new THREE.InstancedMesh(bg,mats.equip,equip.length),o=new THREE.Object3D();equip.forEach((q,i)=>{o.position.set(q[0],q[1],q[2]);o.scale.set(q[3],q[4],q[5]);o.rotation.set(0,q[6],0);o.updateMatrix();im.setMatrixAt(i,o.matrix)});G.add(im)}
+ if(spires.length){const cg=new THREE.CylinderGeometry(.25,.9,1,6);cg.translate(0,.5,0);const im=new THREE.InstancedMesh(cg,mats.equip,spires.length),o=new THREE.Object3D();spires.forEach((q,i)=>{o.position.set(q[0],q[1],q[2]);o.scale.set(1,q[3],1);o.rotation.set(0,0,0);o.updateMatrix();im.setMatrixAt(i,o.matrix)});G.add(im)}
+ if(N)specs.filter(s=>s.kind==='tower'&&s.h>110).forEach(s=>{const l=new THREE.Mesh(new THREE.SphereGeometry(1.1,6,4),new THREE.MeshBasicMaterial({color:0xff2a2a}));l.position.set(s.x,s.top+1,s.z);G.add(l)})}
