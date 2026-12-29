@@ -79,7 +79,7 @@ button.alt{background:#222c;color:#fff}
 <div class="hud" id="card"><div class="in" id="cardIn"></div></div>
 <div id="ctl"><button class="alt" id="snd">Sound: on</button><button class="alt" id="skip">Skip intro</button><button class="alt" id="spd" style="display:none">Speed 1x</button><button class="alt" id="nxt" style="display:none">Next play ▶</button></div>
 <div id="start"><div><h2 id="mt">Texas at Oklahoma</h2><p>College Game of the Week · Saturday night</p><button id="go" disabled>Loading players… <span id="ld">0%</span></button></div></div>
-<a id="tourBtn" href="stadiums.html" style="position:fixed;right:12px;bottom:40px;z-index:30;background:#c8102e;color:#fff;padding:8px 12px;border-radius:6px;font-weight:800;text-decoration:none">🏟 Stadium tour (all 266)</a><div id="note">Demo: sample teams, score and plays. Athletes built from free CC0 3D humans with motion-capture animation.</div>
+<a id="tourBtn" href="stadiums.html" style="position:fixed;right:12px;bottom:40px;z-index:30;background:#c8102e;color:#fff;padding:8px 12px;border-radius:6px;font-weight:800;text-decoration:none">🏟 Stadium tour (266 + bowls)</a><div id="note">Demo: sample teams, score and plays. Athletes built from free CC0 3D humans with motion-capture animation.</div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
@@ -87,6 +87,7 @@ button.alt{background:#222c;color:#fff}
 <script src="schools.js"></script>
 <script src="stad.js"></script>
 <script src="campus.js"></script>
+<script src="venues.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -96,7 +97,9 @@ const lum=c=>{const v=parseInt(c.slice(1),16);return((v>>16)*.3+((v>>8)&255)*.59
 const pickC=s=>(lum(s[7])<30&&lum(s[8])>40&&lum(s[8])<230)?s[8]:s[7];
 const HC=pickC(HS),AC=pickC(AS)===pickC(HS)?(HS[8]===AS[8]?'#444':AS[8]):pickC(AS),HOME=parseInt(HC.slice(1),16),AWAY=parseInt(AC.slice(1),16);
 const ABB=s=>{const w=s[0].split(' ');if(w.length===1)return s[0].slice(0,4).toUpperCase();if(/^State$/i.test(w[w.length-1])&&w.length===2)return(w[0].slice(0,4)+' ST').toUpperCase();return initials(s[0]).toUpperCase()};
-const HN=HS[0],AN=AS[0],HNK=HS[1].split(' ').pop(),ANK=AS[1].split(' ').pop(),HAB=ABB(HS),AAB=ABB(AS),CAPH=+(GMD&&GMD.seats)||+QS.get('seats')||HS[6];
+// VS = where the game is played: the home school's stadium, or a bowl/neutral venue (venues.js)
+const VEN=GMD&&GMD.post&&GMD.neu&&typeof venueFor==='function'?venueFor(GMD.post):null,VS=VEN||HS;
+const HN=HS[0],AN=AS[0],HNK=HS[1].split(' ').pop(),ANK=AS[1].split(' ').pop(),HAB=ABB(HS),AAB=ABB(AS),CAPH=VEN?VEN[6]:(+(GMD&&GMD.seats)||+QS.get('seats')||HS[6]);
 window.NIGHT=true;window.crowdMat=null;
 const TX=t=>{if(t==null||GMD)return t;let x=String(t);const Z=[[/OKLAHOMA/g,HN.toUpperCase()],[/TEXAS/g,AN.toUpperCase()],[/Norman, Oklahoma/g,HS[4]+', '+HS[5]],[/Oklahoma/g,HN],[/Texas/g,AN],[/Sooners/g,HNK],[/Longhorns/g,ANK],[/\bOKLA\b/g,HAB],[/\bTEX\b/g,AAB],[/\bOU\b/g,initials(HN)],[/eighty-six thousand/g,CAPH.toLocaleString()]];
  Z.forEach(([re],k)=>{x=x.replace(re,'\u0001'+k+'\u0002')});return x.replace(/\u0001(\d+)\u0002/g,(m,k)=>Z[k][1])};
@@ -159,8 +162,8 @@ for(const s of[-1,1]){const p=new THREE.Group(),m=new THREE.MeshStandardMaterial
  for(const z of[-3.1,3.1]){const u=new THREE.Mesh(cy(.17),m);u.scale.y=12;u.position.set(0,16,z);p.add(u)}p.position.x=s*60;p.traverse(o=>o.castShadow=true);S.add(p)}
 
 // ---------- stadium: the home school's own park (shared builder) ----------
-const SB=buildStadium(S,HS,CAPH,rng(hash(HN)),{noCrowd:true});
-{const b=biome(HS[4],HS[5]),R0=Math.max(SB.rimR*RX+40,160);const H=buildTerrain(S,b,(hash(HS[4])%1000)/100,R0);buildScenery(S,b,rng(hash(HN)+7),H,R0,HS)}
+const SB=buildStadium(S,VS,CAPH,rng(hash(VS[0])),{noCrowd:true});if(VEN&&typeof dressVenue==='function'){dressVenue(S,VEN,SB,{glass:true});window.VFW=venueFireworks(S,VEN,SB);window.VFW.show(14)}
+{const b=biome(VS[4],VS[5]),R0=Math.max(SB.rimR*RX+40,160);const H=buildTerrain(S,b,(hash(VS[4])%1000)/100,R0);buildScenery(S,b,rng(hash(VS[0])+7),H,R0,VEN?null:HS)}
 // crowd: instanced fans, shader bounce driven by the crowd level
 const fanGeo=new THREE.BoxGeometry(.6,1.1,.42);fanGeo.translate(0,.55,0);
 const crowdU={time:{value:0},excite:{value:.2}};
@@ -173,7 +176,7 @@ const fanMesh=new THREE.InstancedMesh(fanGeo,fanMat,fans.length);
 {const ph=new Float32Array(fans.length),m4=new THREE.Matrix4(),q=new THREE.Quaternion(),col=new THREE.Color(),up=new THREE.Vector3(0,1,0);
  const palH=[HOME,HOME,HOME,0xf3e9d2,HOME,0xeeeeee,0x222222,HOME],palA=[AWAY,AWAY,0xffffff,AWAY,0x222222];
  fans.forEach(([x,y,z,a],i)=>{q.setFromAxisAngle(up,-a-Math.PI/2);m4.compose(new THREE.Vector3(x,y,z),q,new THREE.Vector3(1,.9+Math.random()*.25,1));fanMesh.setMatrixAt(i,m4);
-  const away=a>Math.PI*1.62&&a<Math.PI*1.86,pal=away?palA:palH;col.setHex(pal[Math.floor(Math.random()*pal.length)]);col.multiplyScalar(.45+Math.random()*.35);fanMesh.setColorAt(i,col);ph[i]=Math.random()});
+  const away=VEN?Math.cos(a)<0:(a>Math.PI*1.62&&a<Math.PI*1.86),pal=away?palA:palH;col.setHex(pal[Math.floor(Math.random()*pal.length)]);col.multiplyScalar(.45+Math.random()*.35);fanMesh.setColorAt(i,col);ph[i]=Math.random()});
  fanGeo.setAttribute('ph',new THREE.InstancedBufferAttribute(ph,1))}
 S.add(fanMesh);
 const flashN=300,fp=new Float32Array(flashN*3);for(let i=0;i<flashN;i++){const f=fans[Math.floor(Math.random()*fans.length)];fp.set([f[0],f[1]+1.3,f[2]],i*3)}
@@ -416,7 +419,7 @@ function steer(p,dt){if(p.st==='down'){p.spd=0;return}const maxs=(SPD[p.role]||7
 let seg=0,segT=0,T=0,camMode='fly',started=false,replayOn=false;const segs=[];const add=(dur,start,upd)=>segs.push({dur,start,upd});
 // intro flyover
 add(14,()=>{camMode='fly';letterbox(true);crowd(.45);drum(true);show('bar',0);show('cm',0);
- card('<h1>COLLEGE GAME OF THE WEEK</h1><p>Live from '+stadName(HS)+' · '+HS[4]+', '+HS[5]+'</p>',1);
+ card('<h1>COLLEGE GAME OF THE WEEK</h1><p>Live from '+stadName(VS)+' · '+VS[4]+', '+VS[5]+'</p>',1);
  say('p','Good evening everybody, and welcome to Norman, Oklahoma! A sellout crowd of eighty-six thousand under the lights for a top ten showdown.');
  later(6.8,()=>{card('<p>Tonight</p><div class="vs"><div class="tm" style="background:'+AC+'">#3 TEXAS<small>8-1 · 5-1 SEC</small></div><div style="font-size:30px">at</div><div class="tm" style="background:'+HC+'">#7 OKLAHOMA<small>7-2 · 4-2 SEC</small></div></div>',1);
   say('c','You can feel it in this building. Oklahoma has not lost at home all year, and this crowd knows what is on the line.')})},null);
@@ -547,7 +550,7 @@ let flashT=0;
 
 // ---------- main loop ----------
 let last=null;const prevB=new THREE.Vector3(),dirV=new THREE.Vector3();const camP=new THREE.Vector3(),camL=new THREE.Vector3(),lookL=new THREE.Vector3(),tmpV=new THREE.Vector3();
-function frame(now){requestAnimationFrame(frame);const dt=last?Math.min(.05,(now-last)/1000)*(window.SPEED||1):0;last=now;
+function frame(now){requestAnimationFrame(frame);const dt=last?Math.min(.05,(now-last)/1000)*(window.SPEED||1):0;last=now;if(window.venueBand)window.venueBand.offset.x-=dt*.02;if(window.VFW)window.VFW.update(dt);
  crowdU.time.value+=dt;G.crowd+=(crowdTarget-G.crowd)*Math.min(1,dt*1.5);crowdU.excite.value=G.crowd;crowdBars();
  if(crowdGain)crowdGain.gain.value=sound?(.05+G.crowd*.32):0;
  if(S.userData.rib)S.userData.rib.offset.x+=dt*.02;
@@ -590,8 +593,8 @@ if(GMD&&GMD.scenes&&GMD.scenes.length){
  const WRS=['WR1','WR2','SL','TE','RB'];
  const clampYl=y=>Math.max(-9,Math.min(109,y));
  add(9,()=>{camMode='fly';letterbox(true);crowd(.5);drum(true);show('bar',0);show('cm',0);fdl.visible=los.visible=false;
-   card('<h1>COLLEGE FOOTBALL</h1><p>'+(GMD.ar?'#'+GMD.ar+' ':'')+AN+' at '+(GMD.hr?'#'+GMD.hr+' ':'')+HN+'</p><p style="font-size:15px;opacity:.8">'+stadName(HS)+' · '+HS[4]+', '+HS[5]+' · '+CAPH.toLocaleString()+' seats</p>',1);
-   say('p','Welcome to '+stadName(HS)+' in '+HS[4]+'. '+AN+' visits '+HN+', and every snap of this one is coming your way.')},null);
+   card('<h1>'+(VEN?String(GMD.post).toUpperCase():'COLLEGE FOOTBALL')+'</h1><p>'+(GMD.ar?'#'+GMD.ar+' ':'')+AN+(VEN?' vs ':' at ')+(GMD.hr?'#'+GMD.hr+' ':'')+HN+'</p><p style="font-size:15px;opacity:.8">'+(VEN?GMD.post+' · ':'')+stadName(VS)+' · '+VS[4]+', '+VS[5]+' · '+CAPH.toLocaleString()+' seats</p>',1);
+   say('p',VEN?'Welcome to the '+GMD.post+' at '+stadName(VS)+' in '+VS[4]+'. '+AN+' and '+HN+' meet on a neutral field, and every snap of this one is coming your way.':'Welcome to '+stadName(HS)+' in '+HS[4]+'. '+AN+' visits '+HN+', and every snap of this one is coming your way.')},null);
  GMD.scenes.forEach((sc,i)=>{
   const o=sc.off,L=sc.ball,dn=['','1ST','2ND','3RD','4TH'][sc.down]||'';
   const kick=/^(punt|fg|fg-miss|xp|xp-miss|ko)$/.test(sc.kind);
@@ -609,7 +612,7 @@ if(GMD&&GMD.scenes&&GMD.scenes.length){
     {$('hAb').classList.toggle('poss',o===0);$('aAb').classList.toggle('poss',o===1);const dd=$('dd');dd.style.background=o===0?HC:AC;dd.style.color=lum(o===0?HC:AC)>150?'#111':'#fff'}
     $('dd').textContent=(o===0?HAB:AAB)+' · '+(kick?({punt:'PUNT',fg:'FIELD GOAL','fg-miss':'FIELD GOAL',xp:'EXTRA POINT','xp-miss':'EXTRA POINT',ko:'KICKOFF'})[sc.kind]:/^2pt/.test(sc.kind)?'2-PT TRY':(dn+' & '+(LL+sc.togo>=100?'GOAL':sc.togo)+' · '+spotTxt(o,LL)));
     if(!kick&&sc.kind!=='pen')callBanner((sc.call||'snap').replace(/-/g,' ').toUpperCase(),((sc.form||'')+' · '+(o===0?HN:AN)).toUpperCase());
-    const FORT=Math.min(1,.55+Math.log10(Math.max(4000,CAPH)/4000)*.32);crowd(o===1?FORT:.5)},t=>{$('pc').textContent=String(Math.max(1,25-Math.floor(t*6)));if(o===1&&t>.6)crowd(Math.min(1,Math.min(1,.55+Math.log10(Math.max(4000,CAPH)/4000)*.32)+(sc.down>=3?.08:0)))});
+    const FORT=GMD&&GMD.neu?.6:Math.min(1,.55+Math.log10(Math.max(4000,CAPH)/4000)*.32);crowd(o===1?FORT:.5)},t=>{$('pc').textContent=String(Math.max(1,25-Math.floor(t*6)));if(o===1&&t>.6)crowd(Math.min(1,(GMD&&GMD.neu?.6:Math.min(1,.55+Math.log10(Math.max(4000,CAPH)/4000)*.32))+(sc.down>=3?.08:0)))});
   add(dur,()=>{show('call',0);whistle();if(sc.kind==='pen'){gainPop('FLAG','#ffd24a');capOnly('p',sc.txt);return}
     ball.holder=byR('QB');ALL.forEach(p=>{if(p.st!=='stance')p.st='run'});done=false;air=0;
     if(kick){const k=byR('SL'),q=byR('QB'),fgk=/fg|xp/.test(sc.kind);k.pos.set(X(LL)-(fgk?9.5:sc.kind==='ko'?6:14),0,fgk?-1.4:0);k.tgt.copy(k.pos);k.st='set';if(fgk){q.pos.set(X(LL)-7,0,.5);q.tgt.copy(q.pos);q.st='stance';ball.pos.set(X(LL)-7,.3,0)}else{if(q.pos.distanceTo(k.pos)<3){q.pos.z+=4;q.tgt.copy(q.pos)}ball.pos.set(k.pos.x+.5,.3,0)}ball.holder=null}},
@@ -659,15 +662,15 @@ if(GMD&&GMD.scenes&&GMD.scenes.length){
     if(air&&t>=air.at&&wr.st!=='down'&&wr.st!=='celebrate'){if(ball.holder!==wr){ball.fly=null;ball.holder=wr}wr.st='carry';wr.tgt.set(X(gainTo),0,cz*.7);chase(wr,t)}
     const tk2=tdK||!air||t<air.at?null:closeIn(wr,t,dur);
     if(!done&&(t>dur-.45||(tk2&&t>dur-1.4&&tk2.pos.distanceTo(wr.pos)<1.25))){done=1;if(ball.holder!==wr){ball.fly=null;ball.holder=wr}
-     if(tdK){wr.st='celebrate';crowd(o===0?1:.15);gainPop(sc.kind==='2pt'?'2-POINT GOOD':'TOUCHDOWN','#ffd24a');if(o===0)flashT=3}
+     if(tdK){wr.st='celebrate';crowd(o===0?1:.15);if(VEN&&window.VFW)window.VFW.show(3);gainPop(sc.kind==='2pt'?'2-POINT GOOD':'TOUCHDOWN','#ffd24a');if(o===0)flashT=3}
      else tackle(wr,tk2||byR(cz<0?'CB1':'CB2'),sc.yds,null,o===0?(sc.yds>=15?.85:.5):.4);
      talk(sc);l3(sc,tdK)}});
   add(1.1,()=>{ALL.forEach(p=>{p.cz=0;p.hoT=0;p.tk=null;p.lz=null;p.man=0;p.ret=null});G.sh=sc.hs;G.sa=sc.aws;setBar();if(kick){const m=/miss/.test(sc.kind);gainPop(sc.kind==='punt'?sc.yds+' YD PUNT':sc.kind==='ko'?'KICKOFF':m?'NO GOOD':'GOOD!',m?'#ff6b5b':'#ffd24a');talk(sc);if(!m&&sc.kind!=='punt'&&sc.kind!=='ko')crowd(o===0?.9:.2)}},
    (t,dt)=>{ALL.forEach(p=>{if(p.st==='down')p.k=Math.min(1,p.k+dt*3);else if(p.st!=='celebrate')p.tgt.copy(p.pos)})})});
  add(30,()=>{camMode='fly';letterbox(true);show('bar',0);fdl.visible=los.visible=false;const f=GMD.scenes[GMD.scenes.length-1];G.sh=GMD.hs!=null?GMD.hs:f.hs;G.sa=GMD.as!=null?GMD.as:f.aws;setBar();
    card('<h1 style="color:#ffd24a">FINAL</h1><h1>'+AN.toUpperCase()+' '+G.sa+' · '+HN.toUpperCase()+' '+G.sh+'</h1><p><button onclick="location.reload()" style="font-size:16px;padding:8px 16px">Watch again</button></p>',1);
-   crowd(G.sh>G.sa?1:.2);say('p','That is the final. '+(G.sh>G.sa?HN:AN)+' wins it, '+Math.max(G.sh,G.sa)+' to '+Math.min(G.sh,G.sa)+'.')},null);
- $('mt').textContent=(GMD.ar?'#'+GMD.ar+' ':'')+AN+' at '+(GMD.hr?'#'+GMD.hr+' ':'')+HN;$('tourBtn').style.display='none';$('live').textContent='LIVE · '+AN.toUpperCase()+' AT '+HN.toUpperCase();{const rk=document.querySelectorAll('.rk');rk[0].textContent=GMD.ar?'#'+GMD.ar:'';rk[1].textContent=GMD.hr?'#'+GMD.hr:''}const RKA=GMD.ar?'#'+GMD.ar+' ':'',RKH=GMD.hr?'#'+GMD.hr+' ':'';
+   if(window.VFW)window.VFW.show(20);crowd(G.sh>G.sa?1:.2);say('p','That is the final. '+(G.sh>G.sa?HN:AN)+' wins it, '+Math.max(G.sh,G.sa)+' to '+Math.min(G.sh,G.sa)+'.')},null);
+ $('mt').textContent=(GMD.ar?'#'+GMD.ar+' ':'')+AN+(VEN?' vs ':' at ')+(GMD.hr?'#'+GMD.hr+' ':'')+HN;if(VEN){const sp=document.querySelector('#start p');if(sp)sp.textContent=GMD.post+' · '+stadName(VS)+' · '+VS[4]+', '+VS[5]}$('tourBtn').style.display='none';$('live').textContent='LIVE · '+(VEN?String(GMD.post).toUpperCase()+' · ':'')+AN.toUpperCase()+(VEN?' VS ':' AT ')+HN.toUpperCase();{const rk=document.querySelectorAll('.rk');rk[0].textContent=GMD.ar?'#'+GMD.ar:'';rk[1].textContent=GMD.hr?'#'+GMD.hr:''}const RKA=GMD.ar?'#'+GMD.ar+' ':'',RKH=GMD.hr?'#'+GMD.hr+' ':'';
  document.querySelector('#start p').textContent=(GMD.when||'Every play of the game')+' · '+GMD.scenes.length+' plays';
  $('spd').style.display=$('nxt').style.display='';const SP=[1,2,4];let si=0;
  $('spd').onclick=()=>{si=(si+1)%3;window.SPEED=SP[si];$('spd').textContent='Speed '+SP[si]+'x'};

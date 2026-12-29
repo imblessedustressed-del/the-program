@@ -137,6 +137,7 @@ KEEP = {
     'tv/index.html': ['GMD', 'qbArm', 'tvg:'],
     'tv/stad.js': ['function buildScenery', 'fillGaps', 'buildCampus'],
     'tv/campus.js': ['function buildCampus'],
+    'tv/venues.js': ['function venueFor', 'function dressVenue', 'Rosewood Bowl'],
     'tv/stadiums.html': ['buildScenery', 'campus.js'],
     'tv/schools.js': ['Palace on the Prairie'],
     'tv/player.glb': [],
