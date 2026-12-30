@@ -88,13 +88,13 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
 <div id="res"><div class="in" id="resin"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="../tv/stad.js?v=1"></script>
-<script src="../tv/venues.js?v=1"></script>
-<script src="tracks.js?v=1"></script>
-<script src="engine.js?v=1"></script>
+<script src="../tv/stad.js?v=3"></script>
+<script src="../tv/venues.js?v=3"></script>
+<script src="tracks.js?v=3"></script>
+<script src="engine.js?v=3"></script>
 <script>let NIGHT=false;</script>
-<script src="world.js?v=1"></script>
-<script src="cars.js?v=1"></script>
+<script src="world.js?v=3"></script>
+<script src="cars.js?v=3"></script>
 <script>
 'use strict';
 const SB_URL='https://kvqpzuipvodetdnijmzb.supabase.co',SB_KEY='sb_publishable_wBAMjvvaJjAhC9f1V-2MPw_7WkrDPbO';
@@ -215,7 +215,7 @@ function initGL(){
   R.setPixelRatio(Math.min(devicePixelRatio,window.innerWidth<700?1.5:2));R.setSize(innerWidth,innerHeight,false);
   R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.05;
   R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
-  S=new THREE.Scene();CAM=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.15,9000);
+  S=new THREE.Scene();CAM=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.3,14000);
   addEventListener('resize',()=>{R.setSize(innerWidth,innerHeight,false);CAM.aspect=innerWidth/innerHeight;CAM.updateProjectionMatrix()});
 }
 function ctex(w,h,draw,rep){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=R.capabilities.getMaxAnisotropy();if(rep){t.wrapS=t.wrapT=THREE.RepeatWrapping}return t}
@@ -301,7 +301,7 @@ function buildTrack(){
 function buildPitRoad(){
   const W=T.W,P=T.oval?Math.min(T.L*.16,560):Math.min(T.L*.09,420);T.pit={from:-P*.45,to:P*.55,box:P*.05,len:P,off:W/2+15};
   const rows=[],asp=ctex(128,64,(g,w,h)=>{noiseFill(g,w,h,'#6d6e70',40,1500);g.fillStyle='#ddd';g.fillRect(0,0,w,3);g.fillStyle='#f6c400';g.fillRect(0,h-4,w,3);for(let x=0;x<w;x+=32){g.fillStyle='#fff';g.fillRect(x,8,2,h-16)}},true);
-  for(let s=T.pit.from;s<=T.pit.to;s+=4){const a=trackAt(T,s,W/2+10),b=trackAt(T,s,W/2+21);rows.push([[a.x,a.y+.01,a.z],[b.x,b.y+.01,b.z]])}
+  for(let s=T.pit.from;s<=T.pit.to;s+=4){const a=trackAt(T,s,W/2+10),b=trackAt(T,s,W/2+21);rows.push([[a.x,a.y+.06,a.z],[b.x,b.y+.06,b.z]])}
   // open ribbon
   const n=rows.length,pos=[],uv=[],idx=[];rows.forEach((r,i)=>{r.forEach((p,k)=>{pos.push(...p);uv.push(k,i*4/8)})});for(let i=0;i<n-1;i++){const a=i*2;idx.push(a,a+2,a+1,a+2,a+3,a+1)}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
@@ -671,7 +671,7 @@ function buildCockpit(cup){ // in-car overlay attached to the camera: wheel, dig
   g.visible=false;CAM.add(g);S.add(CAM);return g;
 }
 function setupTVPosts(){
-  const n=T.oval?14:18;for(let k=0;k<n;k++){const s=k*T.L/n;const ci=Math.floor(s/T.ds)%T.N;const p=trackAt(T,s,T.oval?T.W/2+16:(T.curv[ci]>0?-T.W/2-16:T.W/2+16));tvPosts.push({s,pos:new THREE.Vector3(p.x,p.y+(T.oval?9:7),p.z)})}
+  const n=T.oval?14:18;for(let k=0;k<n;k++){const s=k*T.L/n;const ci=Math.floor(s/T.ds)%T.N;const p=trackAt(T,s,T.oval?T.W/2+7:(T.curv[ci]>0?-T.W/2-16:T.W/2+16));tvPosts.push({s,pos:new THREE.Vector3(p.x,p.y+(T.oval?7:7),p.z)})}
   const c=trackAt(T,-25,T.W/2+(T.oval?11:9));tvPosts.push({s:0,pos:new THREE.Vector3(c.x,c.y+5,c.z),line:true});
 }
 const cpos=new THREE.Vector3(),clook=new THREE.Vector3(),tmpV=new THREE.Vector3(),tmpV2=new THREE.Vector3();
@@ -792,7 +792,7 @@ function eventsTick(prevTau,tau,seg,info){
   if(tau<prevTau)return;
   // green flag
   const g0=Math.min(...RACE.cars.map(c=>c.cum[0]));
-  if(prevTau<g0&&tau>=g0&&!fired.has('green')){fired.add('green');lower3('GREEN FLAG',RACE.cup?`${RP.cars[RP.grid[0]].name} leads the field to the green at ${T.trk.name}!`:`Lights out and away we go at the ${T.trk.name} Grand Prix!`,5);say('booth',RACE.cup?'Green flag! Green flag! We are racing at '+T.trk.name:'Lights out and away we go!',true);roar=1;if(myIdx>=0)setTimeout(()=>spotter('Green green green!',true),900)}
+  if(prevTau<g0&&tau>=g0&&!fired.has('green')){fired.add('green');lower3('GREEN FLAG',RACE.cup?`${RP.cars[RP.grid[0]].name} leads the field to the green at ${T.trk.name}!`:`Lights out and away we go at the ${T.trk.name}!`,5);say('booth',RACE.cup?'Green flag! Green flag! We are racing at '+T.trk.name:'Lights out and away we go!',true);roar=1;if(myIdx>=0)setTimeout(()=>spotter('Green green green!',true),900)}
   for(const I of RACE.inc){if(I.t0==null)continue;const k='i'+I.lap+I.kind+I.ids[0];if(prevTau<I.t0&&tau>=I.t0&&!fired.has(k)){fired.add(k);
     if(I.kind==='bigone'){lower3('THE BIG ONE',I.txt.replace('THE BIG ONE! ',''),7);say('booth','Trouble! The big one! Cars everywhere!',true);shake=1.4;boom();roar=1}
     else if(I.kind==='crash'){lower3('CRASH',I.txt.replace('Crash: ',''),6);say('booth','Trouble! '+I.txt.replace('Crash: ','').split('(')[0]+' in the wall!',true);shake=.8;boom();roar=.8}
@@ -855,7 +855,7 @@ function bindUI(){
 }
 function showResults(){
   const rows=RACE.cars.slice().sort((a,b)=>a.fin-b.fin);const rec=window.REC;
-  let h=`<h3>🏁 ${T.trk.name}${RACE.cup?'':' Grand Prix'} — Results</h3><table>`;
+  let h=`<h3>🏁 ${T.trk.name} — Results</h3><table>`;
   rows.forEach((c,i)=>{const r=rec?rec.res[i]:null;h+=`<tr class="${c.human?'me':''}"><td>${i+1}</td><td><b style="background:${c.c1};color:${c.c2};padding:1px 5px;border-radius:2px">${c.num}</b></td><td>${c.name}<br><small style="color:#999">${c.team}</small></td><td style="text-align:right">${c.outLap?'<span style="color:#f66">OUT L'+c.outLap+'</span>':r&&r.down?'-'+r.down+' L':r&&r.gap?'+'+r.gap.toFixed(3):i?'':'WIN'}${r?'<br><small style="color:#ffd84a">'+r.pts+' pts</small>':''}</td></tr>`});
   h+=`</table><div class="btns"><button onclick="W=0;prevTau=-12;fired.clear();document.getElementById('res').style.display='none';playing=true">↺ Watch again</button><a href="./">🏠 Back to my team</a></div>`;
   $('resin').innerHTML=h;$('res').style.display='flex';
@@ -880,14 +880,14 @@ function introCard(){
   const me=RACE.cars.filter(c=>c.human).map(c=>`#${c.num} ${c.name} starts P${c.grid+1}`).join(' · ');
   const demo=!Q.get('race');
   let picker='';if(demo){const s=RP.s;picker=`<div style="margin-top:14px"><select id="ds"><option value="cup"${s==='cup'?' selected':''}>Cup Series</option><option value="f1"${s==='f1'?' selected':''}>Formula World</option></select><select id="dt">${FT_TRACKS[s].map(x=>`<option value="${x.id}"${x.id===trk.id?' selected':''}>${x.name}</option>`).join('')}</select></div>`}
-  $('cardin').innerHTML=`<h2>${cup?'CUP SERIES':'FORMULA WORLD CHAMPIONSHIP'} · ${night?'UNDER THE LIGHTS':'LIVE'}</h2><h1>${trk.name.toUpperCase()}${cup?'':' GRAND PRIX'}</h1>
+  $('cardin').innerHTML=`<h2>${cup?'CUP SERIES':'FORMULA WORLD CHAMPIONSHIP'} · ${night?'UNDER THE LIGHTS':'LIVE'}</h2><h1>${trk.name.toUpperCase()}</h1>
   <p style="margin-top:10px">${cup?trk.city+', '+trk.st+' · '+trk.len+' miles · '+trk.laps+' laps · '+trk.bank+'° banking':trk.city+', '+trk.country+' · '+trk.km+' km · '+trk.laps+' laps'}</p>
   <p style="margin-top:12px;color:#ffd84a;letter-spacing:2px;font-size:12px">FRONT OF THE FIELD</p><p>${g}</p>${me?`<p style="margin-top:8px;color:#ffd84a">⭐ ${me}</p>`:''}
   <p style="margin-top:10px;font-size:13px;color:#888">${RP.laps} laps condensed into about ${Math.round(SHOW.total/60)} minutes: every crash, restart, lead change and the finish live; the rest in fast-forward.</p>${picker}
   <button class="go" id="go">▶ START THE BROADCAST</button>`;
   if(demo){const ch=()=>{location.search='?s='+$('ds').value+'&t='+$('dt').value};$('ds').onchange=()=>{location.search='?s='+$('ds').value};$('dt').onchange=ch}
   $('go').onclick=()=>{audioInit();if(AX&&AX.state==='suspended')AX.resume();$('card').style.opacity=0;setTimeout(()=>$('card').style.display='none',800);started=true;playing=true;$('bplay').textContent='❚❚';
-    say('booth',cup?`Welcome to ${trk.name}. ${RP.cars[RP.grid[0]].name} on the pole. Drivers, start your engines!`:`Welcome to the ${trk.name} Grand Prix. ${RP.cars[RP.grid[0]].name} on pole.`)};
+    say('booth',cup?`Welcome to ${trk.name}. ${RP.cars[RP.grid[0]].name} on the pole. Drivers, start your engines!`:`Welcome to the ${trk.name}. ${RP.cars[RP.grid[0]].name} on pole.`)};
 }
 (async function main(){
   try{

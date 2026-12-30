@@ -72,7 +72,7 @@ function wLawn(G,b){
     const pts=[];for(let i=0;i<T.N;i+=2){const a=trackAt(T,i*T.ds,T.W/2+10);pts.push(new THREE.Vector2(a.x,-a.z))}
     const sh=new THREE.Shape(pts),g=new THREE.ShapeGeometry(sh,1);g.rotateX(-Math.PI/2);
     const uv=g.attributes.uv,pp=g.attributes.position;for(let i=0;i<pp.count;i++)uv.setXY(i,pp.getX(i)/40,pp.getZ(i)/40);
-    stripe.repeat.set(1,1);const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({map:stripe,roughness:1}));m.position.y=-.12;m.receiveShadow=true;G.add(m);
+    stripe.repeat.set(1,1);const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({map:stripe,roughness:1,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:2}));m.position.y=-.2;m.receiveShadow=true;G.add(m);
     if(/^day/.test(T.trk.id)){ // Lake Lloyd in the Daytona infield
       const l=new THREE.Mesh(new THREE.CircleGeometry(T.Rmax*.2,48),new THREE.MeshStandardMaterial({color:0x245f7a,roughness:.1,metalness:.5}));l.scale.set(1.6,.7,1);l.rotation.x=-Math.PI/2;l.position.set(T.Rmax*.15,-.08,T.Rmax*.05);G.add(l)}
   } else {

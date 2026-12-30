@@ -379,7 +379,7 @@ function runRace(L, s, seed) {
     leadChanges: o.leadChanges, cautions: (o.flags.match(/G(Y|SC|VSC)/g) || []).length, spr: spr ? spr.res.slice(0, 8).map(y => E[y.i].did) : null };
   const replay = { s, track: trk.id, laps: o.laps, base: trk.lap, cars: E.map(e => ({ num: e.num, name: e.name, team: e.team, c1: e.c1, c2: e.c2, did: e.did, tid: e.tid, human: e.human })), grid: o.grid, lapT: o.lapT, stops: o.stops, flags: o.flags, ev: o.ev, stage: o.stage, fin: o.res.map(x => [x.i, x.out ? 1 : 0]) };
   S.results.push(rec);
-  const w = rows[0]; news(L, `🏁 ${w.name} (#${w.num} ${w.team}) wins the ${trk.name}${s === 'f1' ? ' Grand Prix'.replace('Grand Prix Grand Prix', 'Grand Prix') : ''}.`, s);
+  const w = rows[0]; news(L, `🏁 ${w.name} (#${w.num} ${w.team}) wins the ${trk.name}.`, s);
   S.round++;
   if (s === 'cup' && S.round === 26) { const st = standings(L, s); S.chaseField = st.drivers.slice(0, 16).map(d => d.did); news(L, '🏆 The Chase field is set: ' + st.drivers.slice(0, 16).map(d => d.name).join(', '), s); }
   if (S.round >= S.cal.length) seasonEnd(L, s);
