@@ -494,11 +494,17 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
   // never inserted (pendingGames empty). Rebuild missing postseason rows for
   // the latest played night from the bracket + team game records in state
   // (exact scores/attendance, seeded box) -- never replays a game.
-  if (doMain && publish && !gamesLeft && L.phase === 'post' && L.pday >= 1 && L.pday <= 2 && L.bracket && (L.gamesHealOk || 0) < L.season * 100 + L.schedule.length + L.pday) {
+  if (doMain && publish && !gamesLeft && L.phase === 'post' && L.pday >= 1 && L.pday <= 4 && L.bracket && (L.gamesHealOk || 0) < L.season * 100 + L.schedule.length + L.pday) {
     const d = L.pday, rd = L.schedule.length + d, B = L.bracket, T = L.teams, pairs = [];
     for (const div of ['FBS', 'FCS']) { const b = B[div]; if (!b || !b.seeds) continue; const S = b.seeds.map(i => T[i]);
       if (d === 1) for (let s2 = 9; s2 <= 16; s2++) pairs.push([S[s2 - 1], S[32 - s2], 'First round', div]);
-      if (d === 2 && b.r1) { const r1 = b.r1.map(i => T[i]); for (let s2 = 1; s2 <= 8; s2++) pairs.push([S[s2 - 1], r1[8 - s2], 'Round of 16', div]); } }
+      if (d === 2 && b.r1) { const r1 = b.r1.map(i => T[i]); for (let s2 = 1; s2 <= 8; s2++) pairs.push([S[s2 - 1], r1[8 - s2], 'Round of 16', div]); }
+      // Dec 30: Day 3 QF/SF doubleheader played in state (Oklahoma 13-2)
+      // but rows never published; heal covered nights 1-2 only.
+      if (d === 3 && b.r16 && b.qf) { const r = b.r16.map(i => T[i]), q = b.qf.map(i => T[i]);
+        for (let i2 = 0; i2 < 4; i2++) pairs.push([r[i2], r[7 - i2], 'Quarterfinal', div]);
+        pairs.push([q[0], q[3], 'Semifinal', div], [q[1], q[2], 'Semifinal', div]); }
+      if (d === 4 && b.sf) pairs.push([T[b.sf[0]], T[b.sf[1]], div === 'FCS' ? 'FCS CHAMPIONSHIP' : 'NATIONAL CHAMPIONSHIP', div]); }
     const { data: have, error: he } = await db.from('games').select('home,away').eq('season', L.season).eq('round', rd);
     if (he) throw new Error('post heal select: ' + he.message);
     const seen = new Set((have || []).map(g => g.home + '|' + g.away)), missing = [];
