@@ -1,0 +1,589 @@
+/* Full Throttle engine: league, economy, upgrades and the lap-by-lap race sim.
+   Shared by the site (previews) and the race-day edge function. Everything made up
+   except the tracks/calendars (tracks.js). */
+(function (root) {
+'use strict';
+const TR = (root.FT_TRACKS) || require('./tracks.js').FT_TRACKS;
+
+// ---------- random ----------
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+let R = Math.random; const setR = f => { R = f; };
+const rr = (a, b) => a + R() * (b - a), ri = (a, b) => Math.floor(rr(a, b + 1)), pick = a => a[Math.floor(R() * a.length)];
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const gauss = () => { let u = 0, v = 0; while (!u) u = R(); while (!v) v = R(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+const M = n => Math.round(n);
+let NID = 1; const nid = p => p + (NID++).toString(36);
+
+// ---------- names (all made up) ----------
+const FIRST = ['Cody','Tyler','Brandon','Austin','Chase','Ryan','Kyle','Justin','Corey','Dalton','Travis','Wade','Jesse','Colton','Hunter','Logan','Mason','Garrett','Blake','Cole','Trent','Bubba','Dale','Ricky','Jimmy','Danny','Bobby','Rusty','Clint','Kurt','Ross','Zane','Riley','Parker','Carson','Jace','Tanner','Marcus','Andre','Luis','Diego','Mateo','Nico','Luca','Oscar','Pierre','Felix','Henrik','Kenji','Yuki','Arjun','Rafael','Theo','Elias','Jonas','Marco','Sergio','Tomas','Liam','Noah','Callum','Kai','Hugo','Lars','Emil','Dmitri','Aiden','Jalen','Darius','Malik','Dante','Isaac','Owen','Wyatt','Silas','Brody','Easton','Gage'];
+const LAST = ['Harlan','Whitlock','Pruett','Calloway','Burkett','Strickland','Mayfield','Haskell','Dunbar','Kessler','Brannon','Crowder','Talbot','Ridgeway','Holloway','Vance','Sutter','Prescott','Langford','Raines','Ashby','Colburn','Dorsey','Fenwick','Garrison','Hutchins','Ingram','Jarrett','Kincaid','Lyle','Merritt','Nolan','Overby','Pickett','Quarles','Rowan','Stokes','Tolliver','Upchurch','Varner','Waddell','Yates','Zeller','Moreau','Lindqvist','Okada','Varga','Brandt','Castellano','Ferreira','Novak','Rossetti','Delacroix','Albrecht','Haaland','Kowalski','Montoya','Sato','Kimura','Bianchi','Rocha','Dubois','Fischer','Marchetti','Petrov','Andersen','Duval','Esposito','Takeda','Navarro','Whitaker','Beaumont','Sinclair','Lockhart','Ellison','Cartwright','Thibodeaux','Boudreaux','Hebert','Larue'];
+const SPONSORS = ['Thunderbolt Energy','Big Rig Diesel','Hometown Hardware','Ridgeline Trucks','Gulfstream Oil','Pit Stop Pizza','Summit Insurance','Lone Pine Lumber','Velocity Wireless','Crimson Cola','Blue Flame Propane','Ace Tire & Lube','Copperline Bank','Northstar Logistics','Riverbend Casino','Prairie Feed & Seed','Iron Gate Security','Sunburst Snacks','Harbor Freightways','Granite Peak Water','Redline Motor Oil','Wildfire Hot Sauce','Bayou Boil Seafood','Patriot Home Loans','Maverick Boots','Eagle Eye Optics','Liberty Tax Pros','Cornerstone Builders','Coastal Credit Union','Rapid Lube Express','Highway Haulers','Golden Harvest Cereal','Polar Peak Ice','Starlight Motels','Peachtree Peanuts','Trailblazer RV','Firestorm Grills','Atlas Steel','Nimbus Cloud Data','Quantum Chips','Helix Biotech','Aurelia Watches','Vanta Fintech','Orbital Air','Zenith Telecom','Lumen Software','Cascade Beverages','Monarch Luxury','Pinnacle Crypto Exchange','Solaris Energy','Kronos Timing','Sable Fashion','Arcadia Hotels','Brightpath AI','Nordic Shipping','Ember Gaming','Vertex Cloud','Halcyon Airlines','Sterling Private Bank','Obsidian Audio'];
+const PU = [ // F1 power-unit makers (made up): power, reliability, customer cost per season
+  { id: 'nordwerk', name: 'Nordwerk', pow: 88, rel: 90, cost: 22e6 }, { id: 'veloce', name: 'Veloce Motori', pow: 86, rel: 84, cost: 20e6 },
+  { id: 'kaiju', name: 'Kaiju Power', pow: 84, rel: 88, cost: 18e6 }, { id: 'albion', name: 'Albion Power', pow: 82, rel: 86, cost: 17e6 },
+  { id: 'liberty', name: 'Liberty Dynamics', pow: 78, rel: 80, cost: 15e6 }, { id: 'atlas', name: 'Atlas Propulsion', pow: 75, rel: 82, cost: 14e6 }];
+const MAKES = { // Cup manufacturers (made up) and what their factory support is best at
+  Apex: { name: 'Apex', desc: 'Aero-first body. Fastest on intermediates and superspeedways.', bonus: { aero: 3, ss: 2 } },
+  Vanguard: { name: 'Vanguard', desc: 'Horsepower brand. Best engines, strong on big tracks.', bonus: { engine: 4 } },
+  Titan: { name: 'Titan', desc: 'Tough, mechanical-grip car. Short tracks, road courses, fewer failures.', bonus: { chassis: 3, road: 2, rel: .01 } } };
+const ENGINE_TIERS = { C: { name: 'Customer engine lease', hp: 55, rel: .82, perRace: 70000 }, B: { name: 'Alliance engine program', hp: 70, rel: .88, perRace: 115000 }, A: { name: 'Factory engine partner', hp: 85, rel: .93, perRace: 170000 } };
+
+// ---------- departments (the upgrade tree) ----------
+const DEPTS = {
+  cup: {
+    engine: { name: 'Engine shop', desc: 'Dyno time and engine builders. Horsepower on every track, more on big tracks.' },
+    aero: { name: 'Aero & simulator', desc: 'Body work, wind tunnel and simulator. Speed on intermediates and superspeedways.' },
+    chassis: { name: 'Chassis & suspension', desc: 'Mechanical grip. Short tracks, flat tracks and road courses.' },
+    data: { name: 'Engineering & data', desc: 'Better setups and in-race adjustments. Consistency everywhere.' },
+    ss: { name: 'Superspeedway program', desc: 'Drafting packages for Daytona, Talladega and Atlanta. Fewer wrecks in the pack.' },
+    road: { name: 'Road course program', desc: 'Braking, shifting and road setups for COTA, the Glen, Sonoma, the Roval and San Diego.' },
+    pit: { name: 'Pit crew academy', desc: 'Trains your over-the-wall crew every week and graduates new talent each offseason.' },
+    fab: { name: 'Fabrication shop', desc: 'Builds and repairs cars. Cheaper repairs, tougher cars, fewer parts failures.' },
+    driver: { name: 'Driver development', desc: 'Sim time and coaching. Your drivers improve faster.' },
+    market: { name: 'Marketing & hospitality', desc: 'Sponsor value and fan growth.' } },
+  f1: {
+    aero: { name: 'Aerodynamics (wind tunnel + CFD)', desc: 'Downforce and drag. The biggest single lever on lap time.' },
+    chassis: { name: 'Chassis & suspension', desc: 'Mechanical grip, tire life, kerb riding.' },
+    pu: { name: 'Power unit integration', desc: 'Cooling, packaging and energy deployment. Gets more out of your engine.' },
+    rel: { name: 'Reliability & quality', desc: 'Fewer failures and retirements.' },
+    strat: { name: 'Strategy & race operations', desc: 'Better pit calls, safety car reactions, tire choices.' },
+    sim: { name: 'Simulator & driver performance', desc: 'Driver development and race-weekend setup.' },
+    pit: { name: 'Pit crew academy', desc: 'Faster, cleaner stops; trains the crew every week, new talent each offseason.' },
+    factory: { name: 'Factory & facilities', desc: 'Makes every upgrade project faster and cheaper.' },
+    market: { name: 'Commercial & marketing', desc: 'Sponsor value and fan growth.' } } };
+const deptCost = (s, lvl) => s === 'cup' ? M(350000 * Math.pow(lvl, 1.55)) : M(1800000 * Math.pow(lvl, 1.5));
+const deptRaces = (s, lvl) => Math.max(1, Math.round(lvl / (s === 'cup' ? 2.2 : 2.6)));
+const deptUpkeep = (s, lvl) => s === 'cup' ? 9000 * lvl : 15000 * lvl;
+// F1 in-season development projects
+const F1_PROJECTS = [
+  { id: 'fw', name: 'Front wing', area: 'aero', gain: 1.2, cost: 3.5e6, races: 2 },
+  { id: 'floor', name: 'Floor & diffuser', area: 'aero', gain: 2.4, cost: 7e6, races: 4 },
+  { id: 'side', name: 'Sidepods & engine cover', area: 'aero', gain: 1.6, cost: 5e6, races: 3 },
+  { id: 'rw', name: 'Low-drag rear wing', area: 'aero', gain: 1.0, cost: 2.5e6, races: 2, tag: 'speed' },
+  { id: 'susp', name: 'Suspension geometry', area: 'chassis', gain: 1.4, cost: 4e6, races: 3 },
+  { id: 'cool', name: 'Cooling package', area: 'pu', gain: 1.0, cost: 3e6, races: 2 },
+  { id: 'brake', name: 'Brake-by-wire & brakes', area: 'chassis', gain: .8, cost: 2.2e6, races: 2 },
+  { id: 'ers', name: 'Energy recovery software', area: 'pu', gain: 1.3, cost: 3.2e6, races: 2 },
+  { id: 'weight', name: 'Weight reduction program', area: 'chassis', gain: 1.5, cost: 6e6, races: 4 },
+  { id: 'relpk', name: 'Reliability package', area: 'rel', gain: 2.0, cost: 2.8e6, races: 2 }];
+const COST_CAP = 215e6;
+
+// ---------- people ----------
+function newDriver(series, tier) {
+  const age = ri(19, 40), base = clamp(tier + gauss() * 6, 35, 97);
+  const sk = () => M(clamp(base + gauss() * 7, 25, 99));
+  return { id: nid('d'), name: pick(FIRST) + ' ' + pick(LAST), series, age, ovr: M(base), pot: M(clamp(base + (age < 25 ? rr(3, 15) : age < 30 ? rr(0, 6) : 0), base, 99)),
+    spd: sk(), craft: sk(), cons: sk(), tire: sk(), ss: sk(), short: sk(), road: sk(), wet: sk(), agg: ri(30, 90), pop: M(clamp(base - 30 + rr(-10, 25), 1, 99)),
+    sal: 0, yrs: 0, team: null, car: null, wins: 0, titles: 0, starts: 0, career: { w: 0, t5: 0, t10: 0, poles: 0 } };
+}
+function driverAsk(d) { const b = d.series === 'cup' ? 0.15e6 + Math.pow(Math.max(0, d.ovr - 40) / 55, 2.6) * 11e6 : 0.5e6 + Math.pow(Math.max(0, d.ovr - 55) / 42, 3) * 50e6; return M(b * (1 + d.pop / 300) / 1000) * 1000; }
+function newCrew(series, tier, role) { const r = M(clamp(tier + gauss() * 8, 30, 99)); return { id: nid('c'), name: pick(FIRST) + ' ' + pick(LAST), series, role, rat: r, age: ri(21, 42), sal: M((series === 'cup' ? 60000 : 90000) + Math.pow(r / 100, 3) * (series === 'cup' ? 380000 : 260000)), team: null, yrs: 0 }; }
+const CUP_CREW = ['Jackman', 'Front tire changer', 'Rear tire changer', 'Tire carrier', 'Fueler'];
+const F1_CREW = ['Chief mechanic', 'Front jack', 'Rear jack', 'Wheel gun crew', 'Wheel crew'];
+function newStaff(series, tier, role) { const r = M(clamp(tier + gauss() * 8, 35, 98)); return { id: nid('s'), name: pick(FIRST) + ' ' + pick(LAST), series, role, rat: r, age: ri(30, 62), sal: M(Math.pow(r / 100, 3) * (series === 'cup' ? (role === 'cc' ? 1.8e6 : 0.6e6) : (role === 'td' ? 9e6 : 1.5e6))), team: null, yrs: 0 }; }
+
+// ---------- teams ----------
+const CUP_ORGS = [['Carolina Thunder Racing', 4, 88], ['Blue Ridge Motorsports', 4, 86], ['Piedmont Racing Group', 3, 84], ['Gulf Coast Speed', 3, 80], ['Iron Horse Racing', 3, 78], ['Lone Star Motorsports', 2, 74], ['Red Clay Racing', 2, 72], ['Southern Cross Motorsports', 2, 70], ['Tidewater Racing', 2, 66], ['Wildcat Racing', 2, 64], ['Summit Racing Group', 2, 62], ['Harbor Point Motorsports', 2, 60], ['Mountain Laurel Racing', 1, 58], ['Delta Speedworks', 1, 56], ['Pine Barrens Racing', 1, 54], ['Copperhead Motorsports', 1, 52], ['Bayou Bullet Racing', 1, 50]];
+const F1_TEAMS = [['Aurora Corse', 92, '#c8102e', '#ffd100'], ['Nordwerk Motorsport', 90, '#9aa3a8', '#00a19c'], ['Kestrel Racing', 89, '#ff8000', '#1f2a44'], ['Albion GP', 87, '#0a2b5c', '#e10600'], ['Meridian F1 Team', 82, '#0b6b3a', '#d4af37'], ['Tanuki Racing', 78, '#ffffff', '#e4002b'], ['Brightwater GP', 76, '#0090d0', '#ffffff'], ['Atlas Motorsport', 74, '#2b2b2b', '#c0c0c0'], ['Équipe Lumière', 72, '#ff4fa3', '#003da5'], ['Sierra Grand Prix', 70, '#00205b', '#ffb81c'], ['Veloce Rosso', 68, '#7a0019', '#f2f2f2']];
+const PAL = [['#d40000', '#ffffff'], ['#0033a0', '#ffcc00'], ['#111111', '#ffd100'], ['#00843d', '#ffffff'], ['#ff6a13', '#111111'], ['#5b2c83', '#ffd100'], ['#00a3e0', '#ffffff'], ['#ffd100', '#003da5'], ['#8b0000', '#c0c0c0'], ['#ffffff', '#d40000'], ['#2e7d32', '#ffeb3b'], ['#ff1493', '#000000'], ['#4a4a4a', '#ff6a13'], ['#00205b', '#ff0000'], ['#008080', '#ffffff'], ['#c0c0c0', '#0033a0'], ['#ffa500', '#00205b']];
+function deptsFor(s, lvl) { const o = {}; for (const k in DEPTS[s]) o[k] = { lvl: clamp(M(lvl + gauss() * 1.1), 1, 10), build: null }; return o; }
+function newTeam(L, s, name, lvl, cash, colors, owner) {
+  const t = { id: nid('t'), series: s, name, owner: owner || null, c1: colors[0], c2: colors[1], cash, fans: M(Math.pow(lvl / 100, 3) * (s === 'cup' ? 2e6 : 5e6) + 20000), prestige: lvl, depts: deptsFor(s, lvl / 10),
+    cars: [], crew: [], staff: {}, sponsors: [], offers: [], strat: { agg: 'balanced', pit: 'balanced' }, books: { inc: 0, out: 0, lines: {} }, season: { pts: 0, wins: 0, t5: 0, t10: 0 }, hist: [], projects: [], capSpent: 0 };
+  if (s === 'cup') { t.engine = lvl >= 80 ? 'A' : lvl >= 64 ? 'B' : 'C'; t.make = pick(['Apex', 'Vanguard', 'Titan']); }
+  else { t.pu = PU[clamp(Math.floor((95 - lvl) / 5), 0, PU.length - 1)].id; t.parts = { aero: 0, chassis: 0, pu: 0, rel: 0 }; }
+  return t;
+}
+function addCar(L, t, num, charter) {
+  const c = { num, charter: !!charter, driver: null, cc: null, chassis: t.series === 'cup' ? [1, 1, 1, 1].map(() => ({ id: nid('k'), cond: rr(.85, 1), type: 'all' })) : null, dmg: 0 };
+  t.cars.push(c); return c;
+}
+function sign(L, t, d, car, sal, yrs) { d.team = t.id; d.car = car.num; d.sal = sal; d.yrs = yrs; car.driver = d.id; }
+
+function create(seed) {
+  setR(rng(seed || 7)); NID = 1;
+  const L = { v: 1, season: 1, year: 2027, seed: seed || 7, slot: null, owners: {}, news: [], people: { drivers: [], crew: [], staff: [] }, cup: null, f1: null };
+  for (const s of ['cup', 'f1']) {
+    const S = L[s] = { id: s, round: 0, phase: 'season', teams: [], results: [], cal: TR[s].map(x => x.id), chaseField: null, champ: null };
+    if (s === 'cup') {
+      let num = 1; const nums = [...Array(99).keys()].map(i => i + 1).sort(() => R() - .5);
+      CUP_ORGS.forEach(([name, cars, lvl], i) => {
+        const t = newTeam(L, s, name, lvl, M(lvl * lvl * 3800), PAL[i % PAL.length]);
+        for (let c = 0; c < cars; c++) addCar(L, t, nums[num++], true);
+        S.teams.push(t);
+      });
+    } else F1_TEAMS.forEach(([name, lvl, c1, c2]) => { const t = newTeam(L, s, name, lvl, M(lvl * lvl * 30000), [c1, c2]); addCar(L, t, 0); addCar(L, t, 0); S.teams.push(t); });
+    // drivers: best orgs get best drivers
+    const pool = []; const need = S.teams.reduce((n, t) => n + t.cars.length, 0);
+    for (let i = 0; i < need + (s === 'cup' ? 18 : 12); i++) pool.push(newDriver(s, s === 'cup' ? 78 - i * .55 : 86 - i * .9));
+    pool.sort((a, b) => b.ovr - a.ovr);
+    const slots = []; for (const t of S.teams) for (const c of t.cars) slots.push([t, c]);
+    slots.sort((a, b) => b[0].prestige - a[0].prestige + rr(-8, 8));
+    let f1n = 2; const used = new Set([1]);
+    slots.forEach(([t, c], i) => { const d = pool[i]; sign(L, t, d, c, driverAsk(d), ri(1, 3)); if (s === 'f1') { let n; do n = ri(2, 99); while (used.has(n)); used.add(n); c.num = n; d.car = n; } });
+    L.people.drivers.push(...pool);
+    // crew chiefs / engineers, pit crews, staff
+    for (const t of S.teams) {
+      const lvl = t.prestige;
+      for (const c of t.cars) { const st = newStaff(s, lvl - 5, s === 'cup' ? 'cc' : 'eng'); st.team = t.id; st.yrs = ri(1, 3); c.cc = st.id; L.people.staff.push(st); }
+      if (s === 'f1') { const td = newStaff(s, lvl - 5, 'td'); td.team = t.id; td.yrs = 2; t.staff.td = td.id; L.people.staff.push(td); }
+      const roles = s === 'cup' ? CUP_CREW : F1_CREW;
+      for (const r of roles) { const cr = newCrew(s, lvl - 8, r); cr.team = t.id; cr.yrs = ri(1, 3); t.crew.push(cr.id); L.people.crew.push(cr); }
+      sponsorsInit(L, t);
+    }
+    for (let i = 0; i < 25; i++) L.people.crew.push(newCrew(s, rr(45, 80), pick(s === 'cup' ? CUP_CREW : F1_CREW)));
+    for (let i = 0; i < 10; i++) L.people.staff.push(newStaff(s, rr(50, 85), s === 'cup' ? 'cc' : pick(['eng', 'eng', 'td'])));
+  }
+  L.nid = NID;
+  news(L, 'Full Throttle opens: Season 1 of the Cup Series and the Formula World Championship. Owners, start your engines.');
+  return L;
+}
+function sponsorsInit(L, t) {
+  const v = teamValue(t);
+  const slots = t.series === 'cup' ? [['primary', .55], ['secondary', .25], ['associate', .1]] : [['title', .5], ['primary', .3], ['partner', .1], ['partner', .1]];
+  for (const [slot, f] of slots) t.sponsors.push({ id: nid('p'), name: pick(SPONSORS), slot, val: M(v * f / 1000) * 1000, yrs: ri(1, 3), goal: null });
+}
+function teamValue(t) { // what sponsors will pay this team per season
+  const base = t.series === 'cup' ? (1.2e6 + t.fans * 6 / Math.max(1, t.cars.length) + Math.pow(t.prestige / 100, 2) * 18e6) * Math.max(1, t.cars.length)
+    : 6e6 + t.fans * 8 + Math.pow(t.prestige / 100, 2.2) * 160e6;
+  const mk = 1 + .035 * ((t.depts.market || { lvl: 1 }).lvl - 1);
+  return base * mk;
+}
+const byId = (L, kind, id) => L.people[kind].find(x => x.id === id);
+const teamOf = (L, s, id) => L[s].teams.find(t => t.id === id);
+function news(L, txt, s) { L.news.push({ t: Date.now(), s: s || null, season: L.season, txt }); if (L.news.length > 80) L.news = L.news.slice(-80); }
+
+// ---------- performance ----------
+const W = { // department weights by track type
+  ss: { engine: .25, aero: .3, ss: .35, data: .1 }, int: { engine: .25, aero: .35, chassis: .15, data: .25 },
+  short: { chassis: .45, data: .3, engine: .15, aero: .1 }, flat: { chassis: .3, aero: .25, data: .25, engine: .2 },
+  road: { road: .4, chassis: .3, data: .15, engine: .15 }, street: { road: .4, chassis: .35, data: .25 } };
+function carPerf(L, t, trk) {
+  const s = t.series, D = t.depts;
+  if (s === 'cup') {
+    const w = W[trk.type]; let v = 0;
+    const mb = (MAKES[t.make] || { bonus: {} }).bonus;
+    for (const k in w) v += w[k] * ((k === 'engine' ? (D.engine.lvl * 6 + ENGINE_TIERS[t.engine].hp * .45) : D[k].lvl * 10) + (mb[k] || 0));
+    return v;
+  }
+  const pu = PU.find(p => p.id === t.pu), P = t.parts;
+  const spd = trk.pass > .6 ? 1.25 : trk.id === 'mon' ? .6 : 1; // power sensitivity
+  const aero = D.aero.lvl * 7 + P.aero * 3, chas = D.chassis.lvl * 7 + P.chassis * 3, puv = pu.pow * .55 + D.pu.lvl * 3 + P.pu * 2.5;
+  const td = t.staff.td ? byId(L, 'staff', t.staff.td).rat : 50;
+  return (aero * .45 + chas * (trk.id === 'mon' || trk.id === 'hun' || trk.id === 'sgp' ? .35 : .22) + puv * .3 * spd) / (.45 + .22 + .3 * spd) * .92 + td * .08;
+}
+function drvSkill(d, trk) {
+  const spec = trk.type === 'ss' ? d.ss : trk.type === 'short' ? d.short : trk.type === 'road' || trk.type === 'street' ? d.road : (d.spd + d.cons) / 2;
+  return d.spd * .4 + d.craft * .15 + spec * (trk.type ? .3 : 0) + d.cons * .15 + (trk.type ? 0 : d.spd * .3);
+}
+function crewRating(L, t) { if (!t.crew.length) return 30; const a = t.crew.map(id => byId(L, 'crew', id)).filter(Boolean); return a.reduce((n, c) => n + c.rat, 0) / Math.max(5, a.length) * .85 + t.depts.pit.lvl * 1.5; }
+function entries(L, s, trk) {
+  const S = L[s], out = [];
+  for (const t of S.teams) for (const c of t.cars) {
+    const d = byId(L, 'drivers', c.driver); if (!d) continue;
+    const cc = c.cc ? byId(L, 'staff', c.cc) : null;
+    const cp = carPerf(L, t, trk), dk = drvSkill(d, trk), ccr = cc ? cc.rat : 40;
+    const chassisCond = s === 'cup' ? (c.chassis.reduce((a, k) => a + k.cond, 0) / Math.max(1, c.chassis.length)) : 1;
+    const perf = cp * .55 + dk * .38 + ccr * .07 - (1 - chassisCond) * 20 - c.dmg * 6 + (t.owner ? 0 : 0);
+    const rel = s === 'cup' ? ENGINE_TIERS[t.engine].rel + t.depts.fab.lvl * .006 + (((MAKES[t.make] || {}).bonus || {}).rel || 0) : (PU.find(p => p.id === t.pu).rel / 100) * .9 + t.depts.rel.lvl * .009 + t.parts.rel * .004;
+    out.push({ tid: t.id, num: c.num, did: d.id, name: d.name, team: t.name, c1: t.c1, c2: t.c2, perf, cons: d.cons, craft: d.craft, agg: d.agg + (t.strat.agg === 'aggressive' ? 15 : t.strat.agg === 'conservative' ? -15 : 0),
+      tire: d.tire, ss: d.ss, wet: d.wet, crew: crewRating(L, t), rel: clamp(rel, .7, .995), strat: (t.depts.strat || t.depts.data).lvl, pitPlan: t.strat.pit, charter: c.charter, human: !!t.owner });
+  }
+  return out;
+}
+
+// ---------- the race ----------
+// Lap-by-lap sim. Returns the result plus a compact replay (every car's lap times,
+// flags, pit laps and incidents) that the 3D broadcast plays back.
+function race(s, trk, E, seed, opts) {
+  opts = opts || {}; const r = rng(seed); const g = () => { let u = 0, v = 0; while (!u) u = r(); while (!v) v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+  const cup = s === 'cup', laps = opts.laps || trk.laps, base = trk.lap, N = E.length;
+  const spread = cup ? .014 : .04; // lap-time spread across the field (best to worst ~ this fraction)
+  const pf = E.map(e => e.perf), mean = pf.reduce((a, b) => a + b, 0) / N;
+  const sd = Math.sqrt(pf.reduce((a, b) => a + (b - mean) * (b - mean), 0) / N) || 1;
+  const form = E.map(() => g() * (cup ? .75 : .4)); // weekend setup/form: the reason the best car doesn't win every week
+  const pace = E.map((e, i) => base * (1 - spread * clamp((e.perf - mean) / sd + form[i], -3, 3) / 4));
+  // qualifying
+  const q = E.map((e, i) => ({ i, t: pace[i] * (cup ? .985 : .975) + g() * base * (cup ? .0028 : .004) * (1.3 - e.cons / 100) }));
+  q.sort((a, b) => a.t - b.t);
+  const grid = q.map(x => x.i);
+  const C = E.map((e, i) => ({ i, t: 0, lap: 0, tire: 0, fuel: trk.fuel || 99, out: 0, dmg: 0, led: 0, pits: 0, stops: [], comp: 'M', stopsPlan: 1, pen: 0, lapT: [], best: 9e9 }));
+  grid.forEach((ci, p) => { C[ci].t = p * (cup ? .12 : .25) + Math.floor(p / 2) * (cup ? .05 : .1); });
+  const flags = [], ev = [], stage = [], STG = cup ? (trk.type === 'road' || trk.type === 'street' ? [Math.round(laps * .25), Math.round(laps * .5)] : [Math.round(laps * .25), Math.round(laps * .55)]) : [];
+  if (!cup) { // F1 tyre strategy
+    E.forEach((e, i) => { const two = trk.wear > 1.15 || (trk.wear > .95 && r() < .45); C[i].stopsPlan = two ? 2 : 1; C[i].comp = two ? 'S' : (r() < .7 ? 'M' : 'S'); });
+  }
+  const deg = { S: .0016, M: .001, H: .0006 }, compPace = { S: -.006, M: 0, H: .005 };
+  let caution = 0, cautionLaps = 0, scType = null, leader = grid[0];
+  const pitLoss = cup ? base * .9 + 8 : 20 + base * .05;
+  const order = () => C.filter(c => !c.out).sort((a, b) => b.lap - a.lap || a.t - b.t);
+  let lastLeader = leader, leadChanges = 0;
+  const pitStop = (c, under) => {
+    const e = E[c.i]; const cr = e.crew; let svc = cup ? 10 + (100 - cr) / 14 + Math.abs(g()) * .6 : 2.05 + (100 - cr) / 45 + Math.abs(g()) * .25;
+    let note = null;
+    if (r() < (100 - cr) / (cup ? 520 : 900)) { const bad = r(); if (bad < .45) { svc += cup ? 6 : 4; note = cup ? 'loose wheel, back to the pits' : 'slow stop, wheel gun problem'; } else if (bad < .75) { c.pen += cup ? (under ? 0 : 1) : 5; note = cup ? 'speeding on pit road, pass-through' : '5-second penalty, unsafe release'; } else { svc += 3; note = 'fuel can stuck'; } }
+    c.t += (under ? (cup ? pitLoss * .35 : pitLoss * .5) : pitLoss) + svc; c.tire = 0; c.fuel = trk.fuel || 99; c.pits++; c.dmg = Math.max(0, c.dmg - .15);
+    c.stops.push([c.lap, Math.round(svc * 10) / 10]); if (note) ev.push([c.lap, 'pit', [c.i], E[c.i].name + ': ' + note]);
+    if (!cup) { c.comp = c.stops.length >= c.stopsPlan ? (trk.wear > 1.1 ? 'H' : 'M') : 'M'; }
+  };
+  for (let L = 1; L <= laps; L++) {
+    const ord = order(); leader = ord[0].i;
+    // incidents
+    let incident = false;
+    if (!caution) {
+      const pInc = cup ? (trk.caut * 6.5 / laps) * (L > laps * .85 ? 1.6 : 1) : (trk.sc * 2.2 / laps);
+      if (r() < pInc && L > 1) {
+        incident = true;
+        const big = cup && trk.type === 'ss' && r() < .55, k = big ? 4 + Math.floor(r() * 12) : 1 + Math.floor(r() * (cup ? 3 : 2));
+        const live = order(); const at = big ? Math.floor(r() * Math.min(live.length - 1, 20)) : Math.floor(Math.pow(r(), .7) * live.length);
+        const inv = live.slice(at, at + k).filter(Boolean); const names = [];
+        for (const c of inv) { const e = E[c.i]; const sev = r() * (1.15 - (cup && trk.type === 'ss' ? e.ss : e.craft) / 250); if (sev > .62) { c.out = L; c.why = 'Accident'; } else { c.dmg += sev; } names.push(e.name); }
+        ev.push([L, big ? 'bigone' : 'crash', inv.map(c => c.i), (big ? 'THE BIG ONE! ' : 'Crash: ') + names.join(', ') + (inv.some(c => c.out) ? ' (' + inv.filter(c => c.out).map(c => E[c.i].name.split(' ').pop()).join(', ') + ' out)' : '')]);
+        if (cup || r() < .65) { caution = cup ? 4 + Math.floor(r() * 3) : 4 + Math.floor(r() * 2); scType = cup ? 'Y' : (k > 1 || r() < .5 ? 'SC' : 'VSC'); }
+        else { scType = null; }
+      }
+      // stage end caution (Cup)
+      if (cup && STG.includes(L - 1) && !caution) { caution = 4; scType = 'Y'; }
+      // debris / spin cautions (Cup)
+      if (cup && !caution && r() < trk.caut * 1.6 / laps) { caution = 4; scType = 'Y'; const c = order()[Math.floor(r() * N * .8)]; if (c) ev.push([L, 'spin', [c.i], E[c.i].name + ' spins, caution']); }
+    }
+    // mechanical failures
+    for (const c of C) if (!c.out && r() < (1 - E[c.i].rel) * (cup ? 2.2 : 1.6) / laps) { c.out = L; c.why = cup ? pick2(r, ['Engine', 'Engine', 'Overheating', 'Suspension', 'Transmission']) : pick2(r, ['Power unit', 'Hydraulics', 'Gearbox', 'Power unit', 'Brakes']); ev.push([L, 'dnf', [c.i], E[c.i].name + ' out: ' + c.why.toLowerCase()]); }
+    const under = caution > 0;
+    flags.push(under ? scType : 'G');
+    // pit decisions
+    for (const c of C) {
+      if (c.out) continue; const e = E[c.i];
+      if (cup) {
+        const need = c.fuel <= 1 || (c.tire > 70 / Math.max(.2, trk.wear) && !under) ;
+        if (under && caution === (scType === 'Y' ? cautionStart(caution) : -1)) {}
+        if (under && c._cautionPit !== cautionLaps && L < laps - 2) {
+          const stay = e.pitPlan === 'track' ? .55 : e.pitPlan === 'tires' ? .05 : .2;
+          if (c.tire > 12 && r() > stay) { pitStop(c, true); }
+          c._cautionPit = cautionLaps;
+        } else if (need && !under) pitStop(c, false);
+      } else {
+        const life = { S: 18, M: 30, H: 42 }[c.comp] / trk.wear * laps / 57;
+        if (c.stops.length < c.stopsPlan && (c.tire > life || (under && scType === 'SC' && c.tire > life * .6 && r() < .5 + e.strat * .04))) pitStop(c, under && scType !== null);
+        else if (L === laps - 1 && !c.stops.length) pitStop(c, false);
+      }
+    }
+    // lap times
+    const ord2 = order(); let prevT = null, prevRaw = null;
+    for (let p = 0; p < ord2.length; p++) {
+      const c = ord2[p], e = E[c.i];
+      let raw = pace[c.i] * (1 + c.dmg * (cup ? .012 : .02));
+      raw *= 1 + (cup ? .00045 * Math.max(.2, trk.wear) : deg[c.comp] * trk.wear) * c.tire + (cup ? 0 : compPace[c.comp]);
+      raw += g() * base * (cup ? .0028 : .0035) * (1.25 - e.cons / 120);
+      if (L === 1) raw += base * (cup ? .03 : .06);
+      if (cup && trk.type === 'ss' && p > 0 && prevT !== null && c.t - prevT < 1.2) raw -= base * .0045; // the draft
+      if (under) raw = base * (scType === 'VSC' ? 1.35 : 1.55) + p * .001;
+      let nt = c.t + raw;
+      if (prevT !== null) {
+        if (under) nt = Math.max(nt, prevT + (cup ? .28 : .45));
+        else if (nt < prevT + .18) {
+          const adv = (prevRaw - raw) / base; let pp = (trk.pass || .4) * clamp(adv / .006, 0, 1.6) * (.55 + e.craft / 200) * (cup && trk.type === 'ss' ? 1.5 : 1);
+          if (!cup && trk.pass > .3) pp *= 1.25; // DRS
+          if (r() < pp) { if (e.agg > 70 && r() < .012 * (e.agg - 60) / 30) { c.dmg += .25; ev.push([L, 'contact', [c.i, ord2[p - 1].i], e.name + ' makes contact with ' + E[ord2[p - 1].i].name]); } }
+          else nt = prevT + .18 + r() * .25;
+        }
+      }
+      c.lapT.push(Math.round((nt - c.t) * 100)); if (!under && nt - c.t < c.best) c.best = nt - c.t;
+      c.t = nt; c.lap = L; c.tire++; c.fuel--; prevT = nt; prevRaw = raw;
+    }
+    for (const c of C) if (c.out && c.lapT.length < L && c.out === L) c.lapT.push(-1);
+    if (under) {
+      caution--; if (!caution) { // restart: bunch the field (lead lap cars), lucky dog
+        const o = order(), lt = o[0].t; let lap1 = null;
+        o.forEach((c, p) => { const down = Math.floor((c.t - lt) / (base * 1.4)); if (cup && down >= 1 && lap1 === null) { lap1 = c; } });
+        if (lap1 && cup) { lap1.t -= base * 1.4; ev.push([L, 'luckydog', [lap1.i], E[lap1.i].name + ' gets the free pass']); }
+        const o2 = order(); o2.forEach((c, p) => { const down = Math.max(0, Math.floor((c.t - lt) / (base * 1.4))); c.t = lt + p * (cup ? .22 : .35) + down * base; });
+        ev.push([L, 'restart', [], cup ? 'Green flag! Restart on lap ' + (L + 1) : 'Safety car in, racing resumes']);
+        cautionLaps++;
+      }
+    }
+    if (cup && STG.includes(L)) { const o = order(); stage.push(o.slice(0, 10).map(c => c.i)); ev.push([L, 'stage', [o[0].i], E[o[0].i].name + ' wins Stage ' + stage.length]); }
+    const o3 = order(); if (o3[0]) { o3[0].led++; if (o3[0].i !== lastLeader) { leadChanges++; ev.push([L, 'lead', [o3[0].i], E[o3[0].i].name + ' takes the lead']); lastLeader = o3[0].i; } }
+    if (incident && !caution) {}
+  }
+  // penalties (F1 time) and final order
+  for (const c of C) if (!cup) c.t += c.pen;
+  const fin = C.slice().sort((a, b) => (b.out ? b.out : 1e6) - (a.out ? a.out : 1e6) || b.lap - a.lap || a.t - b.t);
+  const lt = fin[0].t, wl = fin[0].lap;
+  const res = fin.map((c, p) => ({ i: c.i, pos: p + 1, laps: c.lap, down: c.out ? null : Math.max(0, wl - c.lap + Math.floor((c.t - lt) / (base * 1.02))), gap: c.out ? null : Math.round((c.t - lt) * 1000) / 1000, led: c.led, out: c.why || null, pits: c.pits, best: c.best < 1e8 ? Math.round(c.best * 1000) / 1000 : null, start: grid.indexOf(c.i) + 1 }));
+  let fl = null; if (!cup) { const ok = res.filter(x => x.best && x.pos <= 10); fl = ok.sort((a, b) => a.best - b.best)[0]; }
+  return { res, grid, stage, ev, flags: flags.join(''), leadChanges, fl: fl ? fl.i : null, laps,
+    lapT: C.map(c => c.lapT), stops: C.map(c => c.stops) };
+}
+function pick2(r, a) { return a[Math.floor(r() * a.length)]; }
+function cautionStart() { return -2; }
+
+// ---------- points & money ----------
+const CUP_PTS = p => p === 1 ? 55 : p <= 36 ? 37 - p : 1;
+const F1_PTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1], SPR_PTS = [8, 7, 6, 5, 4, 3, 2, 1];
+const CUP_PURSE = p => M((p === 1 ? 0.7e6 : 0.36e6 * Math.pow(.94, p - 1) + 0.06e6) / 1000) * 1000;
+const CHASE_SEED = [2100, 2075, 2065, 2060, 2055, 2050, 2045, 2040, 2035, 2030, 2025, 2020, 2015, 2010, 2005, 2000];
+
+function standings(L, s) {
+  const S = L[s], D = {}, T = {};
+  for (const rs of S.results) for (const x of rs.res) {
+    const d = D[x.did] = D[x.did] || { did: x.did, name: x.name, tid: x.tid, num: x.num, pts: 0, w: 0, t5: 0, t10: 0, led: 0, starts: 0, dnf: 0, chase: 0 };
+    d.pts += x.pts; d.starts++; if (x.pos === 1) d.w++; if (x.pos <= 5) d.t5++; if (x.pos <= 10) d.t10++; d.led += x.led; if (x.out) d.dnf++; d.tid = x.tid; d.num = x.num;
+    const tm = T[x.tid] = T[x.tid] || { tid: x.tid, pts: 0, w: 0 }; tm.pts += x.pts; if (x.pos === 1) tm.w++;
+  }
+  let drv = Object.values(D);
+  if (s === 'cup' && S.chaseField) { // the Chase: last 10 races, points reset for the top 16
+    const after = S.results.slice(26);
+    drv.forEach(d => { const k = S.chaseField.indexOf(d.did); if (k >= 0) { d.chase = CHASE_SEED[k] + after.reduce((n, rs) => n + (rs.res.find(x => x.did === d.did) || { pts: 0 }).pts, 0); } });
+    drv.sort((a, b) => (b.chase - a.chase) || b.pts - a.pts || b.w - a.w);
+  } else drv.sort((a, b) => b.pts - a.pts || b.w - a.w);
+  return { drivers: drv, teams: Object.values(T).sort((a, b) => b.pts - a.pts) };
+}
+
+// ---------- a race day ----------
+function runRace(L, s, seed) {
+  const S = L[s]; if (S.phase !== 'season') return null;
+  const trk = TR[s][S.round]; setR(rng(seed));
+  const E = entries(L, s, trk);
+  // F1 sprint weekend: short race first
+  let spr = null;
+  if (s === 'f1' && trk.sprint) { spr = race(s, trk, E, seed ^ 0x5a5a, { laps: Math.round(100 / trk.km) }); }
+  const o = race(s, trk, E, seed, {});
+  const T = id => teamOf(L, s, id);
+  const rows = o.res.map(x => { const e = E[x.i]; return { ...x, did: e.did, name: e.name, tid: e.tid, team: e.team, num: e.num, pts: 0, prize: 0 }; });
+  // points
+  rows.forEach(x => { x.pts = s === 'cup' ? CUP_PTS(x.pos) : (F1_PTS[x.pos - 1] || 0); });
+  if (s === 'cup') o.stage.forEach(st => st.forEach((ci, k) => { const x = rows.find(y => y.i === ci); if (x) x.pts += 10 - k; }));
+  if (s === 'f1') { if (o.fl !== null) { const x = rows.find(y => y.i === o.fl); if (x && x.pos <= 10) { x.pts += 1; x.fl = 1; } } if (spr) spr.res.forEach((y, k) => { const x = rows.find(z => z.i === y.i); if (x) { x.pts += SPR_PTS[k] || 0; x.spr = k + 1; } }); }
+  // money, fans, wear
+  for (const x of rows) {
+    const t = T(x.tid), e = E[x.i], car = t.cars.find(c => c.num === x.num);
+    if (s === 'cup') { x.prize = CUP_PURSE(x.pos) + (e.charter ? 200000 : 0) + x.led * 2000; }
+    else x.prize = 0;
+    book(t, 'Race purse', x.prize);
+    const ex = (s === 'cup' ? 40 : 22) - x.pos + x.led / Math.max(1, o.laps) * 40 + (x.pos === 1 ? 25 : 0);
+    t.fans = Math.max(5000, M(t.fans * (1 + ex / 60000) + ex * (s === 'cup' ? 150 : 600)));
+    const d = byId(L, 'drivers', x.did); d.starts++; if (x.pos === 1) { d.wins++; d.career.w++; } if (x.pos <= 5) d.career.t5++; if (x.pos <= 10) d.career.t10++; d.pop = clamp(d.pop + (x.pos === 1 ? 2 : x.pos <= 5 ? .6 : 0), 1, 99);
+    if (car) {
+      const dmgEv = o.ev.some(v => (v[1] === 'crash' || v[1] === 'bigone') && v[2].includes(x.i));
+      if (s === 'cup') { const k = car.chassis[0]; if (k) { k.cond = clamp(k.cond - (x.out === 'Accident' ? rr(.4, 1) : dmgEv ? rr(.15, .4) : .012), 0, 1); }
+        const rep = (x.out === 'Accident' ? 260000 : dmgEv ? 90000 : 15000) * (1 - t.depts.fab.lvl * .045); book(t, 'Repairs', -rep);
+        car.chassis = car.chassis.filter(k => k.cond > .05); car.chassis.sort((a, b) => b.cond - a.cond); }
+      else { const rep = (x.out === 'Accident' ? 1.8e6 : dmgEv ? .5e6 : 0) * (1 - t.depts.rel.lvl * .03); if (rep) { book(t, 'Repairs', -rep); t.capSpent += rep; } }
+      car.dmg = 0;
+    }
+  }
+  // per-race costs, sponsors, salaries, upkeep, builds
+  for (const t of S.teams) weekly(L, t, S.cal.length);
+  const rec = { round: S.round, track: trk.id, name: trk.name, res: rows.map(x => ({ pos: x.pos, num: x.num, did: x.did, name: x.name, tid: x.tid, team: x.team, laps: x.laps, down: x.down, gap: x.gap, led: x.led, out: x.out, pits: x.pits, best: x.best, start: x.start, pts: x.pts, prize: x.prize, fl: x.fl || 0, spr: x.spr || 0 })),
+    leadChanges: o.leadChanges, cautions: (o.flags.match(/G(Y|SC|VSC)/g) || []).length, spr: spr ? spr.res.slice(0, 8).map(y => E[y.i].did) : null };
+  const replay = { s, track: trk.id, laps: o.laps, base: trk.lap, cars: E.map(e => ({ num: e.num, name: e.name, team: e.team, c1: e.c1, c2: e.c2, did: e.did, tid: e.tid, human: e.human })), grid: o.grid, lapT: o.lapT, stops: o.stops, flags: o.flags, ev: o.ev, stage: o.stage, fin: o.res.map(x => [x.i, x.out ? 1 : 0]) };
+  S.results.push(rec);
+  const w = rows[0]; news(L, `🏁 ${w.name} (#${w.num} ${w.team}) wins the ${trk.name}${s === 'f1' ? ' Grand Prix'.replace('Grand Prix Grand Prix', 'Grand Prix') : ''}.`, s);
+  S.round++;
+  if (s === 'cup' && S.round === 26) { const st = standings(L, s); S.chaseField = st.drivers.slice(0, 16).map(d => d.did); news(L, '🏆 The Chase field is set: ' + st.drivers.slice(0, 16).map(d => d.name).join(', '), s); }
+  if (S.round >= S.cal.length) seasonEnd(L, s);
+  return { rec, replay };
+}
+function book(t, line, amt) { if (!amt) return; t.cash += amt; if (amt > 0) t.books.inc += amt; else t.books.out -= amt; t.books.lines[line] = (t.books.lines[line] || 0) + amt; }
+function weekly(L, t, nRaces) {
+  const s = t.series;
+  // sponsors pay per race
+  for (const sp of t.sponsors) book(t, 'Sponsors', sp.val / nRaces);
+  // salaries
+  for (const c of t.cars) { const d = byId(L, 'drivers', c.driver); if (d) book(t, 'Driver salaries', -d.sal / nRaces); const cc = c.cc && byId(L, 'staff', c.cc); if (cc) book(t, 'Crew chiefs & engineers', -cc.sal / nRaces); }
+  if (t.staff.td) { const td = byId(L, 'staff', t.staff.td); if (td) book(t, 'Technical director', -td.sal / nRaces); }
+  for (const id of t.crew) { const c = byId(L, 'crew', id); if (c) book(t, 'Pit crew', -c.sal / nRaces); }
+  // operations
+  if (s === 'cup') { book(t, 'Travel, tires & fuel', -t.cars.length * 210000); book(t, 'Engine lease', -t.cars.length * ENGINE_TIERS[t.engine].perRace); }
+  else { const pu = PU.find(p => p.id === t.pu); book(t, 'Operations & logistics', -1.05e6); book(t, 'Power unit supply', -pu.cost / nRaces); t.capSpent += 1.05e6 + pu.cost / nRaces; book(t, 'Prize fund installment', (t.prizeFund || 40e6) / nRaces); }
+  let up = 0; for (const k in t.depts) up += deptUpkeep(s, t.depts[k].lvl); book(t, 'Department upkeep', -up); if (s === 'f1') t.capSpent += up;
+  // department builds and F1 projects tick
+  for (const k in t.depts) { const D = t.depts[k]; if (D.build && --D.build.left <= 0) { D.lvl = Math.min(10, D.lvl + 1); D.build = null; if (t.owner) news(L, `🔧 ${t.name}: ${DEPTS[s][k].name} is now level ${D.lvl}.`, s); } }
+  if (s === 'f1') for (const p of t.projects) if (--p.left <= 0) { t.parts[p.area] += p.gain * (1 + t.depts.factory.lvl * .03); p.done = true; if (t.owner) news(L, `🛠 ${t.name} bolts on the new ${p.name}.`, s); }
+  if (s === 'f1') t.projects = t.projects.filter(p => !p.done);
+  // pit crew academy: weekly training
+  for (const id of t.crew) { const c = byId(L, 'crew', id); if (c && c.rat < 99 && R() < .05 + t.depts.pit.lvl * .02) c.rat++; }
+  // drivers develop a little through the season (driver dev / simulator)
+  const dd = (t.depts.driver || t.depts.sim).lvl;
+  for (const c of t.cars) { const d = byId(L, 'drivers', c.driver); if (d && d.ovr < d.pot && R() < .03 + dd * .012) { d.ovr++; for (const k of ['spd', 'craft', 'cons', 'tire']) if (R() < .4) d[k] = Math.min(99, d[k] + 1); } }
+  // computer owners invest
+  if (!t.owner) { if (t.cash < 0) book(t, 'Owner investment', -t.cash + 1e6); aiTurn(L, t); }
+}
+
+// ---------- owner actions (humans and computer) ----------
+function startDept(L, t, k) {
+  const D = t.depts[k], s = t.series; if (!D) throw new Error('No such department');
+  if (D.lvl >= 10) throw new Error('Already maxed'); if (D.build) throw new Error('Already upgrading');
+  const cost = deptCost(s, D.lvl + 1) * (s === 'f1' ? (1 - t.depts.factory.lvl * .025) : 1);
+  if (t.cash < cost) throw new Error('Not enough cash');
+  book(t, 'Upgrades', -cost); if (s === 'f1') t.capSpent += cost;
+  D.build = { to: D.lvl + 1, left: deptRaces(s, D.lvl + 1) }; return cost;
+}
+function aiTurn(L, t) {
+  const s = t.series, keep = s === 'cup' ? 6e6 : 40e6;
+  if (t.cash < keep) return;
+  if (R() < .25) {
+    const W2 = s === 'cup' ? ['engine', 'aero', 'chassis', 'data', 'pit', 'ss', 'road', 'fab'] : ['aero', 'aero', 'chassis', 'pu', 'rel', 'pit', 'strat', 'factory'];
+    const k = W2.filter(k => !t.depts[k].build && t.depts[k].lvl < 10).sort((a, b) => t.depts[a].lvl - t.depts[b].lvl)[0];
+    if (k) { try { startDept(L, t, k); } catch (e) { } }
+  }
+  if (s === 'f1' && t.projects.length < 2 && R() < .35 && t.capSpent < COST_CAP * .85) { const p = pick(F1_PROJECTS); try { startProject(L, t, p.id); } catch (e) { } }
+}
+function atr(L, t) { const st = standings(L, 'f1').teams; const i = st.findIndex(x => x.tid === t.id); const n = L.f1.teams.length; return i < 0 ? 1.15 : .7 + (i / Math.max(1, n - 1)) * .45; }
+function startProject(L, t, pid) {
+  const p = F1_PROJECTS.find(x => x.id === pid); if (!p) throw new Error('No such project');
+  if (t.projects.some(x => x.id === pid)) throw new Error('Already in development');
+  if (t.projects.length >= 3) throw new Error('Wind tunnel booked: 3 projects at a time');
+  const cost = p.cost * (1 - t.depts.factory.lvl * .03); if (t.cash < cost) throw new Error('Not enough cash');
+  if (t.capSpent + cost > COST_CAP) throw new Error('That would break the cost cap');
+  const a = atr(L, t); book(t, 'Development', -cost); t.capSpent += cost;
+  t.projects.push({ id: p.id, name: p.name, area: p.area, gain: p.gain * (2 - a) * .9, left: Math.max(1, Math.round(p.races * a)) });
+  return cost;
+}
+
+// human action dispatcher (edge function calls this with the signed-in owner)
+function act(L, uid, a) { NID = Math.max(NID, L.nid || 1); try { return act0(L, uid, a); } finally { L.nid = NID; } }
+function act0(L, uid, a) {
+  const O = L.owners[uid]; if (!O && a.kind !== 'join') throw new Error('Create a team first');
+  const s = a.s; const S = s && L[s]; const t = S && O && O.teams[s] ? teamOf(L, s, O.teams[s]) : null;
+  const need = () => { if (!t) throw new Error('You have no ' + (s === 'cup' ? 'Cup' : 'Formula') + ' team yet'); return t; };
+  switch (a.kind) {
+    case 'join': { L.owners[uid] = L.owners[uid] || { name: String(a.name || 'Owner').slice(0, 24), teams: {} }; return { ok: 1 }; }
+    case 'create': {
+      if (!O) throw new Error('Join first'); if (O.teams[s]) throw new Error('You already own a team in this series');
+      const name = String(a.team || '').trim().slice(0, 32); if (name.length < 3) throw new Error('Team name too short');
+      if (S.teams.some(x => x.name.toLowerCase() === name.toLowerCase())) throw new Error('That name is taken');
+      const tm = newTeam(L, s, name, 40, 50e6, [a.c1 || '#d40000', a.c2 || '#ffffff'], uid);
+      for (const k in tm.depts) tm.depts[k].lvl = s === 'cup' ? 2 : 2; tm.fans = s === 'cup' ? 15000 : 60000; tm.prestige = 30;
+      if (s === 'cup') { tm.engine = 'C'; tm.make = MAKES[a.make] ? a.make : 'Apex'; let n = clamp(parseInt(a.num) || 0, 0, 99); const taken = new Set(S.teams.flatMap(x => x.cars.map(c => c.num))); while (!n || taken.has(n)) n = ri(1, 99); const car = addCar(L, tm, n, false); car.chassis = [{ id: nid('k'), cond: 1, type: 'all' }, { id: nid('k'), cond: 1, type: 'all' }]; }
+      else { const pu = PU.find(x => x.id === a.pu); if (pu && pu.pow >= 86) throw new Error(pu.name + ' only supplies proven teams. Pick another engine maker; you can switch between seasons once your prestige reaches 60.'); tm.pu = pu ? pu.id : 'atlas'; tm.prizeFund = 35e6; addCar(L, tm, 0); addCar(L, tm, 0); const used = new Set(S.teams.flatMap(x => x.cars.map(c => c.num))); for (const c of tm.cars) { let n; do n = ri(2, 99); while (used.has(n)); used.add(n); c.num = n; } }
+      // the $50M sponsor that starts every new team
+      tm.sponsors = [{ id: nid('p'), name: a.sponsor ? String(a.sponsor).slice(0, 28) : pick(SPONSORS), slot: s === 'cup' ? 'primary' : 'title', val: 0, yrs: 1, goal: null, launch: 1 }];
+      book(tm, 'Launch sponsor', 0);
+      // starter crew (walk-ons) and a rookie-level driver so the car can race; owner upgrades from here
+      for (const r of (s === 'cup' ? CUP_CREW : F1_CREW)) { const c = newCrew(s, 48, r); c.team = tm.id; c.yrs = 1; tm.crew.push(c.id); L.people.crew.push(c); }
+      for (const car of tm.cars) { const st = newStaff(s, 52, s === 'cup' ? 'cc' : 'eng'); st.team = tm.id; st.yrs = 1; car.cc = st.id; L.people.staff.push(st);
+        const d = newDriver(s, s === 'cup' ? 55 : 64); d.age = ri(19, 24); sign(L, tm, d, car, driverAsk(d), 1); L.people.drivers.push(d); }
+      if (s === 'f1') { const td = newStaff(s, 55, 'td'); td.team = tm.id; td.yrs = 1; tm.staff.td = td.id; L.people.staff.push(td); }
+      S.teams.push(tm); O.teams[s] = tm.id; offers(L, tm);
+      news(L, `🚀 New team: ${name} enters the ${s === 'cup' ? 'Cup Series' : 'Formula World Championship'} with a $50 million launch sponsor.`, s);
+      return { ok: 1, team: tm.id };
+    }
+    case 'dept': return { ok: 1, cost: startDept(L, need(), a.k) };
+    case 'project': return { ok: 1, cost: startProject(L, need(), a.p) };
+    case 'engine': { need(); if (s !== 'cup' || !ENGINE_TIERS[a.tier]) throw new Error('Bad engine tier'); const need2 = { C: 0, B: 45, A: 70 }[a.tier]; if (t.prestige < need2) throw new Error('Engine builders want proven teams: prestige ' + need2 + ' needed'); t.engine = a.tier; return { ok: 1 }; }
+    case 'make': { need(); if (s !== 'cup' || !MAKES[a.make]) throw new Error('Pick Apex, Vanguard or Titan'); if (S.round > 0 && S.phase === 'season') throw new Error('Manufacturer deals change only between seasons'); t.make = a.make; news(L, `🏭 ${t.name} signs with ${a.make}.`, s); return { ok: 1 }; }
+    case 'pu': { need(); const p = PU.find(x => x.id === a.pu); if (s !== 'f1' || !p) throw new Error('Bad supplier'); if (S.round > 0 && S.phase === 'season') throw new Error('Supplier deals change only between seasons'); if (p.pow >= 86 && t.prestige < 60) throw new Error(p.name + ' only supplies proven teams (prestige 60)'); t.pu = p.id; return { ok: 1 }; }
+    case 'chassis': { need(); if (s !== 'cup') throw new Error('Cup only'); const car = t.cars.find(c => c.num === a.num) || t.cars[0]; const cost = M(420000 * (1 - t.depts.fab.lvl * .04)); if (t.cash < cost) throw new Error('Not enough cash'); if (car.chassis.length >= 6) throw new Error('Six chassis is the limit per car'); book(t, 'New chassis', -cost); car.chassis.push({ id: nid('k'), cond: 1, type: 'all' }); car.chassis.sort((x, y) => y.cond - x.cond); return { ok: 1, cost }; }
+    case 'addcar': { need(); if (s !== 'cup') throw new Error('Formula teams run two cars'); if (t.cars.length >= 4) throw new Error('Four cars is the limit'); const cost = 2.5e6; if (t.cash < cost) throw new Error('Need $2.5M to start a new car'); book(t, 'New car program', -cost); const taken = new Set(S.teams.flatMap(x => x.cars.map(c => c.num))); let n = clamp(parseInt(a.num) || 0, 0, 99); while (!n || taken.has(n)) n = ri(1, 99); const car = addCar(L, t, n, false); car.chassis = [{ id: nid('k'), cond: 1, type: 'all' }, { id: nid('k'), cond: 1, type: 'all' }]; return { ok: 1, num: n }; }
+    case 'charter': { need(); if (s !== 'cup') throw new Error('Cup only'); const car = t.cars.find(c => c.num === a.num && !c.charter); if (!car) throw new Error('Pick an open car'); const seller = S.teams.filter(x => !x.owner && x.cars.some(c => c.charter) && x.cash < 25e6).sort((x, y) => x.prestige - y.prestige)[0]; const price = 38e6 + (seller ? 0 : 8e6); if (t.cash < price) throw new Error('Charters cost $' + (price / 1e6) + 'M'); book(t, 'Charter purchase', -price); car.charter = true; if (seller) { const sc = seller.cars.find(c => c.charter); sc.charter = false; book(seller, 'Charter sale', price); } news(L, `📜 ${t.name} buys a charter for the #${car.num}${seller ? ' from ' + seller.name : ''} ($${price / 1e6}M).`, s); return { ok: 1 }; }
+    case 'hire': { // driver
+      need(); const d = byId(L, 'drivers', a.id); if (!d || d.series !== s) throw new Error('No such driver');
+      const car = t.cars.find(c => c.num === a.num) || t.cars[0]; let cost = 0;
+      if (d.team && d.team !== t.id) { const ot = teamOf(L, s, d.team); cost = M(d.sal * Math.max(1, d.yrs) * .6); if (ot && ot.owner) throw new Error('That driver is signed by another owner'); if (t.cash < cost) throw new Error('Buyout costs ' + money(cost)); book(t, 'Driver buyout', -cost); if (ot) { book(ot, 'Driver buyout', cost); const oc = ot.cars.find(c => c.driver === d.id); if (oc) { const rep = L.people.drivers.filter(x => !x.team && x.series === s).sort((a, b) => b.ovr - a.ovr)[0]; if (rep) sign(L, ot, rep, oc, driverAsk(rep), 1); else oc.driver = null; } } }
+      const sal = Math.max(driverAsk(d), parseInt(a.sal) || 0), yrs = clamp(parseInt(a.yrs) || 2, 1, 4);
+      if (s === 'cup' && d.ovr >= 80 && t.prestige < 50 && !(parseInt(a.sal) > driverAsk(d) * 1.4)) throw new Error(d.name + ' wants a winning ride: pay 40% over asking or raise your prestige');
+      const old = byId(L, 'drivers', car.driver); if (old) { old.team = null; old.car = null; }
+      sign(L, t, d, car, sal, yrs); news(L, `✍️ ${t.name} signs ${d.name} to drive the #${car.num} (${yrs} yr, ${money(sal)}/yr).`, s); return { ok: 1, cost };
+    }
+    case 'crew': { need(); const c = byId(L, 'crew', a.id); if (!c || c.series !== s || c.team) throw new Error('Not available'); if (t.crew.length >= (s === 'cup' ? 5 * t.cars.length + 2 : 7)) throw new Error('Crew is full: release someone first'); c.team = t.id; c.yrs = 2; t.crew.push(c.id); return { ok: 1 }; }
+    case 'crewcut': { need(); const i = t.crew.indexOf(a.id); if (i < 0) throw new Error('Not on your crew'); const c = byId(L, 'crew', a.id); c.team = null; t.crew.splice(i, 1); book(t, 'Severance', -M(c.sal * .25)); return { ok: 1 }; }
+    case 'staff': { need(); const st = byId(L, 'staff', a.id); if (!st || st.series !== s || st.team) throw new Error('Not available'); if (st.role === 'td') { const o = t.staff.td && byId(L, 'staff', t.staff.td); if (o) o.team = null; t.staff.td = st.id; } else { const car = t.cars.find(c => c.num === a.num) || t.cars[0]; const o = car.cc && byId(L, 'staff', car.cc); if (o) o.team = null; car.cc = st.id; } st.team = t.id; st.yrs = 2; return { ok: 1 }; }
+    case 'sponsor': { need(); const i = t.offers.findIndex(o => o.id === a.id); if (i < 0) throw new Error('Offer expired'); const o = t.offers[i]; const cap = s === 'cup' ? 3 + t.cars.length * 2 : 8; if (t.sponsors.length >= cap) throw new Error('No free sponsor space on the car'); t.sponsors.push(o); t.offers.splice(i, 1); news(L, `🤝 ${o.name} signs on with ${t.name} (${money(o.val)}/season).`, s); return { ok: 1 }; }
+    case 'strat': { need(); if (a.agg) t.strat.agg = ['aggressive', 'balanced', 'conservative'].includes(a.agg) ? a.agg : 'balanced'; if (a.pit) t.strat.pit = ['tires', 'balanced', 'track'].includes(a.pit) ? a.pit : 'balanced'; return { ok: 1 }; }
+    case 'colors': { need(); if (/^#[0-9a-f]{6}$/i.test(a.c1)) t.c1 = a.c1; if (/^#[0-9a-f]{6}$/i.test(a.c2)) t.c2 = a.c2; return { ok: 1 }; }
+    default: throw new Error('Unknown action');
+  }
+}
+function money(n) { const a = Math.abs(n); return (n < 0 ? '-' : '') + '$' + (a >= 1e6 ? (a / 1e6).toFixed(a >= 1e8 ? 0 : 1) + 'M' : a >= 1e3 ? Math.round(a / 1e3) + 'k' : M(a)); }
+
+// sponsor offers: better results and more fans = bigger offers
+function offers(L, t) {
+  const v = teamValue(t), n = ri(2, 4); t.offers = t.offers.filter(o => o.exp > L.slotN);
+  for (let i = 0; i < n; i++) {
+    const slot = t.series === 'cup' ? pick(['primary', 'secondary', 'associate', 'associate']) : pick(['primary', 'partner', 'partner', 'title']);
+    const f = { title: .45, primary: .3, secondary: .15, associate: .05, partner: .08 }[slot] * rr(.7, 1.3);
+    const goal = R() < .4 ? pick([['top20', 'Finish top 20 in points', .25], ['win', 'Win a race', .5], ['top10', 'Finish top 10 in points', .4], ['chase', 'Make the Chase', .35]].filter(x => t.series === 'cup' || x[0] !== 'chase')) : null;
+    t.offers.push({ id: nid('o'), name: pick(SPONSORS), slot, val: M(v * f / 1000) * 1000, yrs: ri(1, 3), goal: goal ? { k: goal[0], txt: goal[1], bonus: M(v * f * goal[2] / 1000) * 1000 } : null, exp: (L.slotN || 0) + 6 });
+  }
+}
+
+// ---------- season end / offseason ----------
+function seasonEnd(L, s) {
+  const S = L[s], st = standings(L, s); S.phase = 'off';
+  const champ = st.drivers[0]; S.champ = champ ? { did: champ.did, name: champ.name, tid: champ.tid } : null;
+  if (champ) { const d = byId(L, 'drivers', champ.did); d.titles++; news(L, `🏆 ${champ.name} is the ${L.year} ${s === 'cup' ? 'Cup Series' : 'Formula World'} champion!`, s); }
+  // F1 constructors prize fund for next season + prestige
+  const n = st.teams.length;
+  st.teams.forEach((x, i) => { const t = teamOf(L, s, x.tid); if (!t) return; if (s === 'f1') t.prizeFund = M((150e6 - i * (110e6 / Math.max(1, n - 1))) ); t.prestige = clamp(M(t.prestige * .7 + (100 - i * (100 / n)) * .3), 10, 100);
+    t.hist.push({ season: L.season, year: L.year, pos: i + 1, pts: x.pts, w: x.w }); });
+  // sponsor goals
+  for (const t of S.teams) for (const sp of t.sponsors) if (sp.goal) { const di = st.drivers.findIndex(d => d.tid === t.id); const w = st.drivers.filter(d => d.tid === t.id).reduce((a, d) => a + d.w, 0);
+    const ok = { top20: di >= 0 && di < 20, top10: di >= 0 && di < 10, win: w > 0, chase: S.chaseField && S.chaseField.some(id => byId(L, 'drivers', id).team === t.id) }[sp.goal.k]; if (ok) { book(t, 'Sponsor bonuses', sp.goal.bonus); } }
+}
+function offseason(L) {
+  // both series finished -> new season for both
+  L.season++; L.year++;
+  for (const s of ['cup', 'f1']) {
+    const S = L[s];
+    for (const t of S.teams) {
+      t.sponsors.forEach(sp => sp.yrs--); const gone = t.sponsors.filter(sp => sp.yrs <= 0); t.sponsors = t.sponsors.filter(sp => sp.yrs > 0);
+      if (!t.owner) { while (t.sponsors.length < (s === 'cup' ? 3 : 4)) { const v = teamValue(t); t.sponsors.push({ id: nid('p'), name: pick(SPONSORS), slot: 'primary', val: M(v * rr(.15, .35) / 1000) * 1000, yrs: ri(1, 3), goal: null }); } }
+      offers(L, t); t.books = { inc: 0, out: 0, lines: {} }; t.capSpent = 0; t.season = { pts: 0, wins: 0, t5: 0, t10: 0 };
+      if (s === 'cup') for (const c of t.cars) { c.chassis.forEach(k => k.cond = Math.min(1, k.cond + .25)); }
+      // pit crew academy graduates
+      const lvl = t.depts.pit.lvl; if (R() < .35 + lvl * .06) { const c = newCrew(s, 45 + lvl * 4.5, pick(s === 'cup' ? CUP_CREW : F1_CREW)); L.people.crew.push(c); if (t.owner) { c.team = t.id; c.yrs = 2; t.crew.push(c.id); news(L, `🎓 ${t.name}'s pit crew academy graduates ${c.name} (${c.role}, ${c.rat}).`, s); } }
+      for (const id of t.crew) { const c = byId(L, 'crew', id); if (c) c.rat = clamp(c.rat + ri(0, 2 + Math.floor(lvl / 3)) - (c.age > 36 ? 2 : 0), 20, 99); }
+    }
+    // drivers age, develop, retire; contracts run out
+    for (const d of L.people.drivers.filter(x => x.series === s)) {
+      d.age++; d.yrs = Math.max(0, d.yrs - 1); d.wins = 0; d.starts = 0;
+      if (d.age < 28) d.ovr = Math.min(d.pot, d.ovr + ri(0, 4)); else if (d.age > 36) d.ovr = Math.max(20, d.ovr - ri(0, 3));
+      if (d.age > 44 || (d.age > 38 && R() < .25)) { d.retired = true; const t = d.team && teamOf(L, s, d.team); if (t) { const c = t.cars.find(c => c.driver === d.id); if (c) c.driver = null; } d.team = null; }
+      if (d.yrs <= 0 && d.team) { const t = teamOf(L, s, d.team); if (t && !t.owner && R() < .7) { d.yrs = ri(1, 3); d.sal = driverAsk(d); } else if (t && t.owner) { d.yrs = 1; } else { const c = t && t.cars.find(c => c.driver === d.id); if (c) c.driver = null; d.team = null; } }
+    }
+    L.people.drivers = L.people.drivers.filter(d => !d.retired || d.titles);
+    for (let i = 0; i < (s === 'cup' ? 10 : 6); i++) { const d = newDriver(s, s === 'cup' ? rr(48, 72) : rr(58, 80)); d.age = ri(18, 22); d.pot = clamp(d.ovr + ri(8, 25), d.ovr, 99); L.people.drivers.push(d); }
+    // empty seats: computer teams sign the best free drivers
+    for (const t of S.teams) for (const c of t.cars) if (!c.driver) { const d = L.people.drivers.filter(x => x.series === s && !x.team && !x.retired).sort((a, b) => b.ovr - a.ovr)[t.owner ? L.people.drivers.length : 0] || null; if (d && !t.owner) sign(L, t, d, c, driverAsk(d), ri(1, 3)); }
+    S.round = 0; S.phase = 'season'; S.results = []; S.chaseField = null; S.champ = null;
+  }
+  news(L, `🟢 Season ${L.season} (${L.year}) begins.`);
+}
+// one slot: run the next race in both series (if their season is live); when both are done, offseason
+function step(L, seed) { NID = Math.max(NID, L.nid || 1); setR(rng(seed ^ 0x9e37)); try { return step0(L, seed); } finally { L.nid = NID; } }
+function step0(L, seed) {
+  L.slotN = (L.slotN || 0) + 1; const out = {};
+  for (const s of ['cup', 'f1']) if (L[s].phase === 'season') out[s] = runRace(L, s, (seed + (s === 'cup' ? 1 : 2)) >>> 0);
+  if (L.cup.phase === 'off' && L.f1.phase === 'off' && !out.cup && !out.f1) offseason(L);
+  else if (L.slotN % 3 === 0) for (const s of ['cup', 'f1']) for (const t of L[s].teams) if (t.owner) offers(L, t);
+  return out;
+}
+// public view of the league for the site (no secrets in here anyway)
+function view(L) {
+  const P = { season: L.season, year: L.year, slotN: L.slotN || 0, news: L.news.slice(-30), owners: Object.fromEntries(Object.entries(L.owners).map(([k, o]) => [k, { name: o.name, teams: o.teams }])) };
+  for (const s of ['cup', 'f1']) { const S = L[s]; P[s] = { round: S.round, phase: S.phase, cal: S.cal, champ: S.champ, chaseField: S.chaseField, standings: standings(L, s), results: S.results.map(r => ({ round: r.round, track: r.track, name: r.name, win: r.res[0] && { name: r.res[0].name, num: r.res[0].num, team: r.res[0].team }, leadChanges: r.leadChanges, cautions: r.cautions })),
+    teams: S.teams.map(t => ({ id: t.id, name: t.name, owner: t.owner, c1: t.c1, c2: t.c2, fans: t.fans, prestige: t.prestige, cars: t.cars.map(c => ({ num: c.num, charter: c.charter, driver: c.driver })), make: t.make, engine: t.engine, pu: t.pu, hist: t.hist })) }; }
+  return P;
+}
+
+// private detail for one owner's team (finances, people, garage)
+function teamDetail(L, s, t) {
+  const P = L.people, dr = id => P.drivers.find(x => x.id === id), st = id => P.staff.find(x => x.id === id), cr = id => P.crew.find(x => x.id === id);
+  const D = {}; for (const k in t.depts) { const d = t.depts[k]; D[k] = { lvl: d.lvl, build: d.build, name: DEPTS[s][k].name, desc: DEPTS[s][k].desc, next: d.lvl < 10 ? deptCost(s, d.lvl + 1) * (s === 'f1' ? (1 - t.depts.factory.lvl * .025) : 1) : null, races: d.lvl < 10 ? deptRaces(s, d.lvl + 1) : null, upkeep: deptUpkeep(s, d.lvl) }; }
+  return { id: t.id, series: s, name: t.name, c1: t.c1, c2: t.c2, cash: t.cash, fans: t.fans, prestige: t.prestige, value: teamValue(t), engine: t.engine, make: t.make, pu: t.pu, parts: t.parts, projects: t.projects, capSpent: t.capSpent, prizeFund: t.prizeFund,
+    depts: D, strat: t.strat, books: t.books, sponsors: t.sponsors, offers: t.offers, hist: t.hist, crewRating: crewRating(L, t),
+    cars: t.cars.map(c => ({ num: c.num, charter: c.charter, chassis: c.chassis, driver: dr(c.driver) || null, cc: c.cc ? st(c.cc) : null })),
+    td: t.staff.td ? st(t.staff.td) : null, crew: t.crew.map(cr).filter(Boolean) };
+}
+function marketView(L, s) {
+  const P = L.people, tn = id => { const t = L[s].teams.find(x => x.id === id); return t ? t.name : null; };
+  const drivers = P.drivers.filter(d => d.series === s && !d.retired).sort((a, b) => b.ovr - a.ovr).map(d => ({ ...d, teamName: tn(d.team), ask: driverAsk(d) }));
+  const crew = P.crew.filter(c => c.series === s && !c.team).sort((a, b) => b.rat - a.rat).slice(0, 60);
+  const staff = P.staff.filter(c => c.series === s && !c.team).sort((a, b) => b.rat - a.rat).slice(0, 30);
+  return { drivers, crew, staff };
+}
+const API = { create, step, act, view, standings, race, entries, carPerf, money, teamValue, deptCost, deptRaces, deptUpkeep, DEPTS, F1_PROJECTS, PU, MAKES, ENGINE_TIERS, COST_CAP, CUP_CREW, F1_CREW, driverAsk, atr, TR, offers, rng, teamDetail, marketView };
+if (typeof module !== 'undefined') module.exports = API; else root.FT = API;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

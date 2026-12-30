@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Full Throttle — Own a NASCAR or Formula 1 team</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏁</text></svg>">
+<style>
+:root{--acc:#e10600;--acc2:#ffd100;--bg:#07080b;--card:#11141a;--line:#232833;--mut:#8b93a3}
+body.f1{--acc:#e10600;--acc2:#ffffff}
+body.cup{--acc:#ffd100;--acc2:#e10600}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:#eef1f6;font-family:"Segoe UI",Roboto,Arial,sans-serif}
+a{color:var(--acc)}
+body{background:radial-gradient(1200px 500px at 80% -10%,rgba(225,6,0,.16),transparent 60%),repeating-linear-gradient(90deg,rgba(255,255,255,.015) 0 2px,transparent 2px 80px),var(--bg);min-height:100vh}
+header{position:sticky;top:0;z-index:20;background:rgba(7,8,11,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;gap:14px;max-width:1240px;margin:0 auto;padding:10px 16px}
+.logo{font-weight:900;font-style:italic;font-size:24px;letter-spacing:1px;text-decoration:none;color:#fff;white-space:nowrap}
+.logo span{color:var(--acc)}
+.series{display:flex;gap:4px;background:#0c0e13;border:1px solid var(--line);border-radius:30px;padding:3px}
+.series button{border:0;background:transparent;color:#cfd5e0;font-weight:900;letter-spacing:1px;padding:8px 16px;border-radius:30px;cursor:pointer;font-size:14px;font-style:italic}
+.series button.on.cup{background:linear-gradient(90deg,#ffd100,#f39c00);color:#111}
+.series button.on.f1{background:linear-gradient(90deg,#e10600,#9a0400);color:#fff}
+.sp{flex:1}
+.who{font-size:13px;color:var(--mut)}.who b{color:#fff}
+.btn{background:var(--acc);color:#111;border:0;border-radius:7px;padding:9px 16px;font-weight:800;cursor:pointer;font-size:14px;text-decoration:none;display:inline-block}
+body.f1 .btn{color:#fff}
+.btn.ghost{background:transparent;color:#fff;border:1px solid var(--line)}
+.btn.sm{padding:6px 11px;font-size:12.5px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+nav.sub{display:flex;gap:2px;max-width:1240px;margin:0 auto;padding:0 12px;overflow-x:auto}
+nav.sub a{color:#c5ccd8;text-decoration:none;padding:10px 12px;font-weight:700;font-size:14px;border-bottom:3px solid transparent;white-space:nowrap}
+nav.sub a.on{color:#fff;border-color:var(--acc)}
+main{max-width:1240px;margin:0 auto;padding:18px 16px 60px}
+.grid{display:grid;gap:14px}.g2{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}.g3{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}.g4{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;position:relative;overflow:hidden}
+.card h3{margin:0 0 10px;font-size:15px;letter-spacing:1.5px;text-transform:uppercase;color:#fff;font-style:italic}
+.card h3 small{color:var(--mut);font-style:normal;letter-spacing:0;text-transform:none;font-weight:400}
+.stat{font-size:28px;font-weight:900;font-style:italic}.stat small{font-size:13px;color:var(--mut);font-style:normal;font-weight:600}
+.lab{font-size:11px;letter-spacing:2px;color:var(--mut);text-transform:uppercase}
+.mut{color:var(--mut)}.ok{color:#3ddc84}.bad{color:#ff5a5a}.gold{color:#ffd84a}
+table{width:100%;border-collapse:collapse;font-size:14px}th{font-size:11px;letter-spacing:1.5px;color:var(--mut);text-transform:uppercase;text-align:left;padding:7px 6px;border-bottom:1px solid var(--line)}td{padding:7px 6px;border-bottom:1px solid #1a1e27}
+tr.me td{background:rgba(255,216,74,.08)}
+.num{display:inline-block;min-width:30px;text-align:center;font-weight:900;font-style:italic;border-radius:3px;padding:1px 5px;font-size:13px}
+.bar{height:8px;background:#1d222c;border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2))}
+.dept{display:flex;flex-direction:column;gap:8px}
+.lvl{display:flex;gap:3px}.lvl i{flex:1;height:10px;border-radius:2px;background:#1d222c}.lvl i.on{background:var(--acc)}.lvl i.bld{background:repeating-linear-gradient(45deg,var(--acc2) 0 4px,transparent 4px 8px)}
+.hero{position:relative;border-radius:14px;overflow:hidden;min-height:420px;display:flex;align-items:flex-end;background:#000;border:1px solid var(--line)}
+.hero iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;opacity:.85}
+.hero .in{position:relative;padding:28px;background:linear-gradient(0deg,rgba(0,0,0,.92),rgba(0,0,0,0));width:100%}
+.hero h1{margin:0;font-size:52px;font-weight:900;font-style:italic;line-height:1;letter-spacing:1px}
+.hero p{max-width:720px;color:#d6dbe5;font-size:17px}
+.pill{display:inline-block;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:800;letter-spacing:1px;background:#1d222c;color:#cfd5e0}
+.pill.y{background:#3a3000;color:#ffd84a}.pill.g{background:#06351c;color:#3ddc84}.pill.r{background:#3a0a0a;color:#ff7a7a}
+input,select{background:#0b0d12;border:1px solid var(--line);color:#fff;border-radius:7px;padding:9px 10px;font-size:14px;font-family:inherit}
+input[type=color]{padding:2px;width:52px;height:38px}
+label{display:block;font-size:12px;color:var(--mut);margin:10px 0 4px;letter-spacing:.5px}
+.opt{border:2px solid var(--line);border-radius:10px;padding:12px;cursor:pointer;transition:.15s}.opt:hover{border-color:#444}.opt.on{border-color:var(--acc);background:rgba(255,255,255,.03)}.opt.lock{opacity:.45;cursor:not-allowed}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111;border:1px solid var(--acc);padding:12px 18px;border-radius:9px;z-index:50;font-weight:700;display:none;max-width:90vw}
+.watch{display:flex;align-items:center;gap:12px;padding:12px;border-radius:10px;background:linear-gradient(90deg,rgba(225,6,0,.25),rgba(0,0,0,0));border:1px solid rgba(225,6,0,.4);text-decoration:none;color:#fff}
+.watch b{font-size:16px}.watch .play{width:44px;height:44px;border-radius:50%;background:var(--acc);display:flex;align-items:center;justify-content:center;font-size:18px;color:#111;flex:none}
+body.f1 .watch .play{color:#fff}
+.news div{padding:8px 0;border-bottom:1px solid #1a1e27;font-size:14px}
+.tag{font-size:11px;color:var(--mut)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;z-index:40;padding:16px}
+.modal .card{max-width:420px;width:100%}
+.car-swatch{width:100%;height:90px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:900;font-style:italic;font-size:44px;text-shadow:0 2px 0 rgba(0,0,0,.25)}
+@media(max-width:700px){.hero h1{font-size:34px}.top{flex-wrap:wrap}.logo{font-size:20px}.series button{padding:7px 11px;font-size:13px}}
+</style></head>
+<body class="cup">
+<header>
+  <div class="top">
+    <a class="logo" href="#home">FULL <span>THROTTLE</span></a>
+    <div class="series"><button id="tCup" class="cup on">🏁 NASCAR</button><button id="tF1" class="f1">FORMULA 1</button></div>
+    <div class="sp"></div>
+    <div class="who" id="who"></div>
+  </div>
+  <nav class="sub" id="nav"></nav>
+</header>
+<main id="main"><div class="card">Loading the paddock…</div></main>
+<div class="toast" id="toast"></div>
+<div class="modal" id="auth"><div class="card">
+  <h3 id="authT">Sign up — it's free</h3>
+  <label>Owner name</label><input id="aName" placeholder="What the paddock calls you" style="width:100%">
+  <label>Email</label><input id="aEmail" type="email" style="width:100%">
+  <label>Password</label><input id="aPass" type="password" style="width:100%">
+  <div style="display:flex;gap:8px;margin-top:14px"><button class="btn" id="aGo">Create account</button><button class="btn ghost" id="aSwap">I have an account</button><button class="btn ghost" onclick="$('auth').style.display='none'">✕</button></div>
+  <p class="mut" id="aMsg" style="font-size:13px"></p>
+</div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="tracks.js?v=2"></script>
+<script>
+'use strict';
+const SB_URL='https://kvqpzuipvodetdnijmzb.supabase.co',SB_KEY='sb_publishable_wBAMjvvaJjAhC9f1V-2MPw_7WkrDPbO',FN=SB_URL+'/functions/v1/ft';
+const sb=supabase.createClient(SB_URL,SB_KEY);
+const $=id=>document.getElementById(id),esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+const money=n=>{n=+n||0;const a=Math.abs(n);return(n<0?'-':'')+'$'+(a>=1e9?(a/1e9).toFixed(2)+'B':a>=1e6?(a/1e6).toFixed(a>=1e8?0:1)+'M':a>=1e3?Math.round(a/1e3)+'k':Math.round(a))};
+let SER=localStorage.ftSeries||'cup',USER=null,LG=null,MINE={},MKT={},RACES=[];
+const SNAME={cup:'NASCAR Cup Series',f1:'Formula 1 World Championship'},SHORT={cup:'NASCAR',f1:'Formula 1'};
+const MAKES={Apex:'Aero-first body. Fastest on intermediates and superspeedways.',Vanguard:'Horsepower brand. Best engines, strong on big tracks.',Titan:'Tough mechanical-grip car. Short tracks, road courses, fewer failures.'};
+const PU=[['nordwerk','Nordwerk',88,90,22e6],['veloce','Veloce Motori',86,84,20e6],['kaiju','Kaiju Power',84,88,18e6],['albion','Albion Power',82,86,17e6],['liberty','Liberty Dynamics',78,80,15e6],['atlas','Atlas Propulsion',75,82,14e6]];
+const ENG={C:['Customer engine lease',0,'$70k/race'],B:['Alliance engine program',45,'$115k/race'],A:['Factory engine partner',70,'$170k/race']};
+const F1P=[['fw','Front wing',3.5e6,2],['floor','Floor & diffuser',7e6,4],['side','Sidepods & engine cover',5e6,3],['rw','Low-drag rear wing',2.5e6,2],['susp','Suspension geometry',4e6,3],['cool','Cooling package',3e6,2],['brake','Brake-by-wire & brakes',2.2e6,2],['ers','Energy recovery software',3.2e6,2],['weight','Weight reduction program',6e6,4],['relpk','Reliability package',2.8e6,2]];
+function toast(t,bad){const e=$('toast');e.textContent=t;e.style.borderColor=bad?'#ff5a5a':'var(--acc)';e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3800)}
+function trk(s,id){return FT_TRACKS[s].find(t=>t.id===id)}
+function nextRaceTime(){const now=new Date(),c=new Date(now.toLocaleString('en-US',{timeZone:'America/Chicago'}));const h=c.getHours();const nx=h<8?'today 8:00 AM':h<20?'today 8:00 PM':'tomorrow 8:00 AM';return nx+' Central'}
+async function act(body){if(!USER){openAuth();throw new Error('Sign in first')}const {data:{session}}=await sb.auth.getSession();
+  const r=await fetch(FN,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token,apikey:SB_KEY},body:JSON.stringify(Object.assign({s:SER},body))});
+  const j=await r.json().catch(()=>({error:'Network error'}));if(!r.ok||j.error){toast(j.error||'Something went wrong',1);throw new Error(j.error)}await loadAll();return j}
+async function loadAll(){
+  const [lg,mk,rc]=await Promise.all([sb.from('league').select('view').eq('id',1).maybeSingle(),sb.from('market').select('series,data'),sb.from('races').select('id,series,season,round,track,at,rec->leadChanges,rec->cautions').order('id',{ascending:false}).limit(140)]);
+  LG=lg.data&&lg.data.view;MKT={};(mk.data||[]).forEach(r=>MKT[r.series]=r.data);RACES=rc.data||[];
+  MINE={};if(USER){const {data}=await sb.from('team_private').select('series,data').eq('owner',USER.id);(data||[]).forEach(r=>MINE[r.series]=r.data)}
+  render();
+}
+function setSeries(s){SER=s;localStorage.ftSeries=s;document.body.className=s;$('tCup').classList.toggle('on',s==='cup');$('tF1').classList.toggle('on',s==='f1');render()}
+$('tCup').onclick=()=>setSeries('cup');$('tF1').onclick=()=>setSeries('f1');
+function openAuth(signin){$('auth').style.display='flex';mode=signin?'in':'up';$('authT').textContent=signin?'Sign in':'Sign up — it\'s free';$('aGo').textContent=signin?'Sign in':'Create account';$('aSwap').textContent=signin?'New here? Sign up':'I have an account';$('aName').parentElement;$('aName').style.display=$('aName').previousElementSibling.style.display=signin?'none':''}
+let mode='up';$('aSwap').onclick=()=>openAuth(mode==='up');
+$('aGo').onclick=async()=>{const e=$('aEmail').value.trim(),p=$('aPass').value;$('aMsg').textContent='…';
+  if(mode==='up'){const {error}=await sb.auth.signUp({email:e,password:p,options:{data:{name:$('aName').value.trim()}}});if(error){$('aMsg').textContent=error.message;return}}
+  const {error}=await sb.auth.signInWithPassword({email:e,password:p});if(error){$('aMsg').textContent=error.message;return}$('auth').style.display='none';toast('Welcome to the paddock!')};
+sb.auth.onAuthStateChange((_,s)=>{USER=s&&s.user||null;whoBar();loadAll()});
+function whoBar(){$('who').innerHTML=USER?`<b>${esc((USER.user_metadata||{}).name||USER.email.split('@')[0])}</b> · <a href="#" id="out">sign out</a>`:`<button class="btn sm" id="su">Sign up free</button> <button class="btn ghost sm" id="si">Sign in</button>`;
+  if(USER)$('out').onclick=e=>{e.preventDefault();sb.auth.signOut()};else{$('su').onclick=()=>openAuth(false);$('si').onclick=()=>openAuth(true)}}
+addEventListener('hashchange',render);
+const PAGES=[['home','🏠 HQ'],['garage','🔧 Garage'],['people','👥 Drivers & Crew'],['sponsors','🤝 Sponsors'],['money','💰 Finances'],['standings','🏆 Standings'],['schedule','🗓 Schedule'],['results','🏁 Results'],['news','📰 News']];
+function render(){
+  setTimeout(()=>{},0);const pg=(location.hash.slice(1)||'home').split('/')[0];
+  $('nav').innerHTML=PAGES.map(([k,t])=>`<a href="#${k}" class="${k===pg?'on':''}">${t}</a>`).join('');
+  if(!LG){$('main').innerHTML=`<div class="card"><h3>The league is warming up</h3><p class="mut">First green flag soon.</p></div>`;return}
+  const f=P[pg]||P.home;$('main').innerHTML=f();bind();
+}
+const S=()=>LG[SER],T=()=>MINE[SER];
+function teamName(id){const t=S().teams.find(x=>x.id===id);return t?t.name:'—'}
+function teamCol(id){const t=S().teams.find(x=>x.id===id);return t?[t.c1,t.c2]:['#333','#fff']}
+function numTag(num,tid){const [a,b]=teamCol(tid);return `<span class="num" style="background:${a};color:${b}">${num}</span>`}
+function raceRow(r){const t=trk(r.series,r.track)||{name:r.track};return `<a class="watch" href="race.html?race=${r.id}"><span class="play">▶</span><span><b>${esc(t.name)}${r.series==='f1'?' Grand Prix':''}</b><br><span class="tag">Season ${r.season} · Round ${r.round+1} · ${r.leadChanges||0} lead changes · ${r.cautions||0} ${r.series==='cup'?'cautions':'safety cars'}</span></span></a>`}
+const P={};
+P.home=()=>{
+  const s=S(),t=T(),cal=s.cal,next=s.phase==='season'?trk(SER,cal[s.round]):null,lastR=RACES.find(r=>r.series===SER);
+  let h='';
+  if(!USER||!t){h+=`<div class="hero"><iframe src="race.html?s=${SER}&t=${next?next.id:(SER==='cup'?'dayt':'mon')}&seed=11&autoplay=1&bg=1" loading="lazy"></iframe><div class="in">
+    <div class="pill y">${SER==='cup'?'NASCAR CUP SERIES':'FORMULA 1 WORLD CHAMPIONSHIP'} · SEASON ${LG.season}</div>
+    <h1>${SER==='cup'?'Build a Cup Series dynasty.':'Build a Formula 1 empire.'}</h1>
+    <p>Start with a <b>$50 million</b> launch sponsor. Pick your ${SER==='cup'?'manufacturer':'engine supplier'}, hire your driver and pit crew, upgrade every department and race the real ${SER==='cup'?'2026 Cup Series schedule':'2026 Formula 1 calendar'} — two races a day. Win, get noticed, land bigger sponsors, and chase the championship. Run one team or one in each series.</p>
+    ${USER?`<button class="btn" data-go="create">🏁 Start my ${SHORT[SER]} team</button>`:`<button class="btn" id="hs">Sign up free & start a team</button>`} <a class="btn ghost" href="race.html?s=${SER}&t=${next?next.id:(SER==='cup'?'dayt':'mon')}">▶ Watch a race in 3D</a></div></div>`;
+    if(USER&&!t)h+=createForm();
+  } else {
+    const st=s.standings.drivers,mine=st.filter(d=>d.tid===t.id);
+    h+=`<div class="grid g4" style="margin-bottom:14px">
+      <div class="card" style="border-top:4px solid ${t.c1}"><div class="lab">${esc(t.name)}</div><div class="stat">${money(t.cash)}</div><div class="mut">cash in the bank</div></div>
+      <div class="card"><div class="lab">Fans</div><div class="stat">${(t.fans/1000).toFixed(1)}k</div><div class="mut">prestige ${t.prestige} / 100</div></div>
+      <div class="card"><div class="lab">Sponsor value</div><div class="stat">${money(t.value)}<small>/yr</small></div><div class="mut">what brands will pay you</div></div>
+      <div class="card"><div class="lab">${SER==='cup'?(s.chaseField?'Chase':'Points'):'Championship'}</div><div class="stat">${mine.length?'P'+(st.indexOf(mine[0])+1):'—'}</div><div class="mut">${mine.map(d=>'#'+d.num+' '+esc(d.name)+' '+(SER==='cup'&&s.chaseField?d.chase:d.pts)+' pts').join(' · ')||'no points yet'}</div></div></div>`;
+    h+=`<div class="grid g2">`;
+    h+=`<div class="card"><h3>Next race <small>${nextRaceTime()}</small></h3>${next?`<div style="font-size:22px;font-weight:900;font-style:italic">${esc(next.name)}${SER==='f1'?' Grand Prix':''}</div><div class="mut">${SER==='cup'?`${next.city}, ${next.st} · ${next.len} mi · ${next.laps} laps · ${next.bank}° banking · ${next.type==='ss'?'superspeedway':next.type==='short'?'short track':next.type==='road'||next.type==='street'?'road course':next.type==='flat'?'flat track':'intermediate'}`:`${next.city}, ${next.country} · ${next.km} km · ${next.laps} laps${next.sprint?' · SPRINT WEEKEND':''}`}${next.night?' · 🌙 night race':''}</div>
+      <p class="mut" style="font-size:13px">Round ${s.round+1} of ${cal.length}. ${tip(next,t)}</p>`:'<p>Season complete — offseason next.</p>'}
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-go="garage">🔧 Upgrade the car</button><button class="btn ghost sm" data-go="people">Set strategy & crew</button></div></div>`;
+    h+=`<div class="card"><h3>Last race</h3>${lastR?raceRow(lastR)+myLast(lastR):'<p class="mut">No races yet. The green flag drops '+nextRaceTime()+'.</p>'}</div>`;
+    h+=`<div class="card"><h3>Your cars</h3>${t.cars.map(c=>`<div style="display:flex;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid #1a1e27">${numTag(c.num,t.id)}<div style="flex:1"><b>${c.driver?esc(c.driver.name):'<span class=bad>No driver</span>'}</b><div class="tag">${c.driver?`OVR ${c.driver.ovr} · age ${c.driver.age} · ${money(c.driver.sal)}/yr`:''}${SER==='cup'?(c.charter?' · <span class=ok>chartered</span>':' · <span class=gold>open car</span>'):''}</div></div><div class="tag">${c.cc?'Crew chief '+esc(c.cc.name)+' ('+c.cc.rat+')':''}</div></div>`).join('')}
+      <div style="margin-top:10px" class="tag">Pit crew rating <b>${Math.round(t.crewRating)}</b> · ${SER==='cup'?'Manufacturer <b>'+t.make+'</b> · Engine: '+ENG[t.engine][0]:'Power unit: <b>'+(PU.find(p=>p[0]===t.pu)||[0,'?'])[1]+'</b> · Cost cap used '+money(t.capSpent)+' of $215M'}</div></div>`;
+    h+=`<div class="card news"><h3>Paddock news</h3>${LG.news.slice().reverse().filter(n=>!n.s||n.s===SER).slice(0,8).map(n=>`<div>${esc(n.txt)}</div>`).join('')}</div>`;
+    h+=`</div>`;
+  }
+  if(!USER||!t)h+=`<div class="grid g3" style="margin-top:14px">${[['🔧','Upgrade everything',SER==='cup'?'Engine shop, aero, chassis, superspeedway and road course programs, fab shop, data, driver development, marketing — ten departments, ten levels each.':'Aero, chassis, power unit, reliability, strategy, simulator and factory — plus in-season development projects under the $215M cost cap.'],['⏱️','Pit crew academy','Your academy trains the crew every week and graduates new talent each offseason. The best crews have the fastest stops.'],['🎬','Watch it in 3D','Every race is a 3D broadcast at the real track: driver\'s-eye view, chase cam, TV cams, crashes, restarts and the finish.'],['🤝','Sponsors that notice','Win and grow your fan base and bigger brands come calling with offers and bonus goals.'],['🏆',SER==='cup'?'The Chase':'Championship','Real points system. '+(SER==='cup'?'Top 16 after race 26 make the Chase for the title.':'Sprint weekends, fastest-lap point and a constructors\' prize fund.')],['🗓️','Two races a day','8 AM and 8 PM Central, on the real calendar: '+FT_TRACKS[SER].length+' rounds a season.']].map(x=>`<div class="card"><div style="font-size:30px">${x[0]}</div><h3>${x[1]}</h3><p class="mut" style="margin:0">${x[2]}</p></div>`).join('')}</div>`;
+  if(!t)h+=`<div class="card" style="margin-top:14px"><h3>${SNAME[SER]} — standings</h3>${standTable(8)}</div>`;
+  return h;
+};
+function tip(next,t){if(SER==='cup'){const k={ss:'Superspeedway: the Superspeedway program and aero matter most, and the draft makes anything possible.',short:'Short track: chassis and engineering win here. Expect contact.',road:'Road course: the road course program and chassis decide it.',street:'Street course: tight walls; road course program and chassis.',flat:'Flat track: mechanical grip and engineering.',int:'Intermediate: aero and engine shop rule the mile-and-a-half.'}[next.type];return k}
+  return next.id==='mon'?'Monaco: qualifying is everything; chassis and downforce, power barely matters.':next.pass>.6?'Power track: the power unit and low drag pay off.':'Balanced circuit: aero first, then chassis.'}
+function myLast(r){const t=T();if(!t||!r.rec)return '';return ''}
+function createForm(){const s=SER;
+  return `<div class="card" style="margin-top:14px" id="cf"><h3>Start your ${SHORT[s]} team <small>$50M launch sponsor included</small></h3>
+  <div class="grid g2"><div>
+   <label>Team name</label><input id="cfName" maxlength="32" placeholder="${s==='cup'?'Red Dirt Racing':'Prairie Grand Prix'}" style="width:100%">
+   <label>Colors</label><div style="display:flex;gap:8px"><input type="color" id="cfC1" value="#c8102e"><input type="color" id="cfC2" value="#ffffff"></div>
+   ${s==='cup'?`<label>Car number (1–99)</label><input id="cfNum" type="number" min="1" max="99" value="7" style="width:100px">`:''}
+   <label>Launch sponsor name (optional)</label><input id="cfSpon" maxlength="28" placeholder="We'll pick one if empty" style="width:100%">
+   <div class="car-swatch" id="cfSw" style="margin-top:12px;background:#c8102e;color:#fff">7</div>
+  </div><div>
+   <label>${s==='cup'?'Manufacturer':'Power unit supplier'}</label>
+   <div class="grid" style="gap:8px">${s==='cup'?Object.entries(MAKES).map(([k,d],i)=>`<div class="opt${i?'':' on'}" data-mk="${k}"><b>${k}</b><div class="tag">${d}</div></div>`).join(''):PU.map((p,i)=>`<div class="opt${p[2]>=86?' lock':''}${p[0]==='kaiju'?' on':''}" data-pu="${p[0]}"><b>${p[1]}</b> <span class="tag">power ${p[2]} · reliability ${p[3]} · ${money(p[4])}/season</span>${p[2]>=86?'<div class="tag bad">Only supplies proven teams (prestige 60)</div>':''}</div>`).join('')}</div>
+  </div></div>
+  <div style="margin-top:14px"><button class="btn" id="cfGo">🏁 Enter the ${SHORT[s]} paddock</button> <span class="mut" style="font-size:13px">You start with a rookie driver, a walk-on pit crew and level-2 departments. Spend the $50M wisely.</span></div></div>`}
+function standTable(n){const s=S(),st=s.standings.drivers.slice(0,n||99),chase=SER==='cup'&&s.chaseField,me=T();
+  return `<table><tr><th>Pos</th><th>Driver</th><th>Team</th><th>${chase?'Chase':'Pts'}</th><th>W</th><th>T5</th><th>${SER==='cup'?'Led':'DNF'}</th></tr>${st.map((d,i)=>`<tr class="${me&&d.tid===me.id?'me':''}"><td>${i+1}${chase&&i<16?' <span class="pill g">CHASE</span>':''}</td><td>${numTag(d.num,d.tid)} ${esc(d.name)}</td><td class="mut">${esc(teamName(d.tid))}</td><td><b>${chase&&d.chase?d.chase:d.pts}</b></td><td>${d.w}</td><td>${d.t5}</td><td>${SER==='cup'?d.led:d.dnf}</td></tr>`).join('')}</table>`}
+P.standings=()=>{const s=S();const tm=s.standings.teams;
+  return `<div class="grid g2"><div class="card"><h3>${SER==='cup'?'Drivers':'Drivers\' championship'} ${s.chaseField?'<small>The Chase is on — points reset for the top 16</small>':''}</h3>${standTable()}</div>
+  <div class="card"><h3>${SER==='cup'?'Owners':'Constructors'}</h3><table><tr><th>Pos</th><th>Team</th><th>Pts</th><th>Wins</th></tr>${tm.map((x,i)=>{const t=s.teams.find(y=>y.id===x.tid)||{};return `<tr class="${T()&&x.tid===T().id?'me':''}"><td>${i+1}</td><td><span class="num" style="background:${t.c1};color:${t.c2}">&nbsp;</span> ${esc(t.name)}${t.owner?' <span class="pill y">OWNER</span>':''}</td><td><b>${x.pts}</b></td><td>${x.w}</td></tr>`}).join('')}</table>
+  ${s.champ?`<p class="gold">🏆 Last champion: ${esc(s.champ.name)}</p>`:''}</div></div>`};
+P.schedule=()=>{const s=S();return `<div class="card"><h3>${SNAME[SER]} ${LG.year} <small>${s.cal.length} rounds · two races a day</small></h3><table><tr><th>Rd</th><th>Race</th><th>Where</th><th></th><th>Winner</th><th></th></tr>${s.cal.map((id,i)=>{const t=trk(SER,id),r=s.results.find(x=>x.round===i),rc=RACES.find(x=>x.series===SER&&x.season===LG.season&&x.round===i);
+  return `<tr class="${i===s.round&&s.phase==='season'?'me':''}"><td>${i+1}${SER==='cup'&&i===26?' <span class="pill y">CHASE</span>':''}</td><td><b>${esc(t.name)}${SER==='f1'?' GP':''}</b>${t.night?' 🌙':''}${t.sprint?' <span class="pill">SPRINT</span>':''}</td><td class="mut">${SER==='cup'?t.city+', '+t.st+' · '+t.len+' mi':t.city+', '+t.country}</td><td class="mut">${t.laps} laps</td><td>${r&&r.win?esc(r.win.name):i===s.round&&s.phase==='season'?'<span class="gold">NEXT · '+nextRaceTime()+'</span>':''}</td><td>${rc?`<a class="btn sm" href="race.html?race=${rc.id}">▶ Watch</a>`:`<a class="btn ghost sm" href="race.html?s=${SER}&t=${t.id}" title="Preview the track">🏟 Track</a>`}</td></tr>`}).join('')}</table></div>`};
+P.results=()=>{const L=RACES.filter(r=>r.series===SER);return `<div class="grid g2">${L.length?L.map(raceRow).map(x=>`<div>${x}</div>`).join(''):'<div class="card"><p class="mut">No races yet. First green flag '+nextRaceTime()+'.</p></div>'}</div>`};
+P.news=()=>`<div class="card news"><h3>Paddock news</h3>${LG.news.slice().reverse().map(n=>`<div><span class="pill">${n.s?SHORT[n.s]:'LEAGUE'}</span> ${esc(n.txt)}</div>`).join('')}</div>`;
+function need(){return `<div class="card"><h3>No ${SHORT[SER]} team yet</h3><p class="mut">${USER?'Start one on the HQ page — your $50M launch sponsor is waiting.':'Sign up free to start a team.'}</p><button class="btn" data-go="home">Go to HQ</button></div>`}
+P.garage=()=>{const t=T();if(!t)return need();const s=SER;let h='<div class="grid g3">';
+  for(const k in t.depts){const d=t.depts[k];h+=`<div class="card dept"><h3>${esc(d.name)}</h3><div class="lvl">${Array.from({length:10},(_,i)=>`<i class="${i<d.lvl?'on':d.build&&i===d.lvl?'bld':''}"></i>`).join('')}</div>
+    <div class="tag">${esc(d.desc)}</div><div class="tag">Level ${d.lvl} · upkeep ${money(d.upkeep)}/race</div>
+    ${d.build?`<div class="pill y">Upgrading to L${d.build.to} — ready in ${d.build.left} race${d.build.left>1?'s':''}</div>`:d.next?`<button class="btn sm" data-dept="${k}">Upgrade to L${d.lvl+1} · ${money(d.next)} · ${d.races} race${d.races>1?'s':''}</button>`:'<span class="pill g">MAXED</span>'}</div>`}
+  h+='</div><div class="grid g2" style="margin-top:14px">';
+  if(s==='cup'){
+    h+=`<div class="card"><h3>Engine program</h3>${Object.entries(ENG).map(([k,e])=>`<div class="opt${t.engine===k?' on':''}${t.prestige<e[1]?' lock':''}" data-eng="${k}" style="margin-bottom:8px"><b>${e[0]}</b> <span class="tag">${e[2]} per car · needs prestige ${e[1]}</span></div>`).join('')}</div>`;
+    h+=`<div class="card"><h3>Manufacturer <small>switch between seasons</small></h3>${Object.entries(MAKES).map(([k,d])=>`<div class="opt${t.make===k?' on':''}" data-make="${k}" style="margin-bottom:8px"><b>${k}</b><div class="tag">${d}</div></div>`).join('')}</div>`;
+    h+=`<div class="card"><h3>Chassis fleet & cars</h3>${t.cars.map(c=>`<div style="margin-bottom:10px">${numTag(c.num,t.id)} <b>${c.charter?'Chartered':'Open'} car</b><div class="grid g4" style="gap:6px;margin-top:6px">${c.chassis.map((k,i)=>`<div><div class="tag">Chassis ${i+1}${i===0?' (race)':''}</div><div class="bar"><i style="width:${Math.round(k.cond*100)}%"></i></div></div>`).join('')}</div><button class="btn ghost sm" style="margin-top:6px" data-chassis="${c.num}">+ Build a chassis (${money(420000*(1-t.depts.fab.lvl*.04))})</button> ${!c.charter?`<button class="btn ghost sm" data-charter="${c.num}">📜 Buy a charter (~$38M)</button>`:''}</div>`).join('')}
+      <button class="btn sm" data-addcar="1">+ Start another car ($2.5M)</button><div class="tag" style="margin-top:6px">Charters pay a $200k bonus every race and guarantee a starting spot. Wrecked chassis cost money; your fab shop cuts repair bills.</div></div>`;
+  } else {
+    h+=`<div class="card"><h3>Development projects <small>3 at a time · cost cap ${money(t.capSpent)} / $215M</small></h3>${t.projects.length?t.projects.map(p=>`<div class="pill y" style="margin:3px">${esc(p.name)} · ${p.left} race${p.left>1?'s':''} left</div>`).join(''):'<p class="mut">Nothing in the wind tunnel.</p>'}
+      <div class="grid" style="gap:6px;margin-top:8px">${F1P.map(p=>`<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span>${p[1]} <span class="tag">${p[3]} races</span></span><button class="btn sm" data-proj="${p[0]}">${money(p[2]*(1-t.depts.factory.lvl*.03))}</button></div>`).join('')}</div><div class="tag" style="margin-top:8px">Lower-placed constructors get more wind tunnel time: projects finish sooner and gain more.</div></div>`;
+    h+=`<div class="card"><h3>Power unit supplier <small>switch between seasons</small></h3>${PU.map(p=>`<div class="opt${t.pu===p[0]?' on':''}${p[2]>=86&&t.prestige<60?' lock':''}" data-pu2="${p[0]}" style="margin-bottom:8px"><b>${p[1]}</b> <span class="tag">power ${p[2]} · reliability ${p[3]} · ${money(p[4])}/season</span></div>`).join('')}</div>`;
+    h+=`<div class="card"><h3>Car parts bolted on</h3>${Object.entries(t.parts||{}).map(([k,v])=>`<div class="tag">${k.toUpperCase()} +${v.toFixed(1)}</div><div class="bar" style="margin-bottom:8px"><i style="width:${Math.min(100,v*6)}%"></i></div>`).join('')}</div>`;
+  }
+  return h+'</div>'};
+P.people=()=>{const t=T();if(!t)return need();const s=SER,m=MKT[s]||{drivers:[],crew:[],staff:[]};
+  let h=`<div class="grid g2"><div class="card"><h3>Race strategy</h3>
+   <label>Driver aggression</label><select id="stAgg">${['aggressive','balanced','conservative'].map(x=>`<option${t.strat.agg===x?' selected':''}>${x}</option>`).join('')}</select>
+   <label>${s==='cup'?'Pit calls under caution':'Pit strategy'}</label><select id="stPit">${[['tires','Always take tires'],['balanced','Balanced'],['track','Stay out for track position']].map(x=>`<option value="${x[0]}"${t.strat.pit===x[0]?' selected':''}>${x[1]}</option>`).join('')}</select>
+   <div style="margin-top:10px"><button class="btn sm" id="stGo">Save strategy</button></div></div>
+   <div class="card"><h3>Pit crew <small>rating ${Math.round(t.crewRating)} · academy L${t.depts.pit.lvl}</small></h3><table>${t.crew.map(c=>`<tr><td>${esc(c.name)}<div class="tag">${esc(c.role)} · age ${c.age}</div></td><td><b>${c.rat}</b></td><td class="mut">${money(c.sal)}</td><td><button class="btn ghost sm" data-cut="${c.id}">Release</button></td></tr>`).join('')}</table>
+   <div class="tag" style="margin-top:6px">The academy trains your crew every week (higher level = faster gains) and graduates new talent each offseason. Faster crews = faster stops, fewer loose wheels.</div></div></div>`;
+  h+=`<div class="card" style="margin-top:14px"><h3>Driver market <small>sign anyone — rivals' drivers cost a buyout</small></h3><table><tr><th>Driver</th><th>OVR</th><th>Age</th><th>${s==='cup'?'SS/Short/Road':'Pace/Craft/Wet'}</th><th>Team</th><th>Asking</th><th></th></tr>${m.drivers.slice(0,60).map(d=>`<tr><td><b>${esc(d.name)}</b>${d.titles?' 🏆'.repeat(Math.min(3,d.titles)):''}</td><td><b>${d.ovr}</b> <span class="tag">pot ${d.pot}</span></td><td>${d.age}</td><td class="mut">${s==='cup'?d.ss+'/'+d.short+'/'+d.road:d.spd+'/'+d.craft+'/'+d.wet}</td><td class="mut">${esc(d.teamName||'Free agent')}</td><td>${money(d.ask)}</td><td>${d.team===t.id?'<span class="pill g">YOURS</span>':`<button class="btn sm" data-hire="${d.id}">Sign</button>`}</td></tr>`).join('')}</table></div>`;
+  h+=`<div class="grid g2" style="margin-top:14px"><div class="card"><h3>Free-agent pit crew</h3><table>${m.crew.slice(0,25).map(c=>`<tr><td>${esc(c.name)}<div class="tag">${esc(c.role)} · age ${c.age}</div></td><td><b>${c.rat}</b></td><td class="mut">${money(c.sal)}/yr</td><td><button class="btn sm" data-crew="${c.id}">Hire</button></td></tr>`).join('')}</table></div>
+   <div class="card"><h3>${s==='cup'?'Crew chiefs':'Engineers & technical directors'}</h3><table>${m.staff.map(c=>`<tr><td>${esc(c.name)}<div class="tag">${c.role==='cc'?'Crew chief':c.role==='td'?'Technical director':'Race engineer'} · age ${c.age}</div></td><td><b>${c.rat}</b></td><td class="mut">${money(c.sal)}/yr</td><td><button class="btn sm" data-staff="${c.id}">Hire</button></td></tr>`).join('')}</table></div></div>`;
+  return h};
+P.sponsors=()=>{const t=T();if(!t)return need();
+  return `<div class="grid g2"><div class="card"><h3>On the car</h3><table>${t.sponsors.map(sp=>`<tr><td><b>${esc(sp.name)}</b><div class="tag">${sp.slot}${sp.goal?' · goal: '+esc(sp.goal.txt)+' (+'+money(sp.goal.bonus)+')':''}</div></td><td>${sp.launch?'<span class="pill y">$50M LAUNCH</span>':money(sp.val)+'/season'}</td><td class="mut">${sp.yrs} yr</td></tr>`).join('')}</table></div>
+  <div class="card"><h3>Offers on the table <small>new ones arrive as you win fans</small></h3>${t.offers.length?`<table>${t.offers.map(o=>`<tr><td><b>${esc(o.name)}</b><div class="tag">${o.slot} · ${o.yrs} yr${o.goal?' · bonus '+money(o.goal.bonus)+' if: '+esc(o.goal.txt):''}</div></td><td><b>${money(o.val)}</b>/season</td><td><button class="btn sm" data-spon="${o.id}">Sign</button></td></tr>`).join('')}</table>`:'<p class="mut">No offers right now. Race well and grow your fans.</p>'}</div></div>`};
+P.money=()=>{const t=T();if(!t)return need();const L=Object.entries(t.books.lines).sort((a,b)=>b[1]-a[1]);
+  return `<div class="grid g2"><div class="card"><h3>This season</h3><div class="stat ${t.books.inc-t.books.out>=0?'ok':'bad'}">${money(t.books.inc-t.books.out)}</div><div class="mut">income ${money(t.books.inc)} · spending ${money(t.books.out)}</div><table style="margin-top:10px">${L.map(([k,v])=>`<tr><td>${esc(k)}</td><td style="text-align:right" class="${v>=0?'ok':'bad'}">${money(v)}</td></tr>`).join('')}</table></div>
+  <div class="card"><h3>Money tips</h3><ul class="mut" style="line-height:1.6;padding-left:18px"><li>Every race costs money: ${SER==='cup'?'travel, tires, fuel and the engine lease per car':'operations, the power unit and department upkeep'}.</li><li>Sponsors pay every race. More fans and prestige = bigger offers.</li><li>${SER==='cup'?'A charter adds $200k every race. Top-10 finishes pay far more than the back of the field.':'The constructors\' prize fund is paid through next season by where you finish.'}</li><li>Department upgrades raise upkeep — build what wins at the tracks ahead.</li></ul></div></div>`};
+function bind(){
+  document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const g=b.dataset.go;if(g==='create'){const e=$('cf');if(e)e.scrollIntoView({behavior:'smooth'});return}location.hash=g});
+  if($('hs'))$('hs').onclick=()=>openAuth(false);
+  // create form
+  if($('cfGo')){let mk='Apex',pu='kaiju';const sw=()=>{$('cfSw').style.background=$('cfC1').value;$('cfSw').style.color=$('cfC2').value;$('cfSw').textContent=SER==='cup'?($('cfNum').value||'7'):($('cfName').value||'F1')};
+    ['cfC1','cfC2','cfNum','cfName'].forEach(i=>$(i)&&($(i).oninput=sw));sw();
+    document.querySelectorAll('[data-mk]').forEach(o=>o.onclick=()=>{mk=o.dataset.mk;document.querySelectorAll('[data-mk]').forEach(x=>x.classList.toggle('on',x===o))});
+    document.querySelectorAll('[data-pu]').forEach(o=>o.onclick=()=>{if(o.classList.contains('lock'))return toast('That supplier only works with proven teams',1);pu=o.dataset.pu;document.querySelectorAll('[data-pu]').forEach(x=>x.classList.toggle('on',x===o))});
+    $('cfGo').onclick=async()=>{$('cfGo').disabled=true;try{await act({kind:'create',team:$('cfName').value,c1:$('cfC1').value,c2:$('cfC2').value,num:$('cfNum')?$('cfNum').value:0,make:mk,pu,sponsor:$('cfSpon').value,name:(USER.user_metadata||{}).name});toast('🏁 Welcome to the paddock! Your $50M is in the bank.')}catch(e){}$('cfGo')&&($('cfGo').disabled=false)}}
+  const A=(sel,f)=>document.querySelectorAll(sel).forEach(b=>b.onclick=async()=>{b.disabled=true;try{await f(b)}catch(e){}b.disabled=false});
+  A('[data-dept]',b=>act({kind:'dept',k:b.dataset.dept}).then(r=>toast('Upgrade started · '+money(r.res.cost))));
+  A('[data-proj]',b=>act({kind:'project',p:b.dataset.proj}).then(()=>toast('Into the wind tunnel')));
+  A('[data-eng]',b=>act({kind:'engine',tier:b.dataset.eng}).then(()=>toast('Engine program set')));
+  A('[data-make]',b=>act({kind:'make',make:b.dataset.make}).then(()=>toast('Manufacturer deal signed')));
+  A('[data-pu2]',b=>act({kind:'pu',pu:b.dataset.pu2}).then(()=>toast('Power unit deal signed')));
+  A('[data-chassis]',b=>act({kind:'chassis',num:+b.dataset.chassis}).then(()=>toast('New chassis on the jig')));
+  A('[data-charter]',b=>{if(!confirm('Buy a charter for about $38M?'))return Promise.resolve();return act({kind:'charter',num:+b.dataset.charter}).then(()=>toast('📜 Charter secured'))});
+  A('[data-addcar]',b=>act({kind:'addcar'}).then(r=>toast('New car #'+r.res.num+' — sign a driver for it')));
+  A('[data-hire]',b=>{const t=T(),c=t.cars.length>1?prompt('Which car number? ('+t.cars.map(c=>c.num).join(', ')+')',t.cars[0].num):t.cars[0].num;if(c==null)return Promise.resolve();return act({kind:'hire',id:b.dataset.hire,num:+c,yrs:2}).then(()=>toast('✍️ Driver signed'))});
+  A('[data-crew]',b=>act({kind:'crew',id:b.dataset.crew}).then(()=>toast('Crew member hired')));
+  A('[data-cut]',b=>act({kind:'crewcut',id:b.dataset.cut}).then(()=>toast('Released')));
+  A('[data-staff]',b=>act({kind:'staff',id:b.dataset.staff,num:T().cars[0].num}).then(()=>toast('Hired')));
+  A('[data-spon]',b=>act({kind:'sponsor',id:b.dataset.spon}).then(()=>toast('🤝 Deal signed')));
+  if($('stGo'))$('stGo').onclick=()=>act({kind:'strat',agg:$('stAgg').value,pit:$('stPit').value}).then(()=>toast('Strategy saved'));
+}
+setSeries(SER);whoBar();loadAll();
+setInterval(loadAll,120000);
+</script></body></html>
