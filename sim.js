@@ -222,8 +222,16 @@ function newTeamStats() { return { pts: 0, plays: 0, yds: 0, passA: 0, passC: 0,
 
 function playGame(home, away, opts = {}) {
   const DEFK = new Set(['dl', 'lb', 'db']);
-  // game-day form, coaching staff (team.bonus = {off, def} from program.staffBonus) and home field (+1 rating, about 2.5 points; none at a neutral site)
-  const form = (t, home) => { const b = t.bonus || { off: 0, def: 0 }, hf = home && !opts.neutral ? 1.8 : 0;   // Dec 24 audit: +1 rating measured ~1 pt, real HFA 2-3 pts
+  // game-day form, coaching staff (team.bonus = {off, def} from program.staffBonus) and home field.
+  // Home field (owner, Dec 30 2026: "We call it 3.5 point"): crowd-scaled in POINTS, typical
+  // ~20k crowd at ~75% full = 3.5 pts; log attendance so 25k packed ~3.9 pts and a packed 102k
+  // ~5.0 pts (clamp), small/quiet buildings down to 1.8-pt floor. Fill matters: a half-empty big
+  // stadium does not get the full edge. Neutral site = 0; missing attendance (demo/test callers)
+  // defaults to the typical 3.5. Points convert to rating at /1.63 -- Dec 30 even-team sim
+  // (4,000 games/setting) measured ~1.63 pts of margin per +1 rating, so 3.5 rating was 5.4 pts.
+  const hfPts = opts.neutral ? 0 : (opts.att > 0 ? clamp(3.5 + 0.65 * Math.log2(opts.att / 20000) + 0.6 * ((opts.seats > 0 ? opts.att / opts.seats : 0.75) - 0.75), 1.8, 5.0) : 3.5);
+  const hfHome = hfPts / 1.63;
+  const form = (t, home) => { const b = t.bonus || { off: 0, def: 0 }, hf = home ? hfHome : 0;
     const f = gauss() * 2.5, base = t.roster ? RS.ratings(t.roster, t) : t.r, r = {}; for (const k in base) r[k] = base[k] + f + gauss() * 1.2 + (DEFK.has(k) ? b.def : b.off) + hf; const offAdj = {}; for (const k in base) offAdj[k] = r[k] - base[k]; return { ...t, r, f: f + hf, offAdj }; };   // NOTE: t.off is the scheme name -- never overwrite it
   const T = [form(home, 1), form(away, 0)];
   const PS = new Map(); // player -> stat line

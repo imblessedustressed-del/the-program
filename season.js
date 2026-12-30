@@ -539,7 +539,7 @@ function play(home, away, opts = {}) {
     if (t.install) { for (const side of ['off', 'def']) if (t.install[side] > 0) { t.bonus[side] -= 1.5 * t.install[side] / 8; t.install[side]--; } }   // installing a new system costs early in the year
   }
   const att = opts.neutral ? 0 : P.gameAttendance(home, { w: home.w, l: home.l }, away);
-  const g = SIM.playGame(home, away, opts), [a, b] = g.score;
+  const g = SIM.playGame(home, away, { ...opts, att, seats: home.seats }), [a, b] = g.score;   // crowd feeds home field (Dec 30)
   // broadcast tier (owner, Dec 16, 2026): national / regional / local / streaming,
   // by the matchup. Exposure is recruiting currency: kids see you on TV.
   const confTv = t => Math.min(2, ((t.tvAvg || t.tv) || 0) / 40e6);   // strong conferences live on bigger windows -- pool average, not the school's own brand share (no double-count)
