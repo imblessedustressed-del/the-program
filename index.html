@@ -4370,8 +4370,9 @@ const pages = {
     const gone = new Set((mine || []).filter(r => r.committed != null).map(r => r.id)), board = [], seen = new Set();
     // Dec 28 audit: an all-elite saved board is explicit direction -- never
     // union the stale published 25 back over Bobby's elite-only trim.
-    const eliteSaved = actBoard.length && actBoard.every(b => { const r = (mine || []).find(x => x.id === b.id); return r && r.stars >= 4; });
-    for (const src of (eliteSaved ? [actBoard] : sources)) for (const b of src) if (!gone.has(b.id) && !seen.has(b.id) && board.length < 25) { board.push(b); seen.add(b.id); }
+    const eliteActs = actBoard.filter(b => { const r = (mine || []).find(x => x.id === b.id); return r && r.stars >= 4; });
+    const eliteSaved = actBoard.length && actBoard.length <= 12 && eliteActs.length * 2 >= actBoard.length;   // Dec 30: one need-fill 3-star must not defeat elite-only (Ramsey + Turner)
+    for (const src of (eliteSaved ? [eliteActs] : sources)) for (const b of src) if (!gone.has(b.id) && !seen.has(b.id) && board.length < 25) { board.push(b); seen.add(b.id); }
     TEAM.detail.board = board.slice();
     try { localStorage.setItem('board-' + t.id + '-' + LEAGUE.season, JSON.stringify({ round: LEAGUE.round || 0, list: board })); } catch (e) {}
     // local cache only -- never save this merged board back as an action: it would

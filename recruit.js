@@ -300,9 +300,9 @@ function signingDay(T, cls, log) {
           sign(r, t, log); break; } }
     }
   }
-  const eliteOnly = t => t.human && (t.recruitActs || []).length && t.recruitActs.every(a => (cls[a.id] || {}).stars >= 4);   // Dec 28: AD set elite-only -- signing day never floor-fills his class with leftovers
+  const eliteOnly = t => t.human && (t.eliteOnly || ((t.recruitActs || []).length && t.recruitActs.length <= 12 && t.recruitActs.filter(a => (cls[a.id] || {}).stars >= 4).length * 2 >= t.recruitActs.length));   // Dec 28/30: elite-only AD -- signing day never floor-fills his class with leftovers (one need-fill 3-star must not defeat the guard)
   for (const r of cls) if (!r.committed) { // nobody recruited him: lands with a school that needs his spot
-    let t = null, bt = 1e9; for (const s2 of T) if (room(s2, r.pos) && classRoom(s2, r) && !eliteOnly(s2) && !(r.droppedFrom || []).includes(s2.i)) { const sc = Math.abs(s2.stars - r.stars) + (r.stars >= 4 && s2.division === 'FCS' ? 3 : r.stars === 3 && s2.division === 'FCS' ? .7 : 0); if (sc < bt) { bt = sc; t = s2; } }
+    let t = null, bt = 1e9; for (const s2 of T) if (room(s2, r.pos) && classRoom(s2, r) && !eliteOnly(s2) && !(s2.division === 'FCS' && r.stars >= 4) && !(r.droppedFrom || []).includes(s2.i)) { const sc = Math.abs(s2.stars - r.stars) + (r.stars >= 4 && s2.division === 'FCS' ? 3 : r.stars === 3 && s2.division === 'FCS' ? .7 : 0); if (sc < bt) { bt = sc; t = s2; } }
     if (t) sign(r, t, null);
   }
   for (const t of T) { // audit Dec 19: every class fills to at least 20 (walk-on/late signees), cap 25
@@ -400,7 +400,7 @@ function portalBid(T, log, final) {   // schools recruit portal players; day 2 =
     let best = null, bv = -1;
     for (const t of T) { if (t.i === p.fromI) continue; const m = info.get(t)[p.pos];
       const estCost = Math.max(4e4, Math.pow(Math.max(0, p.ovr - 64), 2) * 3800);
-      const afford = !(t.division === 'FCS' && (estCost > 1.2e6 || (t.portalNilSpend || 0) + estCost > 1.6e6)) && !(p.ovr >= 80 && estCost > (t.nilLeft || 0) + Math.max(0, t.cash || 0) * .25);
+      const afford = !(t.division === 'FCS' && (estCost > 1.2e6 || (t.portalNilSpend || 0) + estCost > 1.6e6)) && !(estCost > Math.max(0, t.nilLeft || 0) + Math.max(0, t.cash || 0) * .25);   // Dec 30 audit: afford check was 80+ only -- a stack of 75-79 signings could drain NIL/cash unchecked
       // Dec 28: FBS rooms only took clear starter upgrades (weak < ovr), so
       // 62% of signees landed FCS and small schools got no 78+ help. Real
       // portal: FBS takes rotation/depth too, and the kid weighs playing
@@ -429,7 +429,7 @@ function portalBid(T, log, final) {   // schools recruit portal players; day 2 =
       const fromNil = Math.min(best.nilLeft || 0, cost); best.nilLeft = (best.nilLeft || 0) - fromNil;
       best.cash = (best.cash || 0) - (cost - fromNil); best.portalNilSpend = (best.portalNilSpend || 0) + cost;
       if (log && p.ovr >= 80) log.push(`Portal: ${p.pos === 'OL' ? (p.spot || 'OL') : p.pos} ${p.name} (${p.ovr}) ${p.from} -> ${best.name} ($${(cost / 1e6).toFixed(1)}M NIL)`);
-      const victim = portalBumpVictim(best, p);   // Dec 29: lowest man at his position loses the scholarship
+      const victim = p.bumped ? null : portalBumpVictim(best, p);   // Dec 29: lowest man at his position loses the scholarship; Dec 30: a bumped kid landing elsewhere does not eject a third kid the same pass (cascade bound)
       if (victim) { victim.portal = 1; victim.bumped = 1; victim.from = best.name; victim.fromI = best.i; victim.portalTo = null;
         delete victim.portalLead; if (!best.inPlayoff) victim.noPost = 1;   // playoff team: he finishes the postseason, scholarship is next year's
         const bm = info.get(best)[p.pos]; bm.len--;

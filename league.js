@@ -310,7 +310,14 @@ function apply(L, acts) {
     const t = L.teams[a.team]; if (!t || !t.human) { out.push([a.id, 'not your team']); continue; }
     { const r = EV.apply(L, t, a); if (r !== null) { out.push([a.id, r]); continue; } }
     if (a.kind === 'plans') { if (a.oplan && !(t.lockO && t.lockO.s === L.season)) t.oplan = a.oplan; if (a.dplan) t.dplan = a.dplan; if (a.tempo) t.tempo = a.tempo; t.planManual = L.round; }
-    else if (a.kind === 'recruit') t.recruitActs = (a.list || []).slice(0, 25).filter(x => ['offer', 'visit', 'nil'].includes(x.how));
+    else if (a.kind === 'recruit') { t.recruitActs = (a.list || []).slice(0, 25).filter(x => ['offer', 'visit', 'nil'].includes(x.how));
+      // Dec 30 audit: elite-only direction must survive one need-fill 3-star
+      // (Bobby's Ramsey + Turner board defeated every all-elite guard and the
+      // staff refilled 23 three-stars). A small board that is at least half
+      // 4/5-stars sets the flag; a big or mostly-non-elite board clears it.
+      const el = t.recruitActs.filter(x => ((L.cls || [])[x.id] || {}).stars >= 4).length;
+      if (t.recruitActs.length && t.recruitActs.length <= 12 && el * 2 >= t.recruitActs.length) t.eliteOnly = 1;
+      else if (t.recruitActs.length > 12 || el * 2 < t.recruitActs.length) delete t.eliteOnly; }
     else if (a.delegate) { t.delegate = { recruit: !!(a.delegate.recruit), plan: !!(a.delegate.plan), prices: !!(a.delegate.prices), depth: !!(a.delegate.depth) }; }
     else if (a.posChange) {   // move a player (ATHs cheap, anyone allowed) -- learning a new job costs overall
       const p = t.roster.find(q => q.name === a.posChange.name);
@@ -395,7 +402,8 @@ function delegateOps(L) {
       // Dec 28 audit: an all-elite pinned board is the AD's explicit direction
       // (Bobby: 4/5-stars only, intentionally small) -- staff never refill it
       // with 3-stars or pad it back to 25. Board stays exactly as set.
-      if (pinned.length && pinned.every(a => (L.cls[a.id] || {}).stars >= 4)) { t.recruitActs = pinned; continue; }
+      const elN = pinned.filter(a => (L.cls[a.id] || {}).stars >= 4).length;
+      if (t.eliteOnly || (pinned.length && pinned.length <= 12 && elN * 2 >= pinned.length)) { t.eliteOnly = 1; t.recruitActs = pinned.filter(a => (L.cls[a.id] || {}).stars >= 4); continue; }
       const pinIds = new Set(pinned.map(a => a.id));
       const need = {}, onBoard = {};
       for (const pos in RS.POS) need[pos] = Math.max(0, RS.POS[pos][0] - t.roster.filter(p => p.pos === pos && p.yr !== 'SR').length - t.signed.filter(r => r.pos === pos).length);
