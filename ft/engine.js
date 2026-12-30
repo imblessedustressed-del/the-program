@@ -177,6 +177,10 @@ function drvSkill(d, trk) {
   return d.spd * .4 + d.craft * .15 + spec * (trk.type ? .3 : 0) + d.cons * .15 + (trk.type ? 0 : d.spd * .3);
 }
 function crewRating(L, t) { if (!t.crew.length) return 30; const a = t.crew.map(id => byId(L, 'crew', id)).filter(Boolean); return a.reduce((n, c) => n + c.rat, 0) / Math.max(5, a.length) * .85 + t.depts.pit.lvl * 1.5; }
+function carSpons(t) { // sponsor names painted on the car: primary/title first, then the rest by value
+  const sp = (t.sponsors || []).slice().sort((a, b) => ((b.launch || b.slot === 'primary' || b.slot === 'title') ? 1e12 : b.val) - ((a.launch || a.slot === 'primary' || a.slot === 'title') ? 1e12 : a.val));
+  return { spon: sp[0] ? sp[0].name : t.name, sps: sp.slice(1, 6).map(x => x.name), make: t.make || null, pu: t.pu || null };
+}
 function entries(L, s, trk) {
   const S = L[s], out = [];
   for (const t of S.teams) for (const c of t.cars) {
@@ -187,7 +191,7 @@ function entries(L, s, trk) {
     const perf = cp * .55 + dk * .38 + ccr * .07 - (1 - chassisCond) * 20 - c.dmg * 6 + (t.owner ? 0 : 0);
     const rel = s === 'cup' ? ENGINE_TIERS[t.engine].rel + t.depts.fab.lvl * .006 + (((MAKES[t.make] || {}).bonus || {}).rel || 0) : (PU.find(p => p.id === t.pu).rel / 100) * .9 + t.depts.rel.lvl * .009 + t.parts.rel * .004;
     out.push({ tid: t.id, num: c.num, did: d.id, name: d.name, team: t.name, c1: t.c1, c2: t.c2, perf, cons: d.cons, craft: d.craft, agg: d.agg + (t.strat.agg === 'aggressive' ? 15 : t.strat.agg === 'conservative' ? -15 : 0),
-      tire: d.tire, ss: d.ss, wet: d.wet, crew: crewRating(L, t), rel: clamp(rel, .7, .995), strat: (t.depts.strat || t.depts.data).lvl, pitPlan: t.strat.pit, charter: c.charter, human: !!t.owner });
+      tire: d.tire, ss: d.ss, wet: d.wet, crew: crewRating(L, t), rel: clamp(rel, .7, .995), strat: (t.depts.strat || t.depts.data).lvl, pitPlan: t.strat.pit, charter: c.charter, human: !!t.owner, ...carSpons(t) });
   }
   return out;
 }
@@ -206,7 +210,12 @@ function race(s, trk, E, seed, opts) {
   // qualifying
   const q = E.map((e, i) => ({ i, t: pace[i] * (cup ? .985 : .975) + g() * base * (cup ? .0028 : .004) * (1.3 - e.cons / 100) }));
   q.sort((a, b) => a.t - b.t);
-  const grid = q.map(x => x.i);
+  let grid = q.map(x => x.i);
+  if (opts.order) { // grid set by the qualifying session; a car that changed drivers since qualifying starts at the rear (like the real rule)
+    const key = e => e.tid + ':' + e.num, pos = {}; opts.order.forEach((k, p) => { pos[k.slice(0, k.lastIndexOf(':'))] = { p, did: k.slice(k.lastIndexOf(':') + 1) }; });
+    const rank = i => { const e = E[i], o = pos[key(e)]; return !o ? 2000 + i : o.did === e.did ? o.p : 1000 + o.p; };
+    grid = E.map((e, i) => i).sort((a, b) => rank(a) - rank(b));
+  }
   const C = E.map((e, i) => ({ i, t: 0, lap: 0, tire: 0, fuel: trk.fuel || 99, out: 0, dmg: 0, led: 0, pits: 0, stops: [], comp: 'M', stopsPlan: 1, pen: 0, lapT: [], best: 9e9 }));
   grid.forEach((ci, p) => { C[ci].t = p * (cup ? .12 : .25) + Math.floor(p / 2) * (cup ? .05 : .1); });
   const flags = [], ev = [], stage = [], STG = cup ? (trk.type === 'road' || trk.type === 'street' ? [Math.round(laps * .25), Math.round(laps * .5)] : [Math.round(laps * .25), Math.round(laps * .55)]) : [];
@@ -340,6 +349,25 @@ function standings(L, s) {
   return { drivers: drv, teams: Object.values(T).sort((a, b) => b.pts - a.pts) };
 }
 
+// ---------- qualifying (posted before every race) ----------
+// Cup: round 1 for everyone, the top 10 run a final round for the pole. F1: Q1 / Q2 / Q3 knockout (6 out, 6 out, top 10 fight for pole).
+function qualify(s, trk, E, seed) {
+  const r = rng(seed), g = () => { let u = 0, v = 0; while (!u) u = r(); while (!v) v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+  const cup = s === 'cup', base = trk.lap, N = E.length, spread = cup ? .014 : .04;
+  const pf = E.map(e => e.perf), mean = pf.reduce((a, b) => a + b, 0) / N, sd = Math.sqrt(pf.reduce((a, b) => a + (b - mean) * (b - mean), 0) / N) || 1;
+  const q = E.map((e, i) => { const form = g() * (cup ? .75 : .4), pace = base * (1 - spread * clamp((e.perf - mean) / sd + form, -3, 3) / 4);
+    return { i, t: pace * (cup ? .985 : .975) + g() * base * (cup ? .0028 : .004) * (1.3 - e.cons / 100) }; }).sort((a, b) => a.t - b.t);
+  const cut2 = cup ? 10 : (N >= 20 ? N - 6 : 15), r3 = t => Math.round(t * 1000) / 1000;
+  return q.map((x, p) => { const e = E[x.i], ev = base * (cup ? .0012 : .0035); // track evolution: later rounds are quicker
+    const rounds = cup ? [r3(x.t + ev), p < 10 ? r3(x.t) : null] : [r3(x.t + 2 * ev), p < cut2 ? r3(x.t + ev) : null, p < 10 ? r3(x.t) : null];
+    return { pos: p + 1, tid: e.tid, num: e.num, did: e.did, name: e.name, team: e.team, t: r3(x.t), q: rounds }; });
+}
+function ensureQual(L) {
+  for (const s of ['cup', 'f1']) { const S = L[s]; if (!S || S.phase !== 'season' || S.round >= S.cal.length) continue;
+    if (S.qual && S.qual.round === S.round && S.qual.season === L.season) continue;
+    const trk = TR[s][S.round], seed = ((L.seed || 7) * 7919 + L.season * 104729 + S.round * 977 + (s === 'cup' ? 1 : 2)) >>> 0;
+    S.qual = { season: L.season, round: S.round, track: trk.id, name: trk.name, rows: qualify(s, trk, entries(L, s, trk), seed) }; }
+}
 // ---------- a race day ----------
 function runRace(L, s, seed) {
   const S = L[s]; if (S.phase !== 'season') return null;
@@ -348,13 +376,15 @@ function runRace(L, s, seed) {
   // F1 sprint weekend: short race first
   let spr = null;
   if (s === 'f1' && trk.sprint) { spr = race(s, trk, E, seed ^ 0x5a5a, { laps: Math.round(100 / trk.km) }); }
-  const o = race(s, trk, E, seed, {});
+  ensureQual(L); const Q = S.qual && S.qual.round === S.round ? S.qual : null;
+  const o = race(s, trk, E, seed, Q ? { order: Q.rows.map(x => x.tid + ':' + x.num + ':' + x.did) } : {});
   const T = id => teamOf(L, s, id);
+  { const pe = E[o.grid[0]], pd = byId(L, 'drivers', pe.did); if (pd) pd.career.poles = (pd.career.poles || 0) + 1; }
   const rows = o.res.map(x => { const e = E[x.i]; return { ...x, did: e.did, name: e.name, tid: e.tid, team: e.team, num: e.num, pts: 0, prize: 0 }; });
   // points
   rows.forEach(x => { x.pts = s === 'cup' ? CUP_PTS(x.pos) : (F1_PTS[x.pos - 1] || 0); });
   if (s === 'cup') o.stage.forEach(st => st.forEach((ci, k) => { const x = rows.find(y => y.i === ci); if (x) x.pts += 10 - k; }));
-  if (s === 'f1') { if (o.fl !== null) { const x = rows.find(y => y.i === o.fl); if (x && x.pos <= 10) { x.pts += 1; x.fl = 1; } } if (spr) spr.res.forEach((y, k) => { const x = rows.find(z => z.i === y.i); if (x) { x.pts += SPR_PTS[k] || 0; x.spr = k + 1; } }); }
+  if (s === 'f1') { if (o.fl !== null) { const x = rows.find(y => y.i === o.fl); if (x) x.fl = 1; } if (spr) spr.res.forEach((y, k) => { const x = rows.find(z => z.i === y.i); if (x) { x.pts += SPR_PTS[k] || 0; x.spr = k + 1; } }); }
   // money, fans, wear
   for (const x of rows) {
     const t = T(x.tid), e = E[x.i], car = t.cars.find(c => c.num === x.num);
@@ -376,13 +406,14 @@ function runRace(L, s, seed) {
   // per-race costs, sponsors, salaries, upkeep, builds
   for (const t of S.teams) weekly(L, t, S.cal.length);
   const rec = { round: S.round, track: trk.id, name: trk.name, res: rows.map(x => ({ pos: x.pos, num: x.num, did: x.did, name: x.name, tid: x.tid, team: x.team, laps: x.laps, down: x.down, gap: x.gap, led: x.led, out: x.out, pits: x.pits, best: x.best, start: x.start, pts: x.pts, prize: x.prize, fl: x.fl || 0, spr: x.spr || 0 })),
-    leadChanges: o.leadChanges, cautions: (o.flags.match(/G(Y|SC|VSC)/g) || []).length, spr: spr ? spr.res.slice(0, 8).map(y => E[y.i].did) : null };
-  const replay = { s, track: trk.id, laps: o.laps, base: trk.lap, cars: E.map(e => ({ num: e.num, name: e.name, team: e.team, c1: e.c1, c2: e.c2, did: e.did, tid: e.tid, human: e.human })), grid: o.grid, lapT: o.lapT, stops: o.stops, flags: o.flags, ev: o.ev, stage: o.stage, fin: o.res.map(x => [x.i, x.out ? 1 : 0]) };
+    leadChanges: o.leadChanges, cautions: (o.flags.match(/G(Y|SC|VSC)/g) || []).length, pole: (E[o.grid[0]] || {}).did || null, qual: Q ? Q.rows.map(x => [x.did, x.num, x.t]) : null, spr: spr ? spr.res.slice(0, 8).map(y => E[y.i].did) : null };
+  const replay = { s, track: trk.id, laps: o.laps, base: trk.lap, cars: E.map(e => ({ num: e.num, name: e.name, team: e.team, c1: e.c1, c2: e.c2, did: e.did, tid: e.tid, human: e.human, spon: e.spon, sps: e.sps, make: e.make, pu: e.pu })), grid: o.grid, lapT: o.lapT, stops: o.stops, flags: o.flags, ev: o.ev, stage: o.stage, fin: o.res.map(x => [x.i, x.out ? 1 : 0]) };
   S.results.push(rec);
   const w = rows[0]; news(L, `🏁 ${w.name} (#${w.num} ${w.team}) wins the ${trk.name}.`, s);
   S.round++;
   if (s === 'cup' && S.round === 26) { const st = standings(L, s); S.chaseField = st.drivers.slice(0, 16).map(d => d.did); news(L, '🏆 The Chase field is set: ' + st.drivers.slice(0, 16).map(d => d.name).join(', '), s); }
   if (S.round >= S.cal.length) seasonEnd(L, s);
+  ensureQual(L);
   return { rec, replay };
 }
 function book(t, line, amt) { if (!amt) return; t.cash += amt; if (amt > 0) t.books.inc += amt; else t.books.out -= amt; t.books.lines[line] = (t.books.lines[line] || 0) + amt; }
@@ -445,6 +476,7 @@ function startProject(L, t, pid) {
 // human action dispatcher (edge function calls this with the signed-in owner)
 function act(L, uid, a) { NID = Math.max(NID, L.nid || 1); try { return act0(L, uid, a); } finally { L.nid = NID; } }
 function act0(L, uid, a) {
+  ensureQual(L);
   const O = L.owners[uid]; if (!O && a.kind !== 'join') throw new Error('Create a team first');
   const s = a.s; const S = s && L[s]; const t = S && O && O.teams[s] ? teamOf(L, s, O.teams[s]) : null;
   const need = () => { if (!t) throw new Error('You have no ' + (s === 'cup' ? 'Cup' : 'Formula') + ' team yet'); return t; };
@@ -557,6 +589,7 @@ function offseason(L) {
 // one slot: run the next race in both series (if their season is live); when both are done, offseason
 function step(L, seed) { NID = Math.max(NID, L.nid || 1); setR(rng(seed ^ 0x9e37)); try { return step0(L, seed); } finally { L.nid = NID; } }
 function step0(L, seed) {
+  ensureQual(L);
   L.slotN = (L.slotN || 0) + 1; const out = {};
   for (const s of ['cup', 'f1']) if (L[s].phase === 'season') out[s] = runRace(L, s, (seed + (s === 'cup' ? 1 : 2)) >>> 0);
   if (L.cup.phase === 'off' && L.f1.phase === 'off' && !out.cup && !out.f1) offseason(L);
@@ -566,8 +599,8 @@ function step0(L, seed) {
 // public view of the league for the site (no secrets in here anyway)
 function view(L) {
   const P = { season: L.season, year: L.year, slotN: L.slotN || 0, news: L.news.slice(-30), owners: Object.fromEntries(Object.entries(L.owners).map(([k, o]) => [k, { name: o.name, teams: o.teams }])) };
-  for (const s of ['cup', 'f1']) { const S = L[s]; P[s] = { round: S.round, phase: S.phase, cal: S.cal, champ: S.champ, chaseField: S.chaseField, standings: standings(L, s), results: S.results.map(r => ({ round: r.round, track: r.track, name: r.name, win: r.res[0] && { name: r.res[0].name, num: r.res[0].num, team: r.res[0].team }, leadChanges: r.leadChanges, cautions: r.cautions })),
-    teams: S.teams.map(t => ({ id: t.id, name: t.name, owner: t.owner, c1: t.c1, c2: t.c2, fans: t.fans, prestige: t.prestige, cars: t.cars.map(c => ({ num: c.num, charter: c.charter, driver: c.driver })), make: t.make, engine: t.engine, pu: t.pu, hist: t.hist })) }; }
+  for (const s of ['cup', 'f1']) { const S = L[s]; P[s] = { round: S.round, phase: S.phase, cal: S.cal, champ: S.champ, chaseField: S.chaseField, qual: S.qual && S.qual.round === S.round ? S.qual : null, standings: standings(L, s), results: S.results.map(r => ({ round: r.round, track: r.track, name: r.name, pole: r.pole, qual: r.qual, win: r.res[0] && { name: r.res[0].name, num: r.res[0].num, team: r.res[0].team }, leadChanges: r.leadChanges, cautions: r.cautions })),
+    teams: S.teams.map(t => ({ id: t.id, name: t.name, owner: t.owner, c1: t.c1, c2: t.c2, fans: t.fans, prestige: t.prestige, cars: t.cars.map(c => ({ num: c.num, charter: c.charter, driver: c.driver })), make: t.make, engine: t.engine, pu: t.pu, hist: t.hist, ...carSpons(t) })) }; }
   return P;
 }
 
@@ -587,6 +620,6 @@ function marketView(L, s) {
   const staff = P.staff.filter(c => c.series === s && !c.team).sort((a, b) => b.rat - a.rat).slice(0, 30);
   return { drivers, crew, staff };
 }
-const API = { create, step, act, view, standings, race, entries, carPerf, money, teamValue, deptCost, deptRaces, deptUpkeep, DEPTS, F1_PROJECTS, PU, MAKES, ENGINE_TIERS, COST_CAP, CUP_CREW, F1_CREW, driverAsk, atr, TR, offers, rng, teamDetail, marketView };
+const API = { ensureQual, qualify, carSpons, create, step, act, view, standings, race, entries, carPerf, money, teamValue, deptCost, deptRaces, deptUpkeep, DEPTS, F1_PROJECTS, PU, MAKES, ENGINE_TIERS, COST_CAP, CUP_CREW, F1_CREW, driverAsk, atr, TR, offers, rng, teamDetail, marketView };
 if (typeof module !== 'undefined') module.exports = API; else root.FT = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

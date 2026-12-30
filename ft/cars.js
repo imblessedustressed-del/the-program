@@ -32,19 +32,59 @@ function carGeos(){if(CGEO)return CGEO;CGEO={};
   CGEO.glass=new THREE.MeshPhongMaterial({color:0x0a0e15,specular:0xffffff,shininess:120,envMap:carEnv(),combine:THREE.MixOperation,reflectivity:.45});
   return CGEO}
 function paint(c){return new THREE.MeshPhongMaterial({color:c,specular:0x777777,shininess:90,envMap:carEnv(),combine:THREE.MixOperation,reflectivity:.1})}
-function cupLivery(car){ // transparent wrap decal for the door side: stripes, number, sponsor, manufacturer
-  const lightBody=isLight(car.c1),ink=lightBody?'#111':'#fff';
-  return decalTex(1024,256,(g,w,h)=>{
-    g.fillStyle=car.c2;g.beginPath();g.moveTo(0,h*.78);g.bezierCurveTo(w*.28,h*.3,w*.5,h*.98,w,h*.38);g.lineTo(w,h*.58);g.bezierCurveTo(w*.55,h*1.15,w*.3,h*.52,0,h*.98);g.fill();
-    g.fillStyle='rgba(255,255,255,.18)';g.fillRect(0,h*.05,w,6);
-    // door number box
-    g.fillStyle='#fff';g.beginPath();g.ellipse(w*.47,h*.47,94,82,0,0,7);g.fill();g.lineWidth=10;g.strokeStyle=car.c2;g.stroke();
-    g.fillStyle='#111';g.font='900 italic 132px "Arial Black",Arial';g.textAlign='center';g.textBaseline='middle';g.fillText(car.num,w*.47,h*.5);
-    g.fillStyle=ink;g.font='900 italic 34px Arial';g.fillText((car.spon||car.team||'').toUpperCase().slice(0,20),w*.78,h*.25);
-    g.font='700 20px Arial';g.fillText(car.name.toUpperCase(),w*.27,h*.13);
-    g.font='900 26px Arial';g.fillText((car.make||'').toUpperCase(),w*.16,h*.74);
-    // contingency strip
-    for(let k=0;k<6;k++){g.fillStyle=['#e10600','#111','#1d4fa8','#ffd100','#fff','#2e7d32'][k];g.fillRect(w*.62+k*30,h*.82,26,16)}
+// ---------- sponsor logos (made-up brands; each name gets its own look from a hash) ----------
+function shash(x){let h=2166136261;for(const c of String(x))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0}
+const BRANDPAL=[['#e10600','#ffffff','#ffd100'],['#ffd100','#111111','#e10600'],['#0047ab','#ffffff','#ffd100'],['#111111','#ffd100','#e10600'],['#00843d','#ffffff','#ffd100'],['#ff6a13','#ffffff','#111111'],['#ffffff','#c8102e','#0033a0'],['#5b2c83','#ffffff','#ffd100'],['#00a3e0','#ffffff','#003366'],['#ffffff','#0033a0','#e10600'],['#1a1a1a','#ff2d2d','#ffffff'],['#f4f4f4','#00843d','#111111'],['#8b0000','#ffffff','#c0c0c0'],['#003366','#7fd3ff','#ffffff']];
+function brandOf(name){const h=shash(name);const p=BRANDPAL[h%BRANDPAL.length];return {bg:p[0],fg:p[1],ac:p[2],st:(h>>>5)%5}}
+function fitText(g,txt,maxW,size,font){let z=size;g.font=font.replace('#',z);while(g.measureText(txt).width>maxW&&z>10){z-=2;g.font=font.replace('#',z)}return z}
+function rrect(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function drawLogo(g,name,cx,cy,w,h){ // a sponsor decal centered at cx,cy inside a w x h box
+  if(!name)return;const b=brandOf(name),N=String(name).toUpperCase(),W=N.split(' ');g.save();g.translate(cx,cy);g.textAlign='center';g.textBaseline='middle';
+  const F='900 italic #px "Arial Black",Arial',F2='800 #px Arial';
+  if(b.st===0){ // bold box with a stripe
+    rrect(g,-w/2,-h/2,w,h,h*.16);g.fillStyle=b.bg;g.fill();g.lineWidth=Math.max(2,h*.05);g.strokeStyle=b.fg;g.stroke();
+    g.fillStyle=b.ac;g.fillRect(-w/2+h*.18,h*.28,w-h*.36,h*.08);g.fillStyle=b.fg;fitText(g,N,w*.88,h*.52,F);g.fillText(N,0,-h*.05);
+  }else if(b.st===1){ // oval
+    g.beginPath();g.ellipse(0,0,w/2,h/2,0,0,7);g.fillStyle=b.bg;g.fill();g.lineWidth=Math.max(3,h*.07);g.strokeStyle=b.ac;g.stroke();
+    g.beginPath();g.ellipse(0,0,w/2-h*.1,h/2-h*.1,0,0,7);g.lineWidth=Math.max(1,h*.025);g.strokeStyle=b.fg;g.stroke();
+    g.fillStyle=b.fg;fitText(g,N,w*.76,h*.42,F);g.fillText(N,0,h*.02);
+  }else if(b.st===2){ // two-line wordmark with a swoosh
+    rrect(g,-w/2,-h/2,w,h,h*.1);g.fillStyle=b.bg;g.fill();
+    const top=W[0],rest=W.slice(1).join(' ');g.fillStyle=b.fg;fitText(g,top,w*.9,h*(rest?.5:.62),F);g.fillText(top,0,rest?-h*.14:0);
+    if(rest){g.fillStyle=b.ac;fitText(g,rest,w*.8,h*.24,F2);g.fillText(rest,0,h*.26)}
+    g.strokeStyle=b.ac;g.lineWidth=Math.max(2,h*.05);g.beginPath();g.moveTo(-w*.44,h*(rest?.08:.3));g.quadraticCurveTo(0,h*(rest?.16:.42),w*.44,h*(rest?.04:.24));g.stroke();
+  }else if(b.st===3){ // emblem + name bar
+    rrect(g,-w/2+h*.3,-h*.32,w-h*.3,h*.64,h*.12);g.fillStyle=b.bg;g.fill();
+    g.beginPath();g.arc(-w/2+h*.48,0,h*.46,0,7);g.fillStyle=b.ac;g.fill();g.lineWidth=Math.max(2,h*.06);g.strokeStyle=b.fg;g.stroke();
+    g.fillStyle=b.fg;fitText(g,N[0],h*.6,h*.56,F);g.fillText(N[0],-w/2+h*.48,h*.02);
+    fitText(g,N,w-h*1.25,h*.38,F);g.fillText(N,h*.48,h*.02);
+  }else{ // slanted speed badge
+    g.beginPath();g.moveTo(-w/2+h*.35,-h/2);g.lineTo(w/2,-h/2);g.lineTo(w/2-h*.35,h/2);g.lineTo(-w/2,h/2);g.closePath();g.fillStyle=b.bg;g.fill();
+    g.fillStyle=b.ac;for(let k=0;k<3;k++)g.fillRect(-w/2+h*(.1+k*.14),-h*.3+k*h*.22,h*.5,h*.09);
+    g.fillStyle=b.fg;fitText(g,N,w*.78,h*.5,F);g.fillText(N,h*.25,h*.02);
+  }
+  g.restore()}
+function decalMesh(pw,ph,tw,th,draw,extra){const m=new THREE.MeshStandardMaterial(Object.assign({map:decalTex(tw,th,draw),transparent:true,roughness:.32,metalness:.15,polygonOffset:true,polygonOffsetFactor:-3},extra||{}));return new THREE.Mesh(new THREE.PlaneGeometry(pw,ph),m)}
+function cupLivery(car,flip){ // door-side wrap: swoosh, door number, primary sponsor on the quarter panel, associates on the fender and rocker
+  const lightBody=isLight(car.c1),ink=lightBody?'#111':'#fff',sps=car.sps||[],prim=car.spon||car.team||'';
+  return decalTex(2048,316,(g,w,h)=>{const X=f=>(flip?1-f:f)*w;
+    g.save();if(flip){g.translate(w,0);g.scale(-1,1)}
+    g.fillStyle=car.c2;g.beginPath();g.moveTo(0,h*.8);g.bezierCurveTo(w*.28,h*.3,w*.52,h*.98,w,h*.36);g.lineTo(w,h*.56);g.bezierCurveTo(w*.55,h*1.14,w*.3,h*.54,0,h*.99);g.fill();
+    g.fillStyle='rgba(255,255,255,.16)';g.fillRect(0,h*.04,w,5);g.restore();
+    // door number
+    g.fillStyle='#fff';g.beginPath();g.ellipse(X(.45),h*.47,128,112,0,0,7);g.fill();g.lineWidth=12;g.strokeStyle=car.c2;g.stroke();
+    g.fillStyle='#111';g.font='900 italic 178px "Arial Black",Arial';g.textAlign='center';g.textBaseline='middle';g.fillText(car.num,X(.45),h*.5);
+    // driver name over the door, manufacturer by the headlight
+    g.fillStyle=ink;g.font='800 26px Arial';g.fillText(String(car.name||'').toUpperCase(),X(.45),h*.065);
+    if(car.make){g.font='900 italic 34px Arial';g.fillText(String(car.make).toUpperCase(),X(.07),h*.72)}
+    // primary sponsor big on the rear quarter panel, associates on the front fender / B-post / rocker
+    drawLogo(g,prim,X(.77),h*.42,640,170);
+    if(sps[0])drawLogo(g,sps[0],X(.2),h*.38,360,104);
+    if(sps[1])drawLogo(g,sps[1],X(.6),h*.2,210,60);
+    if(sps[2])drawLogo(g,sps[2],X(.22),h*.86,300,46);
+    if(sps[3])drawLogo(g,sps[3],X(.78),h*.87,300,46);
+    // contingency strip by the rear wheel
+    for(let k=0;k<6;k++){g.fillStyle=['#e10600','#111','#1d4fa8','#ffd100','#fff','#2e7d32'][k];g.fillRect(X(.58)+(flip?-200:0)+k*30,h*.78,26,14)}
   })}
 function cupCar(car){
   const G=carGeos(),grp=new THREE.Group(),body=new THREE.Group();grp.add(body);
@@ -60,11 +100,22 @@ function cupCar(car){
   // A-pillars / window frames in body color
   for(const x of [-.68,.68]){const ap=new THREE.Mesh(new THREE.BoxGeometry(.07,.48,.07),pm);ap.position.set(x,1.1,.82);ap.rotation.x=.95;body.add(ap);car.cabin.push(ap)}
   // side livery decals
-  const lv=new THREE.MeshStandardMaterial({map:cupLivery(car),transparent:true,metalness:.3,roughness:.3,polygonOffset:true,polygonOffsetFactor:-2});
-  for(const sd of [1,-1]){const d=new THREE.Mesh(new THREE.PlaneGeometry(4.7,.72),lv);d.position.set(sd*(.87+.115),.56,0);d.rotation.y=sd*Math.PI/2;if(sd<0)d.scale.x=-1;body.add(d)}
-  // hood sponsor
-  const hd=new THREE.Mesh(new THREE.PlaneGeometry(1.5,.9),new THREE.MeshStandardMaterial({map:decalTex(512,256,(g,w,h)=>{g.fillStyle=car.c2;g.fillRect(0,h*.15,w,h*.7);g.fillStyle=isLight(car.c2)?'#111':'#fff';g.font='900 italic 70px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText((car.spon||car.team||'').toUpperCase().split(' ')[0].slice(0,12),w/2,h/2)}),transparent:true,roughness:.3,polygonOffset:true,polygonOffsetFactor:-2}));
-  hd.rotation.x=-Math.PI/2+.17;hd.position.set(0,.98,1.62);body.add(hd);
+  for(const sd of [1,-1]){const lv=new THREE.MeshStandardMaterial({map:cupLivery(car,sd<0),transparent:true,metalness:.3,roughness:.3,polygonOffset:true,polygonOffsetFactor:-2});
+    const d=new THREE.Mesh(new THREE.PlaneGeometry(4.7,.72),lv);d.position.set(sd*(.87+.115),.56,0);d.rotation.y=sd*Math.PI/2;body.add(d)}
+  // hood: the primary sponsor fills it
+  const prim=car.spon||car.team||'',sps=car.sps||[];
+  const hd=decalMesh(1.56,1.0,780,500,(g,w,h)=>{g.fillStyle=car.c2;g.globalAlpha=.9;g.beginPath();g.moveTo(w*.1,0);g.lineTo(w*.9,0);g.lineTo(w,h);g.lineTo(0,h);g.closePath();g.fill();g.globalAlpha=1;drawLogo(g,prim,w/2,h/2,w*.92,h*.62)});
+  hd.rotation.x=-Math.PI/2+.17;hd.position.set(0,.985,1.6);body.add(hd);
+  // decklid and rear bumper
+  const dk=decalMesh(1.3,.55,640,270,(g,w,h)=>drawLogo(g,prim,w/2,h/2,w*.95,h*.8));dk.rotation.x=-Math.PI/2;dk.rotation.z=Math.PI;dk.position.set(0,1.046,-1.98);body.add(dk);
+  const rb=decalMesh(1.5,.22,900,132,(g,w,h)=>{const L=[prim].concat(sps).slice(0,3);L.forEach((n,i)=>drawLogo(g,n,w*(i+.5)/L.length,h/2,w/L.length*.9,h*.8))});rb.rotation.y=Math.PI;rb.position.set(0,.5,-2.64);body.add(rb);
+  // nose / splitter lip
+  const nb=decalMesh(1.3,.2,780,120,(g,w,h)=>drawLogo(g,sps[0]||prim,w/2,h/2,w*.8,h*.86));nb.position.set(0,.4,2.64);body.add(nb);
+  // windshield banner (manufacturer) and rear-window banner (team)
+  const wb=decalMesh(1.22,.13,610,66,(g,w,h)=>{g.fillStyle='#111';g.fillRect(0,0,w,h);g.fillStyle='#fff';g.font='900 italic 46px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText(String(car.make||'RACING').toUpperCase(),w/2,h/2+2)},{transparent:false,roughness:.5});
+  wb.position.set(0,1.24,.8);wb.rotation.x=-1.06;body.add(wb);car.cabin.push(wb);
+  const tb=decalMesh(1.2,.12,600,60,(g,w,h)=>{g.fillStyle=car.c2;g.fillRect(0,0,w,h);g.fillStyle=isLight(car.c2)?'#111':'#fff';fitText(g,String(car.team||'').toUpperCase(),w*.92,40,'900 italic #px Arial');g.textAlign='center';g.textBaseline='middle';g.fillText(String(car.team||'').toUpperCase(),w/2,h/2+2)},{transparent:false});
+  tb.position.set(0,1.175,-1.12);tb.rotation.x=-1.92;tb.rotation.z=Math.PI;body.add(tb);car.cabin.push(tb);
   // spoiler, splitter, skirts, lights
   const sp=new THREE.Mesh(new THREE.BoxGeometry(1.78,.2,.04),G.carbon);sp.position.set(0,1.1,-2.4);sp.rotation.x=-.3;body.add(sp);
   for(const x of [-.89,.89]){const e=new THREE.Mesh(new THREE.BoxGeometry(.03,.24,.3),G.carbon);e.position.set(x,1.06,-2.32);body.add(e)}
@@ -109,9 +160,18 @@ function f1Car(car){
   // decals: number on the nose, team on sidepods/cover
   const nose=new THREE.Mesh(new THREE.PlaneGeometry(.32,.32),new THREE.MeshStandardMaterial({map:decalTex(128,128,(g,w,h)=>{g.fillStyle=isLight(car.c1)?'#111':'#fff';g.font='900 italic 92px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText(car.num,64,68)}),transparent:true,polygonOffset:true,polygonOffsetFactor:-2}));
   nose.rotation.x=-Math.PI/2+.22;nose.position.set(0,.55,1.75);body.add(nose);
-  const tm=new THREE.MeshStandardMaterial({map:decalTex(512,128,(g,w,h)=>{g.fillStyle=car.c2;g.fillRect(0,h*.62,w,h*.16);g.fillStyle=isLight(car.c1)?'#111':'#fff';g.font='900 italic 52px Arial';g.textAlign='center';g.fillText((car.spon||car.team||'').toUpperCase().slice(0,16),w/2,h*.5)}),transparent:true,polygonOffset:true,polygonOffsetFactor:-2});
-  for(const sd of [1,-1]){const d=new THREE.Mesh(new THREE.PlaneGeometry(1.5,.36),tm);d.position.set(sd*(.79+.05),.47,-.6);d.rotation.y=sd*Math.PI/2;body.add(d);
-    const d2=new THREE.Mesh(new THREE.PlaneGeometry(1.4,.3),tm);d2.position.set(sd*.29,.84,-1.0);d2.rotation.y=sd*Math.PI/2;d2.rotation.z=sd*.25;body.add(d2)}
+  const prim=car.spon||car.team||'',sps=car.sps||[];
+  // sidepods: title sponsor; engine cover: title sponsor + team name
+  for(const sd of [1,-1]){const d=decalMesh(1.4,.32,840,192,(g,w,h)=>drawLogo(g,prim,w/2,h/2,w*.94,h*.86));d.position.set(sd*(.79+.05),.47,-.6);d.rotation.y=sd*Math.PI/2;body.add(d);
+    const d2=decalMesh(.95,.2,760,160,(g,w,h)=>{drawLogo(g,sps[0]||prim,w*.62,h/2,w*.7,h*.8);g.fillStyle=isLight(car.c1)?'#111':'#fff';g.font='900 italic 40px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText(String(car.num),w*.1,h/2)});
+    d2.position.set(sd*.316,.6,-1.25);d2.rotation.y=sd*Math.PI/2;body.add(d2)}
+  // rear wing: title sponsor on top, associates on the endplates
+  const rwd=decalMesh(.98,.3,640,196,(g,w,h)=>drawLogo(g,prim,w/2,h/2,w*.96,h*.84));rwd.rotation.x=-Math.PI/2+.12;rwd.rotation.z=Math.PI;rwd.position.set(0,1.008,-2.38);body.add(rwd);
+  const rwb=decalMesh(.98,.05,640,34,(g,w,h)=>{g.fillStyle=car.c2;g.fillRect(0,0,w,h);g.fillStyle=isLight(car.c2)?'#111':'#fff';fitText(g,String(prim).toUpperCase(),w*.9,28,'900 italic #px Arial');g.textAlign='center';g.textBaseline='middle';g.fillText(String(prim).toUpperCase(),w/2,h/2+1)},{transparent:false});rwb.rotation.y=Math.PI;rwb.position.set(0,.98,-2.56);body.add(rwb);
+  for(const sd of [-1,1]){const ep=decalMesh(.66,.56,330,280,(g,w,h)=>drawLogo(g,sps[1]||prim,w/2,h*.55,w*.92,h*.38));ep.position.set(sd*.518,.86,-2.35);ep.rotation.y=sd*Math.PI/2;body.add(ep)}
+  // front wing endplates and nose
+  for(const sd of [-1,1]){const fe=decalMesh(.5,.22,300,132,(g,w,h)=>drawLogo(g,sps[2]||sps[0]||prim,w/2,h/2,w*.92,h*.7));fe.position.set(sd*.998,.22,2.72);fe.rotation.y=sd*Math.PI/2;body.add(fe)}
+  const ns=decalMesh(.34,.15,340,150,(g,w,h)=>drawLogo(g,sps[3]||sps[0]||prim,w/2,h/2,w*.92,h*.8));ns.rotation.x=-Math.PI/2+.19;ns.position.set(0,.46,2.15);body.add(ns);
   // wheels: big front and rear with rim faces
   car.wheels=[];for(const [x,z,f] of [[.86,1.78,1],[-.86,1.78,1],[.83,-1.6,0],[-.83,-1.6,0]]){const w=new THREE.Group();const t=new THREE.Mesh(f?G.wheelF:G.wheelR,G.tireM);w.add(t);
     const rf=new THREE.Mesh(G.rimFace,G.rimM);rf.position.x=Math.sign(x)*(f?.195:.225);rf.rotation.y=Math.sign(x)*Math.PI/2;t.add(rf);

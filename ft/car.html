@@ -1,0 +1,36 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Full Throttle — Showroom</title>
+<style>html,body{margin:0;height:100%;background:#07090d;overflow:hidden;font-family:system-ui,Arial}canvas{display:block;width:100%;height:100%;touch-action:none}
+#tag{position:absolute;left:12px;bottom:10px;color:#cfd6e4;font:700 12px Arial;letter-spacing:1.5px;text-transform:uppercase;opacity:.75;pointer-events:none}</style></head><body>
+<canvas id="c"></canvas><div id="tag"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>let NIGHT=false;</script>
+<script src="cars.js?v=5"></script>
+<script>
+// Showroom: one car on a turntable. ?s=cup|f1&num&name&team&c1&c2&spon&sps=a|b|c&make
+const Q=new URLSearchParams(location.search),SER=Q.get('s')||'cup';
+const car={num:Q.get('num')||'00',name:Q.get('name')||'',team:Q.get('team')||'',c1:Q.get('c1')||'#d40000',c2:Q.get('c2')||'#ffffff',spon:Q.get('spon')||'',sps:(Q.get('sps')||'').split('|').filter(Boolean),make:Q.get('make')||''};
+document.getElementById('tag').textContent='#'+car.num+' · '+(car.spon||car.team);
+const cv=document.getElementById('c');
+const R=new THREE.WebGLRenderer({canvas:cv,antialias:true});R.setPixelRatio(Math.min(2,devicePixelRatio));R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.1;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+const S=new THREE.Scene();S.background=new THREE.Color(0x07090d);S.fog=new THREE.Fog(0x07090d,14,30);
+const CAM=new THREE.PerspectiveCamera(32,1,.1,100);
+S.add(new THREE.HemisphereLight(0xdfe8ff,0x1a1c22,.75));
+const key=new THREE.DirectionalLight(0xffffff,1.25);key.position.set(5,9,6);key.castShadow=true;key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-5,right:5,top:5,bottom:-5});S.add(key);
+const rim=new THREE.DirectionalLight(0xa8c4ff,.7);rim.position.set(-6,4,-7);S.add(rim);
+const fill=new THREE.PointLight(0xffe2b8,.6,30);fill.position.set(-4,3,5);S.add(fill);
+// floor: dark polished disc with a turntable ring
+const flc=document.createElement('canvas');flc.width=flc.height=1024;{const g=flc.getContext('2d');const gr=g.createRadialGradient(512,512,40,512,512,512);gr.addColorStop(0,'#2a2f3a');gr.addColorStop(.55,'#14171e');gr.addColorStop(1,'#07090d');g.fillStyle=gr;g.fillRect(0,0,1024,1024);
+  g.strokeStyle='rgba(255,209,0,.55)';g.lineWidth=6;g.beginPath();g.arc(512,512,330,0,7);g.stroke();g.strokeStyle='rgba(255,255,255,.08)';g.lineWidth=2;for(let r=120;r<330;r+=36){g.beginPath();g.arc(512,512,r,0,7);g.stroke()}}
+const ft=new THREE.CanvasTexture(flc);ft.encoding=THREE.sRGBEncoding;
+const floor=new THREE.Mesh(new THREE.CircleGeometry(12,64),new THREE.MeshStandardMaterial({map:ft,roughness:.35,metalness:.4}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;S.add(floor);
+const obj=SER==='f1'?f1Car(car):cupCar(car);obj.traverse(o=>{if(o.isMesh)o.castShadow=true});const turn=new THREE.Group();turn.add(obj);S.add(turn);
+let ang=Q.has('a')?+Q.get('a'):.7,drag=null,auto=!Q.has('a'),idle=0;
+cv.addEventListener('pointerdown',e=>{drag=e.clientX;auto=false;idle=0});addEventListener('pointerup',()=>{drag=null});
+addEventListener('pointermove',e=>{if(drag==null)return;ang+=(e.clientX-drag)*.01;drag=e.clientX});
+function size(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);CAM.aspect=w/h;CAM.updateProjectionMatrix()}addEventListener('resize',size);size();
+let last=performance.now();
+function frame(t){const dt=Math.min(.05,(t-last)/1000);last=t;if(auto)ang+=dt*.35;else if(drag==null&&(idle+=dt)>4)auto=true;
+  turn.rotation.y=ang;const d=SER==='f1'?7.2:8;CAM.position.set(0,2.1,d);CAM.lookAt(0,.55,0);R.render(S,CAM);requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+</script></body></html>

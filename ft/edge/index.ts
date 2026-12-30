@@ -39,7 +39,7 @@ Deno.serve(async (req) => {
       const k = await key(); if (req.headers.get("x-runner-key") !== k) return j({ error: "no" }, 403);
       let { v, L } = await load(k);
       if (op === "init") { if (L && !url.searchParams.get("wipe")) return j({ error: "league exists" }, 400); L = F.create((Math.random() * 1e9) | 0); v = -1; await store(k, v, L); await publish(F, L); return j({ ok: 1, init: 1 }); }
-      if (op === "publish") { await publish(F, L); return j({ ok: 1 }); }
+      if (op === "publish") { if (F.ensureQual) { F.ensureQual(L); const n = await store(k, v, L); if (n < 0) return j({ error: "busy, retry" }, 409); } await publish(F, L); return j({ ok: 1 }); }
       if (op === "cact") { const res = F.act(L, body.uid, body.a); const n = await store(k, v, L); if (n < 0) return j({ error: "busy, retry" }, 409); await publish(F, L); return j({ ok: 1, res }); } // commissioner acts for an owner
       const sk = slotKey(); if (L.lastSlot === sk && !url.searchParams.get("force")) return j({ ok: 1, skipped: sk });
       L.lastSlot = sk; const out = F.step(L, (Math.random() * 2 ** 31) | 0);
