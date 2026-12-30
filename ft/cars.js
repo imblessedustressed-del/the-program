@@ -9,7 +9,7 @@ function carEnv(){
     else if(top===-1){g.fillStyle=NIGHT?'#08080a':'#3b3f3a';g.fillRect(0,0,128,128)}
     else{const gr=g.createLinearGradient(0,0,0,128);gr.addColorStop(0,NIGHT?'#0b1024':'#78a6e6');gr.addColorStop(.48,NIGHT?'#3a3550':'#e8f0f8');gr.addColorStop(.52,NIGHT?'#121214':'#6d6f68');gr.addColorStop(1,NIGHT?'#060606':'#3b3f3a');g.fillStyle=gr;g.fillRect(0,0,128,128);
       g.fillStyle=NIGHT?'rgba(255,245,220,.9)':'rgba(255,255,255,.85)';g.fillRect(10,44,30,6);g.fillRect(70,40,40,5)}return c};
-  CARENV=new THREE.CubeTexture([face(0),face(0),face(1),face(-1),face(0),face(0)]);CARENV.needsUpdate=true;return CARENV}
+  CARENV=new THREE.CubeTexture([face(0),face(0),face(1),face(-1),face(0),face(0)]);CARENV.encoding=THREE.sRGBEncoding;CARENV.needsUpdate=true;return CARENV}
 function decalTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.clearRect(0,0,w,h);draw(g,w,h);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=R.capabilities.getMaxAnisotropy();return t}
 const isLight=c=>{const q=new THREE.Color(c);return q.r*.3+q.g*.59+q.b*.11>.6};
 function extrude(pts,depth,bevel){const sh=new THREE.Shape(pts.map(p=>new THREE.Vector2(p[0],p[1])));const g=new THREE.ExtrudeGeometry(sh,{depth,bevelEnabled:!!bevel,bevelThickness:bevel||0,bevelSize:bevel||0,bevelSegments:3,curveSegments:8});
@@ -31,7 +31,9 @@ function carGeos(){if(CGEO)return CGEO;CGEO={};
   CGEO.carbon=new THREE.MeshPhongMaterial({color:0x1c1e22,specular:0x555555,shininess:80,envMap:carEnv(),combine:THREE.MixOperation,reflectivity:.12});
   CGEO.glass=new THREE.MeshPhongMaterial({color:0x0a0e15,specular:0xffffff,shininess:120,envMap:carEnv(),combine:THREE.MixOperation,reflectivity:.45});
   return CGEO}
-function paint(c){return new THREE.MeshPhongMaterial({color:c,specular:0x777777,shininess:90,envMap:carEnv(),combine:THREE.MixOperation,reflectivity:.1})}
+// Clear-coated paint (PBR): dark colors stay dark with glossy reflections at the edges instead of washing out to gray
+function paint(c){const q=new THREE.Color(c),lum=q.r*.3+q.g*.59+q.b*.11,lin=new THREE.Color(c).convertSRGBToLinear();
+  return new THREE.MeshPhysicalMaterial({color:lin,roughness:lum<.15?.42:.34,metalness:0,clearcoat:1,clearcoatRoughness:.07,envMap:carEnv(),envMapIntensity:lum<.15?.38:.7,reflectivity:.35})}
 // ---------- sponsor logos (made-up brands; each name gets its own look from a hash) ----------
 function shash(x){let h=2166136261;for(const c of String(x))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0}
 const BRANDPAL=[['#e10600','#ffffff','#ffd100'],['#ffd100','#111111','#e10600'],['#0047ab','#ffffff','#ffd100'],['#111111','#ffd100','#e10600'],['#00843d','#ffffff','#ffd100'],['#ff6a13','#ffffff','#111111'],['#ffffff','#c8102e','#0033a0'],['#5b2c83','#ffffff','#ffd100'],['#00a3e0','#ffffff','#003366'],['#ffffff','#0033a0','#e10600'],['#1a1a1a','#ff2d2d','#ffffff'],['#f4f4f4','#00843d','#111111'],['#8b0000','#ffffff','#c0c0c0'],['#003366','#7fd3ff','#ffffff']];
@@ -153,7 +155,7 @@ function f1Car(car){
   // halo and helmet
   const halo=new THREE.Mesh(new THREE.TorusGeometry(.36,.035,8,24,Math.PI),cb);halo.rotation.x=-Math.PI/2+.2;halo.position.set(0,.94,.42);body.add(halo);car.cabin=[halo];
   const hp=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,.42,8),cb);hp.position.set(0,.9,.86);hp.rotation.x=.55;body.add(hp);car.cabin.push(hp);
-  const helm=new THREE.Mesh(new THREE.SphereGeometry(.16,16,12),new THREE.MeshPhongMaterial({color:car.c2,specular:0xaaaaaa,shininess:100,envMap:carEnv(),combine:THREE.MixOperation,reflectivity:.25}));helm.position.set(0,.93,.3);body.add(helm);car.cabin.push(helm);
+  const helm=new THREE.Mesh(new THREE.SphereGeometry(.16,16,12),new THREE.MeshPhongMaterial({color:new THREE.Color(car.c2).convertSRGBToLinear(),specular:0xaaaaaa,shininess:100,envMap:carEnv(),combine:THREE.MixOperation,reflectivity:.25}));helm.position.set(0,.93,.3);body.add(helm);car.cabin.push(helm);
   const visor=new THREE.Mesh(new THREE.SphereGeometry(.162,16,8,-.9,1.8,1.2,.55),G.glass);visor.position.copy(helm.position);body.add(visor);car.cabin.push(visor);
   // mirrors
   for(const sd of [-.42,.42]){const m=new THREE.Mesh(new THREE.BoxGeometry(.14,.07,.04),c1);m.position.set(sd,.9,.75);body.add(m)}
