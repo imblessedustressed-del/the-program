@@ -62,18 +62,47 @@ function invest(t, log) {
   const nilTarget = Math.min(nilTierCap, Math.max(0, headroom * .85));
   t.nil = clamp(nilTarget < t.nil * .7 ? nilTarget : t.nil * .4 + nilTarget * .6, 0, nilTierCap);
   if (spare <= 0) return;
-  // Stadium: expand only on sustained sellouts, sized to demand, capped 130k / 15k a year,
-  // and only when ticket+concession payback is sane. At most 55% of spare in one year.
+  // Stadium (Dec 30, Bobby: AI ADs must know bigger packed crowds now mean home-field
+  // points): expand on sustained near-sellouts, sized to latent demand, and value the
+  // projected home-edge gain alongside gate payback. Guardrails so a small school
+  // cannot bankrupt itself chasing points: the reserve above is never touched, one
+  // build takes at most 35% (FCS) / 45% (1-2 star) / 55% (bigger) of spare cash and
+  // roughly one year's income at small schools, and a money-losing year cuts the
+  // share further. A half-empty big stadium never qualifies -- fill gates everything.
   const fill = b.fill || 0;
-  if (fill >= .92 && !t.build && t.seats < 130000) {
+  t.fillHist = [...(t.fillHist || []).slice(-2), fill];
+  const fillAvg = t.fillHist.reduce((a, v) => a + v, 0) / t.fillHist.length;
+  const sustained = fill >= .95 || (fill >= .90 && fillAvg >= .88) || (fill >= .88 && fillAvg >= .90 && (t.hype || 0) >= 80);
+  if (sustained && !t.build && t.seats < 130000) {
     const per = t.division === 'FCS' ? 5000 : 5000 + t.stars * 700;
     const pr = P.PR(t), annual = (pr.ticket + pr.conc + pr.park) * 6 * .9 * Math.sqrt(Math.min(1, (t.capacity || t.seats) / t.seats));   // per new seat per year, diminishing returns
-    let seats = Math.round(Math.min(15000, 130000 - t.seats, t.seats * (fill - .87)) / 500) * 500;
-    seats = Math.min(seats, Math.floor(spare * .55 / per / 500) * 500);
-    if (seats >= 1000 && per / Math.max(1, annual) < 25) {
-      const cost = seats * per; t.cash -= cost; spare -= cost;
-      t.build = { seats, done: (t.seasonNum || 1) + 1, cost };
-      if (log) log.push(`🏟️ ${t.name} building ${seats.toLocaleString()} seats ($${(cost/1e6).toFixed(0)}M, ${(fill*100).toFixed(0)}% full)`);
+    // latent demand: a sellout hides how many were turned away, so size to bring
+    // fill back toward ~90%, 5-16% of current seats, AI cap 6k FCS / 12k FBS a year
+    const step = 250;   // build in small bites -- cash, not demand, is usually the binding cap
+    let seats = Math.round(Math.min(t.division === 'FCS' ? 6000 : 12000, 130000 - t.seats,
+      t.seats * clamp((Math.max(fill, fillAvg) - .86) * 1.1, .05, .16)) / step) * step;
+    let share = t.division === 'FCS' ? .35 : t.stars <= 2 ? .45 : .55;
+    if ((b.net || 0) < 0) share *= .6;   // losing money: build smaller or not at all
+    const incomeCap = (b.income || 0) * (t.division === 'FCS' ? .9 : t.stars <= 2 ? 1.0 : 1.6);
+    seats = Math.min(seats, Math.floor(Math.min(spare * share, incomeCap || spare * share) / per / step) * step);
+    if (seats >= step) {
+      // projected crowd in the bigger building (new seats fill only when buzz is
+      // real, same extraRate as program.gameAttendance) and the home-edge gain
+      // under sim.js hfPts -- this is the points value the AD is buying
+      const att = fill * t.seats, extraRate = clamp(((t.hype || 50) - 25) / 75, 0, 1);
+      const projAtt = Math.min(t.seats + seats, att + seats * extraRate * clamp(fill, 0, 1));
+      const hf = (a, s) => clamp(3.5 + .65 * Math.log2(Math.max(1, a) / 20000) + .6 * (a / s - .75), 1.8, 5.0);
+      const gain = Math.max(0, hf(projAtt, t.seats + seats) - hf(att, t.seats));
+      // gate payback, relaxed by the points bought: a packed small school with
+      // cheap tickets (payback ~36y on gate alone) can still justify building
+      // when the crowd gain is real; a no-gain build must pay back on gate alone
+      const payback = per / Math.max(1, annual * 1.25 * clamp(extraRate * fill / .9, .35, 1));   // +25%: merch/sponsors/hype a bigger crowd drags along
+      const maxPayback = Math.min(40, 24 + clamp(gain * 90, 0, 12) + (fill >= .97 ? 4 : 0));
+      if (payback < maxPayback) {
+        const cost = seats * per; t.cash -= cost; spare -= cost;
+        t.build = { seats, done: (t.seasonNum || 1) + 1, cost };
+        if (log) log.push(`🏟️ ${t.name} building ${seats.toLocaleString()} seats ($${(cost/1e6).toFixed(0)}M, ${(fill*100).toFixed(0)}% full, home edge +${gain.toFixed(2)} pts)`);
+      }
     }
   }
   // Facilities: toward a sustainable target for the program's level, capped per year.
@@ -180,4 +209,4 @@ function aiGameDay(t) {
   t.prices = P.recPrices(t, Math.min(1.2, fill0)).rec;   // prices chase the money-making point
   // capital/NIL decisions happen once in the offseason (invest), not dripped every game day
 }
-module.exports = { aiGameDay, offers, setSeed: v => { x = v % 2147483646 + 1; }, aiOffseason, agePool, newAD, jobOpenings, takeJob, adSeason, EXPECT, JOB_REP };
+module.exports = { aiGameDay, offers, setSeed: v => { x = v % 2147483646 + 1; }, aiOffseason, invest, agePool, newAD, jobOpenings, takeJob, adSeason, EXPECT, JOB_REP };
