@@ -370,15 +370,33 @@ function portalEnter(T, log) {
   for (const t of T) t.churn = 0;
   return n;
 }
-function portalBid(T, log, final) {   // schools recruit portal players; nights 2-3 = leader, night 4 = signed
+// Portal scholarship rule (owner Dec 29, 2026: "transfer works like recruits
+// also"): when a transfer signs and he is better than the lowest-overall
+// player at his position on the new roster, that player loses his scholarship
+// to the incoming transfer and goes back into the portal in the same signing
+// pass, so he can land elsewhere the same day; no takers and he is cut once
+// his team's postseason ends (portalMove). Hidden gems are never the victim
+// (their stars lie), seniors graduate on their own, a transfer who just
+// signed cannot be bumped straight back out, and nobody loses a scholarship
+// to a worse player. OL is spot-first: a new LT takes the lowest LT's spot.
+function portalBumpVictim(t, p) {
+  const pool = t.roster.filter(q => q.pos === p.pos && !q.portal && q.yr !== 'SR' && !q.sb && !q.hg && !q.portalNil && !q.newSignee && q.ovr < p.ovr);
+  if (!pool.length) return null;
+  const same = p.pos === 'OL' && p.spot ? pool.filter(q => q.spot === p.spot) : [];
+  return (same.length ? same : pool).sort((a, b) => a.ovr - b.ovr)[0];
+}
+function portalBid(T, log, final) {   // schools recruit portal players; day 2 = leader, day 3 = signed
   const pool = [];
   for (const t of T) for (const p of t.roster) if (p.portal && p.portalTo == null) pool.push(p);
   pool.sort((a, b) => b.ovr - a.ovr);
-  const info = new Map(), calc = t => { const d = RS.depth(t.roster, t), m = {}; for (const pos in RS.POS) { const n = RS.POS[pos][1]; m[pos] = { len: t.roster.filter(p => p.pos === pos && !p.portal).length, weak: d[pos].length < n ? -1 : d[pos][n - 1].ovr }; } info.set(t, m); };
+  const info = new Map(), calc = t => { const d = RS.depth(t.roster, t), m = {}; for (const pos in RS.POS) { const n = RS.POS[pos][1]; m[pos] = { len: t.roster.filter(p => p.pos === pos && !p.portal).length, weak: d[pos].length < n ? -1 : d[pos][n - 1].ovr,
+    sr: t.roster.filter(p => p.pos === pos && !p.portal && p.yr === 'SR').length,   // graduating: a real hole to fill
+    low: Math.min(999, ...t.roster.filter(q => q.pos === pos && !q.portal && q.yr !== 'SR' && !q.sb && !q.hg && !q.portalNil && !q.newSignee).map(q => q.ovr)) }; } info.set(t, m); };
   for (const t of T) calc(t);
   for (const t of T) for (const p of t.roster) if (p.portalTo != null && T[p.portalTo]) info.get(T[p.portalTo])[p.pos].len++;   // pending arrivals hold a spot
   const signedCount = new Map();
-  for (const p of pool) {
+  for (let pi = 0; pi < pool.length; pi++) {   // queue: a bumped kid re-enters and can sign elsewhere this same pass
+    const p = pool[pi]; if (p.portalTo != null) continue;
     let best = null, bv = -1;
     for (const t of T) { if (t.i === p.fromI) continue; const m = info.get(t)[p.pos];
       const estCost = Math.max(4e4, Math.pow(Math.max(0, p.ovr - 64), 2) * 3800);
@@ -387,12 +405,19 @@ function portalBid(T, log, final) {   // schools recruit portal players; nights 
       // 62% of signees landed FCS and small schools got no 78+ help. Real
       // portal: FBS takes rotation/depth too, and the kid weighs playing
       // time -- a small school where he starts beats a blue-blood bench.
-      const roomFor = afford && (signedCount.get(t) || 0) < 14 && m.len < RS.POS[p.pos][0] + 4 && (m.len < RS.POS[p.pos][0] + 1 || p.ovr > m.weak - 4) && t.roster.length + (signedCount.get(t) || 0) < 90 && m.weak < p.ovr + 5;
+      // Dec 29 scholarship rule: a full room is no block when the transfer
+      // beats the lowest man at his position -- that man loses the spot.
+      const roomFor = afford && (signedCount.get(t) || 0) < 14 && (m.len < RS.POS[p.pos][0] + 4 || p.ovr > m.low) && (m.len < RS.POS[p.pos][0] + 1 || p.ovr > m.weak - 4 || p.ovr > m.low) && t.roster.length + (signedCount.get(t) || 0) < 90 && m.weak < p.ovr + 5;
       if (roomFor) { const pursued = ((t.portalBids || []).includes(p.fromI + '|' + p.name + '|' + (p.pos === 'OL' ? (p.spot || 'OL') : p.pos)) || (t.portalBids || []).includes(p.fromI + '|' + p.name + '|' + p.pos) || (t.portalBids || []).includes(p.fromI + '|' + p.name));
         // Dec 22 audit: Pursue is a strong push, not a purchase -- bonus cut from
         // 2.5 (near-guaranteed) to 1.1, and the kid's own noise/contest is bigger.
         const playTime = Math.max(-1.2, Math.min(2.2, (p.ovr - m.weak) / 5));   // starts there = big draw; buried = pass
+        // Dec 29 (Bobby picked his targets, staff fills the rest): bid hardest
+        // where seniors are leaving and the room comes up short next season;
+        // a human AD's staff leans DL/OL, his standing portal need.
+        const need = Math.max(0, RS.POS[p.pos][0] - (m.len - m.sr));
         const v = t.stars * .7 + Math.min(1.5, t.nil / 14e6) + .15 * Math.min(5, (t.grit && t.grit.lvl) || 0) + R() * 1.5 + (p.portalLead === t.i ? .4 : 0) + (pursued ? .8 : 0)   /* Dec 24 audit: 1.1 was near-purchase for blue bloods */
+          + Math.min(4, need) * .35 + (t.human && (p.pos === 'DE' || p.pos === 'DT' || p.pos === 'OL') ? .3 : 0)
           + playTime + (m.weak < p.ovr - 6 ? 1.0 : 0)   // clear starter hole: small schools win some of these
           + (t.division === 'FBS' ? (p.ovr >= 75 ? 1.7 : 1.0) : (p.ovr >= 80 ? -2.2 : p.ovr >= 76 ? -1.2 : p.ovr >= 72 ? -.5 : 0));   // stage/money pull, graduated
         if (v > bv) { bv = v; best = t; } } }
@@ -403,20 +428,34 @@ function portalBid(T, log, final) {   // schools recruit portal players; nights 
       p.portalNil = cost;
       const fromNil = Math.min(best.nilLeft || 0, cost); best.nilLeft = (best.nilLeft || 0) - fromNil;
       best.cash = (best.cash || 0) - (cost - fromNil); best.portalNilSpend = (best.portalNilSpend || 0) + cost;
-      if (log && p.ovr >= 80) log.push(`Portal: ${p.pos === 'OL' ? (p.spot || 'OL') : p.pos} ${p.name} (${p.ovr}) ${p.from} -> ${best.name} ($${(cost / 1e6).toFixed(1)}M NIL)`); }
+      if (log && p.ovr >= 80) log.push(`Portal: ${p.pos === 'OL' ? (p.spot || 'OL') : p.pos} ${p.name} (${p.ovr}) ${p.from} -> ${best.name} ($${(cost / 1e6).toFixed(1)}M NIL)`);
+      const victim = portalBumpVictim(best, p);   // Dec 29: lowest man at his position loses the scholarship
+      if (victim) { victim.portal = 1; victim.bumped = 1; victim.from = best.name; victim.fromI = best.i; victim.portalTo = null;
+        delete victim.portalLead; if (!best.inPlayoff) victim.noPost = 1;   // playoff team: he finishes the postseason, scholarship is next year's
+        const bm = info.get(best)[p.pos]; bm.len--;
+        bm.low = Math.min(999, ...best.roster.filter(q => q.pos === p.pos && !q.portal && q.yr !== 'SR' && !q.sb && !q.hg && !q.portalNil && !q.newSignee).map(q => q.ovr));
+        pool.push(victim);   // back on the market at once, can sign elsewhere this pass
+        if (log && (best.human || p.ovr >= 80)) log.push(`🎓 ${best.name} makes room for transfer ${p.pos === 'OL' ? (p.spot || 'OL') : p.pos} ${p.name} (${p.ovr}): ${victim.pos === 'OL' ? (victim.spot || 'OL') : victim.pos} ${victim.name} (${victim.ovr}) loses his scholarship and is back in the portal`); } }
     else if (best) p.portalLead = best.i;
-    else if (final) { p.portal = 0; delete p.from; delete p.fromI; delete p.portalLead; }   // no takers: he stays
+    else if (final && !p.bumped) { p.portal = 0; delete p.from; delete p.fromI; delete p.portalLead; }   // no takers: he stays (a bumped kid has no scholarship to stay on -- portalMove cuts him)
   }
   return pool.length;
 }
 function portalMove(T, log, force) {   // move only once his team's season is over (or forced at the end)
   let n = 0;
   for (const t of T) for (const p of [...t.roster]) {
-    if (!p.portal || p.portalTo == null) continue;
+    if (!p.portal) continue;
     const alive = (t.inPlayoff && !t.out) || t.bowl === 'pending';
+    if (p.portalTo == null) {   // bumped for a transfer and nobody took him: scholarship is gone
+      if (!p.bumped || (!force && alive)) continue;
+      t.roster.splice(t.roster.indexOf(p), 1);
+      (t.cutList = t.cutList || []).push(p.name + ' ' + p.pos);
+      if (log && t.human) log.push(`${t.name}: ${p.pos} ${p.name} (${p.ovr}) lost his scholarship to an incoming transfer and found no new school`);
+      continue;
+    }
     if (!force && alive) continue;                                            // still playing: he stays and plays
     t.roster.splice(t.roster.indexOf(p), 1);
-    const dest = T[p.portalTo]; p.portal = 0; p.noPost = 1; delete p.portalTo; delete p.portalLead; delete p.fromI;
+    const dest = T[p.portalTo]; p.portal = 0; p.noPost = 1; delete p.portalTo; delete p.portalLead; delete p.fromI; delete p.bumped;
     if (dest) { dest.roster.push(p); n++; }
   }
   return n;
@@ -443,4 +482,4 @@ function trimRoster(T, cap = 85, log) {
   return cut;
 }
 function portal(T, log) { portalEnter(T, log); portalBid(T, log, true); return portalMove(T, log, true); }   // legacy one-shot (offseason fallback)
-module.exports = { markBradford, markHiddenGems, markAthletes, athFits, cpuAthMoves, HIDDEN_GEMS, gemHash, sbHash, pipe, setSeed: v => { x = v % 2147483646 + 1; }, makeClass, recruitDay, signingDay, bumpVictim, bumpCommit, toPlayer, classRank, portal, portalEnter, portalBid, portalMove, trimRoster, likes, points, confStates };
+module.exports = { markBradford, markHiddenGems, markAthletes, athFits, cpuAthMoves, HIDDEN_GEMS, gemHash, sbHash, pipe, setSeed: v => { x = v % 2147483646 + 1; }, makeClass, recruitDay, signingDay, bumpVictim, bumpCommit, toPlayer, classRank, portal, portalEnter, portalBid, portalMove, portalBumpVictim, trimRoster, likes, points, confStates };
