@@ -345,7 +345,7 @@ function classRank(T) { // 247-style points: the best 20 commits
 // they only move once their team's season is over, and can't play for the new school that postseason.
 function portalEnter(T, log) {
   let n = 0;
-  for (const t of T) t.portalNilSpend = 0;
+  for (const t of T) { t.portalNilSpend = 0; t.nilLeft = Math.max(t.nilLeft || 0, (t.nil || 0) / 2); }   // Dec 30 (Bobby: Oklahoma 6 open scholarships, zero transfers): nilLeft was only the HS-pitch half, drained to ~0 by elite pitches, portal half never released -- nobody could bid. Portal Day 1 floors nilLeft at nil/2 for every school, same rule all
   for (const t of T) {
     const d = RS.depth(t.roster);
     let startersOut = 0, totalOut = 0;
@@ -389,9 +389,12 @@ function portalBid(T, log, final) {   // schools recruit portal players; day 2 =
   const pool = [];
   for (const t of T) for (const p of t.roster) if (p.portal && p.portalTo == null) pool.push(p);
   pool.sort((a, b) => b.ovr - a.ovr);
-  const info = new Map(), calc = t => { const d = RS.depth(t.roster, t), m = {}; for (const pos in RS.POS) { const n = RS.POS[pos][1]; m[pos] = { len: t.roster.filter(p => p.pos === pos && !p.portal).length, weak: d[pos].length < n ? -1 : d[pos][n - 1].ovr,
+  const info = new Map(), calc = t => { const m = {}; for (const pos in RS.POS) { const n = RS.POS[pos][1];
+    const returning = [...t.roster.filter(p => p.pos === pos && !p.portal && p.yr !== 'SR').map(p => p.ovr), ...(t.signed || []).filter(r => r.pos === pos).map(r => r.ovr)].sort((a, b) => b - a);   // Dec 30: weakest RETURNING starter incl signed HS class -- seniors leaving don't mask a hole
+    m[pos] = { len: t.roster.filter(p => p.pos === pos && !p.portal).length, weak: returning.length < n ? -1 : returning[n - 1],
     sr: t.roster.filter(p => p.pos === pos && !p.portal && p.yr === 'SR').length,   // graduating: a real hole to fill
-    low: Math.min(999, ...t.roster.filter(q => q.pos === pos && !q.portal && q.yr !== 'SR' && !q.sb && !q.hg && !q.portalNil && !q.newSignee).map(q => q.ovr)) }; } info.set(t, m); };
+    low: Math.min(999, ...t.roster.filter(q => q.pos === pos && !q.portal && q.yr !== 'SR' && !q.sb && !q.hg && !q.portalNil && !q.newSignee).map(q => q.ovr)) }; } m.OL.spots = {}; for (const sp of ['LT','LG','C','RG','RT']) { const arr = [...t.roster.filter(p => p.pos === 'OL' && p.spot === sp && !p.portal && p.yr !== 'SR').map(p => p.ovr), ...(t.signed || []).filter(r => r.pos === 'OL' && r.spot === sp).map(r => r.ovr)].sort((a, b) => b - a); m.OL.spots[sp] = { len: arr.length, weak: arr.length ? arr[0] : -1 }; }   // Dec 30: OL need by spot -- an LT hole counts even if the OL room totals 15
+    info.set(t, m); };
   for (const t of T) calc(t);
   for (const t of T) for (const p of t.roster) if (p.portalTo != null && T[p.portalTo]) info.get(T[p.portalTo])[p.pos].len++;   // pending arrivals hold a spot
   const signedCount = new Map();
@@ -407,21 +410,29 @@ function portalBid(T, log, final) {   // schools recruit portal players; day 2 =
       // time -- a small school where he starts beats a blue-blood bench.
       // Dec 29 scholarship rule: a full room is no block when the transfer
       // beats the lowest man at his position -- that man loses the spot.
-      const roomFor = afford && (signedCount.get(t) || 0) < 14 && (m.len < RS.POS[p.pos][0] + 4 || p.ovr > m.low) && (m.len < RS.POS[p.pos][0] + 1 || p.ovr > m.weak - 4 || p.ovr > m.low) && t.roster.length + (signedCount.get(t) || 0) < 90 && m.weak < p.ovr + 5;
-      if (roomFor) { const pursued = ((t.portalBids || []).includes(p.fromI + '|' + p.name + '|' + (p.pos === 'OL' ? (p.spot || 'OL') : p.pos)) || (t.portalBids || []).includes(p.fromI + '|' + p.name + '|' + p.pos) || (t.portalBids || []).includes(p.fromI + '|' + p.name));
+      const pursued = ((t.portalBids || []).includes(p.fromI + '|' + p.name + '|' + (p.pos === 'OL' ? (p.spot || 'OL') : p.pos)) || (t.portalBids || []).includes(p.fromI + '|' + p.name + '|' + p.pos) || (t.portalBids || []).includes(p.fromI + '|' + p.name));
+      const spot = p.pos === 'OL' && p.spot && m.spots ? m.spots[p.spot] : null;
+      const weak = spot ? spot.weak : m.weak;
+      const need0 = spot ? Math.max(0, 2 - spot.len) : Math.max(0, RS.POS[p.pos][0] - (m.len - m.sr));
+      // Dec 30: focused bidding -- every staff bid on every kid, Pursue drowned in noise.
+      // Bid only: Pursue mark, 83+ star, clear starter upgrade, or rotation hole-filler.
+      const focused = pursued || p.ovr >= 83 || p.ovr >= weak + 3 || (need0 > 0 && p.ovr >= weak - 2);
+      const roomFor = focused && afford && (signedCount.get(t) || 0) < 14 && (m.len < RS.POS[p.pos][0] + 4 || p.ovr > m.low) && (m.len < RS.POS[p.pos][0] + 1 || p.ovr > weak - 4 || p.ovr > m.low) && t.roster.length + (signedCount.get(t) || 0) < 90 && weak < p.ovr + 5;
+      if (roomFor) {
         // Dec 22 audit: Pursue is a strong push, not a purchase -- bonus cut from
         // 2.5 (near-guaranteed) to 1.1, and the kid's own noise/contest is bigger.
-        const playTime = Math.max(-1.2, Math.min(2.2, (p.ovr - m.weak) / 5));   // starts there = big draw; buried = pass
+        const playTime = Math.max(-1.2, Math.min(2.2, (p.ovr - weak) / 5));   // starts there = big draw; buried = pass
         // Dec 29 (Bobby picked his targets, staff fills the rest): bid hardest
         // where seniors are leaving and the room comes up short next season;
         // a human AD's staff leans DL/OL, his standing portal need.
-        const need = Math.max(0, RS.POS[p.pos][0] - (m.len - m.sr));
-        const v = t.stars * .7 + Math.min(1.5, t.nil / 14e6) + .15 * Math.min(5, (t.grit && t.grit.lvl) || 0) + R() * 1.5 + (p.portalLead === t.i ? .4 : 0) + (pursued ? .8 : 0)   /* Dec 24 audit: 1.1 was near-purchase for blue bloods */
+        const need = need0;
+        const v = t.stars * .7 + Math.min(1.5, t.nil / 14e6) + .15 * Math.min(5, (t.grit && t.grit.lvl) || 0) + R() * 1.5 + (p.portalLead === t.i ? .4 : 0) + (pursued ? 1.6 : 0) + Math.min(.6, Math.max(0, (t.w || 0) - (t.l || 0)) * .05) + (t.inPlayoff ? .3 : 0)   /* Dec 30: Pursue .8 drowned when all 266 staffs bid on everyone; 1.6 strong push, still not a purchase. Winning/playoff pull small */
           + Math.min(4, need) * .35 + (t.human && (p.pos === 'DE' || p.pos === 'DT' || p.pos === 'OL') ? .3 : 0)
-          + playTime + (m.weak < p.ovr - 6 ? 1.0 : 0)   // clear starter hole: small schools win some of these
+           + playTime + (weak < p.ovr - 6 ? 1.0 : 0)   // clear starter hole: small schools win some of these
           + (t.division === 'FBS' ? (p.ovr >= 75 ? 1.7 : 1.0) : (p.ovr >= 80 ? -2.2 : p.ovr >= 76 ? -1.2 : p.ovr >= 72 ? -.5 : 0));   // stage/money pull, graduated
         if (v > bv) { bv = v; best = t; } } }
-    if (best && final) { p.portalTo = best.i; info.get(best)[p.pos].len++; signedCount.set(best, (signedCount.get(best) || 0) + 1);
+    if (best && final) { p.portalTo = best.i; info.get(best)[p.pos].len++; if (p.pos === 'OL' && p.spot && info.get(best).OL.spots && info.get(best).OL.spots[p.spot]) { const sp = info.get(best).OL.spots[p.spot]; sp.len++; sp.weak = Math.max(sp.weak, p.ovr); }   // Dec 30: signed transfer fills the spot hole, staff stop signing same spot
+      signedCount.set(best, (signedCount.get(best) || 0) + 1);
       // NIL money is real now: signing a transfer costs the collective, scaled by
       // talent. Paid from remaining NIL first, then cash. A 90-ovr star is ~$2.5M.
       const cost = Math.round(Math.max(4e4, Math.pow(Math.max(0, p.ovr - 64), 2) * 3800));
