@@ -454,13 +454,13 @@ function act0(L, uid, a) {
       if (!O) throw new Error('Join first'); if (O.teams[s]) throw new Error('You already own a team in this series');
       const name = String(a.team || '').trim().slice(0, 32); if (name.length < 3) throw new Error('Team name too short');
       if (S.teams.some(x => x.name.toLowerCase() === name.toLowerCase())) throw new Error('That name is taken');
-      const tm = newTeam(L, s, name, 40, 50e6, [a.c1 || '#d40000', a.c2 || '#ffffff'], uid);
+      const tm = newTeam(L, s, name, 40, 100e6, [a.c1 || '#d40000', a.c2 || '#ffffff'], uid);
       for (const k in tm.depts) tm.depts[k].lvl = s === 'cup' ? 2 : 2; tm.fans = s === 'cup' ? 15000 : 60000; tm.prestige = 30;
       if (s === 'cup') { tm.engine = 'C'; tm.make = MAKES[a.make] ? a.make : 'Apex'; let n = clamp(parseInt(a.num) || 0, 0, 99); const taken = new Set(S.teams.flatMap(x => x.cars.map(c => c.num))); while (!n || taken.has(n)) n = ri(1, 99); const car = addCar(L, tm, n, false); car.chassis = [{ id: nid('k'), cond: 1, type: 'all' }, { id: nid('k'), cond: 1, type: 'all' }]; }
       else { const pu = PU.find(x => x.id === a.pu); if (pu && pu.pow >= 86) throw new Error(pu.name + ' only supplies proven teams. Pick another engine maker; you can switch between seasons once your prestige reaches 60.'); tm.pu = pu ? pu.id : 'atlas'; tm.prizeFund = 35e6; addCar(L, tm, 0); addCar(L, tm, 0); const used = new Set(S.teams.flatMap(x => x.cars.map(c => c.num))); const want = [parseInt(a.num) || 0, parseInt(a.num2) || 0];
         if (want[0] && want[0] === want[1]) throw new Error('Pick two different numbers'); for (const w of want) { if (w && (w < 2 || w > 99)) throw new Error('F1 numbers run 2 to 99 (#1 belongs to the champion)'); if (w && used.has(w)) throw new Error('#' + w + ' is already taken'); }
         tm.cars.forEach((c, k) => { let n = want[k]; if (!n || used.has(n)) do n = ri(2, 99); while (used.has(n)); used.add(n); c.num = n; }); }
-      // the $50M sponsor that starts every new team
+      // the $100M sponsor that starts every new team
       tm.sponsors = [{ id: nid('p'), name: a.sponsor ? String(a.sponsor).slice(0, 28) : pick(SPONSORS), slot: s === 'cup' ? 'primary' : 'title', val: 0, yrs: 1, goal: null, launch: 1 }];
       book(tm, 'Launch sponsor', 0);
       // starter crew (walk-ons) and a rookie-level driver so the car can race; owner upgrades from here
@@ -469,7 +469,7 @@ function act0(L, uid, a) {
         const d = newDriver(s, s === 'cup' ? 55 : 64); d.age = ri(19, 24); sign(L, tm, d, car, driverAsk(d), 1); L.people.drivers.push(d); }
       if (s === 'f1') { const td = newStaff(s, 55, 'td'); td.team = tm.id; td.yrs = 1; tm.staff.td = td.id; L.people.staff.push(td); }
       S.teams.push(tm); O.teams[s] = tm.id; offers(L, tm);
-      news(L, `🚀 New team: ${name} enters the ${s === 'cup' ? 'Cup Series' : 'Formula World Championship'} with a $50 million launch sponsor.`, s);
+      news(L, `🚀 New team: ${name} enters the ${s === 'cup' ? 'Cup Series' : 'Formula World Championship'} with a $100 million launch sponsor.`, s);
       return { ok: 1, team: tm.id };
     }
     case 'dept': return { ok: 1, cost: startDept(L, need(), a.k) };

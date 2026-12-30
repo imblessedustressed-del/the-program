@@ -139,7 +139,7 @@ P.home=()=>{
   if(!USER||!t){h+=`<div class="hero"><iframe src="race.html?s=${SER}&t=${next?next.id:(SER==='cup'?'dayt':'mon')}&seed=11&autoplay=1&bg=1" loading="lazy"></iframe><div class="in">
     <div class="pill y">${SER==='cup'?'NASCAR CUP SERIES':'FORMULA 1 WORLD CHAMPIONSHIP'} · SEASON ${LG.season}</div>
     <h1>${SER==='cup'?'Build a Cup Series dynasty.':'Build a Formula 1 empire.'}</h1>
-    <p>Start with a <b>$50 million</b> launch sponsor. Pick your ${SER==='cup'?'manufacturer':'engine supplier'}, hire your driver and pit crew, upgrade every department and race the real ${SER==='cup'?'2026 Cup Series schedule':'2026 Formula 1 calendar'} — two races a day. Win, get noticed, land bigger sponsors, and chase the championship. Run one team or one in each series.</p>
+    <p>Start with a <b>$100 million</b> launch sponsor. Pick your ${SER==='cup'?'manufacturer':'engine supplier'}, hire your driver and pit crew, upgrade every department and race the real ${SER==='cup'?'2026 Cup Series schedule':'2026 Formula 1 calendar'} — two races a day. Win, get noticed, land bigger sponsors, and chase the championship. Run one team or one in each series.</p>
     ${USER?`<button class="btn" data-go="create">🏁 Start my ${SHORT[SER]} team</button>`:`<button class="btn" id="hs">Sign up free & start a team</button>`} <a class="btn ghost" href="race.html?s=${SER}&t=${next?next.id:(SER==='cup'?'dayt':'mon')}">▶ Watch a race in 3D</a></div></div>`;
     if(USER&&!t)h+=createForm();
   } else {
@@ -167,7 +167,7 @@ function tip(next,t){if(SER==='cup'){const k={ss:'Superspeedway: the Superspeedw
   return next.id==='mon'?'Monaco: qualifying is everything; chassis and downforce, power barely matters.':next.pass>.6?'Power track: the power unit and low drag pay off.':'Balanced circuit: aero first, then chassis.'}
 function myLast(r){const t=T();if(!t||!r.rec)return '';return ''}
 function createForm(){const s=SER;
-  return `<div class="card" style="margin-top:14px" id="cf"><h3>Start your ${SHORT[s]} team <small>$50M launch sponsor included</small></h3>
+  return `<div class="card" style="margin-top:14px" id="cf"><h3>Start your ${SHORT[s]} team <small>$100M launch sponsor included</small></h3>
   <div class="grid g2"><div>
    <label>Team name</label><input id="cfName" maxlength="32" placeholder="${s==='cup'?'Red Dirt Racing':'Prairie Grand Prix'}" style="width:100%">
    <label>Colors</label><div style="display:flex;gap:8px"><input type="color" id="cfC1" value="#c8102e"><input type="color" id="cfC2" value="#ffffff"></div>
@@ -178,7 +178,7 @@ function createForm(){const s=SER;
    <label>${s==='cup'?'Manufacturer':'Power unit supplier'}</label>
    <div class="grid" style="gap:8px">${s==='cup'?Object.entries(MAKES).map(([k,d],i)=>`<div class="opt${i?'':' on'}" data-mk="${k}"><b>${k}</b><div class="tag">${d}</div></div>`).join(''):PU.map((p,i)=>`<div class="opt${p[2]>=86?' lock':''}${p[0]==='kaiju'?' on':''}" data-pu="${p[0]}"><b>${p[1]}</b> <span class="tag">power ${p[2]} · reliability ${p[3]} · ${money(p[4])}/season</span>${p[2]>=86?'<div class="tag bad">Only supplies proven teams (prestige 60)</div>':''}</div>`).join('')}</div>
   </div></div>
-  <div style="margin-top:14px"><button class="btn" id="cfGo">🏁 Enter the ${SHORT[s]} paddock</button> <span class="mut" style="font-size:13px">You start with a rookie driver, a walk-on pit crew and level-2 departments. Spend the $50M wisely.</span></div></div>`}
+  <div style="margin-top:14px"><button class="btn" id="cfGo">🏁 Enter the ${SHORT[s]} paddock</button> <span class="mut" style="font-size:13px">You start with a rookie driver, a walk-on pit crew and level-2 departments. Spend the $100M wisely.</span></div></div>`}
 function standTable(n){const s=S(),st=s.standings.drivers.slice(0,n||99),chase=SER==='cup'&&s.chaseField,me=T();
   return `<table><tr><th>Pos</th><th>Driver</th><th>Team</th><th>${chase?'Chase':'Pts'}</th><th>W</th><th>T5</th><th>${SER==='cup'?'Led':'DNF'}</th></tr>${st.map((d,i)=>`<tr class="${me&&d.tid===me.id?'me':''}"><td>${i+1}${chase&&i<16?' <span class="pill g">CHASE</span>':''}</td><td>${numTag(d.num,d.tid)} ${esc(d.name)}</td><td class="mut">${esc(teamName(d.tid))}</td><td><b>${chase&&d.chase?d.chase:d.pts}</b></td><td>${d.w}</td><td>${d.t5}</td><td>${SER==='cup'?d.led:d.dnf}</td></tr>`).join('')}</table>`}
 P.standings=()=>{const s=S();const tm=s.standings.teams;
@@ -189,7 +189,7 @@ P.schedule=()=>{const s=S();return `<div class="card"><h3>${SNAME[SER]} ${LG.yea
   return `<tr class="${i===s.round&&s.phase==='season'?'me':''}"><td>${i+1}${SER==='cup'&&i===26?' <span class="pill y">CHASE</span>':''}</td><td><b>${esc(t.name)}</b>${t.night?' 🌙':''}${t.sprint?' <span class="pill">SPRINT</span>':''}</td><td class="mut">${SER==='cup'?t.city+', '+t.st+' · '+t.len+' mi':t.city+', '+t.country}</td><td class="mut">${t.laps} laps</td><td>${r&&r.win?esc(r.win.name):i===s.round&&s.phase==='season'?'<span class="gold">NEXT · '+nextRaceTime()+'</span>':''}</td><td>${rc?`<a class="btn sm" href="race.html?race=${rc.id}">▶ Watch</a>`:`<a class="btn ghost sm" href="race.html?s=${SER}&t=${t.id}" title="Preview the track">🏟 Track</a>`}</td></tr>`}).join('')}</table></div>`};
 P.results=()=>{const L=RACES.filter(r=>r.series===SER);return `<div class="grid g2">${L.length?L.map(raceRow).map(x=>`<div>${x}</div>`).join(''):'<div class="card"><p class="mut">No races yet. First green flag '+nextRaceTime()+'.</p></div>'}</div>`};
 P.news=()=>`<div class="card news"><h3>Paddock news</h3>${LG.news.slice().reverse().map(n=>`<div><span class="pill">${n.s?SHORT[n.s]:'LEAGUE'}</span> ${esc(n.txt)}</div>`).join('')}</div>`;
-function need(){return `<div class="card"><h3>No ${SHORT[SER]} team yet</h3><p class="mut">${USER?'Start one on the HQ page — your $50M launch sponsor is waiting.':'Sign up free to start a team.'}</p><button class="btn" data-go="home">Go to HQ</button></div>`}
+function need(){return `<div class="card"><h3>No ${SHORT[SER]} team yet</h3><p class="mut">${USER?'Start one on the HQ page — your $100M launch sponsor is waiting.':'Sign up free to start a team.'}</p><button class="btn" data-go="home">Go to HQ</button></div>`}
 P.garage=()=>{const t=T();if(!t)return need();const s=SER;let h='<div class="grid g3">';
   for(const k in t.depts){const d=t.depts[k];h+=`<div class="card dept"><h3>${esc(d.name)}</h3><div class="lvl">${Array.from({length:10},(_,i)=>`<i class="${i<d.lvl?'on':d.build&&i===d.lvl?'bld':''}"></i>`).join('')}</div>
     <div class="tag">${esc(d.desc)}</div><div class="tag">Level ${d.lvl} · upkeep ${money(d.upkeep)}/race</div>
@@ -221,7 +221,7 @@ P.people=()=>{const t=T();if(!t)return need();const s=SER,m=MKT[s]||{drivers:[],
    <div class="card"><h3>${s==='cup'?'Crew chiefs':'Engineers & technical directors'}</h3><table>${m.staff.map(c=>`<tr><td>${esc(c.name)}<div class="tag">${c.role==='cc'?'Crew chief':c.role==='td'?'Technical director':'Race engineer'} · age ${c.age}</div></td><td><b>${c.rat}</b></td><td class="mut">${money(c.sal)}/yr</td><td><button class="btn sm" data-staff="${c.id}">Hire</button></td></tr>`).join('')}</table></div></div>`;
   return h};
 P.sponsors=()=>{const t=T();if(!t)return need();
-  return `<div class="grid g2"><div class="card"><h3>On the car</h3><table>${t.sponsors.map(sp=>`<tr><td><b>${esc(sp.name)}</b><div class="tag">${sp.slot}${sp.goal?' · goal: '+esc(sp.goal.txt)+' (+'+money(sp.goal.bonus)+')':''}</div></td><td>${sp.launch?'<span class="pill y">$50M LAUNCH</span>':money(sp.val)+'/season'}</td><td class="mut">${sp.yrs} yr</td></tr>`).join('')}</table></div>
+  return `<div class="grid g2"><div class="card"><h3>On the car</h3><table>${t.sponsors.map(sp=>`<tr><td><b>${esc(sp.name)}</b><div class="tag">${sp.slot}${sp.goal?' · goal: '+esc(sp.goal.txt)+' (+'+money(sp.goal.bonus)+')':''}</div></td><td>${sp.launch?'<span class="pill y">$100M LAUNCH</span>':money(sp.val)+'/season'}</td><td class="mut">${sp.yrs} yr</td></tr>`).join('')}</table></div>
   <div class="card"><h3>Offers on the table <small>new ones arrive as you win fans</small></h3>${t.offers.length?`<table>${t.offers.map(o=>`<tr><td><b>${esc(o.name)}</b><div class="tag">${o.slot} · ${o.yrs} yr${o.goal?' · bonus '+money(o.goal.bonus)+' if: '+esc(o.goal.txt):''}</div></td><td><b>${money(o.val)}</b>/season</td><td><button class="btn sm" data-spon="${o.id}">Sign</button></td></tr>`).join('')}</table>`:'<p class="mut">No offers right now. Race well and grow your fans.</p>'}</div></div>`};
 P.money=()=>{const t=T();if(!t)return need();const L=Object.entries(t.books.lines).sort((a,b)=>b[1]-a[1]);
   return `<div class="grid g2"><div class="card"><h3>This season</h3><div class="stat ${t.books.inc-t.books.out>=0?'ok':'bad'}">${money(t.books.inc-t.books.out)}</div><div class="mut">income ${money(t.books.inc)} · spending ${money(t.books.out)}</div><table style="margin-top:10px">${L.map(([k,v])=>`<tr><td>${esc(k)}</td><td style="text-align:right" class="${v>=0?'ok':'bad'}">${money(v)}</td></tr>`).join('')}</table></div>
@@ -234,7 +234,7 @@ function bind(){
     ['cfC1','cfC2','cfNum','cfNum2','cfName'].forEach(i=>$(i)&&($(i).oninput=sw));sw();
     document.querySelectorAll('[data-mk]').forEach(o=>o.onclick=()=>{mk=o.dataset.mk;document.querySelectorAll('[data-mk]').forEach(x=>x.classList.toggle('on',x===o))});
     document.querySelectorAll('[data-pu]').forEach(o=>o.onclick=()=>{if(o.classList.contains('lock'))return toast('That supplier only works with proven teams',1);pu=o.dataset.pu;document.querySelectorAll('[data-pu]').forEach(x=>x.classList.toggle('on',x===o))});
-    $('cfGo').onclick=async()=>{$('cfGo').disabled=true;try{await act({kind:'create',team:$('cfName').value,c1:$('cfC1').value,c2:$('cfC2').value,num:$('cfNum')?$('cfNum').value:0,num2:$('cfNum2')?$('cfNum2').value:0,make:mk,pu,sponsor:$('cfSpon').value,name:(USER.user_metadata||{}).name});toast('🏁 Welcome to the paddock! Your $50M is in the bank.')}catch(e){}$('cfGo')&&($('cfGo').disabled=false)}}
+    $('cfGo').onclick=async()=>{$('cfGo').disabled=true;try{await act({kind:'create',team:$('cfName').value,c1:$('cfC1').value,c2:$('cfC2').value,num:$('cfNum')?$('cfNum').value:0,num2:$('cfNum2')?$('cfNum2').value:0,make:mk,pu,sponsor:$('cfSpon').value,name:(USER.user_metadata||{}).name});toast('🏁 Welcome to the paddock! Your $100M is in the bank.')}catch(e){}$('cfGo')&&($('cfGo').disabled=false)}}
   const A=(sel,f)=>document.querySelectorAll(sel).forEach(b=>b.onclick=async()=>{b.disabled=true;try{await f(b)}catch(e){}b.disabled=false});
   A('[data-dept]',b=>act({kind:'dept',k:b.dataset.dept}).then(r=>toast('Upgrade started · '+money(r.res.cost))));
   A('[data-proj]',b=>act({kind:'project',p:b.dataset.proj}).then(()=>toast('Into the wind tunnel')));
