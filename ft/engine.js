@@ -216,24 +216,37 @@ function race(s, trk, E, seed, opts) {
     const rank = i => { const e = E[i], o = pos[key(e)]; return !o ? 2000 + i : o.did === e.did ? o.p : 1000 + o.p; };
     grid = E.map((e, i) => i).sort((a, b) => rank(a) - rank(b));
   }
-  const C = E.map((e, i) => ({ i, t: 0, lap: 0, tire: 0, fuel: trk.fuel || 99, out: 0, dmg: 0, led: 0, pits: 0, stops: [], comp: 'M', stopsPlan: 1, pen: 0, lapT: [], best: 9e9 }));
+  // tire allocation (like the real series): Cup teams get a set number of sets for the race (the starting set counts);
+  // F1 cars have their remaining new sets of each compound and must run two different dry compounds
+  const cupSets = trk.type === 'ss' ? 6 : (trk.type === 'road' || trk.type === 'street') ? 7 : trk.len < .8 ? 9 : 10;
+  const C = E.map((e, i) => ({ i, t: 0, lap: 0, tire: 0, fuel: trk.fuel || 99, out: 0, dmg: 0, led: 0, pits: 0, stops: [], comp: 'M', comp0: 'M', used: {}, sets: cupSets - 1, f1sets: { S: 2, M: 2, H: 2 }, stopsPlan: 1, pen: 0, lapT: [], best: 9e9 }));
   grid.forEach((ci, p) => { C[ci].t = p * (cup ? .12 : .25) + Math.floor(p / 2) * (cup ? .05 : .1); });
   const flags = [], ev = [], stage = [], STG = cup ? (trk.type === 'road' || trk.type === 'street' ? [Math.round(laps * .25), Math.round(laps * .5)] : [Math.round(laps * .25), Math.round(laps * .55)]) : [];
   if (!cup) { // F1 tyre strategy
-    E.forEach((e, i) => { const two = trk.wear > 1.15 || (trk.wear > .95 && r() < .45); C[i].stopsPlan = two ? 2 : 1; C[i].comp = two ? 'S' : (r() < .7 ? 'M' : 'S'); });
+    E.forEach((e, i) => { const two = trk.wear > 1.15 || (trk.wear > .95 && r() < .45); C[i].stopsPlan = two ? 2 : 1; C[i].comp = two ? 'S' : (r() < .7 ? 'M' : 'S'); C[i].comp0 = C[i].comp; C[i].used[C[i].comp] = 1; C[i].f1sets[C[i].comp]--; });
   }
   const deg = { S: .0016, M: .001, H: .0006 }, compPace = { S: -.006, M: 0, H: .005 };
   let caution = 0, cautionLaps = 0, scType = null, leader = grid[0];
-  const pitLoss = cup ? base * .9 + 8 : 20 + base * .05;
+  const pitLoss = cup ? 18 + base * .2 : 20 + base * .05; // time lost on pit road vs staying out (real-world: ~25-30 s in Cup, ~22 s in F1), plus the stop itself
   const order = () => C.filter(c => !c.out).sort((a, b) => b.lap - a.lap || a.t - b.t);
   let lastLeader = leader, leadChanges = 0;
-  const pitStop = (c, under) => {
-    const e = E[c.i]; const cr = e.crew; let svc = cup ? 10 + (100 - cr) / 14 + Math.abs(g()) * .6 : 2.05 + (100 - cr) / 45 + Math.abs(g()) * .25;
+  const pickF1 = (c, lapsLeft) => { // next compound: the two-compound rule first, then what lasts to the flag
+    const life = { S: 18, M: 30, H: 42 }, k = trk.wear * 57 / laps; const ok = x => c.f1sets[x] > 0;
+    let want = lapsLeft > life.M / k ? 'H' : lapsLeft > life.S / k ? 'M' : 'S';
+    if (Object.keys(c.used).length < 2 && c.used[want]) want = ['H', 'M', 'S'].find(x => !c.used[x] && ok(x)) || want;
+    if (!ok(want)) want = ['H', 'M', 'S'].find(x => ok(x) && (Object.keys(c.used).length >= 2 || !c.used[x])) || ['H', 'M', 'S'].find(ok) || want;
+    return want; };
+  const pitStop = (c, under, kind) => {
+    const e = E[c.i]; const cr = e.crew; kind = kind || (cup ? 'F4' : '');
+    let svc = cup ? 10 + (100 - cr) / 14 + Math.abs(g()) * .6 : 2.05 + (100 - cr) / 45 + Math.abs(g()) * .25;
+    if (cup && kind === 'F2') svc = 5.6 + (100 - cr) / 22 + Math.abs(g()) * .4; else if (cup && kind === 'FO') svc = 3.6 + (100 - cr) / 40 + Math.abs(g()) * .3;
     let note = null;
     if (r() < (100 - cr) / (cup ? 520 : 900)) { const bad = r(); if (bad < .45) { svc += cup ? 6 : 4; note = cup ? 'loose wheel, back to the pits' : 'slow stop, wheel gun problem'; } else if (bad < .75) { c.pen += cup ? (under ? 0 : 1) : 5; note = cup ? 'speeding on pit road, pass-through' : '5-second penalty, unsafe release'; } else { svc += 3; note = 'fuel can stuck'; } }
-    c.t += (under ? (cup ? pitLoss * .35 : pitLoss * .5) : pitLoss) + svc; c.tire = 0; c.fuel = trk.fuel || 99; c.pits++; c.dmg = Math.max(0, c.dmg - .15);
-    c.stops.push([c.lap, Math.round(svc * 10) / 10]); if (note) ev.push([c.lap, 'pit', [c.i], E[c.i].name + ': ' + note]);
-    if (!cup) { c.comp = c.stops.length >= c.stopsPlan ? (trk.wear > 1.1 ? 'H' : 'M') : 'M'; }
+    c.t += (under ? (cup ? pitLoss * .35 : pitLoss * .5) : pitLoss) + svc; c.fuel = trk.fuel || 99; c.pits++; c.dmg = Math.max(0, c.dmg - (kind === 'FO' ? .05 : .15));
+    if (cup) { if (kind === 'F4') { c.tire = 0; c.sets -= 1; } else if (kind === 'F2') { c.tire = Math.round(c.tire * .45); c.sets -= .5; } }
+    else { kind = pickF1(c, laps - c.lap); c.comp = kind; c.used[kind] = 1; c.f1sets[kind] = Math.max(0, c.f1sets[kind] - 1); c.tire = 0; }
+    c.stops.push([c.lap, Math.round(svc * 10) / 10, kind]); if (note) ev.push([c.lap, 'pit', [c.i], E[c.i].name + ': ' + note]);
+    if (cup && c.sets <= 0 && !c._outOfSets) { c._outOfSets = 1; ev.push([c.lap, 'tires', [c.i], E[c.i].name + ' is out of fresh tires']); }
   };
   for (let L = 1; L <= laps; L++) {
     const ord = order(); leader = ord[0].i;
@@ -267,10 +280,18 @@ function race(s, trk, E, seed, opts) {
         const need = c.fuel <= 1 || (c.tire > 70 / Math.max(.2, trk.wear) && !under) ;
         if (under && caution === (scType === 'Y' ? cautionStart(caution) : -1)) {}
         if (under && c._cautionPit !== cautionLaps && L < laps - 2) {
+          // caution strategy: four tires, two (right sides), fuel only or stay out, with the sets left in mind
+          const left = laps - L, pos = order().indexOf(c), fuelShort = c.fuel < left && c.fuel < (trk.fuel || 99) * .7;
           const stay = e.pitPlan === 'track' ? .55 : e.pitPlan === 'tires' ? .05 : .2;
-          if (c.tire > 12 && r() > stay) { pitStop(c, true); }
+          let kind = null;
+          if (c.tire > 12 && r() > stay) kind = c.sets >= 1 ? 'F4' : c.sets >= .5 ? 'F2' : 'FO';
+          if (kind === 'F4' && pos < 12 && (e.pitPlan === 'track' || (left < 40 && r() < .4)) && c.sets >= .5) kind = 'F2'; // track position
+          if (kind === 'F4' && c.sets <= 2 && left > (trk.fuel || 99) * 1.8 && r() < .5) kind = 'F2';                 // save a set for the end
+          if (!kind && fuelShort) kind = 'FO';
+          if (kind === 'FO' && !fuelShort && c.tire < 30) kind = null;
+          if (kind) pitStop(c, true, kind);
           c._cautionPit = cautionLaps;
-        } else if (need && !under) pitStop(c, false);
+        } else if (need && !under) pitStop(c, false, c.sets >= 1 ? 'F4' : c.sets >= .5 ? 'F2' : 'FO');
       } else {
         const life = { S: 18, M: 30, H: 42 }[c.comp] / trk.wear * laps / 57;
         if (c.stops.length < c.stopsPlan && (c.tire > life || (under && scType === 'SC' && c.tire > life * .6 && r() < .5 + e.strat * .04))) pitStop(c, under && scType !== null);
@@ -283,6 +304,7 @@ function race(s, trk, E, seed, opts) {
       const c = ord2[p], e = E[c.i];
       let raw = pace[c.i] * (1 + c.dmg * (cup ? .012 : .02));
       raw *= 1 + (cup ? .00045 * Math.max(.2, trk.wear) : deg[c.comp] * trk.wear) * c.tire + (cup ? 0 : compPace[c.comp]);
+      if (cup) { const life = 70 / Math.max(.2, trk.wear); if (c.tire > life) raw *= 1 + .0011 * Math.max(.2, trk.wear) * (c.tire - life); } // worn-out tires (no sets left) fall off hard
       raw += g() * base * (cup ? .0028 : .0035) * (1.25 - e.cons / 120);
       if (L === 1) raw += base * (cup ? .03 : .06);
       if (cup && trk.type === 'ss' && p > 0 && prevT !== null && c.t - prevT < 1.2) raw -= base * .0045; // the draft
@@ -322,7 +344,7 @@ function race(s, trk, E, seed, opts) {
   const res = fin.map((c, p) => ({ i: c.i, pos: p + 1, laps: c.lap, down: c.out ? null : Math.max(0, wl - c.lap + Math.floor((c.t - lt) / (base * 1.02))), gap: c.out ? null : Math.round((c.t - lt) * 1000) / 1000, led: c.led, out: c.why || null, pits: c.pits, best: c.best < 1e8 ? Math.round(c.best * 1000) / 1000 : null, start: grid.indexOf(c.i) + 1 }));
   let fl = null; if (!cup) { const ok = res.filter(x => x.best && x.pos <= 10); fl = ok.sort((a, b) => a.best - b.best)[0]; }
   return { res, grid, stage, ev, flags: flags.join(''), leadChanges, fl: fl ? fl.i : null, laps,
-    lapT: C.map(c => c.lapT), stops: C.map(c => c.stops) };
+    lapT: C.map(c => c.lapT), stops: C.map(c => c.stops), comp0: cup ? null : C.map(c => c.comp0), sets: cup ? cupSets : null };
 }
 function pick2(r, a) { return a[Math.floor(r() * a.length)]; }
 function cautionStart() { return -2; }
@@ -407,7 +429,7 @@ function runRace(L, s, seed) {
   for (const t of S.teams) weekly(L, t, S.cal.length);
   const rec = { round: S.round, track: trk.id, name: trk.name, res: rows.map(x => ({ pos: x.pos, num: x.num, did: x.did, name: x.name, tid: x.tid, team: x.team, laps: x.laps, down: x.down, gap: x.gap, led: x.led, out: x.out, pits: x.pits, best: x.best, start: x.start, pts: x.pts, prize: x.prize, fl: x.fl || 0, spr: x.spr || 0 })),
     leadChanges: o.leadChanges, cautions: (o.flags.match(/G(Y|SC|VSC)/g) || []).length, pole: (E[o.grid[0]] || {}).did || null, qual: Q ? Q.rows.map(x => [x.did, x.num, x.t]) : null, spr: spr ? spr.res.slice(0, 8).map(y => E[y.i].did) : null };
-  const replay = { s, track: trk.id, laps: o.laps, base: trk.lap, cars: E.map(e => ({ num: e.num, name: e.name, team: e.team, c1: e.c1, c2: e.c2, did: e.did, tid: e.tid, human: e.human, spon: e.spon, sps: e.sps, make: e.make, pu: e.pu })), grid: o.grid, lapT: o.lapT, stops: o.stops, flags: o.flags, ev: o.ev, stage: o.stage, fin: o.res.map(x => [x.i, x.out ? 1 : 0]) };
+  const replay = { s, track: trk.id, laps: o.laps, base: trk.lap, cars: E.map(e => ({ num: e.num, name: e.name, team: e.team, c1: e.c1, c2: e.c2, did: e.did, tid: e.tid, human: e.human, spon: e.spon, sps: e.sps, make: e.make, pu: e.pu })), grid: o.grid, lapT: o.lapT, stops: o.stops, comp0: o.comp0, sets: o.sets, flags: o.flags, ev: o.ev, stage: o.stage, fin: o.res.map(x => [x.i, x.out ? 1 : 0]) };
   S.results.push(rec);
   const w = rows[0]; news(L, `🏁 ${w.name} (#${w.num} ${w.team}) wins the ${trk.name}.`, s);
   S.round++;

@@ -88,11 +88,36 @@ function cupLivery(car,flip){ // door-side wrap: swoosh, door number, primary sp
     // contingency strip by the rear wheel
     for(let k=0;k<6;k++){g.fillStyle=['#e10600','#111','#1d4fa8','#ffd100','#fff','#2e7d32'][k];g.fillRect(X(.58)+(flip?-200:0)+k*30,h*.78,26,14)}
   })}
+// three Cup bodies, like the real series' three manufacturers: same chassis, different noses, rooflines and tails
+const MAKE_SHAPE={
+  apex:{lower:[[-2.5,.2],[-2.52,.64],[-2.45,.84],[-2.3,.9],[-1.6,.93],[1.05,.92],[1.6,.85],[2.2,.7],[2.52,.54],[2.64,.34],[2.66,.17],[2.3,.13],[1.9,.16],[-2.2,.16]],
+        green:[[-1.78,.9],[-1.32,1.05],[-.6,1.27],[.4,1.29],[.76,1.2],[1.28,.92]],nose:-.62,fas:'apex'},
+  vanguard:{lower:[[-2.5,.2],[-2.52,.7],[-2.49,.87],[-2.34,.93],[-1.6,.96],[1.1,.96],[1.55,.94],[2.15,.88],[2.47,.8],[2.58,.56],[2.6,.17],[2.3,.13],[1.9,.16],[-2.2,.16]],
+        green:[[-1.48,.94],[-1.12,1.09],[-.55,1.28],[.35,1.29],[.7,1.21],[1.12,.96]],nose:-.22,fas:'vanguard'},
+  titan:{lower:[[-2.5,.2],[-2.52,.62],[-2.46,.82],[-2.3,.9],[-1.6,.93],[1.15,.93],[1.55,.9],[2.12,.8],[2.42,.68],[2.55,.5],[2.6,.3],[2.62,.17],[2.3,.13],[1.9,.16],[-2.2,.16]],
+        green:[[-1.66,.92],[-1.42,1.02],[-1.0,1.2],[-.55,1.29],[.38,1.3],[.72,1.2],[1.22,.93]],nose:-.45,fas:'titan'}};
+function makeKey(m){m=String(m||'').toLowerCase();return m.startsWith('van')?'vanguard':m.startsWith('tit')?'titan':'apex'}
+function cupShell(k){const G=carGeos();G.shell=G.shell||{};if(G.shell[k])return G.shell[k];const M=MAKE_SHAPE[k];G.shell[k]={lower:extrude(M.lower,1.74,.11),green:extrude(M.green,1.36,.08)};return G.shell[k]}
+function fascia(car,k){ // sticker headlights + grille, the way Cup cars carry them
+  return decalMesh(1.8,.5,720,200,(g,w,h)=>{g.clearRect(0,0,w,h);const lc='#f4f0e2',gr='#141518';
+    if(k==='apex'){g.fillStyle=gr;g.beginPath();g.moveTo(w*.2,h*.55);g.lineTo(w*.8,h*.55);g.lineTo(w*.86,h*.95);g.lineTo(w*.14,h*.95);g.fill();
+      for(const sd of [-1,1]){g.fillStyle=lc;g.beginPath();g.moveTo(w/2+sd*w*.18,h*.22);g.lineTo(w/2+sd*w*.47,h*.08);g.lineTo(w/2+sd*w*.45,h*.22);g.lineTo(w/2+sd*w*.2,h*.36);g.fill();g.fillStyle='#ffb000';g.fillRect(w/2+sd*w*.42-(sd<0?28:0),h*.1,28,6)}}
+    else if(k==='vanguard'){g.fillStyle=gr;g.beginPath();g.moveTo(w*.27,h*.12);g.lineTo(w*.73,h*.12);g.lineTo(w*.69,h*.8);g.lineTo(w*.31,h*.8);g.fill();g.strokeStyle='#3a3c40';g.lineWidth=4;for(let y=h*.2;y<h*.78;y+=12){g.beginPath();g.moveTo(w*.3,y);g.lineTo(w*.7,y);g.stroke()}
+      for(const sd of [-1,1]){g.fillStyle=lc;g.fillRect(w/2+sd*w*.32-(sd<0?w*.14:0),h*.12,w*.14,h*.22);g.fillStyle=gr;for(let i=0;i<3;i++)g.fillRect(w/2+sd*w*(.34+i*.04)-(sd<0?6:0),h*.36,6,h*.18)}}
+    else{g.fillStyle=gr;g.beginPath();g.ellipse(w/2,h*.7,w*.42,h*.28,0,0,7);g.fill();g.strokeStyle='#2c2e33';g.lineWidth=3;for(let x=w*.1;x<w*.9;x+=14){g.beginPath();g.moveTo(x,h*.45);g.lineTo(x+8,h*.95);g.stroke()}
+      for(const sd of [-1,1]){g.fillStyle=lc;g.beginPath();g.moveTo(w/2+sd*w*.14,h*.2);g.quadraticCurveTo(w/2+sd*w*.36,h*.02,w/2+sd*w*.48,h*.14);g.lineTo(w/2+sd*w*.44,h*.3);g.quadraticCurveTo(w/2+sd*w*.3,h*.2,w/2+sd*w*.16,h*.32);g.fill()}}
+    g.font='900 italic 30px Arial';g.fillStyle=isLight(car.c1)?'#111':'#fff';g.textAlign='center';g.fillText(String(car.make||'').toUpperCase(),w/2,k==='vanguard'?h*.08+24:h*.42)},{roughness:.35})}
+function tailLights(car,k){return decalMesh(1.7,.2,680,80,(g,w,h)=>{g.clearRect(0,0,w,h);g.fillStyle='#e01010';
+  if(k==='vanguard')for(const sd of [-1,1])for(let i=0;i<3;i++)g.fillRect(w/2+sd*(w*.26+i*w*.06)-(sd<0?w*.045:0),h*.15,w*.045,h*.7);
+  else if(k==='titan')for(const sd of [-1,1]){g.beginPath();g.moveTo(w/2+sd*w*.18,h*.3);g.lineTo(w/2+sd*w*.48,h*.15);g.lineTo(w/2+sd*w*.48,h*.6);g.lineTo(w/2+sd*w*.2,h*.75);g.fill()}
+  else g.fillRect(w*.08,h*.35,w*.84,h*.3)},{emissive:new THREE.Color(0x550000),roughness:.3})}
 function cupCar(car){
   const G=carGeos(),grp=new THREE.Group(),body=new THREE.Group();grp.add(body);
-  const pm=paint(car.c1);
-  const lower=new THREE.Mesh(G.lower,pm);body.add(lower);
-  const green=new THREE.Mesh(G.green,[pm,G.glass]);body.add(green);car.cabin=[green];
+  const pm=paint(car.c1),mk=makeKey(car.make),SH=cupShell(mk);car.makeKey=mk;
+  const lower=new THREE.Mesh(SH.lower,pm);body.add(lower);
+  const green=new THREE.Mesh(SH.green,[pm,G.glass]);body.add(green);car.cabin=[green];
+  const fa=fascia(car,mk);fa.position.set(0,.47,2.6);fa.rotation.x=MAKE_SHAPE[mk].nose;body.add(fa);
+  const tlm=tailLights(car,mk);tlm.rotation.y=Math.PI;tlm.position.set(0,.78,-2.6);body.add(tlm);
   const wv=new THREE.MeshPhongMaterial({color:0x0a0e15,specular:0xffffff,shininess:120,envMap:carEnv(),combine:THREE.MixOperation,reflectivity:.45,polygonOffset:true,polygonOffsetFactor:-2,side:THREE.DoubleSide});
   for(const sd of [1,-1]){const sh=new THREE.Shape([new THREE.Vector2(-1.05,.98),new THREE.Vector2(-.58,1.2),new THREE.Vector2(.34,1.22),new THREE.Vector2(.95,.98)]);const wg=new THREE.ShapeGeometry(sh);wg.rotateY(-Math.PI/2);const w=new THREE.Mesh(wg,wv);w.position.x=sd*(.68+.085);body.add(w);car.cabin.push(w)}
   // roof panel in body color with the roof number
@@ -123,8 +148,6 @@ function cupCar(car){
   for(const x of [-.89,.89]){const e=new THREE.Mesh(new THREE.BoxGeometry(.03,.24,.3),G.carbon);e.position.set(x,1.06,-2.32);body.add(e)}
   const spl=new THREE.Mesh(new THREE.BoxGeometry(1.9,.05,.5),G.carbon);spl.position.set(0,.14,2.5);body.add(spl);
   for(const x of [-.99,.99]){const sk=new THREE.Mesh(new THREE.BoxGeometry(.06,.12,3.0),G.black);sk.position.set(x,.2,0);body.add(sk)}
-  const hl=new THREE.MeshStandardMaterial({color:0xfff2c2,emissive:0x665a33,roughness:.2});for(const x of [-.62,.62]){const l=new THREE.Mesh(new THREE.PlaneGeometry(.38,.1),hl);l.position.set(x,.66,2.47);l.rotation.x=-.5;body.add(l)}
-  const tl=new THREE.MeshStandardMaterial({color:0xff2a2a,emissive:0x8a0000,roughness:.3});for(const x of [-.6,.6]){const l=new THREE.Mesh(new THREE.PlaneGeometry(.45,.09),tl);l.position.set(x,.76,-2.63);l.rotation.y=Math.PI;body.add(l)}
   // wheels with rims
   car.wheels=[];for(const [x,z] of [[.86,1.55],[-.86,1.55],[.86,-1.5],[-.86,-1.5]]){const w=new THREE.Group();const t=new THREE.Mesh(G.wheel,G.tireM);w.add(t);
     const rf=new THREE.Mesh(G.rimFace,G.rimM);rf.position.x=Math.sign(x)*.165;rf.rotation.y=Math.sign(x)*Math.PI/2;t.add(rf);w.position.set(x,.36,z);grp.add(w);car.wheels.push(w)}
