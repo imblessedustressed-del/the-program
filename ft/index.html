@@ -209,7 +209,8 @@ P.garage=()=>{const t=T();if(!t)return need();const s=SER;let h='<div class="gri
   }
   return h+'</div>'};
 P.people=()=>{const t=T();if(!t)return need();const s=SER,m=MKT[s]||{drivers:[],crew:[],staff:[]};
-  let h=`<div class="grid g2"><div class="card"><h3>Race strategy</h3>
+  let h=`<div class="card" style="margin-bottom:14px"><h3>Your driver${t.cars.length>1?'s':''}</h3>${t.cars.map(c=>{const d=c.driver;return `<div style="display:flex;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid #1a1e27">${numTag(c.num,t.id)}<div style="flex:1">${d?`<b style="font-size:17px">${esc(d.name)}</b><div class="tag">OVR ${d.ovr} · pot ${d.pot||'?'} · age ${d.age} · ${money(d.sal)}/yr${d.yrs?' · '+d.yrs+' yr left':''}</div>`:'<span class=bad>No driver — sign one from the market below</span>'}</div></div>`}).join('')}<div class="tag" style="margin-top:6px">To change drivers, tap <b>Sign</b> next to anyone in the driver market below. The new man takes the car; your current driver becomes a free agent.</div></div>
+  <div class="grid g2"><div class="card"><h3>Race strategy</h3>
    <label>Driver aggression</label><select id="stAgg">${['aggressive','balanced','conservative'].map(x=>`<option${t.strat.agg===x?' selected':''}>${x}</option>`).join('')}</select>
    <label>${s==='cup'?'Pit calls under caution':'Pit strategy'}</label><select id="stPit">${[['tires','Always take tires'],['balanced','Balanced'],['track','Stay out for track position']].map(x=>`<option value="${x[0]}"${t.strat.pit===x[0]?' selected':''}>${x[1]}</option>`).join('')}</select>
    <div style="margin-top:10px"><button class="btn sm" id="stGo">Save strategy</button></div></div>
@@ -243,7 +244,12 @@ function bind(){
   A('[data-chassis]',b=>act({kind:'chassis',num:+b.dataset.chassis}).then(()=>toast('New chassis on the jig')));
   A('[data-charter]',b=>{if(!confirm('Buy a charter for about $38M?'))return Promise.resolve();return act({kind:'charter',num:+b.dataset.charter}).then(()=>toast('📜 Charter secured'))});
   A('[data-addcar]',b=>act({kind:'addcar'}).then(r=>toast('New car #'+r.res.num+' — sign a driver for it')));
-  A('[data-hire]',b=>{const t=T(),c=t.cars.length>1?prompt('Which car number? ('+t.cars.map(c=>c.num).join(', ')+')',t.cars[0].num):t.cars[0].num;if(c==null)return Promise.resolve();return act({kind:'hire',id:b.dataset.hire,num:+c,yrs:2}).then(()=>toast('✍️ Driver signed'))});
+  A('[data-hire]',b=>{const t=T(),d=(MKT[SER].drivers||[]).find(x=>x.id===b.dataset.hire);if(!d)return Promise.resolve();
+    const c=t.cars.length>1?prompt('Which car number? ('+t.cars.map(c=>c.num).join(', ')+')',t.cars[0].num):t.cars[0].num;if(c==null)return Promise.resolve();
+    const buy=d.team&&d.team!==t.id?Math.round(d.sal*Math.max(1,d.yrs||1)*.6):0,star=SER==='cup'&&d.ovr>=80&&(t.prestige||0)<50,sal=star?Math.ceil(d.ask*1.41/1000)*1000:d.ask;
+    const msg='Sign '+d.name+' (OVR '+d.ovr+') to drive the #'+c+' for 2 years?\n\nSalary: '+money(sal)+'/yr'+(star?' (stars want 40% over asking to join a new team)':'')+(buy?'\nBuyout to '+d.teamName+': '+money(buy)+' (paid now)':'')+'\nYour cash: '+money(t.cash)+(buy>t.cash?'\n\nNot enough cash for the buyout.':'');
+    if(buy>t.cash){alert(msg);return Promise.resolve()}if(!confirm(msg))return Promise.resolve();
+    return act({kind:'hire',id:d.id,num:+c,yrs:2,sal}).then(()=>toast('✍️ '+d.name+' signed'))});
   A('[data-crew]',b=>act({kind:'crew',id:b.dataset.crew}).then(()=>toast('Crew member hired')));
   A('[data-cut]',b=>act({kind:'crewcut',id:b.dataset.cut}).then(()=>toast('Released')));
   A('[data-staff]',b=>act({kind:'staff',id:b.dataset.staff,num:T().cars[0].num}).then(()=>toast('Hired')));
