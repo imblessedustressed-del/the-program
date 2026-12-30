@@ -171,7 +171,7 @@ function createForm(){const s=SER;
   <div class="grid g2"><div>
    <label>Team name</label><input id="cfName" maxlength="32" placeholder="${s==='cup'?'Red Dirt Racing':'Prairie Grand Prix'}" style="width:100%">
    <label>Colors</label><div style="display:flex;gap:8px"><input type="color" id="cfC1" value="#c8102e"><input type="color" id="cfC2" value="#ffffff"></div>
-   ${s==='cup'?`<label>Car number (1–99)</label><input id="cfNum" type="number" min="1" max="99" value="7" style="width:100px">`:''}
+   ${s==='cup'?`<label>Car number (1–99)</label><input id="cfNum" type="number" min="1" max="99" value="7" style="width:100px">`:`<label>Car numbers (2–99 · #1 is the champion's)</label><div style="display:flex;gap:8px"><input id="cfNum" type="number" min="2" max="99" value="7" style="width:90px"><input id="cfNum2" type="number" min="2" max="99" value="17" style="width:90px"></div>`}
    <label>Launch sponsor name (optional)</label><input id="cfSpon" maxlength="28" placeholder="We'll pick one if empty" style="width:100%">
    <div class="car-swatch" id="cfSw" style="margin-top:12px;background:#c8102e;color:#fff">7</div>
   </div><div>
@@ -198,12 +198,13 @@ P.garage=()=>{const t=T();if(!t)return need();const s=SER;let h='<div class="gri
   if(s==='cup'){
     h+=`<div class="card"><h3>Engine program</h3>${Object.entries(ENG).map(([k,e])=>`<div class="opt${t.engine===k?' on':''}${t.prestige<e[1]?' lock':''}" data-eng="${k}" style="margin-bottom:8px"><b>${e[0]}</b> <span class="tag">${e[2]} per car · needs prestige ${e[1]}</span></div>`).join('')}</div>`;
     h+=`<div class="card"><h3>Manufacturer <small>switch between seasons</small></h3>${Object.entries(MAKES).map(([k,d])=>`<div class="opt${t.make===k?' on':''}" data-make="${k}" style="margin-bottom:8px"><b>${k}</b><div class="tag">${d}</div></div>`).join('')}</div>`;
-    h+=`<div class="card"><h3>Chassis fleet & cars</h3>${t.cars.map(c=>`<div style="margin-bottom:10px">${numTag(c.num,t.id)} <b>${c.charter?'Chartered':'Open'} car</b><div class="grid g4" style="gap:6px;margin-top:6px">${c.chassis.map((k,i)=>`<div><div class="tag">Chassis ${i+1}${i===0?' (race)':''}</div><div class="bar"><i style="width:${Math.round(k.cond*100)}%"></i></div></div>`).join('')}</div><button class="btn ghost sm" style="margin-top:6px" data-chassis="${c.num}">+ Build a chassis (${money(420000*(1-t.depts.fab.lvl*.04))})</button> ${!c.charter?`<button class="btn ghost sm" data-charter="${c.num}">📜 Buy a charter (~$38M)</button>`:''}</div>`).join('')}
+    h+=`<div class="card"><h3>Chassis fleet & cars</h3>${t.cars.map(c=>`<div style="margin-bottom:10px">${numTag(c.num,t.id)} <b>${c.charter?'Chartered':'Open'} car</b><div class="grid g4" style="gap:6px;margin-top:6px">${c.chassis.map((k,i)=>`<div><div class="tag">Chassis ${i+1}${i===0?' (race)':''}</div><div class="bar"><i style="width:${Math.round(k.cond*100)}%"></i></div></div>`).join('')}</div><button class="btn ghost sm" style="margin-top:6px" data-renum="${c.num}">🔢 Change number</button> <button class="btn ghost sm" style="margin-top:6px" data-chassis="${c.num}">+ Build a chassis (${money(420000*(1-t.depts.fab.lvl*.04))})</button> ${!c.charter?`<button class="btn ghost sm" data-charter="${c.num}">📜 Buy a charter (~$38M)</button>`:''}</div>`).join('')}
       <button class="btn sm" data-addcar="1">+ Start another car ($2.5M)</button><div class="tag" style="margin-top:6px">Charters pay a $200k bonus every race and guarantee a starting spot. Wrecked chassis cost money; your fab shop cuts repair bills.</div></div>`;
   } else {
     h+=`<div class="card"><h3>Development projects <small>3 at a time · cost cap ${money(t.capSpent)} / $215M</small></h3>${t.projects.length?t.projects.map(p=>`<div class="pill y" style="margin:3px">${esc(p.name)} · ${p.left} race${p.left>1?'s':''} left</div>`).join(''):'<p class="mut">Nothing in the wind tunnel.</p>'}
       <div class="grid" style="gap:6px;margin-top:8px">${F1P.map(p=>`<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span>${p[1]} <span class="tag">${p[3]} races</span></span><button class="btn sm" data-proj="${p[0]}">${money(p[2]*(1-t.depts.factory.lvl*.03))}</button></div>`).join('')}</div><div class="tag" style="margin-top:8px">Lower-placed constructors get more wind tunnel time: projects finish sooner and gain more.</div></div>`;
     h+=`<div class="card"><h3>Power unit supplier <small>switch between seasons</small></h3>${PU.map(p=>`<div class="opt${t.pu===p[0]?' on':''}${p[2]>=86&&t.prestige<60?' lock':''}" data-pu2="${p[0]}" style="margin-bottom:8px"><b>${p[1]}</b> <span class="tag">power ${p[2]} · reliability ${p[3]} · ${money(p[4])}/season</span></div>`).join('')}</div>`;
+    h+=`<div class="card"><h3>Car numbers</h3>${t.cars.map(c=>`<div style="margin-bottom:8px">${numTag(c.num,t.id)} ${c.driver?esc(c.driver.name):''} <button class="btn ghost sm" data-renum="${c.num}">Change number</button></div>`).join('')}</div>`;
     h+=`<div class="card"><h3>Car parts bolted on</h3>${Object.entries(t.parts||{}).map(([k,v])=>`<div class="tag">${k.toUpperCase()} +${v.toFixed(1)}</div><div class="bar" style="margin-bottom:8px"><i style="width:${Math.min(100,v*6)}%"></i></div>`).join('')}</div>`;
   }
   return h+'</div>'};
@@ -228,11 +229,11 @@ function bind(){
   document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const g=b.dataset.go;if(g==='create'){const e=$('cf');if(e)e.scrollIntoView({behavior:'smooth'});return}location.hash=g});
   if($('hs'))$('hs').onclick=()=>openAuth(false);
   // create form
-  if($('cfGo')){let mk='Apex',pu='kaiju';const sw=()=>{$('cfSw').style.background=$('cfC1').value;$('cfSw').style.color=$('cfC2').value;$('cfSw').textContent=SER==='cup'?($('cfNum').value||'7'):($('cfName').value||'F1')};
-    ['cfC1','cfC2','cfNum','cfName'].forEach(i=>$(i)&&($(i).oninput=sw));sw();
+  if($('cfGo')){let mk='Apex',pu='kaiju';const sw=()=>{$('cfSw').style.background=$('cfC1').value;$('cfSw').style.color=$('cfC2').value;$('cfSw').textContent=SER==='cup'?($('cfNum').value||'7'):(($('cfNum').value||'7')+' · '+($('cfNum2').value||'17'))};
+    ['cfC1','cfC2','cfNum','cfNum2','cfName'].forEach(i=>$(i)&&($(i).oninput=sw));sw();
     document.querySelectorAll('[data-mk]').forEach(o=>o.onclick=()=>{mk=o.dataset.mk;document.querySelectorAll('[data-mk]').forEach(x=>x.classList.toggle('on',x===o))});
     document.querySelectorAll('[data-pu]').forEach(o=>o.onclick=()=>{if(o.classList.contains('lock'))return toast('That supplier only works with proven teams',1);pu=o.dataset.pu;document.querySelectorAll('[data-pu]').forEach(x=>x.classList.toggle('on',x===o))});
-    $('cfGo').onclick=async()=>{$('cfGo').disabled=true;try{await act({kind:'create',team:$('cfName').value,c1:$('cfC1').value,c2:$('cfC2').value,num:$('cfNum')?$('cfNum').value:0,make:mk,pu,sponsor:$('cfSpon').value,name:(USER.user_metadata||{}).name});toast('🏁 Welcome to the paddock! Your $50M is in the bank.')}catch(e){}$('cfGo')&&($('cfGo').disabled=false)}}
+    $('cfGo').onclick=async()=>{$('cfGo').disabled=true;try{await act({kind:'create',team:$('cfName').value,c1:$('cfC1').value,c2:$('cfC2').value,num:$('cfNum')?$('cfNum').value:0,num2:$('cfNum2')?$('cfNum2').value:0,make:mk,pu,sponsor:$('cfSpon').value,name:(USER.user_metadata||{}).name});toast('🏁 Welcome to the paddock! Your $50M is in the bank.')}catch(e){}$('cfGo')&&($('cfGo').disabled=false)}}
   const A=(sel,f)=>document.querySelectorAll(sel).forEach(b=>b.onclick=async()=>{b.disabled=true;try{await f(b)}catch(e){}b.disabled=false});
   A('[data-dept]',b=>act({kind:'dept',k:b.dataset.dept}).then(r=>toast('Upgrade started · '+money(r.res.cost))));
   A('[data-proj]',b=>act({kind:'project',p:b.dataset.proj}).then(()=>toast('Into the wind tunnel')));
@@ -246,6 +247,7 @@ function bind(){
   A('[data-crew]',b=>act({kind:'crew',id:b.dataset.crew}).then(()=>toast('Crew member hired')));
   A('[data-cut]',b=>act({kind:'crewcut',id:b.dataset.cut}).then(()=>toast('Released')));
   A('[data-staff]',b=>act({kind:'staff',id:b.dataset.staff,num:T().cars[0].num}).then(()=>toast('Hired')));
+  A('[data-renum]',b=>{const n=prompt('New number for the #'+b.dataset.renum+(SER==='f1'?' (2–99)':' (0–99)'));if(!n)return Promise.resolve();return act({kind:'number',num:+b.dataset.renum,to:+n}).then(()=>toast('Now running #'+n))});
   A('[data-spon]',b=>act({kind:'sponsor',id:b.dataset.spon}).then(()=>toast('🤝 Deal signed')));
   if($('stGo'))$('stGo').onclick=()=>act({kind:'strat',agg:$('stAgg').value,pit:$('stPit').value}).then(()=>toast('Strategy saved'));
 }
