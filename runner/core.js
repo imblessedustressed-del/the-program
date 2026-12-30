@@ -229,12 +229,40 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
   const byTeam = new Map((mgrs || []).filter(m => m.team != null).map(m => [m.team, m]));
   for (const t of L.teams) t.human = byTeam.has(t.i) ? 1 : 0;
   const doActs = !publish || phase === 'apply';   // declared before first use below (TDZ crash, run #66 publish)
+  // Dec 30, 2026 reputation standing fix (Bobby: still F after two years).
+  // One-time retroactive recompute from credited history on the new standing
+  // scale (ad.js repRecompute); runs on any invocation before the slot check
+  // so a publish/heal tick applies it without playing a game, and is
+  // idempotent until the flag saves. Late Season 2 joiners (first seen
+  // Dec 27+, one credited entry, now Season 3) banked a season they barely
+  // ran under the old code -- that entry is removed, back to unproven.
+  L.teamSince = L.teamSince || {}; L.repLift = L.repLift || {};
+  if (!L.repFixDec30) {
+    for (const m of mgrs || []) {
+      let hist = m.history || [];
+      const first = (L.firstSeen || {})[m.user_id];
+      if (L.season === 3 && hist.length === 1 && first && first >= '2026-12-27') hist = [];
+      const rep = AD.repRecompute(hist, L.teams);
+      if (rep !== (m.rep || 0) || hist.length !== (m.history || []).length || hist.length) { m.rep = rep; m.history = hist; await db.from('managers').update({ rep, history: hist }).eq('user_id', m.user_id); note.push(`reputation recomputed ${m.name} -> ${rep}`); }
+    }
+    L.repFixDec30 = 1;
+  }
+  // Tenure tracking for the season-credit guard: when each AD was first seen
+  // holding his current team (season/round/phase). Existing ADs seed at
+  // Season 3 round 0, so this season is fully theirs to own.
+  for (const m of mgrs || []) {
+    if (m.team == null) { delete L.teamSince[m.user_id]; continue; }
+    const ts = L.teamSince[m.user_id];
+    if (!ts || ts.team !== m.team) L.teamSince[m.user_id] = { team: m.team, season: L.season, round: L.round || 0, phase: L.phase };
+  }
   // Owner Dec 23, 2026: new ADs can select any team. The take_job RPC still
   // gates 4-6 star schools behind reputation, so job-hunting ADs are lifted
-  // to 80 each run (any school passes) and reset to 0 once they hold a job
-  // with no seasons played -- reputation is then earned normally.
+  // to 80 each run (any school passes). Dec 30: the earned standing is kept
+  // in L.repLift and restored once he holds a job, so the lift never
+  // inflates (or resets) a proven AD's reputation.
   for (const m of doActs ? (mgrs || []) : []) {
-    if (m.team == null && (m.rep || 0) < 80) { m.rep = 80; await db.from('managers').update({ rep: 80 }).eq('user_id', m.user_id); }
+    if (m.team == null && (m.rep || 0) < 80) { if (L.repLift[m.user_id] == null) L.repLift[m.user_id] = m.rep || 0; m.rep = 80; await db.from('managers').update({ rep: 80 }).eq('user_id', m.user_id); }
+    else if (m.team != null && L.repLift[m.user_id] != null) { m.rep = L.repLift[m.user_id]; delete L.repLift[m.user_id]; await db.from('managers').update({ rep: m.rep }).eq('user_id', m.user_id); }
     else if (m.team != null && (m.rep || 0) >= 80 && !(m.history && m.history.length)) { m.rep = 0; await db.from('managers').update({ rep: 0 }).eq('user_id', m.user_id); }
   }
   const n0 = L.news.length;
@@ -439,10 +467,19 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     const t = m.team != null && L.teams[m.team]; if (!t || !t.history || !t.history.length) continue;
     const ad = { rep: m.rep, heat: m.heat, seasons: (m.history || []).length, history: m.history || [], school: t };
     const seenAt = (L.lastSeen && L.lastSeen[m.user_id]) || (L.firstSeen || {})[m.user_id]; const inactive = m.name !== 'Bobby W' && !!seenAt && Date.now() - Date.parse(seenAt) > 48 * 3600e3;   // Dec 29: 48h unemployed rule (policy above normally catches this first); no timestamp on file is not proof of inactivity
-    const fired = inactive || AD.adSeason(ad);
+    // Tenure guard (Dec 30): a season only counts toward reputation/history
+    // if the AD held the team from before its midpoint (round 7). Taking
+    // over in the postseason or late regular season earns no credit and no
+    // firing for that year; inactivity removal still applies.
+    const completedSeason = L.phase === 'regular' ? L.season - 1 : L.season;
+    const ts = (L.teamSince || {})[m.user_id];
+    const credit = !ts ? (m.history || []).some(h => h.school === t.name)
+      : ts.team === m.team && (ts.season < completedSeason || (ts.season === completedSeason && ts.phase === 'regular' && (ts.round || 0) <= 7));
+    const fired = inactive || AD.adSeason(ad, { credit });
+    if (!credit) note.push(`no season credit (late takeover) ${m.name} ${t.name}`);
     await db.from('managers').update({ rep: Math.round(ad.rep), heat: Math.round(ad.heat), history: ad.history, team: fired ? null : m.team }).eq('user_id', m.user_id);
     if (fired) { await db.from('teams').update({ manager: null }).eq('id', t.i); t.human = 0; L.news.push({ s: L.season, txt: `${m.name} is ${inactive ? 'replaced as athletic director at' : 'fired as athletic director at'} ${t.name}${inactive ? ' after going inactive' : ''}` }); }
-    const of = AD.offers(ad, L.teams, fired ? null : t); await db.from('managers').update({ offers: of.length ? of : null }).eq('user_id', m.user_id);
+    const of = credit || fired ? AD.offers(ad, L.teams, fired ? null : t) : [];   // late takeover earns no offers off a season he did not run await db.from('managers').update({ offers: of.length ? of : null }).eq('user_id', m.user_id);
   }
   if ((phaseBefore === 'off' && L.phase === 'regular') || (phaseBefore === 'regular' && L.phase === 'regular' && L.round >= 2)) await db.from('managers').update({ offers: null }).not('offers', 'is', null);   // offers expire after the first two game days of the new season
   // publish (phases: main = stats/league/teams/games/news, recruits, coaches)

@@ -44,7 +44,7 @@ const ROLE = { HC: 'Head Coach', OC: 'Offensive Coordinator', DC: 'Defensive Coo
 const NEED = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };   // owner Dec 23, 2026: pick any team you want
 let ME = null, MGR = null, LEAGUE = null, TEAMS = [], TEAM = null;
 const G100 = v => [[97,'A+'],[93,'A'],[90,'A-'],[87,'B+'],[83,'B'],[80,'B-'],[77,'C+'],[73,'C'],[70,'C-'],[67,'D+'],[63,'D'],[60,'D-']].find(([n]) => v >= n)?.[1] || 'F';
-const REP = m => `reputation <b>${G100(m.rep)}</b> <span class="mute" style="font-size:.85em">(${m.rep})</span>`, HEAT = m => `hot seat <b>${G100(100 - m.heat)}</b> <span class="mute" style="font-size:.85em">(${m.heat ? 'heat ' + m.heat : 'cool'})</span>`;
+const REP = m => (m.history && m.history.length) ? `reputation <b>${G100(m.rep)}</b> <span class="mute" style="font-size:.85em">(${m.rep})</span>` : 'reputation <b>—</b> <span class="mute" style="font-size:.85em">(unproven)</span>', HEAT = m => `hot seat <b>${G100(100 - m.heat)}</b> <span class="mute" style="font-size:.85em">(${m.heat ? 'heat ' + m.heat : 'cool'})</span>`;
 // Last-login timestamp for every AD (owner Dec 23, 2026: commissioner needs to see when each AD last logged in).
 // Stored by the runner in stats.lastSeen from the site heartbeat; shown Central with a relative age.
 const LASTSEEN = (ls, team) => { const t = ls ? Date.parse(ls) : NaN;

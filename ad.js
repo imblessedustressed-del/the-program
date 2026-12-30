@@ -157,12 +157,45 @@ const JOB_REP = { 1: 0, 2: 0, 3: 0, 4: 35, 5: 60, 6: 80 };
 function newAD(name) { return { name, rep: 0, school: null, seasons: 0, heat: 0, history: [] }; }
 function jobOpenings(ad, T) { return T.filter(t => !t.human); }
 function takeJob(ad, t) { if (ad.school) ad.school.human = 0; t.human = 1; ad.school = t; ad.heat = 0; ad.seasons = 0; }
-// after each season: reputation grows with winning above expectations, making money and climbing stars; hot seat if not
-function adSeason(ad) {
+// Dec 30, 2026 (Bobby: reputation still F after two years): reputation is
+// STANDING on the same 0-100 grade scale the site displays, not XP banked
+// from zero. Each credited season scores on its own (win share, beating the
+// program's expectation, playoff/title/rank, books, program size); standing
+// moves toward that score, so sustained winning climbs fast, one bad year
+// dents rather than erases, and repeated losing sinks. No credited season
+// yet = unproven (rep 0 internally, displayed as such, never an F).
+function seasonScore(last, t) {
+  const over = pct(last) - EXPECT[t.stars];
+  return clamp(25 + pct(last) * 45 + over * 40 + (last.po ? 6 : 0) + (last.pw || 0) * 3
+    + (last.nc ? 8 : 0) + (last.cc ? 4 : 0) + (last.rank && last.rank <= 5 ? 5 : 0)
+    + (last.net > 0 ? 3 : last.net < 0 ? -4 : 0) + t.stars * 2, 5, 98);
+}
+function repStanding(prevRep, creditedSeasons, last, t) {
+  const score = seasonScore(last, t);
+  return creditedSeasons > 0 ? clamp(prevRep * .45 + score * .55, 0, 100) : score;
+}
+// Recompute standing from an AD's credited history entries (retroactive fix
+// for the old XP scale). Each entry is matched to that school's own season
+// history for playoff/books/rank detail when available.
+function repRecompute(history, teams) {
+  let rep = 0;
+  (history || []).forEach((h, i) => {
+    const t = (teams || []).find(x => x.name === h.school) || { name: h.school, stars: 3, division: 'FBS', history: [] };
+    const th = (t.history || []).filter(x => x.w === h.w && x.l === h.l);
+    const last = th[Math.min(i, th.length - 1)] || { w: h.w, l: h.l, nc: h.nc || 0 };
+    rep = repStanding(rep, i, last, t);
+    h.rep = Math.round(rep);
+  });
+  return Math.round(rep);
+}
+// after each season: reputation standing + hot seat. opts.credit=false when
+// the AD took the team too late in the season to own its record (tenure
+// guard in the runner): no rep/history credit, no firing for that season.
+function adSeason(ad, opts = {}) {
   const t = ad.school, last = t.history[t.history.length - 1], over = pct(last) - EXPECT[t.stars];
+  if (opts.credit === false) return false;
   ad.seasons++;
-  const gain = over * 40 + (last.po ? 6 : 0) + (last.pw || 0) * 3 + (last.net > 0 ? 2 : -3) + (t.stars - (t.startStars || t.stars)) * 0;
-  ad.rep = clamp(ad.rep + gain + (t.division === 'FBS' ? 1 : 0), 0, 100);
+  ad.rep = repStanding(ad.rep, (ad.history || []).length, last, t);
   ad.heat = clamp(ad.heat * .5 + (over < -.15 ? 35 : over < 0 ? 12 : -10) + (last.net < 0 ? 15 : 0) + (t.cash < 0 ? 20 : 0) + ((last.taxRate || 1) > 1 ? (last.taxRate - 1) * 20 : 0), 0, 100);   // repeat over-cap heats the seat
   let tenure = 1; for (let i = ad.history.length - 1; i >= 0 && ad.history[i].school === t.name; i--) tenure++;
   const fired = tenure > 3 && ad.heat >= 60; // immunity first 3 years at a school (Bobby Dec 18)
@@ -209,4 +242,4 @@ function aiGameDay(t) {
   t.prices = P.recPrices(t, Math.min(1.2, fill0)).rec;   // prices chase the money-making point
   // capital/NIL decisions happen once in the offseason (invest), not dripped every game day
 }
-module.exports = { aiGameDay, offers, setSeed: v => { x = v % 2147483646 + 1; }, aiOffseason, invest, agePool, newAD, jobOpenings, takeJob, adSeason, EXPECT, JOB_REP };
+module.exports = { aiGameDay, offers, setSeed: v => { x = v % 2147483646 + 1; }, aiOffseason, invest, agePool, newAD, jobOpenings, takeJob, adSeason, seasonScore, repStanding, repRecompute, EXPECT, JOB_REP };
