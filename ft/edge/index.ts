@@ -35,11 +35,12 @@ Deno.serve(async (req) => {
   try {
     const F = await engine(); const body = req.method === "POST" ? await req.json().catch(() => ({})) : {};
     const url = new URL(req.url); const op = body.op || url.searchParams.get("op") || "act";
-    if (op === "race" || op === "init" || op === "publish") {
+    if (op === "race" || op === "init" || op === "publish" || op === "cact") {
       const k = await key(); if (req.headers.get("x-runner-key") !== k) return j({ error: "no" }, 403);
       let { v, L } = await load(k);
       if (op === "init") { if (L && !url.searchParams.get("wipe")) return j({ error: "league exists" }, 400); L = F.create((Math.random() * 1e9) | 0); v = -1; await store(k, v, L); await publish(F, L); return j({ ok: 1, init: 1 }); }
       if (op === "publish") { await publish(F, L); return j({ ok: 1 }); }
+      if (op === "cact") { const res = F.act(L, body.uid, body.a); const n = await store(k, v, L); if (n < 0) return j({ error: "busy, retry" }, 409); await publish(F, L); return j({ ok: 1, res }); } // commissioner acts for an owner
       const sk = slotKey(); if (L.lastSlot === sk && !url.searchParams.get("force")) return j({ ok: 1, skipped: sk });
       L.lastSlot = sk; const out = F.step(L, (Math.random() * 2 ** 31) | 0);
       const n = await store(k, v, L); if (n < 0) return j({ error: "busy, retry" }, 409);
