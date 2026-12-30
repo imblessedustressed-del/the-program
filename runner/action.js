@@ -53,7 +53,7 @@ const publishAll = async () => {
     // out, recruits/coaches never ran, schedule migration maybe unlanded).
     const heal67 = peek0.season === 2 && peek0.round === 4 && !peek0.healDec24;
     const healDec26 = peek0.season === 2 && peek0.round === 9 && !peek0.healDec26Games;   // Dec 26: round 9 standings/polls in, game rows missing
-    const healGames = peek0.round > 0 && (peek0.gamesHealOk || 0) < peek0.season * 100 + peek0.round + (peek0.phase === 'post' && peek0.pday >= 1 && peek0.pday <= 4 ? peek0.pday : 0);   // + postseason night rows (Dec 29 night: Day 1 rows lost)   // Dec 29: latest round's rows not verified complete (finale flips phase to post, heal must still fire)
+    const healGames = peek0.round >= 0 && (peek0.gamesHealOk || 0) < peek0.season * 100 + peek0.round + (peek0.phase === 'post' && peek0.pday >= 1 && peek0.pday <= 4 ? peek0.pday : 0);   // + postseason night rows (Dec 29 night: Day 1 rows lost)   // Dec 29: latest round's rows not verified complete (finale flips phase to post, heal must still fire)
     if ((peek0.pendingGames && peek0.pendingGames.length) || peek0.publishPending || heal67 || healDec26 || healGames) {
       console.log('heal publish only: pending', (peek0.pendingGames || []).length, 'publishPending', !!peek0.publishPending, 'heal67', heal67, 'healGames', healGames, 'season', peek0.season, 'round', peek0.round);
       await edge('?publish=1&auto=1');   // apply phase (preserves pendingGames)
@@ -71,7 +71,7 @@ const publishAll = async () => {
       if (saved0) { const S0 = JSON.parse(saved0); S0.healDec24 = 1; S0.publishPending = 1;
         try { await store(JSON.stringify(S0)); } catch (e) { console.log('heal store failed, publishing anyway (next run re-heals):', e.message); } }   // #68: a timed-out heal store must not block publishAll -- ticker/standings heal is the point
       await publishAll();
-      return console.log('heal publish complete, no game day played');
+      if(healGames && peek0.round===0){try{const S1=JSON.parse(await rpc('runner_fetch',{k:K}));S1.gamesHealOk=Math.max(S1.gamesHealOk||0,peek0.season*100);await store(JSON.stringify(S1));console.log('gamesHealOk marked for season setup',S1.gamesHealOk);}catch(e){console.log('gamesHealOk mark failed, heal retries next tick',e.message);}} return console.log('heal publish complete, no game day played');
     } }
   const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' })), wd = now.getDay();
   // Game slots: 8:00 AM and 8:00 PM Central (core.js shifts the clock back 8 hours, so 8 AM-7:59 PM = 'am', 8 PM-7:59 AM = 'pm').
