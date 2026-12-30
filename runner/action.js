@@ -36,7 +36,7 @@ const publishAll = async () => {
     try { peek = JSON.parse(await rpc('runner_fetch', { k: K })); } catch (e) { console.log('publish drain check failed:', e.message); }
     if (!peek) return;
     const pending = (peek.pendingGames || []).length;
-    const healOpen = peek.round > 0 && peek.gamesHealOk !== peek.season * 100 + peek.round;
+    const healOpen = peek.round > 0 && (peek.gamesHealOk || 0) < peek.season * 100 + peek.round + (peek.phase === 'post' && peek.pday >= 1 && peek.pday <= 2 ? peek.pday : 0);
     console.log('publish round', round + 1, 'pendingGames', pending, 'healOpen', healOpen, 'season', peek.season, 'round', peek.round, 'phase', peek.phase);
     if ((!pending && !healOpen) || round >= 5) return;
   }
@@ -53,7 +53,7 @@ const publishAll = async () => {
     // out, recruits/coaches never ran, schedule migration maybe unlanded).
     const heal67 = peek0.season === 2 && peek0.round === 4 && !peek0.healDec24;
     const healDec26 = peek0.season === 2 && peek0.round === 9 && !peek0.healDec26Games;   // Dec 26: round 9 standings/polls in, game rows missing
-    const healGames = peek0.round > 0 && peek0.gamesHealOk !== peek0.season * 100 + peek0.round;   // Dec 29: latest round's rows not verified complete (finale flips phase to post, heal must still fire)
+    const healGames = peek0.round > 0 && (peek0.gamesHealOk || 0) < peek0.season * 100 + peek0.round + (peek0.phase === 'post' && peek0.pday >= 1 && peek0.pday <= 2 ? peek0.pday : 0);   // + postseason night rows (Dec 29 night: Day 1 rows lost)   // Dec 29: latest round's rows not verified complete (finale flips phase to post, heal must still fire)
     if ((peek0.pendingGames && peek0.pendingGames.length) || peek0.publishPending || heal67 || healDec26 || healGames) {
       console.log('heal publish only: pending', (peek0.pendingGames || []).length, 'publishPending', !!peek0.publishPending, 'heal67', heal67, 'healGames', healGames, 'season', peek0.season, 'round', peek0.round);
       await edge('?publish=1&auto=1');   // apply phase (preserves pendingGames)

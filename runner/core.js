@@ -471,7 +471,7 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     L.pendingGames = pg.filter(g => !done.has(g.home + '|' + g.away));
     gamesLeft = L.pendingGames.length;
     if (!gamesLeft) delete L.pendingGames; }
-  if (doMain && publish && !gamesLeft && L.round > 0 && L.schedule[L.round - 1] && L.gamesHealOk !== L.season * 100 + L.round) {
+  if (doMain && publish && !gamesLeft && L.round > 0 && L.schedule[L.round - 1] && (L.gamesHealOk || 0) < L.season * 100 + L.round) {
     // Rebuild any missing latest-round rows from team game records in state
     // (scores/attendance exact; box rebuilt seeded, player sums foot) --
     // never replay a day. Runs in postseason too: the finale round is the
@@ -490,6 +490,25 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     if (batch.length) { await chunked(db, 'games', batch, 4); note.push('healed ' + batch.length + ' missing round ' + rd + ' games from state'); }
     gamesLeft = missing.length - batch.length;
     if (!gamesLeft) { L.gamesHealOk = L.season * 100 + rd; if (L.season === 2 && rd === 9) L.healDec26Games = 1; } }
+  // Dec 29 night: postseason Day 1 played and stored but its game rows were
+  // never inserted (pendingGames empty). Rebuild missing postseason rows for
+  // the latest played night from the bracket + team game records in state
+  // (exact scores/attendance, seeded box) -- never replays a game.
+  if (doMain && publish && !gamesLeft && L.phase === 'post' && L.pday >= 1 && L.pday <= 2 && L.bracket && (L.gamesHealOk || 0) < L.season * 100 + L.schedule.length + L.pday) {
+    const d = L.pday, rd = L.schedule.length + d, B = L.bracket, T = L.teams, pairs = [];
+    for (const div of ['FBS', 'FCS']) { const b = B[div]; if (!b || !b.seeds) continue; const S = b.seeds.map(i => T[i]);
+      if (d === 1) for (let s2 = 9; s2 <= 16; s2++) pairs.push([S[s2 - 1], S[32 - s2], 'First round', div]);
+      if (d === 2 && b.r1) { const r1 = b.r1.map(i => T[i]); for (let s2 = 1; s2 <= 8; s2++) pairs.push([S[s2 - 1], r1[8 - s2], 'Round of 16', div]); } }
+    const { data: have, error: he } = await db.from('games').select('home,away').eq('season', L.season).eq('round', rd);
+    if (he) throw new Error('post heal select: ' + he.message);
+    const seen = new Set((have || []).map(g => g.home + '|' + g.away)), missing = [];
+    for (const [h, a, post, div] of pairs) { if (!h || !a || seen.has(h.i + '|' + a.i)) continue;
+      const hg = [...h.games].reverse().find(g => g.opp === a), ag = [...a.games].reverse().find(g => g.opp === h);
+      if (!hg || !ag || hg.us !== ag.them || hg.them !== ag.us) continue;
+      missing.push({ season: L.season, round: rd, home: h.i, away: a.i, hs: hg.us, aws: hg.them, att: hg.att || ag.att || 0, conf: false, ot: 0,
+        box: rebuiltBox(h, a, hg.us, hg.them), post, div }); }
+    if (missing.length) { await chunked(db, 'games', missing, 4); note.push('healed ' + missing.length + ' postseason night ' + d + ' games from state'); }
+    L.gamesHealOk = L.season * 100 + rd; }
   if (doMain && publish && gamesLeft) {   // light return: save the remainder, action.js loops publish until drained
     L.publishPending = 1;
     if ((error = (await db.rpc('runner_state_put', { body: JSON.stringify(LG.save(L)) })).error)) throw error;
