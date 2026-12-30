@@ -9,10 +9,50 @@ const URL0 = 'https://zvvratnamsheikbroixu.supabase.co', ANON = 'sb_publishable_
 const GAME_DAYS = [0, 1, 2, 3, 4, 5, 6];
 const rpc = async (fn, body) => { const r = await fetch(`${URL0}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: ANON, 'content-type': 'application/json' }, body: JSON.stringify(body) }); const t = await r.text(); if (!r.ok) throw new Error(fn + ' ' + r.status + ' ' + t.slice(0, 300)); return t ? JSON.parse(t) : null; };
 const edge = async q => { const r = await fetch(`${URL0}/functions/v1/runner${q}`, { method: 'POST', headers: { 'x-runner-key': K } }); const t = await r.text(); console.log('edge', q, r.status, t.slice(0, 300)); if (!r.ok) throw new Error('edge ' + r.status); return JSON.parse(t); };
-const store = async body => {   // Dec 24 #68: runner_store 500 statement timeout on the ~7MB state -- retry with backoff, abort a hung attempt
-  for (let i = 0;; i++) { try { const r = await fetch(`${URL0}/rest/v1/rpc/runner_store`, { method: 'POST', headers: { apikey: ANON, 'content-type': 'application/json' }, body: JSON.stringify({ k: K, body }), signal: AbortSignal.timeout(45000) });
-      const t = await r.text(); if (!r.ok) throw new Error('runner_store ' + r.status + ' ' + t.slice(0, 200)); return; }
-    catch (e) { if (i >= 5) throw e; console.log('store retry', i + 1, e.message); await new Promise(r => setTimeout(r, 10000 * (i + 1))); } } };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const storeOnce = async body => {
+  const r = await fetch(`${URL0}/rest/v1/rpc/runner_store`, { method: 'POST', headers: { apikey: ANON, 'content-type': 'application/json' }, body: JSON.stringify({ k: K, body }), signal: AbortSignal.timeout(30000) });
+  const t = await r.text(); if (!r.ok) throw new Error('runner_store ' + r.status + ' ' + t.slice(0, 200)); };
+const store = async (body, tries = 4) => {   // Dec 30 run #108: whole state + 133 pending boxes timed out on every retry.
+  // Log payload size, retry briefly (a statement timeout is mostly
+  // deterministic -- six long retries only pile load on the DB), and let
+  // the chunked caller split pending games instead of resending megabytes.
+  const mb = (Buffer.byteLength(body) / 1048576).toFixed(2);
+  for (let i = 0;; i++) { try { await storeOnce(body); console.log('store ok', mb, 'MB'); return; }
+    catch (e) { if (i >= tries - 1) throw e; const wait = [2000, 5000, 10000][i] || 10000;
+      console.log('store retry', i + 1, mb, 'MB', e.message, 'wait', wait); await sleep(wait); } } };
+// Store a played day without ever putting every box score in one state
+// write: (1) commit the advanced state alone (slot marked, round advanced,
+// publishPending set) so the day can never be lost to a pendingGames
+// timeout; (2) attach pending games 16 at a time, publish main after each
+// chunk, and split a chunk in half (16 -> 8 -> 4) if its store times out.
+// pendingMore tells core main to light-return between chunks; if this
+// process dies mid-chunks, publishPending heal rebuilds any missing rows
+// from team game records (exact scores, seeded boxes) without replaying.
+const storePlayedDay = async (S, games, afterCommit) => {
+  S.pendingGames = null; S.pendingMore = games.length || null; S.publishPending = 1;
+  await store(JSON.stringify(S));
+  if (afterCommit) await afterCommit();
+  const publishChunk = async (chunk, remainingAfter) => {
+    try {
+      const cur = JSON.parse(await rpc('runner_fetch', { k: K }));
+      cur.pendingGames = chunk; cur.pendingMore = remainingAfter || null; cur.publishPending = 1;
+      await store(JSON.stringify(cur), 2);
+    } catch (e) {
+      if (chunk.length > 4 && /timeout|canceling statement|runner_store 500|abort/i.test(e.message || '')) {
+        const h = Math.ceil(chunk.length / 2);
+        console.log('store chunk split', chunk.length, '->', h, '+', chunk.length - h, e.message);
+        await publishChunk(chunk.slice(0, h), remainingAfter + chunk.length - h);
+        return publishChunk(chunk.slice(h), remainingAfter);
+      }
+      throw e;
+    }
+    console.log('publish pending chunk', chunk.length, 'games,', remainingAfter, 'still held by worker');
+    await edge('?publish=1');   // main only: inserts this chunk, light-returns while pendingMore > 0
+  };
+  for (let i = 0; i < games.length; i += 16)
+    await publishChunk(games.slice(i, i + 16), Math.max(0, games.length - i - 16));
+};
 const publishAll = async () => {
   // Dec 24 #67: teams2 statement timeout stopped publishAll cold -- recruits/
   // coaches never ran, standings half-stale. Every phase now runs even if an
@@ -95,7 +135,9 @@ const publishAll = async () => {
   const r = await RUNNER.run(db, { auto: !force });
   console.log('step', JSON.stringify(r).slice(0, 300));
   if (!saved) return console.log('nothing to play');
-  const S = JSON.parse(saved); S.pendingGames = games; S.publishPending = 1; await store(JSON.stringify(S));
-  if (mgrOps.length) console.log('managers updates', await rpc('runner_mgr_apply', { k: K, ops: mgrOps.map(o => ({ p: o.p, uid: o.uid, clearOffers: !!o.clearOffers })) }));
+  const S = JSON.parse(saved);
+  await storePlayedDay(S, games, async () => {
+    if (mgrOps.length) console.log('managers updates', await rpc('runner_mgr_apply', { k: K, ops: mgrOps.map(o => ({ p: o.p, uid: o.uid, clearOffers: !!o.clearOffers })) }));
+  });
   await publishAll();
 })().catch(e => { console.error(e); process.exit(1); });

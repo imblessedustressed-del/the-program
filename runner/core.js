@@ -497,7 +497,8 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
   // selecting every row's full box just to check for legacy points-only
   // rows (that select alone could kill main; heal rows are full boxes now).
   let gamesLeft = 0;
-  if (doMain && publish && L.pendingGames && L.pendingGames.length) {   // games first + dedupe per matchup: Dec 26 round 9 -- one existing row must never skip the rest of the round
+  const hadPending = !!(L.pendingGames && L.pendingGames.length);   // Dec 30 #108: action.js stores exact boxes in 16-game chunks; pendingMore = rows still held by that worker
+  if (doMain && publish && hadPending) {   // games first + dedupe per matchup: Dec 26 round 9 -- one existing row must never skip the rest of the round
     const pg = L.pendingGames, { data: have, error: he } = await db.from('games').select('home,away').eq('season', pg[0].season).eq('round', pg[0].round);
     if (he) throw new Error('games dedupe select: ' + he.message);
     const seen = new Set((have || []).map(g => g.home + '|' + g.away)), missing = pg.filter(g => !seen.has(g.home + '|' + g.away));
@@ -508,7 +509,8 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     L.pendingGames = pg.filter(g => !done.has(g.home + '|' + g.away));
     gamesLeft = L.pendingGames.length;
     if (!gamesLeft) delete L.pendingGames; }
-  if (doMain && publish && !gamesLeft && L.round > 0 && L.schedule[L.round - 1] && (L.gamesHealOk || 0) < L.season * 100 + L.round) {
+  if (doMain && publish && !hadPending) delete L.pendingMore;   // worker died mid-chunks: exact remainder is gone, rebuild heal below owns missing rows now
+  if (doMain && publish && !gamesLeft && !L.pendingMore && L.round > 0 && L.schedule[L.round - 1] && (L.gamesHealOk || 0) < L.season * 100 + L.round) {   // pendingMore: exact rows are still coming in chunks, do not rebuild substitutes over them
     // Rebuild any missing latest-round rows from team game records in state
     // (scores/attendance exact; box rebuilt seeded, player sums foot) --
     // never replay a day. Runs in postseason too: the finale round is the
@@ -531,7 +533,7 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
   // never inserted (pendingGames empty). Rebuild missing postseason rows for
   // the latest played night from the bracket + team game records in state
   // (exact scores/attendance, seeded box) -- never replays a game.
-  if (doMain && publish && !gamesLeft && L.phase === 'post' && L.pday >= 1 && L.pday <= 4 && L.bracket && (L.gamesHealOk || 0) < L.season * 100 + L.schedule.length + L.pday) {
+  if (doMain && publish && !gamesLeft && !L.pendingMore && L.phase === 'post' && L.pday >= 1 && L.pday <= 4 && L.bracket && (L.gamesHealOk || 0) < L.season * 100 + L.schedule.length + L.pday) {
     const d = L.pday, rd = L.schedule.length + d, B = L.bracket, T = L.teams, pairs = [];
     for (const div of ['FBS', 'FCS']) { const b = B[div]; if (!b || !b.seeds) continue; const S = b.seeds.map(i => T[i]);
       if (d === 1) for (let s2 = 9; s2 <= 16; s2++) pairs.push([S[s2 - 1], S[32 - s2], 'First round', div]);
@@ -552,11 +554,11 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
         box: rebuiltBox(h, a, hg.us, hg.them), post, div }); }
     if (missing.length) { await chunked(db, 'games', missing, 4); note.push('healed ' + missing.length + ' postseason night ' + d + ' games from state'); }
     L.gamesHealOk = L.season * 100 + rd; }
-  if (doMain && publish && gamesLeft) {   // light return: save the remainder, action.js loops publish until drained
+  if (doMain && publish && (gamesLeft || (hadPending && L.pendingMore))) {   // light return between worker-held chunks: save the remainder, action.js stores/publishes the next chunk
     L.publishPending = 1;
     if ((error = (await db.rpc('runner_state_put', { body: JSON.stringify(LG.save(L)) })).error)) throw error;
-    note.push(gamesLeft + ' game rows still to publish, looping');
-    return { ok: true, phase: L.phase, season: L.season, round: L.round, games: 0, gamesLeft, actions: res.length, ms: Date.now() - t0, note, publishPhase: phase }; }
+    note.push((gamesLeft + (L.pendingMore || 0)) + ' game rows still to publish, looping');
+    return { ok: true, phase: L.phase, season: L.season, round: L.round, games: 0, gamesLeft: gamesLeft + (L.pendingMore || 0), actions: res.length, ms: Date.now() - t0, note, publishPhase: phase }; }
   if (publish) L.publishPending = phase === 'coaches' ? null : 1;   // cleared only by last phase; a dead phase leaves it set so next run heals publish-only
   const ST = doMain ? stats(L) : null; if (ST && ST.pre && !L.teams.some(t => t.games.length)) L.preAwards = { season: L.season, data: ST.pre };
   // Dec 24 #68: the ~7MB state_put in EVERY phase timed out (runner_store 500)
