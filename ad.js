@@ -121,7 +121,7 @@ function replace(t, role, pool, log, why) {
   const payCap = t.division === 'FCS' ? (role === 'HC' ? .7e6 : .18e6) : ({ 1: 1.2e6, 2: 2e6, 3: 3.5e6, 4: 6e6, 5: 9e6, 6: 13e6 })[t.stars] * (role === 'HC' ? 1 : .25);
   let best = null; for (const c of pool) if (c.role === role && !c.taken && Math.min(c.ask, payCap) <= Math.max(cap, payCap, cur.salary) && c.ovr >= cur.ovr + 3 && (!best || c.ovr > best.ovr)) best = c;
   if (!best) return;
-  cur.taken = 0; cur.firedFrom = t.name; best.taken = 1; delete best.firedFrom; delete best.firedSeason;
+  cur.taken = 0; cur.firedFrom = t.name; cur.lastTeam = t.i; cur.lastDiv = t.division; cur.how = 'Fired'; best.taken = 1; delete best.firedFrom; delete best.firedSeason; delete best.how;
   best.ask = Math.min(best.ask, payCap); best.since = (t.history ? t.history.length : 0) + 1; P.hire(t, best);
   t.install = t.install || {};
   if (role === 'OC') { if (t.off !== best.off) t.install.off = 8; t.off = best.off; } if (role === 'DC') { if (t.def !== best.def) t.install.def = 8; t.def = best.def; }
@@ -133,7 +133,8 @@ function replace(t, role, pool, log, why) {
 function agePool(pool, T) {
   // coaches change a little every year (owner, Dec 12, 2026): young ones learn, old ones slip, winning sharpens, losing dulls
   const team = new Map(); for (const t of T || []) for (const k in t.staff) if (t.staff[k]) team.set(t.staff[k], t);
-  for (const c of pool) { const t = team.get(c); let d = c.age < 40 ? 1.5 : c.age < 52 ? .5 : c.age < 60 ? -.3 : -1.5;
+  for (const c of pool) { if (c.how === 'NFL' || c.how === 'Retired') continue;   // archived departed HC: frozen record
+    const t = team.get(c); let d = c.age < 40 ? 1.5 : c.age < 52 ? .5 : c.age < 60 ? -.3 : -1.5;
     if (t && t.history && t.history.length) { const h = t.history[t.history.length - 1]; d += (pct(h) - (EXPECT[t.stars] || .5)) * 6; }
     d += (R() - .5) * 3; if (d > 0) d *= Math.max(.15, (97 - c.ovr) / 40);   // elite coaches have less room to grow
     const o = c.ovr; c.ovr = Math.round(Math.max(35, Math.min(97, c.ovr + d)));
@@ -141,12 +142,16 @@ function agePool(pool, T) {
     if (!c.taken) c.ask = P.askingSalary(c); }
   // retirement (owner, Dec 12, 2026): everyone retires at 70; from 60 it becomes a real chance, less for winners still chasing titles
   const gone = [];
-  for (let i = pool.length - 1; i >= 0; i--) { const c = pool[i]; c.age++;
+  for (let i = pool.length - 1; i >= 0; i--) { const c = pool[i]; if (c.how === 'NFL' || c.how === 'Retired') continue; c.age++;
     let go = c.age >= 70;
     if (!go && c.age >= 60) { const t = team.get(c), h = t && t.history && t.history[t.history.length - 1], won = h ? pct(h) - (EXPECT[t.stars] || .5) : -.1;
       go = R() < clamp(.035 + (c.age - 60) * .04 - won * .25 - Math.min(3, c.titles || 0) * .02, .015, .5); }   // Dec 22 audit: was ~12 HC retirements/yr, real life ~3 in FBS
     if (!go && !c.taken && R() < .07) go = true;   // free agents drift out of coaching
-    if (go) { pool.splice(i, 1); if (c.taken && team.get(c)) gone.push({ c, t: team.get(c) }); } }
+    if (go) { const t = team.get(c);
+      if (c.role === 'HC' && ((c.cw || 0) + (c.cl || 0))) {   // archive, don't destroy the record
+        if (t) { c.lastTeam = t.i; c.lastDiv = t.division; }
+        c.how = 'Retired'; c.taken = 1; if (t) gone.push({ c, t }); }
+      else { pool.splice(i, 1); if (c.taken && t) gone.push({ c, t }); } } }
   for (const r of ['HC', 'OC', 'DC', 'RC', 'SC', 'ST']) for (let k = 0; k < 12; k++) pool.push(P.makeCoach(r));
   return gone;
 }

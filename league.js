@@ -14,17 +14,21 @@ function save(L) {
     schedule: L.schedule.map(r => r.map(([h, a]) => [ti(h), ti(a)])),
     pool: L.pool.map(c => ({ ...c })),
     teams: T.map(t => ({
-      ...strip(t), games: t.games.map(g => ({ ...g, opp: ti(g.opp) })), signed: (t.signed || []).map(r => r.id),
+      ...strip(t), roster: t.roster.map(pl => ({ ...pl, ss: pl.ss ? zstrip(pl.ss) : pl.ss, car: pl.car ? pl.car.map(zstrip) : pl.car })),   // Dec 30 state diet: ss/car are mostly zero keys, ~1.5-2.5MB
+      games: t.games.map(g => ({ ...g, opp: ti(g.opp) })), signed: (t.signed || []).map(r => r.id),
       staff: Object.fromEntries(Object.entries(t.staff).map(([k, c]) => [k, coachId(c)])),
     })),
-    cls: L.cls.map(r => ({ ...r, interest: [...r.interest].sort((a, b) => b[1] - a[1]).filter(([t], i) => i < 20 || t === r.committed || t.human).map(([t, v]) => [t.i, Math.round(v)]), visited: [...r.visited].map(ti), committed: ti(r.committed) })),   // top-20 interest only: state is ~7MB and runner_store times out (#68)
+    cls: L.cls.map(r => ({ ...r, interest: [...r.interest].sort((a, b) => b[1] - a[1]).filter(([t], i) => i < 12 || t === r.committed || t.human).map(([t, v]) => [t.i, Math.round(v)]), visited: [...r.visited].map(ti), committed: ti(r.committed) })),   // top-12 interest only (Dec 30 cleanup): state is ~7MB and runner_store times out (#68/#109); human/committed always kept
     news: L.news.slice(-5),   // owner Dec 23: league news keeps only the last five, everything else cleaned out
     last: L.last, pday: L.pday, bracket: L.bracket, post: L.post, polls: L.polls, cfpOrder: L.cfpOrder, awards: L.awards, preAwards: L.preAwards,
-    pendingGames: L.pendingGames || null, pendingMore: L.pendingMore || null, publishPending: L.publishPending || null, gamesHealOk: L.gamesHealOk || null, seasonEndSeason: L.seasonEndSeason || null, healDec24: L.healDec24 || null, healDec26Games: L.healDec26Games || null, schedFixDec24: L.schedFixDec24 || null, recOvrFixDec22: L.recOvrFixDec22 || null, realignDec23: L.realignDec23 || null, byeFixDec24: L.byeFixDec24 || null, perfectionDec24: L.perfectionDec24 || null, purgeInactiveDec24: L.purgeInactiveDec24 || null, realignNewsPending: L.realignNewsPending || null, neutralGames: L.neutralGames || [], challenges: L.challenges || [], series: L.series || [], lastSeen: L.lastSeen || {}, firstSeen: L.firstSeen || {}, welcomePkg: L.welcomePkg || {}, welcomeSeen: L.welcomeSeen || null, repFixDec30: L.repFixDec30 || null, teamSince: L.teamSince || {}, repLift: L.repLift || {}, portalSeason: L.portalSeason || null, nfl: L.nfl || null, champ: L.champ ?? null, fcsChamp: L.fcsChamp ?? null, classes: L.classes || null, draftBoard: L.draftBoard || null, kiperFinal: L.kiperFinal || null, draftHistory: L.draftHistory || [], bugs: L.bugs || [], heisVotes: L.heisVotes || {}, preFcsCache: L.preFcsCache || null,
+    pendingGames: L.pendingGames || null, pendingMore: L.pendingMore || null, pendingAt: L.pendingAt || null, publishPending: L.publishPending || null, gamesHealOk: L.gamesHealOk || null, seasonEndSeason: L.seasonEndSeason || null, healDec24: L.healDec24 || null, healDec26Games: L.healDec26Games || null, schedFixDec24: L.schedFixDec24 || null, recOvrFixDec22: L.recOvrFixDec22 || null, realignDec23: L.realignDec23 || null, byeFixDec24: L.byeFixDec24 || null, perfectionDec24: L.perfectionDec24 || null, purgeInactiveDec24: L.purgeInactiveDec24 || null, realignNewsPending: L.realignNewsPending || null, neutralGames: L.neutralGames || [], challenges: L.challenges || [], series: L.series || [], lastSeen: L.lastSeen || {}, firstSeen: L.firstSeen || {}, welcomePkg: L.welcomePkg || {}, welcomeSeen: L.welcomeSeen || null, repFixDec30: L.repFixDec30 || null, ccSeason: L.ccSeason || null, teamSince: L.teamSince || {}, repLift: L.repLift || {}, portalSeason: L.portalSeason || null, nfl: L.nfl || null, champ: L.champ ?? null, fcsChamp: L.fcsChamp ?? null, classes: L.classes || null, draftBoard: L.draftBoard || null, kiperFinal: L.kiperFinal || null, draftHistory: L.draftHistory || [], bugs: L.bugs || [], heisVotes: L.heisVotes || {}, preFcsCache: L.preFcsCache || null,
   };
 }
 const SKIP = new Set(['board', 'bonus', 'staff', 'games', 'signed', 'conference', 'nickname', 'stadium', '_confStates']);   // load() re-derives these every time; _confStates is a runtime Set (JSON would save it as {})
 const strip = t => Object.fromEntries(Object.entries(t).filter(([k]) => !SKIP.has(k)));
+const SS_KEYS = ['cmp','att','py','ptd','int','car','ry','rtd','rec','recy','rectd','sk','defint','tk','solo','tfl','pbu','fga','fgm','fgLong','xpa','xpm','punts','puntY','in20','pan','ska','pen','passLong','rushLong','recLong','gp'];
+const zstrip = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== 0 && v != null));
+const zfill = o => { if (!o) return o; for (const k of SS_KEYS) if (o[k] == null) o[k] = 0; return o; };
 function load(S, opts = {}) {
   const pool = S.pool, byId = new Map(pool.map(c => [c.id, c]));
   const T = S.teams.map(t => ({ ...t }));
@@ -32,6 +36,7 @@ function load(S, opts = {}) {
   T.forEach((t, i) => { t.games = S.teams[i].games.map(g => ({ ...g, opp: T[g.opp] })); });
   const cls = S.cls.map(r => ({ ...r, interest: new Map(r.interest.map(([i, v]) => [T[i], v])), visited: new Set(r.visited.map(i => T[i])), committed: r.committed == null ? null : T[r.committed] }));
   T.forEach((t, i) => { t.signed = S.teams[i].signed.map(id => cls[id]); });
+  for (const t of T) for (const pl of t.roster || []) { zfill(pl.ss); if (pl.car) pl.car.forEach(zfill); }   // rehydrate zero-stripped stat lines
   for (const t of T) if (!t.staff.ST) { const avg = Math.round(Object.values(t.staff).filter(Boolean).reduce((a, c) => a + c.ovr, 0) / Math.max(1, Object.values(t.staff).filter(Boolean).length));
     const c = P.makeCoach('ST', avg); c.id = Math.max(...pool.map(x => x.id || 0)) + 1; pool.push(c); c.taken = 1; P.hire(t, c); }   // special teams coach, rated around the staff average
   for (const t of T) if (!t.staff.SC) { let c = pool.find(c => c.role === 'SC' && !c.taken && Math.abs(c.ovr - (40 + t.stars * 9)) < 10); if (!c) { c = P.makeCoach('SC', 40 + t.stars * 9); c.id = Math.max(...pool.map(x => x.id || 0)) + 1; pool.push(c); } c.taken = 1; P.hire(t, c); }
@@ -225,9 +230,9 @@ function coachFloor(t) { const target = { HC: 74, OC: 72, DC: 72, RC: 72, SC: 70
     const d = target[k] - c.ovr; c.ovr = target[k]; n++;
     for (const f of ['recruit', 'develop', 'calls']) if (c[f]) c[f] = Math.min(99, c[f] + d);
     c.ask = P.askingSalary(c); } return n; }
-function welcomePackage(t) {
-  const before = teamOvr(t), cashBefore = t.cash || 0;
-  coachFloor(t);   // coaches to match always (Dec 24 audit: New Mexico 74 overall, 63 HC)
+function welcomeLift(t) {   // roster+coach lift to C, NO cash -- reused by the one-time re-lift repair
+  const before = teamOvr(t);
+  coachFloor(t);
   if (before < 70) {
     for (let k = 0; k < 12 && teamOvr(t) < 70.5; k++) { const d = RS.depth(t.roster, t);
       const starters = new Set([...(d.QB || []).slice(0, 1), ...(d.RB || []).slice(0, 2), ...(d.WR || []).slice(0, 3),
@@ -236,8 +241,12 @@ function welcomePackage(t) {
       if (!starters.size) break;
       starters.forEach(pl => pl.ovr = Math.min(92, pl.ovr + 1)); }
   }
+  return { before: Math.round(before), after: Math.round(teamOvr(t)) };
+}
+function welcomePackage(t) {
+  const cashBefore = t.cash || 0, r = welcomeLift(t);   // coaches to match always (Dec 24 audit: New Mexico 74 overall, 63 HC)
   t.cash = cashBefore + 10e6;
-  return { before: Math.round(before), after: Math.round(teamOvr(t)), bonus: 10e6 };
+  return { ...r, bonus: 10e6 };
 }
 
 // ---------- new league ----------
@@ -273,7 +282,7 @@ function newSeason(L) {
     (L.news = L.news || []).push({ s: L.season, txt: `📺 Season ${L.season} TV rights are priced by program stars: every conference pool is split 75% equal, 25% by brand. The ${top.conf} pool leads at $${(top.pool / 1e6).toFixed(0)}M — earn a star and your whole conference eats better.` });
   }
   for (const t of T) { t.ts = null; for (const p of t.roster) { if (p.ss) (p.car = p.car || []).push({ s: L.season - 1, t: t.i, ...p.ss }); delete p.ss; } for (const k in t.staff) if (t.staff[k]) { t.staff[k].sw = 0; t.staff[k].sl = 0; t.staff[k].devSeason = 0; t.staff[k].devFrac = 0; }
-    t.w = 0; t.l = 0; t.cw = 0; t.cl = 0; t.games = []; t.att = []; t.planManual = null; if (t.planLog) { t.planLog.seen = 0; for (const side of ['o','d']) for (const k in t.planLog[side] || {}) { t.planLog[side][k].n *= .5; t.planLog[side][k].m *= .5; } } t.nilHi = t.nil || 0; t.portalBids = []; t.buzz = Math.round((t.buzz || 0) * .5 * 100) / 100; t.inPlayoff = 0; t.playoffWins = 0; t.bowl = 0; t.bowlWin = 0; t.out = 0; t.seed = 0; t.recruitActs = t.human ? [] : undefined;
+    t.w = 0; t.l = 0; t.cw = 0; t.cl = 0; t.games = []; t.att = []; t.planManual = null; if (t.planLog) { t.planLog.seen = 0; for (const side of ['o','d']) for (const k in t.planLog[side] || {}) { t.planLog[side][k].n *= .5; t.planLog[side][k].m *= .5; } } t.nilHi = t.nil || 0; t.portalBids = []; t.buzz = Math.round((t.buzz || 0) * .5 * 100) / 100; t.inPlayoff = 0; t.playoffWins = 0; t.bowl = 0; t.bowlWin = 0; t.out = 0; t.seed = 0; t.recruitActs = t.human ? [] : undefined; delete t.eliteOnly;   // direction is per class, re-set by his next board
     for (const p of t.roster) { p.devSeason = 0; delete p.newSignee; } t.ticketRev = 0; t.concRev = 0; t.merchRev = 0; t.nilSpend = 0; t.salarySpend = 0; t.opsSpend = 0; t.paidRev = 0; t.paidSpend = 0; t.otherRev = 0; t.revInit = 1; }
   T.forEach((t, i) => t.i = i);
   L.schedule = SE.schedule(T, true); L.cls = RC.makeClass(T); L.cls.forEach((r, i) => r.id = i);
@@ -310,14 +319,17 @@ function apply(L, acts) {
     const t = L.teams[a.team]; if (!t || !t.human) { out.push([a.id, 'not your team']); continue; }
     { const r = EV.apply(L, t, a); if (r !== null) { out.push([a.id, r]); continue; } }
     if (a.kind === 'plans') { if (a.oplan && !(t.lockO && t.lockO.s === L.season)) t.oplan = a.oplan; if (a.dplan) t.dplan = a.dplan; if (a.tempo) t.tempo = a.tempo; t.planManual = L.round; }
-    else if (a.kind === 'recruit') { t.recruitActs = (a.list || []).slice(0, 25).filter(x => ['offer', 'visit', 'nil'].includes(x.how));
+    else if (a.kind === 'recruit') { const seenIds = new Set(); t.recruitActs = (a.list || []).filter(x => ['offer', 'visit', 'nil'].includes(x.how) && L.cls[x.id] && !seenIds.has(x.id) && seenIds.add(x.id)).slice(0, 25);   // dedupe/validate before cap: duplicates double-spent points/NIL
       // Dec 30 audit: elite-only direction must survive one need-fill 3-star
       // (Bobby's Ramsey + Turner board defeated every all-elite guard and the
       // staff refilled 23 three-stars). A small board that is at least half
       // 4/5-stars sets the flag; a big or mostly-non-elite board clears it.
       const el = t.recruitActs.filter(x => ((L.cls || [])[x.id] || {}).stars >= 4).length;
-      if (t.recruitActs.length && t.recruitActs.length <= 12 && el * 2 >= t.recruitActs.length) t.eliteOnly = 1;
-      else if (t.recruitActs.length > 12 || el * 2 < t.recruitActs.length) delete t.eliteOnly; }
+      // Dec 30 cleanup: a FULL all-elite board (Bobby's 25/25, 19x5-star +
+      // 6x4-star) is elite direction too -- the old <=12 rule cleared the
+      // flag on exactly that board, so staff refill could add 3-stars.
+      if (t.recruitActs.length && el >= 1 && t.recruitActs.length - el <= 1) t.eliteOnly = 1;
+      else if (t.recruitActs.length - el >= 2) delete t.eliteOnly; }   // empty list keeps prior flag (commit-pruned board)
     else if (a.delegate) { t.delegate = { recruit: !!(a.delegate.recruit), plan: !!(a.delegate.plan), prices: !!(a.delegate.prices), depth: !!(a.delegate.depth) }; }
     else if (a.posChange) {   // move a player (ATHs cheap, anyone allowed) -- learning a new job costs overall
       const p = t.roster.find(q => q.name === a.posChange.name);
@@ -403,7 +415,9 @@ function delegateOps(L) {
       // (Bobby: 4/5-stars only, intentionally small) -- staff never refill it
       // with 3-stars or pad it back to 25. Board stays exactly as set.
       const elN = pinned.filter(a => (L.cls[a.id] || {}).stars >= 4).length;
-      if (t.eliteOnly || (pinned.length && pinned.length <= 12 && elN * 2 >= pinned.length)) { t.eliteOnly = 1; t.recruitActs = pinned.filter(a => (L.cls[a.id] || {}).stars >= 4); continue; }
+      const eliteDir = t.eliteOnly || (pinned.length && elN >= 1 && pinned.length - elN <= 1);
+      if (eliteDir && pinned.length <= 12) { t.eliteOnly = 1; t.recruitActs = pinned; continue; }   // intentionally small elite board stays small, need-fill kid stays pinned
+      if (eliteDir) t.eliteOnly = 1;   // full elite board: refill below, 4/5-stars only
       const pinIds = new Set(pinned.map(a => a.id));
       const need = {}, onBoard = {};
       for (const pos in RS.POS) need[pos] = Math.max(0, RS.POS[pos][0] - t.roster.filter(p => p.pos === pos && p.yr !== 'SR').length - t.signed.filter(r => r.pos === pos).length);
@@ -412,7 +426,7 @@ function delegateOps(L) {
         const lead = top[0] ? top[0][1] : 0, mine = r.interest.get(t) || 0;
         const needW = (need[r.pos] || 0) > (onBoard[r.pos] || 0) ? 1.25 : .55;
         return RC.likes(r, t) * (r.ovr + r.stars * 8) * needW / (1 + Math.max(0, lead - mine) / 22); };
-      const pool = L.cls.filter(x => !x.committed && !pinIds.has(x.id) && x.stars >= 2 && x.stars <= (t.division === 'FCS' ? Math.min(4, t.stars + 1) : Math.min(5, t.stars + 1))) /* Dec 28 level cap */
+      const pool = L.cls.filter(x => !x.committed && !pinIds.has(x.id) && x.stars >= (eliteDir ? 4 : 2) && x.stars <= (t.division === 'FCS' ? Math.min(4, t.stars + 1) : Math.min(5, t.stars + 1))) /* Dec 28 level cap */
         .map(x => [x, score(x)]).sort((a, b) => b[1] - a[1]);
       const fill = [];
       for (const [x] of pool) { if (pinned.length + fill.length >= n) break;
@@ -426,6 +440,13 @@ function delegateOps(L) {
 }
 
 // Awards show (owner Dec 19, 2026): decided/published on the game-12 morning run, before playoff night 1. Idempotent.
+function creditConfTitles(L) {   // Dec 30 cleanup: credit the HC who WON it, before carousel nights can fire/poach him (Day-4 credit went to the replacement -- Callahan)
+  if (L.ccSeason === L.season) return; L.ccSeason = L.season;
+  const by = {}; for (const t of L.teams) if (t.conference && t.conference !== 'Independent') (by[t.conference] = by[t.conference] || []).push(t);
+  const pc = (w, l) => w + l ? w / (w + l) : 0;
+  for (const ts of Object.values(by)) { const c = ts.slice().sort((a, b) => pc(b.cw, b.cl) - pc(a.cw, a.cl) || b.cw - a.cw || pc(b.w, b.l) - pc(a.w, a.l) || (a.rank || 999) - (b.rank || 999))[0];
+    if (c && c.staff.HC) c.staff.HC.ccTitles = (c.staff.HC.ccTitles || 0) + 1; }
+}
 function decideAwards(L) {
   if ((L.awards || []).some(a => a.season === L.season)) return null;
   const aw = AW.award(L);
@@ -502,7 +523,7 @@ function step(L) {
       L.news.push(...rl.filter(x => x.startsWith('🎓')).slice(0, 3).map(txt => ({ s: L.season, txt }))); }
     L.round++; L.day++;
     if (L.round >= L.schedule.length) L.phase = 'post';
-    rankAll(L); PO.update(L); if (L.phase === 'post') { seedPost(L); decideAwards(L); }   // game 12 done: awards show this morning, playoffs tonight
+    rankAll(L); PO.update(L); if (L.phase === 'post') { creditConfTitles(L); seedPost(L); decideAwards(L); }   // game 12 done: awards show this morning, playoffs tonight
   } else if (L.phase === 'post') {
     // postseason+offseason over 4 days (Bobby, Dec 29, was 6): 1 first round + portal fills, 2 round of 16 + bowls + portal recruiting, 3 portal + HS signing + quarterfinal/semifinal doubleheader + draft declarations, 4 title games + books + carousel/AD offers + MFL Draft + new-season setup
     const log = L.post = L.post && L.pday ? L.post : [], d = (L.pday || 0) + 1;
@@ -513,7 +534,7 @@ function step(L) {
       results.push({ ...gameRow(L, r, a, b, false), round: L.schedule.length + d, post: round, div }); return w; };
     if (d === 1) {
       const all = rankAll(L), fcs = all.filter(t => t.division === 'FCS' && !t.banNow);
-      decideAwards(L);   // fallback only (season already in postseason when rule landed); normally decided game-12 morning, never re-decided
+      creditConfTitles(L); decideAwards(L);   // fallback only (season already in postseason when rule landed); normally decided game-12 morning, never re-decided
       seedPost(L); B = L.bracket;
       { for (const t of T) t.portalBids = []; const n = RC.portalEnter(T, []); L.portalSeason = L.season; L.news.push({ s: L.season, txt: `🚪 Portal day 1: ${n} players entered the transfer portal. Recruit them day 2; they sign day 3 with the high school kids. Playoff players keep playing for their team; bowl players sit out.` }); }   // owner Dec 19: day 1 portal fills
       for (const div of ['FBS', 'FCS']) { const S = B[div].seeds.map(tm), r1 = []; for (let s2 = 9; s2 <= 16; s2++) r1.push(game(div, S[s2 - 1], S[32 - s2], 'First round', false)); B[div].r1 = r1.map(t => t.i); }
@@ -576,7 +597,7 @@ function step(L) {
       L.news.push({ s: L.season, txt: `${champ.name} win the national championship` }, { s: L.season, txt: `${fcsChamp.name} win the FCS championship` });
       if (champ.staff.HC) champ.staff.HC.titles = (champ.staff.HC.titles || 0) + 1;
       if (fcsChamp.staff.HC) fcsChamp.staff.HC.titles = (fcsChamp.staff.HC.titles || 0) + 1;
-      for (const t of ccs) if (t.staff.HC) t.staff.HC.ccTitles = (t.staff.HC.ccTitles || 0) + 1;
+      creditConfTitles(L);   // normally already credited at regular->post; ccs set above still drives books/history
       L.champ = champ.i; L.fcsChamp = fcsChamp.i; L.classes = RC.classRank(T).slice(0, 25).map(c => c.t.i);
       // Dec 29: Day 4 finishes the whole offseason -- carousel settle, MFL
       // Draft, aging/freshmen, Season 3 setup -- in this same step. AD job
@@ -675,4 +696,4 @@ function gameRow(L, r, h, a, conf) {
   return { season: L.season, round: L.round + 1, home: h.i, away: a.i, hs: r.score[0], as: r.score[1], att: r.att, conf, ot: g.ot,
     box: { st: g.st, players: [top(0), top(1)], injuries: g.injuries, ev: g.events || [], pbp: g.pbp || [], pbpn: g.pbpNames || [] } };
 }
-module.exports = { schedRule, setNonConf, create, save, load, step, apply, rankAll, fcsScore, teamOvr, welcomePackage, coachFloor };
+module.exports = { schedRule, setNonConf, create, save, load, step, apply, rankAll, fcsScore, teamOvr, welcomePackage, welcomeLift, coachFloor };

@@ -144,6 +144,15 @@ const points = t => (60 + t.stars * 15 + (t.staff.RC.recruit - 60) * 1.2) * (t.d
 const slots = t => { const n = {}; for (const pos in RS.POS) n[pos] = Math.max(0, RS.POS[pos][0] - t.roster.filter(p => p.pos === pos && p.yr !== 'SR').length); return n; };
 
 // ---------- computer recruiting: aim at recruits he can win at the spots he needs ----------
+// Elite-only direction (Dec 30 cleanup): flag, or a board with at most one
+// non-elite (25 elite, 24+1 need-fill, Ramsey+Turner all count; a mixed
+// 13/12 board does not). Non-elites may only commit/sign to such a team if
+// the AD explicitly boarded them.
+const eliteTeam = (t, cls) => { if (!t.human) return false; if (t.eliteOnly) return true;
+  const acts = t.recruitActs || []; if (!acts.length) return false;
+  const non = acts.filter(a => ((cls[a.id] || {}).stars || 0) < 4).length;
+  return non <= 1 && acts.length - non >= 1; };
+const eliteBlock = (t, r, cls) => r.stars < 4 && eliteTeam(t, cls) && !(t.recruitActs || []).some(a => a.id === r.id);
 function aiBoard(t, cls, day) {
   const open = slots(t), board = [], lvl = t.division === 'FCS' ? Math.min(3, t.stars) : Math.min(5, t.stars), reach = day >= 6 ? 2 : 1;   // FCS boards aim at FCS-realistic talent   // later in the season he looks a level lower
   const mine = new Map(); for (const r of t.signed) mine.set(r.pos, (mine.get(r.pos) || 0) + 1);
@@ -206,7 +215,7 @@ function recruitDay(T, cls, day, human, log) {
       if (day >= 5 && (t.signed||[]).length < 15 && !acts.length) { // staff helps an inactive AD only (Dec 24 audit: active AD was double-dipping)
         if (!t.board || t.board.filter(r => !r.committed).length < 10) t.board = aiBoard(t, cls, day);
         const live2 = t.board.filter(r => !r.committed).slice(0, 20);
-        for (const r of live2) spend(t, r, points(t) / Math.max(1,live2.length) * .8, 'offer');
+        for (const r of live2) if (!eliteBlock(t, r, cls)) spend(t, r, points(t) / Math.max(1,live2.length) * .8, 'offer');   // inactive-AD help respects elite-only
       }
       continue;
     }
@@ -246,6 +255,7 @@ function recruitDay(T, cls, day, human, log) {
     const top = [...r.interest].sort((a, b) => b[1] - a[1]); if (!top.length) continue;
     const [t, v] = top[0], second = top[1] ? top[1][1] : 0;
     if (!(v > (70 + r.stars * 28) * wave * starPace(r) * (t.division === 'FCS' ? (r.stars >= 4 ? 1.7 : .7) : 1) && v > second * margin)) continue;
+    if (eliteBlock(t, r, cls)) continue;   // unboarded non-elite never commits to an elite-only AD
     if (t.signed.filter(p => p.pos === r.pos).length < slots(t)[r.pos] && classRoom(t, r)) commit(r, t, log);
     else if (blueRoom(t, r)) bumpCommit(r, t, log);   // full room/class: elite takes the lowest signed kid's scholarship
   }
@@ -289,6 +299,7 @@ function signingDay(T, cls, log) {
     if (r.committed) continue;
     const ord = [...r.interest].sort((a, b) => b[1] - a[1]);
     for (const [t] of ord) {
+      if (eliteBlock(t, r, cls)) continue;
       if (room(t, r.pos) && classRoom(t, r)) { sign(r, t, log); break; }
       // signing-day version of the scholarship rule: his top school is full,
       // so the lowest signed 3-star-or-under there loses the spot to him and
@@ -300,7 +311,7 @@ function signingDay(T, cls, log) {
           sign(r, t, log); break; } }
     }
   }
-  const eliteOnly = t => t.human && (t.eliteOnly || ((t.recruitActs || []).length && t.recruitActs.length <= 12 && t.recruitActs.filter(a => (cls[a.id] || {}).stars >= 4).length * 2 >= t.recruitActs.length));   // Dec 28/30: elite-only AD -- signing day never floor-fills his class with leftovers (one need-fill 3-star must not defeat the guard)
+  const eliteOnly = t => t.human && (t.eliteOnly || ((t.recruitActs || []).length && (() => { const el = t.recruitActs.filter(a => (cls[a.id] || {}).stars >= 4).length; return el === t.recruitActs.length || (t.recruitActs.length <= 12 && el * 2 >= t.recruitActs.length); })()));   // full all-elite board counts too (Dec 30)   // Dec 28/30: elite-only AD -- signing day never floor-fills his class with leftovers (one need-fill 3-star must not defeat the guard)
   for (const r of cls) if (!r.committed) { // nobody recruited him: lands with a school that needs his spot
     let t = null, bt = 1e9; for (const s2 of T) if (room(s2, r.pos) && classRoom(s2, r) && !eliteOnly(s2) && !(s2.division === 'FCS' && r.stars >= 4) && !(r.droppedFrom || []).includes(s2.i)) { const sc = Math.abs(s2.stars - r.stars) + (r.stars >= 4 && s2.division === 'FCS' ? 3 : r.stars === 3 && s2.division === 'FCS' ? .7 : 0); if (sc < bt) { bt = sc; t = s2; } }
     if (t) sign(r, t, null);

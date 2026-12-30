@@ -2,7 +2,7 @@
 // Real-life yardstick (Dec 22, 2026 audit): FBS turns over ~30 of 134 HC jobs a year (22-24%:
 // ~17 fired, ~10 hired away, ~3 retire/resign); OC/DC churn ~40% each; the NFL takes ~0-1 HC a year.
 // Flow: a school judges its coach the first night its season is over (not only Black Monday --
-// bowl/playoff teams used to skip the firing check entirely), openings fill over the 5 nights
+// bowl/playoff teams used to skip the firing check entirely), openings fill over the 4 nights
 // (dominoes wait a night, fired coaches sit a night so human ADs can hire them), and a coach who
 // says no to a school is not re-asked every pass until he caves (personality has to mean something).
 // Coaches of teams still playing stay put until their season ends. The human AD's coaches can be
@@ -26,9 +26,12 @@ function interim(t, role, old) {   // a staff member steps up for now
   if (role === 'HC') { c.off = t.off; c.def = t.def; } if (role === 'OC') c.off = t.off; if (role === 'DC') c.def = t.def;
   P.hire(t, c, 1); c.salary = Math.min(c.salary, payCap(t, role)); return c;
 }
+const stamp = (c, t, season, how) => { c.lastTeam = t.i; c.lastDiv = t.division; c.lastSeason = season; c.how = how; };   // Dec 30 coach archive: departed HCs keep last school/record on Coach records
 function move(c, to, role, season) {   // a coach changes jobs (maybe a promotion: OC/DC -> HC)
+  const displaced = to.staff[role];
+  if (displaced && displaced !== c && displaced.interim) { displaced.taken = 0; delete displaced.interim; displaced.firedFrom = to.name; displaced.firedSeason = season; stamp(displaced, to, season, 'Interim'); }   // interim goes to market, not orphaned taken=1
   if (c.role !== role) { if (role === 'HC') { c.off = c.off || to.off; c.def = c.def || to.def; } c.role = role; }
-  c.ask = Math.min(Math.round(P.askingSalary(c) * 1.1), payCap(to, role)); c.taken = 1; delete c.firedFrom; delete c.firedSeason; delete c.firedNight;
+  c.ask = Math.min(Math.round(P.askingSalary(c) * 1.1), payCap(to, role)); c.taken = 1; delete c.firedFrom; delete c.firedSeason; delete c.firedNight; delete c.how; delete c.gone;
   if (season) { c.since = season + 1; c.hired = season; }
   P.hire(to, c, role === 'HC' ? 5 : 4);
   to.install = to.install || {};
@@ -38,7 +41,7 @@ function move(c, to, role, season) {   // a coach changes jobs (maybe a promotio
 }
 function fire(t, role, L, n, say, why) {
   const old = t.staff[role]; if (!old || old.interim) return null;
-  old.taken = 0; old.firedFrom = t.name; old.firedSeason = L.season; old.firedNight = n;
+  old.taken = 0; old.firedFrom = t.name; old.firedSeason = L.season; old.firedNight = n; stamp(old, t, L.season, 'Fired');
   if (old.years > 1) t.cash -= Math.round(old.salary * (old.years - 1) * .5);   // buyout: half the remaining deal
   interim(t, role, old); t.carousel = L.season;
   if (why) say(why(old));
@@ -83,12 +86,12 @@ function night(L, n) {
     for (const role of ['HC', 'OC', 'DC']) { const c = t.staff[role]; if (!c || c.interim || c.hired === L.season || c.ext === L.season) continue;
       if (role === 'HC' ? L.nfl.hc >= 1 : L.nfl.co >= 4) continue;
       const odds = (role === 'HC' ? .0022 : .004) * Math.max(0, c.ovr - 80) * (pct(t) >= .67 ? 1.6 : .5) * (t.inPlayoff ? 1.5 : 1);
-      if (R() < odds) { interim(t, role, c); c.gone = 1; t.carousel = L.season; if (role === 'HC') L.nfl.hc++; else L.nfl.co++;
+      if (R() < odds) { interim(t, role, c); c.gone = 1; stamp(c, t, L.season, 'NFL'); if (role === 'HC' && ((c.cw || 0) + (c.cl || 0))) c.taken = 1;   // archived HC: record stays, unhireable t.carousel = L.season; if (role === 'HC') L.nfl.hc++; else L.nfl.co++;
         say(role === 'HC' ? `🏈 NFL: ${t.name} head coach ${c.name} leaves to become head coach in ${pick(NFL)}` : `🏈 NFL: ${t.name} ${NAME[role]} ${c.name} takes the same job in ${pick(NFL)}`); } } }
-  for (let i = L.pool.length - 1; i >= 0; i--) if (L.pool[i].gone) L.pool.splice(i, 1);
+  for (let i = L.pool.length - 1; i >= 0; i--) { const c = L.pool[i]; if (c.gone && !(c.role === 'HC' && ((c.cw || 0) + (c.cl || 0)))) L.pool.splice(i, 1); }   // NFL HCs with a record stay archived in pool
   // 3. Openings get filled (computer schools; best openings first), spread over the 5 nights so
   //    the carousel flows instead of finishing on night 1. Domino openings wait until tomorrow.
-  const fillOdds = [.55, .7, .85, .95, 1][n - 1] || 1;
+  const fillOdds = [.55, .75, .9, 1][n - 1] || 1;   // 4 postseason nights (Bobby Dec 29), night 4 fills
   const openNow = new Set(T.filter(t => !t.human && free(t) && ROLES.some(r => t.staff[r] && t.staff[r].interim)));
   const open = [...openNow].sort((a, b) => b.stars - a.stars || pct(b) - pct(a));
   for (const t of open) for (const role of ROLES) { const cur = t.staff[role]; if (!cur || !cur.interim) continue;

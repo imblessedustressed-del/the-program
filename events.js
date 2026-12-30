@@ -195,11 +195,11 @@ function offseason(L, news) {
     if (t.joining) { const j = t.joining; news.push(`🔀 ${t.name} leaves the ${t.conference} for the ${j.conf}`); t.conference = j.conf; t.division = j.div; t.joining = null; }   // TV share reprices with the new conference at Day 6 setup
     // NCAA: shady money can get caught
     if (t.shady > 0) { if (R() < Math.min(.6, t.shady / 4e6 * .3 + .05)) { const fine = 1.5e6 + t.shady; t.cash -= fine; t.ban = S + 1; t.hype = clamp(t.hype - 10, 5, 100);
-        const cut = (t.signed || []).splice(0, 4); news.push(`⚖️ NCAA: ${t.name} caught paying players. Bowl and playoff ban next season, $${(fine / 1e6).toFixed(1)}M fine, ${cut.length} scholarships taken`); }
+        const cut = (t.signed || []).splice(0, 4); cut.forEach(r => { r.committed = null; }); news.push(`⚖️ NCAA: ${t.name} caught paying players. Bowl and playoff ban next season, $${(fine / 1e6).toFixed(1)}M fine, ${cut.length} scholarships taken`); }
       t.shady = 0; }
     // academics (APR)
     t.acad = t.human ? clamp((t.acad ?? 70) - 6, 0, 100) : Math.max(t.acad ?? 70, 62 + R() * 25);   // computer ADs keep their grades up
-    if (t.acad < 45) { const cut = (t.signed || []).splice(-3, 3); if (t.human || cut.length) news.push(`📚 ${t.name} loses ${cut.length} scholarships for poor academic progress (APR)`); }
+    if (t.acad < 45) { const cut = (t.signed || []).splice(-3, 3); cut.forEach(r => { r.committed = null; }); if (t.human || cut.length) news.push(`📚 ${t.name} loses ${cut.length} scholarships for poor academic progress (APR)`); }
     if (t.lockO && t.lockO.s === S + 1) t.oplan = t.lockO.plan;
   }
 }

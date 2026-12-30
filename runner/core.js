@@ -119,7 +119,18 @@ function stats(L) {
     sack: top(s => s.sk), int: top(s => s.defint), tack: top(s => s.tk), tfl: top(s => s.tfl), pbu: top(s => s.pbu), fg: top(s => s.fgm), punt: top(s => s.punts ? s.puntY / s.punts : 0, 25, s => s.punts >= 10), pan: top(s => s.pan),
   };
   const teams = L.teams.filter(t => t.ts).map(t => ({ t: t.i, d: t.division, ...t.ts }));
-  const coaches = L.teams.map(t => { const c = t.staff.HC; return c && { t: t.i, d: t.division, n: c.name, ovr: c.ovr, off: c.off, def: c.def, sw: c.sw || 0, sl: c.sl || 0, cw: c.cw || 0, cl: c.cl || 0, ti: c.titles || 0, cc: c.ccTitles || 0 }; }).filter(Boolean);
+  // Coach records (Dec 30 cleanup, Bobby: old Clemson coach vanished):
+  // current HCs PLUS departed HCs still in the pool with a career record
+  // (fired/free-agent/NFL/retired -- archive stamps in carousel/ad), deduped
+  // by coach id, departed capped top-120 per division by career wins.
+  const coaches = (() => { const cur = [], seen = new Set();
+    for (const t of L.teams) { const c = t.staff.HC; if (!c) continue; seen.add(c.id);
+      cur.push({ id: c.id, cur: 1, t: t.i, d: t.division, n: c.name, ovr: c.ovr, off: c.off, def: c.def, sw: c.sw || 0, sl: c.sl || 0, cw: c.cw || 0, cl: c.cl || 0, ti: c.titles || 0, cc: c.ccTitles || 0 }); }
+    const byName = new Map(L.teams.map(t => [t.name, t])), gone = [];
+    for (const c of L.pool || []) { if (c.role !== 'HC' || seen.has(c.id) || !((c.cw || 0) + (c.cl || 0))) continue;
+      const lt = c.lastTeam != null ? L.teams[c.lastTeam] : byName.get(c.firedFrom);
+      gone.push({ id: c.id, cur: 0, t: lt ? lt.i : null, d: c.lastDiv || (lt && lt.division) || 'FBS', n: c.name, ovr: c.ovr, off: c.off, def: c.def, sw: c.sw || 0, sl: c.sl || 0, cw: c.cw || 0, cl: c.cl || 0, ti: c.titles || 0, cc: c.ccTitles || 0, ls: c.lastSeason || c.firedSeason || null, how: c.how || 'Free agent' }); }
+    return cur.concat(['FBS', 'FCS'].flatMap(d => gone.filter(x => x.d === d).sort((a, b) => b.cw - a.cw || a.cl - b.cl).slice(0, 120))); })();
   const played = L.teams.some(t => t.games.length);
   let pre = null;
   if (!played) {   // preseason: on paper, the best players on the best teams
@@ -195,7 +206,7 @@ async function chunked(db, table, rows, n = 500, opts) {
   // statement timeout and killed the rest of publish. Small chunks, and a
   // timed-out chunk splits in half and retries instead of dying.
   const put = async part => { const { error } = await db.from(table).upsert(part, opts); if (!error) return;
-    if (part.length > 1 && /timeout|canceling statement/i.test(error.message || '')) { const h = Math.ceil(part.length / 2); await put(part.slice(0, h)); return put(part.slice(h)); }
+    if (part.length > 1 && /timeout|canceling statement|statement|resource|abort|500|546/i.test(error.message || '')) { const h = Math.ceil(part.length / 2); await put(part.slice(0, h)); return put(part.slice(h)); }
     throw new Error(table + ': ' + error.message); };
   for (let i = 0; i < rows.length; i += n) await put(rows.slice(i, i + n));
 }
@@ -283,13 +294,23 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     L.welcomePkg = L.welcomePkg || {}; L.welcomeSeen = L.welcomeSeen || {}; L.firstSeen = L.firstSeen || {};
     for (const m of mgrs || []) {
       if (m.team == null || !L.teams[m.team]) continue;
-      if (L.welcomePkg[m.user_id]) { const n = L.welcomePkg[m.user_id].season === L.season ? LG.coachFloor(L.teams[m.team]) : 0; /* Dec 28 welcome-season only */ if (n) note.push(`welcome coach top-up ${m.name} ${L.teams[m.team].name} ${n} coaches floored`); continue; }   // Dec 24 audit: already-paid ADs (New Mexico) get coach floor, no second $10M
+      if (L.welcomePkg[m.user_id]) { const pkg = L.welcomePkg[m.user_id], t = L.teams[m.team];
+        const n = pkg.season === L.season ? LG.coachFloor(t) : 0; /* Dec 28 welcome-season only */ if (n) note.push(`welcome coach top-up ${m.name} ${t.name} ${n} coaches floored`);
+        // Dec 30 cleanup (Jackess4334/Duquesne): a postseason joiner's lift
+        // was undone by Day-4 graduation/setup in the same run -- news said
+        // C, page showed D+. One careful re-lift, roster/coaches only,
+        // cash untouched, never a second $10M.
+        if (pkg.team === m.team && !pkg.relifted && L.season <= pkg.season + 1 && LG.teamOvr(t) < 70) {
+          const r = LG.welcomeLift(t); pkg.relifted = L.season;
+          L.news.push({ s: L.season, txt: `🎁 Welcome package check: ${m.name}'s ${t.name} program is lifted to a C overall (${r.before} → ${r.after}) with coaches to match, as promised when he took over.` });
+          note.push(`welcome re-lift ${m.name} ${t.name} ${r.before}->${r.after}, no cash`); }
+        continue; }   // Dec 24 audit: already-paid ADs (New Mexico) get coach floor, no second $10M
       if (L.welcomeSeen[m.user_id] != null) continue;
       if (m.name === 'Bobby W' || (baseline && L.firstSeen[m.user_id] && L.firstSeen[m.user_id] < '2026-12-24')) { L.welcomeSeen[m.user_id] = m.team; continue; }
       const t = L.teams[m.team], r = LG.welcomePackage(t);
       L.welcomePkg[m.user_id] = { team: m.team, season: L.season, at: new Date().toISOString(), before: r.before, after: r.after };
       L.welcomeSeen[m.user_id] = m.team;
-      L.news.push({ s: L.season, txt: `🎁 Welcome package: new AD ${m.name} takes over ${t.name} with a $10M signing bonus${r.before < 70 ? ` and the program lifted to a C overall (${r.before} → ${r.after}) with coaches to match` : ''}. Every new AD gets the same deal -- pick any team and build it up.` });
+      L.news.push({ s: L.season, txt: `🎁 Welcome package: new AD ${m.name} takes over ${t.name} with a $10M signing bonus${r.before < 70 && r.after >= 70 ? ` and the program lifted to a C overall (${r.before} → ${r.after}) with coaches to match` : ''}. Every new AD gets the same deal -- pick any team and build it up.` });
       note.push(`welcome package ${m.name} ${t.name} ${r.before}->${r.after} +$10M`);
     }
   }
@@ -502,7 +523,7 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     const pg = L.pendingGames, { data: have, error: he } = await db.from('games').select('home,away').eq('season', pg[0].season).eq('round', pg[0].round);
     if (he) throw new Error('games dedupe select: ' + he.message);
     const seen = new Set((have || []).map(g => g.home + '|' + g.away)), missing = pg.filter(g => !seen.has(g.home + '|' + g.away));
-    const batch = missing.slice(0, 48);
+    const batch = missing.slice(0, 24);   // Dec 30 cleanup: 48 rebuilt boxes + 7MB state load timed out main (#109); publishAll loops mains until drained
     if (batch.length) { await chunked(db, 'games', batch, 4); note.push(batch.length + ' games from the game-day worker'); }
     else if (!missing.length) note.push('games already published, skipped duplicate insert');
     const done = new Set([...seen, ...batch.map(g => g.home + '|' + g.away)]);
@@ -525,7 +546,7 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
       missing.push({ season: L.season, round: rd, home: h.i, away: a.i, hs: hg.us, aws: hg.them, att: hg.att || ag.att || 0,
         conf: h.division === a.division && h.conference === a.conference && h.conference !== 'Independent', ot: 0,
         box: rebuiltBox(h, a, hg.us, hg.them), post: null, div: null }); }
-    const batch = missing.slice(0, 48);
+    const batch = missing.slice(0, 24);   // Dec 30 cleanup: 48 rebuilt boxes + 7MB state load timed out main (#109); publishAll loops mains until drained
     if (batch.length) { await chunked(db, 'games', batch, 4); note.push('healed ' + batch.length + ' missing round ' + rd + ' games from state'); }
     gamesLeft = missing.length - batch.length;
     if (!gamesLeft) { L.gamesHealOk = L.season * 100 + rd; if (L.season === 2 && rd === 9) L.healDec26Games = 1; } }
@@ -554,9 +575,14 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
         box: rebuiltBox(h, a, hg.us, hg.them), post, div }); }
     if (missing.length) { await chunked(db, 'games', missing, 4); note.push('healed ' + missing.length + ' postseason night ' + d + ' games from state'); }
     L.gamesHealOk = L.season * 100 + rd; }
-  if (doMain && publish && (gamesLeft || (hadPending && L.pendingMore))) {   // light return between worker-held chunks: save the remainder, action.js stores/publishes the next chunk
+  if (doMain && publish && !gamesLeft && hadPending && L.pendingMore && Date.now() - (L.pendingAt || 0) > 10 * 60e3) {
+    delete L.pendingMore; delete L.pendingGames;   // worker died mid-chunks: rebuild heal below owns missing rows
+  } else if (doMain && publish && (gamesLeft || (hadPending && L.pendingMore))) {   // light return between worker-held chunks
     L.publishPending = 1;
-    if ((error = (await db.rpc('runner_state_put', { body: JSON.stringify(LG.save(L)) })).error)) throw error;
+    // Skip the full-state save when this chunk is fully in and the worker
+    // holds the rest: its next chunk store overwrites pendingGames anyway.
+    // That save was ~9 of the ~22 state writes per game day (Dec 30 audit).
+    if (gamesLeft && (error = (await db.rpc('runner_state_put', { body: JSON.stringify(LG.save(L)) })).error)) throw error;
     note.push((gamesLeft + (L.pendingMore || 0)) + ' game rows still to publish, looping');
     return { ok: true, phase: L.phase, season: L.season, round: L.round, games: 0, gamesLeft: gamesLeft + (L.pendingMore || 0), actions: res.length, ms: Date.now() - t0, note, publishPhase: phase }; }
   if (publish) L.publishPending = phase === 'coaches' ? null : 1;   // cleared only by last phase; a dead phase leaves it set so next run heals publish-only
@@ -564,8 +590,10 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
   // Dec 24 #68: the ~7MB state_put in EVERY phase timed out (runner_store 500)
   // and left ticker/standings stale. Teams/recruits phases mutate nothing in
   // state -- skip their state_put entirely (5 fewer huge writes per publish).
-  // Main (pendingGames/polls) and coaches (clears publishPending) still save.
-  if (!publish || doMain || doCoaches) { const S = LG.save(L);
+  // Main (pendingGames/polls) still saves. Coaches no longer rewrites the
+  // whole state just to clear publishPending -- that write timed out in
+  // #109; action.js publishAll clears the flag after a clean drain.
+  if (!publish || doMain) { const S = LG.save(L);
     if ((error = (await db.rpc('runner_state_put', { body: JSON.stringify(S) })).error)) throw error; }
   if (doMain) {   // league basics (round/polls/gday = ticker) first, huge stats blob second: a stats timeout must not stale the ticker
     const { error: le } = await db.from('league').upsert({ id: 1, season: L.season, phase: L.phase, round: L.round, day: L.day, last_run: new Date().toISOString(), champ: L.champ ?? null, fcs_champ: L.fcsChamp ?? null, classes: L.classes || null, post: L.post || null, polls: L.polls || null, awards: L.awards || null, gday: gday(L) }); if (le) throw le;
@@ -573,7 +601,7 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
   if (doTeams) { L._schedRows = new Map(L.teams.map(t => [t, (L.schedule || []).map((r, i) => [i + 1, null, 0])]));
     (L.schedule || []).forEach((r, i) => { for (const [h, a] of r) { L._schedRows.get(h)[i] = [i + 1, a.i, 1]; L._schedRows.get(a)[i] = [i + 1, h.i, 0]; } });
     const q = Math.ceil(L.teams.length / 4), slice = phase === 'teams' ? L.teams.slice(0, q) : phase === 'teams2' ? L.teams.slice(q, 2*q) : phase === 'teams3' ? L.teams.slice(2*q, 3*q) : phase === 'teams4' ? L.teams.slice(3*q) : L.teams;
-    await chunked(db, 'teams', slice.map(t => ({ ...teamRow(t, L), manager: byTeam.get(t.i) ? byTeam.get(t.i).user_id : null })), 8); delete L._schedRows; }
+    await chunked(db, 'teams', slice.map(t => ({ ...teamRow(t, L), manager: byTeam.get(t.i) ? byTeam.get(t.i).user_id : null })), 4); delete L._schedRows; }
   if (doMain && !publish) delete L.pendingGames;
   if (games.length) await chunked(db, 'games', games.map(g => ({ season: g.season, round: g.round, home: g.home, away: g.away, hs: g.hs, aws: g.as, att: g.att, conf: g.conf, ot: g.ot, box: g.box, post: g.post || null, div: g.div || null })), 16);
   if (doRecruits && init) await db.from('recruits').delete().gte('season', 0);
@@ -582,9 +610,10 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     const top = [...r.interest].sort((a, b) => b[1] - a[1]).slice(0, 5); const sum = top.reduce((a, x) => a + x[1], 0) || 1;
     const [ht, wt, town] = bio(r.name, r.pos, r.state);
     return { ht, wt, town: town.split(', ')[0] + ', ' + r.state, season: L.season, id: r.id, name: r.name, pos: r.ath ? 'ATH' : r.pos === 'OL' ? (r.spot || RS.OL_SPOTS[Math.floor(require('../recruit').gemHash(r, 'olspot') * 5) % 5]) : r.pos, stars: r.stars, ovr: r.ovr, state: r.state, committed: r.committed ? r.committed.i : null, top: top.map(([t, v]) => [t.i, Math.round(100 * v / sum)]) };
-  }), 250);
+  }), 100);   // Dec 30 cleanup: smaller upserts, split-on-timeout in chunked()
   if (doCoaches) { await db.from('coaches').delete().gte('id', 0);
-    await chunked(db, 'coaches', L.pool.map(c => ({ id: c.id, taken: !!c.taken, data: { name: c.name, role: c.role, ovr: c.ovr, age: c.age, recruit: c.recruit, develop: c.develop, calls: c.calls, off: c.off, def: c.def, ask: c.ask, pers: c.pers, firedFrom: c.firedFrom || null, firedSeason: c.firedSeason || null } })), 250); }
+    await chunked(db, 'coaches', L.pool.map(c => ({ id: c.id, taken: !!c.taken, data: { name: c.name, role: c.role, ovr: c.ovr, age: c.age, recruit: c.recruit, develop: c.develop, calls: c.calls, off: c.off, def: c.def, ask: c.ask, pers: c.pers, firedFrom: c.firedFrom || null, firedSeason: c.firedSeason || null, cw: c.cw || 0, cl: c.cl || 0, ti: c.titles || 0, cc: c.ccTitles || 0 } })), 100);   // career record rides along so hiring tables are not blind
+  }
   if (doMain) await publishNews();
   return { ok: true, phase: L.phase, season: L.season, round: L.round, games: games.length, actions: res.length, ms: Date.now() - t0, note, publishPhase: phase };
 }
