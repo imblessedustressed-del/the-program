@@ -1117,7 +1117,7 @@ function setupTVPosts(){
   tvPosts.push({s:0,pos:lc,line:true});T.okSpot=okSpot;
 }
 const cpos=new THREE.Vector3(),clook=new THREE.Vector3(),tmpV=new THREE.Vector3(),tmpV2=new THREE.Vector3();
-let camFov=55,shake=0,dirT=0,dirShot='',pitFocusT=0;
+let camFov=55,shake=0,dirT=0,dirShot='',pitFocusT=0,userLock=-1;
 function pickBattle(){ // the closest fight for position in the top 15
   const o=(RACE.order||[]).filter(c=>!c.st.out&&!c.st.pit&&!c.st.done).slice(0,15);let best=null,bd=1e9;
   for(let i=1;i<o.length;i++){const d=o[i-1].D-o[i].D;if(d<bd){bd=d;best=o[i]}}return best?best.idx:(o[0]?o[0].idx:0)}
@@ -1138,8 +1138,10 @@ function updateCamera(dt,tau,seg,info){
       fc=RACE.cars[focus]||fc;mode=fc.st.service>=0||(fc.st.pitPh==='brk'||fc.st.pitPh==='go')?'crew':fc.st.pit?'pitwide':(tau<seg.t0+5?'pitwide':'tv')}
     else if(k==='stage')mode='line';
     else if(k==='live'){ // the full race: a real director, cutting between battles every ~12 s, my car's pit stops live
-      const me=RACE.cars[myIdx];if(me&&me.st.pit){if(focus!==myIdx){focus=myIdx;camCut=1}mode=me.st.service>=0||me.st.pitPh==='brk'||me.st.pitPh==='go'?'crew':'pitwide'}
-      else{if(dirT>12){dirT=0;dirShot=['tv','chase','cockpit','tv','aerialLow','chase'][Math.floor(Math.random()*6)];const b=Math.random()<.35&&myIdx>=0?myIdx:pickBattle();if(b!==focus){focus=b;$('bfoc').value=focus}camCut=1}mode=dirShot||'tv'}
+      const me=RACE.cars[userLock>=0?userLock:myIdx];if(me&&me.st.pit){if(focus!==me.idx){focus=me.idx;camCut=1}mode=me.st.service>=0||me.st.pitPh==='brk'||me.st.pitPh==='go'?'crew':'pitwide'}
+      else{const stay=userLock>=0?userLock:myIdx; // stay on my car (or the car the viewer picked); only the camera angle changes
+        if(stay>=0&&focus!==stay){focus=stay;$('bfoc').value=focus;camCut=1}
+        if(dirT>12){dirT=0;dirShot=['tv','chase','cockpit','tv','aerialLow','chase'][Math.floor(Math.random()*6)];if(stay<0){const b=pickBattle();if(b!==focus){focus=b;$('bfoc').value=focus}}camCut=1}mode=dirShot||'tv'}
       fc=RACE.cars[focus]||fc}
     else if(k==='clip'){if(seg!==RACE._clipSeg){RACE._clipSeg=seg;focus=pickBattle();$('bfoc').value=focus;camCut=1}fc=RACE.cars[focus]||fc;mode=Math.floor(seg.t0)%2?'tv':'chase'}
     else mode=['chase','tv','cockpit'][Math.floor(tau/10)%3];
@@ -1413,6 +1415,7 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min(.1,(now-last)/1
     if(seg.kind==='inc')focus=seg.info.I.ids[0];else if(seg.kind==='lead')focus=seg.info.id;
     else if(seg.kind==='finish'||seg.kind==='celebrate')focus=myIdx>=0&&seg.kind==='finish'?myIdx:RACE.cars.findIndex(c=>c.fin===0);
     else if(seg.kind==='start')focus=myIdx>=0?myIdx:RP.grid[0];else if(seg.kind==='ff')focus=RACE.lead?RACE.lead.idx:focus;
+    if(userLock>=0&&seg.kind!=='inc'&&seg.kind!=='celebrate')focus=userLock;
     $('bfoc').value=focus}}
   const simDt=playing?dt*speed*seg.rate:0;
   const info=placeCars(tau,Math.max(simDt,1e-4),Math.max(1e-4,playing?dt*Math.min(speed,3):0),seg.kind==='ff');
@@ -1438,13 +1441,13 @@ function bindUI(){
   $('bspd').onclick=()=>{const sp=MODE==='full'?[1,2,4,8,16,.5]:[1,2,4,.5];speed=sp[(sp.indexOf(speed)+1)%sp.length];$('bspd').textContent=speed+'x'};
   $('btag').onclick=()=>{tagsOn=!tagsOn;$('btag').classList.toggle('on',tagsOn)};
   $('bcam').onchange=e=>{camMode=e.target.value;camCut=1};
-  $('bfoc').onchange=e=>{focus=+e.target.value;camCut=1};
+  $('bfoc').onchange=e=>{focus=+e.target.value;userLock=focus===myIdx?-1:focus;camCut=1};
   $('bnext').onclick=()=>{const s=segAt(W);const i=SHOW.segs.indexOf(s);let j=i+1;while(j<SHOW.segs.length&&SHOW.segs[j].kind==='ff')j++;if(j<SHOW.segs.length){W=SHOW.segs[j].w0;prevTau=tauOf(W);ffShown=false;$('ff').style.opacity=0}};
   $('bsnd').onclick=()=>{sound=!sound;$('bsnd').textContent=sound?'🔊':'🔇';if(master)master.gain.value=sound?.5:0;if(!sound)try{speechSynthesis.cancel()}catch(e){}};
   $('prog').onclick=e=>{const r=$('prog').getBoundingClientRect();W=clamp((e.clientX-r.left)/r.width,0,1)*SHOW.total;prevTau=tauOf(W);for(const k of [...fired])if(!k.startsWith('x'))fired.delete(k);
     // don't re-fire everything before the jump
     const t=prevTau;fired.add('noop');ffShown=false;$('ff').style.opacity=0;for(const I of RACE.inc)if(I.t0!=null&&I.t0<t)fired.add('i'+I.lap+I.kind+I.ids[0]);if(t>Math.min(...RACE.cars.map(c=>c.cum[0])))fired.add('green')};
-  $('rows').onclick=e=>{const r=e.target.closest('.row');if(r){focus=+r.dataset.i;$('bfoc').value=focus;camCut=1;if(camMode==='dir'){camMode='chase';$('bcam').value='chase'}}};
+  $('rows').onclick=e=>{const r=e.target.closest('.row');if(r){focus=+r.dataset.i;userLock=focus===myIdx?-1:focus;$('bfoc').value=focus;camCut=1;if(camMode==='dir'){camMode='chase';$('bcam').value='chase'}}};
   canvas.addEventListener('click',()=>{if(!started)return;audioInit()});
 }
 function showResults(){
