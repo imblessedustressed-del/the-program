@@ -84,14 +84,20 @@ function wLawn(G,b){
 }
 /* ---------- grandstands: stepped concrete rows full of people, lit concourse facade, roof, suites ---------- */
 const FANS=[];
+// nearest track centerline distance from a point (exact, hashed track samples): keeps buildings off the racing surface
+function wTrackHash(){if(T._th)return T._th;const C=12,m=new Map();for(let k=0;k<T.N;k++){const p=T.P[k],x=p[0],z=-p[1],key=Math.floor(x/C)+','+Math.floor(z/C);let a=m.get(key);if(!a)m.set(key,a=[]);a.push(k)}
+  T._th={near(x,z,r){const i0=Math.floor((x-r)/C),i1=Math.floor((x+r)/C),j0=Math.floor((z-r)/C),j1=Math.floor((z+r)/C);let best=1e9;for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const a=m.get(i+','+j);if(!a)continue;for(const k of a){const p=T.P[k],d=Math.hypot(p[0]-x,-p[1]-z);if(d<best)best=d}}return best}};return T._th}
 function wStand(G,s0,s1,side,opt){ // side: +1 inside (left of travel), -1 outside. off = distance from track edge
-  opt=opt||{};const rows=opt.rows||30,rise=opt.rise||.72,run=opt.run||1.3,off=opt.off||(T.oval?9:12),y0=opt.y0||(T.oval?4.6:2.4),P=new THREE.Color(opt.c1||'#c8102e');
+  opt=opt||{};let rows=opt.rows||30;const rise=opt.rise||.72,run=opt.run||1.3,off=opt.off||(T.oval?9:12),y0=opt.y0||(T.oval?4.6:2.4),P=new THREE.Color(opt.c1||'#c8102e');
   const st=[];for(let s=s0;s<=s1+.1;s+=4){const p=trackAt(T,s,side*(T.W/2+off));const nx=side>0?-p.tz:p.tz,nz=side>0?p.tx:-p.tx; // outward from the track
     st.push({x:p.x,y:(T.oval?trackAt(T,s,side*(T.W/2)).y:p.y),z:p.z,nx:side>0?-p.tz*-1:p.tz,nz:side>0?p.tx*-1:-p.tx,s})}
   // outward normal: right of travel is (tz,-tx) in world (x,z) for our convention; left is the opposite
   st.forEach(q=>{const p=trackAt(T,q.s,0);if(side<0){q.nx=-p.tz*-1;q.nz=p.tx*-1}else{q.nx=-p.tz;q.nz=p.tx}});
   // our trackAt: tangent (tx,tz); left of travel in world = (-tz? ) -> compute from two lateral samples instead
   st.forEach(q=>{const a=trackAt(T,q.s,side*(T.W/2+off)),b=trackAt(T,q.s,side*(T.W/2+off+1));q.nx=b.x-a.x;q.nz=b.z-a.z;const l=Math.hypot(q.nx,q.nz)||1;q.nx/=l;q.nz/=l});
+  {const th=wTrackHash(),clear=T.W/2+2.5;let maxD=rows*run+3;
+    for(const q of st){for(let d=0;d<=maxD;d+=2){const x=q.x+q.nx*d,z=q.z+q.nz*d;if(th.near(x,z,clear+1)<clear){maxD=Math.min(maxD,d-2);break}}}
+    const fit=Math.floor((maxD-3)/run);if(fit<6)return null;rows=Math.min(rows,fit)}
   const prof=[];for(let i=0;i<=rows;i++){prof.push([i*run,y0+i*rise]);if(i<rows)prof.push([(i+1)*run,y0+i*rise])}
   const back=rows*run,top=y0+rows*rise;prof.push([back+1,top+2.5],[back+1,-1]);prof.unshift([0,-1]);
   const pos=[],idx=[],m=prof.length;st.forEach(q=>{for(const[o,h]of prof)pos.push(q.x+q.nx*o,q.y+h,q.z+q.nz*o)});
@@ -114,8 +120,9 @@ function wStand(G,s0,s1,side,opt){ // side: +1 inside (left of travel), -1 outsi
     const glass=wTex(512,64,(x,W,Hh)=>{x.fillStyle='#1d2a3a';x.fillRect(0,0,W,Hh);for(let k=0;k<W;k+=24){x.fillStyle=NIGHT?(Math.random()<.8?'#ffe9b0':'#8fb4ff'):'#5d7a96';x.fillRect(k+2,8,20,Hh-16)}},true);glass.repeat.set(Math.max(1,len/40),1);
     const gm=new THREE.MeshStandardMaterial({map:glass,emissiveMap:glass,emissive:new THREE.Color(NIGHT?0xffffff:0x223344),emissiveIntensity:NIGHT?.8:.25,metalness:.6,roughness:.15});
     const sm=new THREE.MeshStandardMaterial({color:0xe8e8e8,roughness:.6});
-    const box=new THREE.Mesh(new THREE.BoxGeometry(len,9,9),[sm,sm,new THREE.MeshStandardMaterial({color:P}),sm,gm,gm]);
-    box.position.set(mid.x+mid.nx*(back*.7),mid.y+top+(opt.roof?16:7),mid.z+mid.nz*(back*.7));box.rotation.y=Math.atan2(a.x-b.x,a.z-b.z)+Math.PI/2;box.castShadow=true;G.add(box)}
+    let clear=true;{const th=wTrackHash();for(let f=0;f<=1.0001;f+=.05){const x=lerp(a.x,b.x,f)+mid.nx*(back*.7),z=lerp(a.z,b.z,f)+mid.nz*(back*.7);if(th.near(x,z,20)<T.W/2+3+5)clear=false}}
+    if(clear){const box=new THREE.Mesh(new THREE.BoxGeometry(len,9,9),[sm,sm,new THREE.MeshStandardMaterial({color:P}),sm,gm,gm]);
+    box.position.set(mid.x+mid.nx*(back*.7),mid.y+top+(opt.roof?16:7),mid.z+mid.nz*(back*.7));box.rotation.y=Math.atan2(a.x-b.x,a.z-b.z)+Math.PI/2;box.castShadow=true;G.add(box)}}
   // fans in every seat row (instanced people from the stadium tech), aisles every ~24 m left clear
   const fill=opt.fill||.9,aisle=k=>k%6===3,secCol=opt.seat||(opt.metal?'#8d939b':['#1d4fa8','#c8102e','#1d4fa8','#2a6e3a'][Math.abs(Math.round(s0))%4]);
   for(let i=0;i<rows;i++){const o=i*run+run*.5,h=y0+i*rise;for(let k=0;k<st.length-1;k++){const qa=st[k],qb=st[k+1];const seg=Math.hypot(qb.x-qa.x,qb.z-qa.z);const n=Math.max(1,Math.round(seg/.85));for(let j=0;j<n;j++){const t=(j+.5)/n;if(aisle(k)&&t>.28&&t<.72)continue;const x=lerp(qa.x+qa.nx*o,qb.x+qb.nx*o,t),z=lerp(qa.z+qa.nz*o,qb.z+qb.nz*o,t),y=lerp(qa.y,qb.y,t)+h;
@@ -297,7 +304,8 @@ function wScenery(G,b,DF,H,E){
   if(b.city&&typeof cityBuildings==='function'){const street=STREET_IDS.includes(T.trk.id)||T.trk.type==='street',sp=[];
     const n=street?1100:140;for(let k=0;k<n;k++){const p=pos(street?(k<700?22:60):700,street?(k<700?140:(b.vegas?1100:600)):E*.9,0);if(!p)continue;const d=T.DF.d(p[0],p[2]);
       const near=Math.max(0,1-d/600);let h=street?(12+rnd()*30+near*rnd()*(b.vegas?180:T.trk.id==='sgp'?160:T.trk.id==='mon'?40:90)):(40+rnd()*120+rnd()*rnd()*200);
-      sp.push({x:p[0],y:p[1]-1,z:p[2],w:street?14+rnd()*18:25+rnd()*30,d:street?14+rnd()*18:25+rnd()*30,h,rot:rnd()*1.5,kind:h>60?'tower':h>22?'mid':'low',style:b.desert?'desert':'cool'})}
+      const bw=street?14+rnd()*18:25+rnd()*30,bd=street?14+rnd()*18:25+rnd()*30;if(wTrackHash().near(p[0],p[2],60)<T.W/2+4+Math.hypot(bw,bd)/2)continue; // never on the road
+      sp.push({x:p[0],y:p[1]-1,z:p[2],w:bw,d:bd,h,rot:rnd()*1.5,kind:h>60?'tower':h>22?'mid':'low',style:b.desert?'desert':'cool'})}
     cityBuildings(G,sp,rnd,NIGHT)}
   // RVs, haulers and fan camping in oval infields
   if(T.oval){const rv=new THREE.BoxGeometry(2.6,3.2,10);rv.translate(0,1.6,0);const im=new THREE.InstancedMesh(rv,new THREE.MeshStandardMaterial({color:0xffffff,roughness:.5}),1200);const o=new THREE.Object3D(),col=new THREE.Color();let k=0;

@@ -178,8 +178,8 @@ function f1Car(car){
   // halo and helmet
   const halo=new THREE.Mesh(new THREE.TorusGeometry(.36,.035,8,24,Math.PI),cb);halo.rotation.x=-Math.PI/2+.2;halo.position.set(0,.94,.42);body.add(halo);car.cabin=[halo];
   const hp=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,.42,8),cb);hp.position.set(0,.9,.86);hp.rotation.x=.55;body.add(hp);car.cabin.push(hp);
-  const helm=new THREE.Mesh(new THREE.SphereGeometry(.16,16,12),new THREE.MeshPhongMaterial({color:new THREE.Color(car.c2).convertSRGBToLinear(),specular:0xaaaaaa,shininess:100,envMap:carEnv(),combine:THREE.MixOperation,reflectivity:.25}));helm.position.set(0,.93,.3);body.add(helm);car.cabin.push(helm);
-  const visor=new THREE.Mesh(new THREE.SphereGeometry(.162,16,8,-.9,1.8,1.2,.55),G.glass);visor.position.copy(helm.position);body.add(visor);car.cabin.push(visor);
+  const helm=new THREE.Mesh(new THREE.SphereGeometry(.16,16,12),new THREE.MeshPhongMaterial({color:new THREE.Color(car.c2).convertSRGBToLinear(),specular:0xaaaaaa,shininess:100,envMap:carEnv(),combine:THREE.MixOperation,reflectivity:.25}));helm.position.set(0,.93,.3);helm.userData.head=1;body.add(helm);car.cabin.push(helm);
+  const visor=new THREE.Mesh(new THREE.SphereGeometry(.162,16,8,-.9,1.8,1.2,.55),G.glass);visor.position.copy(helm.position);visor.userData.head=1;body.add(visor);car.cabin.push(visor);
   // mirrors
   for(const sd of [-.42,.42]){const m=new THREE.Mesh(new THREE.BoxGeometry(.14,.07,.04),c1);m.position.set(sd,.9,.75);body.add(m)}
   // decals: number on the nose, team on sidepods/cover
