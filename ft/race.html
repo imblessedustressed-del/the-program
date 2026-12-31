@@ -138,7 +138,7 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
 <script src="../tv/stad.js?v=3"></script>
 <script src="../tv/venues.js?v=3"></script>
 <script src="tracks.js?v=3"></script>
-<script src="engine.js?v=10"></script>
+<script src="engine.js?v=11"></script>
 <script>let NIGHT=false;</script>
 <script src="world.js?v=8"></script>
 <script src="cars.js?v=8"></script>
@@ -217,6 +217,13 @@ function buildTrackData(series,trk){
     // middle of the bottom-most run
     let best=0,bd=1e9;for(let i=0;i<P.length;i++){const d=Math.abs(P[i][0])+Math.abs(P[i][1]-mn)*20;if(d<bd){bd=d;best=i}}P=P.slice(best).concat(P.slice(0,best));}
   P=resample(P,4);
+  // road courses: real pit road runs along the front straight, so put the start/finish line (and pit road around it) on the
+  // straightest stretch near the data's start; pit road on a bend folded over itself and sent cars through the grass
+  if(!oval){const n=P.length,ang=i=>{const a=P[(i-6+n)%n],b=P[i],c=P[(i+6)%n];const t1=Math.atan2(b[1]-a[1],b[0]-a[0]),t2=Math.atan2(c[1]-b[1],c[0]-b[0]);let d=t2-t1;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;return Math.abs(d)/48};
+    const K=P.map((_,i)=>ang(i)),Lp=n*4,PL=Math.min(Math.max(Lp*.1,253),Lp*.3,450),b0=Math.round((PL*.45+150)/4),a0=Math.round((PL*.55+180)/4);
+    const score=st=>{let m=0;for(let j=-b0;j<=a0;j++)m=Math.max(m,K[((st+j)%n+n)%n]);return m};
+    let best=0,bs=score(0);const R=Math.round(Lp*.18/4);for(let d=-R;d<=R;d+=2){const st=(d+n)%n,sc2=score(st)+Math.abs(d)*4/Lp*.004;if(sc2<bs-1e-6){bs=sc2;best=st}}
+    if(best)P=P.slice(best).concat(P.slice(0,best));}
   {let ax=0,ay=0,mnx=1e9,mxx=-1e9,mny=1e9,mxy=-1e9;for(const p of P){mnx=Math.min(mnx,p[0]);mxx=Math.max(mxx,p[0]);mny=Math.min(mny,p[1]);mxy=Math.max(mxy,p[1])}const cx=(mnx+mxx)/2,cy=(mny+mxy)/2;P=P.map(p=>[p[0]-cx,p[1]-cy])}
   const N=P.length,L=perim(P),ds=L/N;const Rmax=Math.max(...P.map(p=>Math.hypot(p[0],p[1])));
   // tangents, normals, curvature
@@ -578,6 +585,9 @@ function buildRace(rp){
     return {...c,idx:i,grid:gridPos[i],cum,outLap,pits,pkind,comp0:rp.comp0?rp.comp0[i]:'M',lapt:lt,fin:rp.fin.findIndex(f=>f[0]===i),warp:{},pw:[],stopLog:[]};
   });
   RACE={cars,cup,N};
+  // how much slower a caution / safety-car lap runs in this replay (older races: ~1.55x, newer Cup races: ~2.3x behind the pace car)
+  {const r=[];for(const c of cars)for(let k=1;k<c.lapt.length;k++){const v=c.lapt[k];if(v>0&&rp.flags[k]&&rp.flags[k]!=='G'&&rp.flags[k-1]!=='G'&&c.pits[k]==null&&c.pits[k-1]==null)r.push(v/100/rp.base)}
+    r.sort((a,b)=>a-b);RACE.cauK=r.length?clamp(r[r.length>>1],1.2,3):1.6}
   // incidents: where and on which lap
   const inc=[];const rnd=srand((rp.laps*131+N*7)|0);
   for(const e of rp.ev){
@@ -600,6 +610,11 @@ function buildRace(rp){
       const k=wk++,sK=I.s-k*7.5,lat=[-.36,.28,-.06,.4,-.42,.12,-.24,.34][k%8]+(hsh(c.idx*13+I.lap)-.5)*.08,slK=I.kind!=='spin'?2.6:2.2;
       const t0=c.cum[lo],dtN=nomLap(c,lo),ts=t0+dtN*sOfTInv(clamp(sK/L,0,.999)),big=I.kind!=='spin';
       c.warp[lo]=Object.assign(c.warp[lo]||{},{wreck:{ts,s:sK,slide:slK,stop:big?3.2+(k%4)*.4:1.8,dtN,big,lat}});if(big&&!c.damaged)c.damaged=I.lap}}
+  // caution periods in race time: a crash caution starts the moment of the crash (not at the lap line), others at the line;
+  // it ends when the leader takes the green (first green lap)
+  {const fa=rp.flags||'',P=[];for(let k=0;k<fa.length;k++)if(fa[k]!=='G'&&(k===0||fa[k-1]==='G')){let e=k;while(e<fa.length&&fa[e]!=='G')e++;
+      const I=inc.find(x=>x.lap-1===k&&x.tc!=null&&x.kind!=='dnf'&&x.kind!=='contact');const t0=I?I.tc:leaderLapTime(k);P.push({k,e,t0,t1:leaderLapTime(e),f:fa[k]})}
+    RACE.cauP=P}
   // pit stalls: Cup = pit selection by qualifying (pole closest to the exit); F1 = one box per team
   if(T.pit){const P=T.pit,span=P.to-P.from-70;
     if(cup){const order=cars.slice().sort((a,b)=>a.grid-b.grid);const sp=Math.max(7,Math.min(10,span/N));order.forEach((c,k)=>{c.stallS=P.to-35-k*sp})}
@@ -618,21 +633,21 @@ function buildRace(rp){
 function vRaceAt(c,k,s){const i=Math.floor((((s%T.L)+T.L)%T.L)/T.ds)%T.N;return T.v[i]*T.lapPhys/nomLap(c,k)}
 // time fraction inside a pit lap (lap lo): green = the car's normal pace, caution = pace-car speed; a crash on this lap = race pace until the wreck, then slow
 function pitLapU(c,lo,tau){const t0=c.cum[lo],nom=nomLap(c,lo),w=c.warp[lo];const cau=RP.flagArr[lo]!=='G';
-  if(w&&w.slow){const tc=w.slow.tc;if(tau<tc)return (tau-t0)/nom;return (tc-t0)/nom+(tau-tc)/(nom/.62)}return (tau-t0)/(cau?nom/.62:nom)}
+  if(w&&w.slow){const tc=w.slow.tc;if(tau<tc)return (tau-t0)/nom;return (tc-t0)/nom+(tau-tc)/(nom*RACE.cauK)}return (tau-t0)/(cau?nom*RACE.cauK:nom)}
 function pitLapT(c,lo,u){const t0=c.cum[lo],nom=nomLap(c,lo),w=c.warp[lo];const cau=RP.flagArr[lo]!=='G';
-  if(w&&w.slow){const tc=w.slow.tc,uc=(tc-t0)/nom;if(u<uc)return t0+u*nom;return tc+(u-uc)*nom/.62}return t0+u*(cau?nom/.62:nom)}
+  if(w&&w.slow){const tc=w.slow.tc,uc=(tc-t0)/nom;if(u<uc)return t0+u*nom;return tc+(u-uc)*nom*RACE.cauK}return t0+u*(cau?nom*RACE.cauK:nom)}
 function buildPitPlan(c,lo,m=1){ // the stop recorded on lap lo+1: down pit road at the end of that lap, stop in the stall, rejoin on the next lap
   const P=T.pit,L=T.L,svc=c.pits[lo];const tEnd=c.cum[lo+1+m]!=null?c.cum[lo+1+m]:c.cum[c.cum.length-1];if(c.cum[lo+1]==null||tEnd<=c.cum[lo+1])return;
   const sE=P.from-130,tB=tEnd;let tA;
   {let a=c.cum[lo],b=c.cum[lo+1];const st={},Dt=(lo+1)*L+sE;for(let i=0;i<40;i++){const m=(a+b)/2;carState(c,m,st);if(st.D<Dt)a=m;else b=m}tA=b}if(tA>=c.cum[lo+1]+5)return;
-  const cau=RP.flagArr[lo]!=='G'||RP.flagArr[lo+1]!=='G',paceK=T.lapPhys/(nomLap(c,lo)/(cau?.62:1));
+  const cau=RP.flagArr[lo]!=='G'||RP.flagArr[lo+1]!=='G',paceK=T.lapPhys/(nomLap(c,lo)/(cau?1/RACE.cauK:1));
   const iE=Math.floor((((sE%L)+L)%L)/T.ds)%T.N,iX=Math.floor((P.to+160)/T.ds)%T.N;
   let vR=T.v[iE]*paceK;{const a={},b={};carState(c,tA-.06,a);carState(c,tA-.01,b);const vm=(b.D-a.D)/.05;if(vm>5&&vm<120)vR=vm}
   const vR2=T.v[iX]*(RP.flagArr[lo+1]!=='G'?paceK:T.lapPhys/nomLap(c,lo+1)),vP=P.vlim,sS=c.stallS,bD=22,sX=P.to+160;
   const ph=[['in',sE,P.from,vR,vP,'race','fast'],['lane',P.from,sS-bD,vP,vP,'fast','fast'],['brk',sS-bD,sS,vP,0,'fast','stall'],
     ['stop',sS,sS,0,0,'stall','stall'],['go',sS,sS+bD,0,vP,'stall','fast'],['lane',sS+bD,P.to,vP,vP,'fast','fast'],['out',P.to,sX,vP,vR2,'fast','race']];
   const dur=x=>x[0]==='stop'?svc:Math.max(0,x[2]-x[1])/Math.max(1,(x[3]+x[4])/2);
-  const lapN=RP.flagArr[lo+1]!=='G'?nomLap(c,lo+1)/.62:Math.min(nomLap(c,lo+1),tB-c.cum[lo+1]);
+  const lapN=RP.flagArr[lo+1]!=='G'?nomLap(c,lo+1)*RACE.cauK:Math.min(nomLap(c,lo+1),tB-c.cum[lo+1]);
   const tRestN=lapN*(m-sOfTInv(sX/L));const mov=ph.reduce((a,x)=>a+(x[0]==='stop'?0:dur(x)),0),avail=tB-tA;
   let svcShow=svc,k=1;let extra=avail-(mov+svc+tRestN);
   if(extra>=0){svcShow=svc+Math.min(extra,RACE.cup?svc*.2+1:.35)}
@@ -717,6 +732,7 @@ function parseFlags(){const f=RP.flags,out=[];let i=0;while(i<f.length){if(f[i]=
    BROADCAST DIRECTOR: condense the whole race into a show
    ========================================================================= */
 let SHOW=null,MODE=Q.get('full')?'full':'cond';
+function flagAt(tau){if(tau<=0||!RACE||!RACE.cauP)return 'G';for(const p of RACE.cauP)if(tau>=p.t0&&tau<p.t1)return p.f;return 'G'}
 function leaderLapTime(lap){let best=1e9;for(const c of RACE.cars)if(c.cum[lap]!=null)best=Math.min(best,c.cum[lap]);return best}
 function pitWindows(){ // group every pit stop by lap: one window per pit cycle (cars in, crews working, race off pit road)
   const by={};for(const c of RACE.cars)for(const w of c.pw){(by[w.lo]=by[w.lo]||[]).push({c,w})}
@@ -790,7 +806,7 @@ function placeCars(tau,dt,wdt,ffm){
     const ord=[];for(let i=0;i<n;i++)ord.push(ring[(gi+i)%n]);let r=pk(ord[0]);for(let i=0;i<n;i++){const c=ord[i];if(i)r-=((pk(ord[i-1])-pk(c))%L+L)%L;const off=Math.round((r-c._k)/L)*L;c._off=off;c.D+=off;if(c.Dv!=null)c.Dv+=off;c._k=r}
     live.length=0;live.push(...ord)}}
   RACE.lead=list.filter(c=>!c.st.out).sort((a,b)=>b.D-a.D)[0]||list[0];
-  const lapIdx0=Math.max(0,Math.floor(RACE.lead.D/L)),caution=RP.flagArr[lapIdx0]!=='G'&&tau>0;
+  const lapIdx0=Math.max(0,Math.floor(RACE.lead.D/L)),caution=flagAt(tau)!=='G';
   const half=T.W/2-1.3,CW=RACE.cup?2.35:2.45,GAP=RACE.cup?5.45:5.95,k=Math.min(1,wdt*2.2);
   // Cup restarts: single file under caution, then the field doubles up (two-wide rows) on the last caution lap and takes the green side by side
   let RS=null;
@@ -886,9 +902,15 @@ function placeCars(tau,dt,wdt,ffm){
     c.obj.visible=!(st.out&&tau-c.outT>45)&&!(st.done&&tau-RACE.winT>40);
   }
   const lead=RACE.lead;
-  const lapIdx=Math.max(0,Math.floor(lead.D/L));const fl=RP.flagArr[lapIdx]||'G';
+  const lapIdx=Math.max(0,Math.floor(lead.D/L));const fl=flagAt(tau);
   PACE.visible=(fl==='Y'||fl==='SC')&&!lead.st.done&&tau>0;
-  if(PACE.visible){const p=trackAt(T,lead.Dv+38,T.oval?-T.W*.18:T.line[Math.floor((((lead.D+38)%L+L)%L)/T.ds)%T.N]);PACE.position.set(p.x,p.y,p.z);PACE.rotation.set(0,Math.atan2(p.tx,p.tz),-p.bank,'YXZ');PACE.userData.bar.material.color.setHex(Math.sin(performance.now()/120)>0?0xffb000:0x442200)}
+  // pace car / safety car: leads the field single file; on the last caution lap it pulls away and ducks down pit road before the restart
+  let pAhead=38,pU=null;
+  if(PACE.visible){const fa=RP.flagArr,lf=(((lead.D%L)+L)%L)/L,last=fa[lapIdx]&&fa[lapIdx]!=='G'&&fa[lapIdx+1]==='G';
+    if(last&&lf>.6){const k=(lf-.6)/.4;pAhead=38+k*k*Math.min(L*.35,600);const pd=(((lead.D+pAhead)%L)+L)%L;
+      if(T.pit&&(pd>L+T.pit.from-140||pd<T.pit.to)){const into=clamp((pd>L/2?pd-(L+T.pit.from-140):pd+140)/140,0,1);pU=lerp(T.oval?-T.W*.18:0,T.pit.fast,smooth01(into));if(pd<T.pit.to&&pd>T.pit.from+60)PACE.visible=false}}
+    const cs=RACE.cauP&&RACE.cauP.find(p=>tau>=p.t0&&tau<p.t1);if(cs&&tau-cs.t0<5){pAhead+= (5-(tau-cs.t0))*25}} // just out: catching up to the leader
+  if(PACE.visible){const pD=lead.Dv+pAhead,p=trackAt(T,pD,pU!=null?pU:T.oval?-T.W*.18:T.line[Math.floor((((pD)%L+L)%L)/T.ds)%T.N]);PACE.position.set(p.x,p.y,p.z);PACE.rotation.set(0,Math.atan2(p.tx,p.tz),-p.bank,'YXZ');PACE.userData.bar.material.color.setHex(Math.sin(performance.now()/120)>0?0xffb000:0x442200)}
   return {lead,fl,lapIdx,live};
 }
 // smoke & sparks
@@ -1381,7 +1403,7 @@ let towerSig='';
 function updateHud(tau,info,mode){
   const {lead,fl,lapIdx}=info,laps=RP.laps;
   const lap=clamp(Math.floor(lead.D/T.L)+1,1,laps);
-  const done=tau>=RACE.winT;$('lapt').innerHTML=(done?'FINAL':(tau<0?'PACE LAPS':'LAP '+lap+' <small>/ '+laps+'</small>'));$('tlap').textContent=done?'FIN':(tau<0?'—':'L'+lap);
+  const done=tau>=RACE.winT;$('lapt').innerHTML=(done?'FINAL':(tau<0?'PACE LAPS':'LAP '+lap+' <small>/ '+laps+(RP.sched&&laps>RP.sched?' · OT':'')+'</small>'));$('tlap').textContent=done?'FIN':(tau<0?'—':'L'+lap);
   const fEl=$('flag');let ft='GREEN',fc='#0a0',tc='#fff';
   if(tau<0){ft=RACE.cup?'PACE':'GRID';fc='#333'}else if(done){ft='CHECKERED';fc='repeating-linear-gradient(90deg,#000 0 10px,#fff 10px 20px)';tc='#e10600'}
   else if(fl==='Y'){ft='CAUTION';fc='#f6c400';tc='#000'}else if(fl==='SC'){ft='SAFETY CAR';fc='#f6c400';tc='#000'}else if(fl==='VSC'){ft='VIRTUAL SC';fc='#f6c400';tc='#000'}else if(lap===laps){ft='WHITE FLAG';fc='#fff';tc='#000'}
@@ -1421,11 +1443,12 @@ function eventsTick(prevTau,tau,seg,info){
     else if(I.kind==='contact'){lower3('CONTACT',I.txt,4)}
     if(myIdx>=0&&I.kind!=='contact'&&I.kind!=='dnf'){if(I.ids.includes(myIdx))spotter(RACE.cup?"You're in it! Hang on!":'Box box, damage check',true);else spotter(RACE.cup?'Caution, caution! Stay low, stay low!':'Safety car, safety car. Delta positive.',true)}}}
   for(const e of RP.ev){const k='e'+e[0]+e[1]+(e[2][0]||'');if(fired.has(k))continue;
-    if(e[1]==='restart'||e[1]==='stage'||e[1]==='lead'||e[1]==='luckydog'){const t=leaderLapTime(e[0]);if(prevTau<t&&tau>=t){fired.add(k);
+    if(e[1]==='restart'||e[1]==='stage'||e[1]==='lead'||e[1]==='luckydog'||e[1]==='overtime'){const t=leaderLapTime(e[0]);if(prevTau<t&&tau>=t){fired.add(k);
       if(e[1]==='restart'){lower3(RACE.cup?'RESTART':'RACING RESUMES',e[3],4);say('booth',RACE.cup?'Here we go, green flag, restart!':'Safety car is in, they are racing again!');roar=.8;if(myIdx>=0)spotter('Green, green! Go go go!',true)}
       if(e[1]==='stage'){lower3('STAGE '+(e[3].match(/Stage (\d)/)||[,''])[1]+' WINNER',e[3],5);say('booth',e[3]);roar=.6}
       if(e[1]==='lead'&&seg.kind!=='ff'){lower3('LEAD CHANGE',e[3],4);say('booth',e[3]);if(e[2][0]===myIdx)spotter("You're the leader! Clear all around.",true)}
-      if(e[1]==='luckydog')lower3('FREE PASS',e[3],4)}}}
+      if(e[1]==='luckydog')lower3('FREE PASS',e[3],4);
+      if(e[1]==='overtime'){lower3('OVERTIME',e[3],6);say('booth','We are going to overtime! Green, white, checkered!',true)}}}}
   // white flag / checkered
   const lw=leaderLapTime(RP.laps-1);if(prevTau<lw&&tau>=lw&&!fired.has('white')){fired.add('white');lower3('WHITE FLAG','One lap to go at '+T.trk.name+'!',4);say('booth','White flag! One to go!',true);if(myIdx>=0)spotter('White flag, white flag. Bring it home.',true)}
   if(prevTau<RACE.winT&&tau>=RACE.winT&&!fired.has('fin')){fired.add('fin');const w=RACE.cars.find(c=>c.fin===0);$('cflag').innerHTML='🏁 '+w.name.toUpperCase()+' WINS!';$('cflag').classList.add('on');setTimeout(()=>$('cflag').classList.remove('on'),5200);

@@ -187,7 +187,9 @@ function carPerf(L, t, trk) {
   }
   const pu = PU.find(p => p.id === t.pu), P = t.parts;
   const spd = trk.pass > .6 ? 1.25 : trk.id === 'mon' ? .6 : 1; // power sensitivity
-  const aero = D.aero.lvl * 7 + P.aero * 3, chas = D.chassis.lvl * 7 + P.chassis * 3, puv = pu.pow * .55 + D.pu.lvl * 3 + P.pu * 2.5;
+  // factory levels pay off with diminishing returns (like real F1: the first wind tunnel and sim gains are the big ones), so a new team is a backmarker, not a lap down
+  const lv = l => 10 * (1 - Math.exp(-l / 4)) / (1 - Math.exp(-2.5));
+  const aero = lv(D.aero.lvl) * 7 + P.aero * 3, chas = lv(D.chassis.lvl) * 7 + P.chassis * 3, puv = pu.pow * .55 + lv(D.pu.lvl) * 3 + P.pu * 2.5;
   const td = t.staff.td ? byId(L, 'staff', t.staff.td).rat : 50;
   return (aero * .45 + chas * (trk.id === 'mon' || trk.id === 'hun' || trk.id === 'sgp' ? .35 : .22) + puv * .3 * spd) / (.45 + .22 + .3 * spd) * .92 + td * .08;
 }
@@ -220,12 +222,16 @@ function entries(L, s, trk) {
 // flags, pit laps and incidents) that the 3D broadcast plays back.
 function race(s, trk, E, seed, opts) {
   opts = opts || {}; const r = rng(seed); const g = () => { let u = 0, v = 0; while (!u) u = r(); while (!v) v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
-  const cup = s === 'cup', laps = opts.laps || trk.laps, base = trk.lap, N = E.length;
+  const cup = s === 'cup', base = trk.lap, N = E.length;
+  let laps = opts.laps || trk.laps, ot = 0; const sched = laps;
   const spread = cup ? .014 : .04; // lap-time spread across the field (best to worst ~ this fraction)
   const pf = E.map(e => e.perf), mean = pf.reduce((a, b) => a + b, 0) / N;
   const sd = Math.sqrt(pf.reduce((a, b) => a + (b - mean) * (b - mean), 0) / N) || 1;
   const form = E.map(() => g() * (cup ? .75 : .4)); // weekend setup/form: the reason the best car doesn't win every week
-  const pace = E.map((e, i) => base * (1 - spread * clamp((e.perf - mean) / sd + form[i], -3, 3) / 4));
+  // Cup: spread by standing in the field. F1: an absolute scale like the real grid (front to back ~1.5-2% of a lap, ~1.5 s),
+  // so a weak car is a few tenths off the backmarkers instead of three seconds, and setup/form swings a team a few tenths a weekend
+  const pace = E.map((e, i) => cup ? base * (1 - spread * clamp((e.perf - mean) / sd + form[i], -3, 3) / 4)
+    : base * (1 - clamp(.00075 * (e.perf - mean) + form[i] * .006, -.025, .03)));
   // qualifying
   const q = E.map((e, i) => ({ i, t: pace[i] * (cup ? .985 : .975) + g() * base * (cup ? .0028 : .004) * (1.3 - e.cons / 100) }));
   q.sort((a, b) => a.t - b.t);
@@ -295,6 +301,9 @@ function race(s, trk, E, seed, opts) {
       const o = order(), lt = o[0].t; dog = o.find(c => c.t - lt >= base * .98) || null; dogLeft = dog ? base : 0; }
     wasUnder = under;
     flags.push(under ? scType : 'G');
+    // overtime (Cup, like the real rule): a race can't finish under caution unless the caution comes out on the last lap
+    // of overtime; the race is extended so there are at least two green-flag laps after the restart
+    if (cup && under && L < laps && L + caution + 1 > laps && ot < 5) { laps = L + caution + 1; ot++; ev.push([L, 'overtime', [], ot === 1 ? 'Overtime! The race goes past ' + sched + ' laps for a green-white-checkered finish' : 'Overtime attempt #' + ot + '!']); }
     // pit decisions
     for (const c of C) {
       if (c.out) continue; const e = E[c.i];
@@ -330,7 +339,7 @@ function race(s, trk, E, seed, opts) {
       raw += g() * base * (cup ? .0028 : .0035) * (1.25 - e.cons / 120);
       if (L === 1) raw += base * (cup ? .03 : .06);
       if (cup && trk.type === 'ss' && p > 0 && prevT !== null && c.t - prevT < 1.2) raw -= base * .0045; // the draft
-      if (under) { raw = base * (scType === 'VSC' ? 1.35 : cup && trk.type === 'ss' ? 1.75 : 1.55) + p * .001;
+      if (under) { raw = base * (scType === 'VSC' ? 1.35 : cup ? (trk.type === 'ss' ? 2.4 : 2.3) : 1.55) + p * .001; // behind the pace car (~75-85 mph at Daytona, ~40 mph at Martinsville)
         if (c === dog && dogLeft > 0) { const d = Math.min(dogLeft, base * .45); raw -= d; dogLeft -= d; } } // the free pass drives around to the tail of the field
       let nt = c.t + raw;
       if (prevT !== null) {
@@ -369,7 +378,7 @@ function race(s, trk, E, seed, opts) {
   const lt = fin[0].t, wl = fin[0].lap;
   const res = fin.map((c, p) => ({ i: c.i, pos: p + 1, laps: c.lap, down: c.out ? null : Math.max(0, wl - c.lap + Math.floor((c.t - lt) / (base * 1.02))), gap: c.out ? null : Math.round((c.t - lt) * 1000) / 1000, led: c.led, out: c.why || null, pits: c.pits, best: c.best < 1e8 ? Math.round(c.best * 1000) / 1000 : null, start: grid.indexOf(c.i) + 1 }));
   let fl = null; if (!cup) { const ok = res.filter(x => x.best && x.pos <= 10); fl = ok.sort((a, b) => a.best - b.best)[0]; }
-  return { res, grid, stage, ev, flags: flags.join(''), leadChanges, fl: fl ? fl.i : null, laps,
+  return { res, grid, stage, ev, flags: flags.join(''), leadChanges, fl: fl ? fl.i : null, laps, sched, ot,
     lapT: C.map(c => c.lapT), stops: C.map(c => c.stops), comp0: cup ? null : C.map(c => c.comp0), sets: cup ? cupSets : null };
 }
 function pick2(r, a) { return a[Math.floor(r() * a.length)]; }
@@ -456,7 +465,7 @@ function runRace(L, s, seed) {
   for (const t of S.teams) weekly(L, t, S.cal.length);
   const rec = { round: S.round, track: trk.id, name: trk.name, res: rows.map(x => ({ pos: x.pos, num: x.num, did: x.did, name: x.name, tid: x.tid, team: x.team, laps: x.laps, down: x.down, gap: x.gap, led: x.led, out: x.out, pits: x.pits, best: x.best, start: x.start, pts: x.pts, prize: x.prize, fl: x.fl || 0, spr: x.spr || 0 })),
     leadChanges: o.leadChanges, cautions: (o.flags.match(/G(Y|SC|VSC)/g) || []).length, pole: (E[o.grid[0]] || {}).did || null, qual: Q ? Q.rows.map(x => [x.did, x.num, x.t]) : null, spr: spr ? spr.res.slice(0, 8).map(y => E[y.i].did) : null };
-  const replay = { s, track: trk.id, laps: o.laps, base: trk.lap, cars: E.map(e => ({ num: e.num, name: e.name, team: e.team, c1: e.c1, c2: e.c2, did: e.did, tid: e.tid, human: e.human, spon: e.spon, sps: e.sps, make: e.make, pu: e.pu })), grid: o.grid, lapT: o.lapT, stops: o.stops, comp0: o.comp0, sets: o.sets, flags: o.flags, ev: o.ev, stage: o.stage, fin: o.res.map(x => [x.i, x.out ? 1 : 0]) };
+  const replay = { s, track: trk.id, laps: o.laps, sched: o.sched, ot: o.ot, base: trk.lap, cars: E.map(e => ({ num: e.num, name: e.name, team: e.team, c1: e.c1, c2: e.c2, did: e.did, tid: e.tid, human: e.human, spon: e.spon, sps: e.sps, make: e.make, pu: e.pu })), grid: o.grid, lapT: o.lapT, stops: o.stops, comp0: o.comp0, sets: o.sets, flags: o.flags, ev: o.ev, stage: o.stage, fin: o.res.map(x => [x.i, x.out ? 1 : 0]) };
   S.results.push(rec);
   const w = rows[0]; news(L, `🏁 ${w.name} (#${w.num} ${w.team}) wins the ${trk.name}.`, s);
   S.round++;
