@@ -138,7 +138,7 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
 <script src="../tv/stad.js?v=3"></script>
 <script src="../tv/venues.js?v=3"></script>
 <script src="tracks.js?v=3"></script>
-<script src="engine.js?v=8"></script>
+<script src="engine.js?v=10"></script>
 <script>let NIGHT=false;</script>
 <script src="world.js?v=8"></script>
 <script src="cars.js?v=8"></script>
@@ -568,7 +568,12 @@ function buildRace(rp){
   const cars=rp.cars.map((c,i)=>{
     const lt=rp.lapT[i],cum=[],start=gridPos[i]*(cup?.12:.25)+Math.floor(gridPos[i]/2)*(cup?.05:.1);
     let t=cup?start:0;cum.push(t);let outLap=0;
-    for(let k=0;k<lt.length;k++){if(lt[k]<0){outLap=k+1;break}t+=lt[k]/100;cum.push(t)}
+    // time spent on pit road is not in the lap times (the engine adds it to the car's race clock separately): put it back into the out lap,
+    // so the car really loses the time it spent in the pits and the replay finishes in the official order
+    const pl=cup?18+rp.base*.2:20+rp.base*.05,lossAt={};let nLap=0;for(let k=0;k<lt.length;k++){if(lt[k]<0)break;nLap=k+1}
+    (rp.stops[i]||[]).forEach(([lap,svc])=>{const und=(rp.flags||'')[lap]&&(rp.flags||'')[lap]!=='G';const loss=(und?pl*(cup?.35:.5):pl)+svc;
+      const k=Math.min(lap+1,Math.max(0,nLap-1));lossAt[k]=(lossAt[k]||0)+loss});
+    for(let k=0;k<lt.length;k++){if(lt[k]<0){outLap=k+1;break}t+=lt[k]/100+(lossAt[k]||0);cum.push(t)}
     const pits={},pkind={};(rp.stops[i]||[]).forEach(([lap,svc,kind])=>{pits[lap]=svc;pkind[lap]=kind||(cup?'F4':'')});
     return {...c,idx:i,grid:gridPos[i],cum,outLap,pits,pkind,comp0:rp.comp0?rp.comp0[i]:'M',lapt:lt,fin:rp.fin.findIndex(f=>f[0]===i),warp:{},pw:[],stopLog:[]};
   });
@@ -787,6 +792,13 @@ function placeCars(tau,dt,wdt,ffm){
   RACE.lead=list.filter(c=>!c.st.out).sort((a,b)=>b.D-a.D)[0]||list[0];
   const lapIdx0=Math.max(0,Math.floor(RACE.lead.D/L)),caution=RP.flagArr[lapIdx0]!=='G'&&tau>0;
   const half=T.W/2-1.3,CW=RACE.cup?2.35:2.45,GAP=RACE.cup?5.45:5.95,k=Math.min(1,wdt*2.2);
+  // Cup restarts: single file under caution, then the field doubles up (two-wide rows) on the last caution lap and takes the green side by side
+  let RS=null;
+  if(RACE.cup&&!ff&&tau>0){const lf=((RACE.lead.D%L)+L)%L/L,li=lapIdx0,fa=RP.flagArr;
+    if((fa[li]==='Y'&&fa[li+1]==='G'&&lf>.5)||(fa[li]==='G'&&fa[li-1]==='Y'&&lf<.14)){
+      const ord=live.filter(c=>!c.st.pit&&!c.st.wreck&&!c.st.out).sort((a,b)=>b.D-a.D);RS=new Map();
+      const uOut=T.oval?-.27*T.W:-1.7,uIn=T.oval?.06*T.W:1.7;
+      ord.forEach((c,p)=>RS.set(c,{u:p%2?uIn:uOut,ahead:p%2?ord[p-1]:null}))}}
   const ls=T.oval?[-.18,.04,-.38,.24,-.56,.42].map(f=>f*T.W):[0,-.24,.24].map(f=>f*T.W);
   const placed=[],nbrs=live;
   // pit lane: cars fully on pit road queue behind each other (nobody drives through a car in the lane or pulling into/out of a stall)
@@ -804,7 +816,8 @@ function placeCars(tau,dt,wdt,ffm){
     if(c.u==null)c.u=c.st.lane!=null?c.st.lane*(T.oval?.2:.17)*T.W:line;
     let want=null;
     if(c.holdT>0){for(const o of placed)if(o.st.wreck){const dd=o.Dv-c.D;if(dd>-3&&dd<160&&Math.abs(o.u-c.u)<CW+.6){c.holdT=0;break}}}
-    if(c.st.lane!=null&&tau<RACE.cars[0].cum[0]+8){want=c.st.lane*(T.oval?.2:.17)*T.W}
+    if(RS&&RS.has(c)){want=RS.get(c).u}
+    else if(c.st.lane!=null&&tau<RACE.cars[0].cum[0]+8){want=c.st.lane*(T.oval?.2:.17)*T.W}
     else if(ff){want=line+((c.idx%3)-1)*1.2}
     else if(c.holdT>0&&c.offT!=null&&!caution&&(T.oval||Math.abs(clamp(line,-half,half)+c.offT)<=half)){c.holdT-=wdt;want=T.oval?line+c.offT:clamp(line,-half,half)+c.offT;let blk=(c.push||0)>.6?1:0;for(const o of placed){const dd=o.Dv-c.D;if(dd<GAP-.4&&dd>-GAP&&Math.abs(o.u-want)<CW*.9)blk=1}if(blk){c.holdT=0;want=null}}
     if(want==null&&!(c.st.lane!=null&&tau<RACE.cars[0].cum[0]+8)&&!ff){
@@ -838,6 +851,9 @@ function placeCars(tau,dt,wdt,ffm){
     need=Math.max(0,need);c.push0=c.push;if(c.st.pit)c.pitT=tau;const rj=c.pitT!=null&&tau-c.pitT<2.5&&tau>=c.pitT;c.push=c.push==null?need:(need>c.push?c.push+Math.min((need-c.push)*Math.min(1,wdt*(rj?6:22)),Math.max(wdt,1e-4)*(RACE.cutF>0?1e4:28)):c.push+(need-c.push)*Math.min(1,wdt*1.2));
     if(c.push>40)c.push=40;c.Dv=c.D-c.push;if(!rj&&c.push<40)for(let pass=0;pass<2;pass++)for(const o of placed){if(Math.abs(o.u-c.u)<CW-.4&&Math.abs(o.Dv-c.Dv)<GAP-.3){const want=c.D-(o.Dv-(GAP-.3)),p0=c.push0!=null?c.push0:c.push,cap=want-p0<.35||RACE.cutF>0?want:p0+Math.max(wdt,1e-4)*(o.st.wreck?60:40);c.push=Math.min(40,Math.max(c.push,Math.min(want,cap)));c.Dv=c.D-c.push}}
     c.lastPlaced=1;placed.push(c)}
+  // pull each inside-row car up alongside the car ahead of it (eased, never a jump); fades away once the green is out
+  for(const c of live){const r=RS&&RS.get(c);let tg=0;if(r&&r.ahead)tg=clamp(r.ahead.D-c.D,0,18)*clamp(1-Math.abs((c.u||0)-r.u)/1.2,0,1);const cur=c.fo||0,mx=Math.max(wdt,1e-4)*(r?9:3);
+    c.fo=RACE.cutF>0?tg:cur+clamp(tg-cur,-mx,mx);if(c.st.pit||c.st.out||ff)c.fo=0;if(c.fo)c.Dv=(c.Dv!=null?c.Dv:c.D)+c.fo}
   for(const c of live)if(c._off){c.D-=c._off;if(c.Dv!=null)c.Dv-=c._off;c._off=0}
   for(const c of placed)if(c._ru!==undefined){c.u=c._ru;delete c._ru}
   for(const c of list){if(!placed.includes(c)){c.push=(c.push||0)*(1-Math.min(1,Math.max(wdt,1e-4)*1.2));if(c.st.out||c.st.done||ff)c.push=0;c.Dv=c.D-c.push;c.lastPlaced=0}

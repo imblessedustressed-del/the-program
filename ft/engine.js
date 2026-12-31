@@ -334,7 +334,7 @@ function race(s, trk, E, seed, opts) {
         if (c === dog && dogLeft > 0) { const d = Math.min(dogLeft, base * .45); raw -= d; dogLeft -= d; } } // the free pass drives around to the tail of the field
       let nt = c.t + raw;
       if (prevT !== null) {
-        if (under) { const sp = cup ? .28 : .45; nt = Math.max(nt, prevT + sp); if (nt - prevT < base * .9 && c !== dog) nt = prevT + sp + (nt - prevT - sp) * .45; } // the field closes up behind the pace car
+        if (under) { const sp = cup ? .28 : .45; nt = Math.max(nt, prevT + sp); if (nt - prevT < base * .9 && c !== dog) nt = prevT + sp + (nt - prevT - sp) * (cup ? .12 : .45); } // the field closes up behind the pace car
         else if (nt < prevT + .18) {
           const adv = (prevRaw - raw) / base; let pp = (trk.pass || .4) * clamp(adv / .006, 0, 1.6) * (.55 + e.craft / 200) * (cup && trk.type === 'ss' ? 1.5 : 1);
           if (!cup && trk.pass > .3) pp *= 1.25; // DRS
