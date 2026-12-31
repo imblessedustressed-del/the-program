@@ -138,7 +138,7 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
 <script src="../tv/stad.js?v=3"></script>
 <script src="../tv/venues.js?v=3"></script>
 <script src="tracks.js?v=3"></script>
-<script src="engine.js?v=6"></script>
+<script src="engine.js?v=7"></script>
 <script>let NIGHT=false;</script>
 <script src="world.js?v=8"></script>
 <script src="cars.js?v=8"></script>
@@ -695,10 +695,15 @@ function carState(c,tau,st){
   if(w&&w.slow){const {tc,dtN}=w.slow;if(tau<tc){st.D=lo*L+L*sOfT(T,(tau-t0)/dtN);return st}
     const u0=(tc-t0)/dtN;st.D=lo*L+L*sOfT(T,u0+(1-u0)*(tau-tc)/(c.cum[hi]-tc));st.pace=.6;return st}
   // speed carries across the line: ease this lap's start to the speed the car finished the last lap with (restarts, pit exits, cautions)
-  if(lo>=1){c.rr=c.rr||{};let r=c.rr[lo];if(r===undefined){r=1;const a={},b={};carState(c,c.cum[lo]-.07,a);carState(c,c.cum[lo]-.02,b);const vE=(b.D-a.D)/.05,e=.002,v0=L*(sOfT(T,e)-sOfT(T,0))/(e*dt);
-      if(vE>2&&v0>2&&!a.wreck&&!b.wreck)r=clamp(vE/v0,.35,2.2);c.rr[lo]=r}
-    if(Math.abs(r-1)>.01){st.D=lo*L+L*sOfT(T,clamp(u+(r-1)*u*(1-u)*(1-u),0,1));return st}}
-  st.D=lo*L+L*sOfT(T,u);return st;
+  // caution laps run at a steady pace-car speed (no corner/straight speed swings); speed changes happen in a short ramp
+  // at the start of a lap (about 9 s): green -> caution slows down quickly, the restart is wide open within seconds
+  const caut=dt>RP.base*(cup?1.4:1.3),prof=x=>caut?clamp(x,0,1):sOfT(T,clamp(x,0,1));
+  if(lo>=1){c.rr=c.rr||{};let r=c.rr[lo];if(r===undefined){r=1;const a={},b={};carState(c,c.cum[lo]-.07,a);carState(c,c.cum[lo]-.02,b);const vE=(b.D-a.D)/.05,e=.002,v0=L*(prof(e)-prof(0))/(e*dt);
+      if(vE>2&&v0>2&&!a.wreck&&!b.wreck)r=clamp(vE/v0,.3,2.4);c.rr[lo]=r}
+    if(Math.abs(r-1)>.01){const A=clamp(9/dt,.08,.4),kk=(1-A*(r+1)/2)/(1-A);let x;
+      if(u<A){const q=u/A;x=A*(r*q+(1-r)*(q*q*q-q*q*q*q/2))}else x=A*(r+1)/2+kk*(u-A); // speed r -> kk with a smoothstep ramp (integral of smoothstep = q^3 - q^4/2)
+      st.D=lo*L+L*prof(x);if(caut)st.caut=1;return st}}
+  st.D=lo*L+L*prof(u);if(caut)st.caut=1;return st;
 }
 function flagAt(lapIdx){const f=RP.flags;if(lapIdx<0)return 'G';let i=0,k=0;while(i<f.length){const ch=f[i]==='G'||f[i]==='Y'?f[i]:f.substr(i,f[i+1]==='C'?2:3);if(k===lapIdx)return ch;i+=ch.length;k++}return 'G'}
 function parseFlags(){const f=RP.flags,out=[];let i=0;while(i<f.length){if(f[i]==='G'||f[i]==='Y'){out.push(f[i]);i++}else if(f.startsWith('SC',i)){out.push('SC');i+=2}else if(f.startsWith('VSC',i)){out.push('VSC');i+=3}else i++}RP.flagArr=out}
@@ -773,7 +778,8 @@ function placeCars(tau,dt,wdt,ffm){
   const L=T.L,list=[],ff=!!ffm; // ff: aerial fast-forward, skip the fine pack logic
   const jump=RACE.lastTau==null||Math.abs(tau-RACE.lastTau)>2;RACE.lastTau=tau;if(jump)RACE.cutF=20;else if(RACE.cutF>0)RACE.cutF--; // a seek or a cut: start the pack fresh, nothing slides across the screen
   for(const c of RACE.cars){const st=carState(c,tau,c.st||(c.st={}));c.D=st.D;if(jump){c.push=0;c.Dv=c.D;c.uv=0;c.holdT=0}list.push(c)}
-  const live=list.filter(c=>!c.st.out&&!c.st.done&&!(c.st.pit&&c.st.pitBlend>=.999));for(const c of live){const k=c.Dv!=null&&c.lastPlaced&&Math.abs(c.D-c.Dv)<400?c.Dv:c.D;c._k=k+(c.st.wreck?14:0)} // a wrecked car is placed first: cars around it must go round or hold backlive.sort((a,b)=>b._k-a._k); // keep the on-screen order: a car closing in must pull out and pass, it never pops through
+  const live=list.filter(c=>!c.st.out&&!c.st.done&&!(c.st.pit&&c.st.pitBlend>=.999));for(const c of live){const k=c.Dv!=null&&c.lastPlaced&&Math.abs(c.D-c.Dv)<400?c.Dv:c.D;c._k=k+(c.st.wreck?14:0)} // a wrecked car is placed first: cars around it must go round or hold back
+  live.sort((a,b)=>b._k-a._k); // keep the on-screen order: a car closing in must pull out and pass, it never pops through
   // lapped traffic: compare cars by where they physically are on the track, not by race distance (a car a lap down alongside the leader is right there)
   {const n=live.length;if(n>1){const pk=c=>((c._k%L)+L)%L;const ring=live.slice().sort((a,b)=>pk(b)-pk(a));let gi=0,gb=-1;for(let i=0;i<n;i++){const a=pk(ring[i]),b=pk(ring[(i+1)%n]);const gap=((a-b)%L+L)%L||(n===1?L:0);if(gap>gb){gb=gap;gi=(i+1)%n}}
     const ord=[];for(let i=0;i<n;i++)ord.push(ring[(gi+i)%n]);let r=pk(ord[0]);for(let i=0;i<n;i++){const c=ord[i];if(i)r-=((pk(ord[i-1])-pk(c))%L+L)%L;const off=Math.round((r-c._k)/L)*L;c._off=off;c.D+=off;if(c.Dv!=null)c.Dv+=off;c._k=r}
@@ -783,11 +789,17 @@ function placeCars(tau,dt,wdt,ffm){
   const half=T.W/2-1.3,CW=RACE.cup?2.35:2.45,GAP=RACE.cup?5.45:5.95,k=Math.min(1,wdt*2.2);
   const ls=T.oval?[-.18,.04,-.38,.24,-.56,.42].map(f=>f*T.W):[0,-.24,.24].map(f=>f*T.W);
   const placed=[],nbrs=live;
+  // pit lane: cars fully on pit road queue behind each other (nobody drives through a car in the lane or pulling into/out of a stall)
+  {const P0=T.pit?T.pit.from-200:0,pm=x=>((x-P0)%L+L)%L,kOf=c=>pm(c.lastPlaced&&c.Dv!=null&&Math.abs(c.D-c.Dv)<60?c.Dv:c.D);const lane=list.filter(c=>c.st.pit&&c.st.pitBlend>=.999&&!c.st.out&&!c.st.done).sort((a,b)=>kOf(b)-kOf(a));const pitAll=[];
+    for(const c of lane){const myU=c.st.pitU;let need=0;
+      if(!c.st.stopped)for(const o of pitAll){const ou=o.st.pitU,od=o.Dv!=null?o.Dv:o.D,dd=pm(od)-pm(c.D);if(dd>GAP*3+8||dd<-30)continue;if(Math.abs(ou-myU)<CW+.15){const ci=Math.floor(((c.D%L)+L)%L/T.ds)%T.N,sq=clamp(1-myU*(T.curv[ci]||0),.3,1.6);need=Math.max(need,c.D-(od-(GAP+.4)/sq))}}
+      need=Math.max(0,need);const pr=Math.min(1,Math.max(wdt,1e-4)*(need>(c.push||0)?12:1.4));c.push=(c.push||0)+Math.min((need-(c.push||0))*pr,Math.max(wdt,1e-4)*(jump?1e4:30));if(c.push>70)c.push=70;if(c.push<0)c.push=0;
+      if(c.st.stopped)c.push=(c.push||0)*(1-Math.min(1,Math.max(wdt,1e-4)*2));c.Dv=c.D-c.push;c.lastPlaced=1;c._ru=c.u;c.u=myU;placed.push(c);pitAll.push(c)}}
   for(const c of live){
     if(c.st.wreck&&!(c.st.pit&&c.st.pitBlend>0)){c.push=(c.push||0)*(1-Math.min(1,Math.max(wdt,1e-4)*1.2));c.Dv=c.D-c.push;c.lastPlaced=1;if(c.u==null)c.u=T.oval?-.18*T.W:0;const save=c.u;c.u=clamp(save+wreckOff(c),-T.W/2-3,T.W/2+3);c._ru=save;placed.push(c);continue}
     if(c.st.pit&&c.st.pitBlend>0){c.pitT=tau;const ru=c.u==null?(T.oval?-.18*T.W:0):c.u;const real=lerp(ru,c.st.pitU,c.st.pitBlend);
-      let need=0;if(!c.st.stopped)for(const o of placed){const dd=o.Dv-c.D;if(dd>12||dd<-4)continue;if(Math.abs(o.u-real)<CW)need=Math.max(need,c.D-(o.Dv-GAP-.6))}
-      const pr=Math.min(1,Math.max(wdt,1e-4)*(need>(c.push||0)?5:1.2));c.push=(c.push||0)+(need-(c.push||0))*pr;if(c.push<0)c.push=0;c.Dv=c.D-c.push;c.lastPlaced=1;const save=c.u;c.u=real;placed.push(c);c._ru=save;continue}
+      let need=0;if(!c.st.stopped)for(const o of placed){const dd=o.Dv-c.D;if(dd>GAP*3+4||dd<-4)continue;if(Math.abs(o.u-real)<CW){const ci=Math.floor(((c.D%L)+L)%L/T.ds)%T.N,sq=clamp(1-real*(T.curv[ci]||0),.3,1.6);need=Math.max(need,c.D-(o.Dv-(GAP+.6)/sq))}}
+      const pr=Math.min(1,Math.max(wdt,1e-4)*(need>(c.push||0)?12:1.2));c.push=(c.push||0)+Math.min((need-(c.push||0))*pr,Math.max(wdt,1e-4)*(RACE.cutF>0?1e4:30));if(c.push<0)c.push=0;c.Dv=c.D-c.push;c.lastPlaced=1;const save=c.u;c.u=real;placed.push(c);c._ru=save;continue}
     const i=Math.floor((((c.D%L)+L)%L)/T.ds)%T.N,line=T.oval?-.18*T.W:T.line[i];
     if(c.u==null)c.u=c.st.lane!=null?c.st.lane*(T.oval?.2:.17)*T.W:line;
     let want=null;
@@ -823,8 +835,8 @@ function placeCars(tau,dt,wdt,ffm){
       if(lo<=hi){const r=4.5*Math.max(wdt,1e-4);if(c.u>hi){c.u=Math.max(hi,c.u-r);if((c.uv||0)>0)c.uv=0}else if(c.u<lo){c.u=Math.min(lo,c.u+r);if((c.uv||0)<0)c.uv=0}}}
     // never overlap: anything still alongside in this lane holds the car back (smoothly), bumper-to-bumper at worst
     let need=0;for(const o of placed){const dd=o.Dv-c.D;if(o.st.wreck&&dd>0&&dd<40&&Math.abs(o.u-c.u)<CW){need=Math.max(need,c.D-(o.Dv-GAP-1));continue}if(dd>9||dd<-6)continue;const du=Math.abs(o.u-c.u);if(du<CW+.1){const w=clamp((CW+.1-du)/(o.pitT!=null&&tau-o.pitT<4&&tau>=o.pitT?1.6:.45),0,1);need=Math.max(need,(c.D-(o.Dv-GAP))*w)}}
-    need=Math.max(0,need);c.push0=c.push;if(c.st.pit)c.pitT=tau;const rj=c.pitT!=null&&tau-c.pitT<2.5&&tau>=c.pitT;c.push=c.push==null?need:(need>c.push?c.push+(need-c.push)*Math.min(1,wdt*(rj?6:22)):c.push+(need-c.push)*Math.min(1,wdt*1.2));
-    if(c.push>40)c.push=40;c.Dv=c.D-c.push;if(!rj&&c.push<40)for(let pass=0;pass<2;pass++)for(const o of placed){if(Math.abs(o.u-c.u)<CW-.4&&Math.abs(o.Dv-c.Dv)<GAP-.3){const want=c.D-(o.Dv-(GAP-.3)),p0=c.push0!=null?c.push0:c.push,cap=want-p0<1.2||RACE.cutF>0?want:p0+Math.max(wdt,1e-4)*(o.st.wreck?240:90);c.push=Math.min(40,Math.max(c.push,Math.min(want,cap)));c.Dv=c.D-c.push}}
+    need=Math.max(0,need);c.push0=c.push;if(c.st.pit)c.pitT=tau;const rj=c.pitT!=null&&tau-c.pitT<2.5&&tau>=c.pitT;c.push=c.push==null?need:(need>c.push?c.push+Math.min((need-c.push)*Math.min(1,wdt*(rj?6:22)),Math.max(wdt,1e-4)*(RACE.cutF>0?1e4:28)):c.push+(need-c.push)*Math.min(1,wdt*1.2));
+    if(c.push>40)c.push=40;c.Dv=c.D-c.push;if(!rj&&c.push<40)for(let pass=0;pass<2;pass++)for(const o of placed){if(Math.abs(o.u-c.u)<CW-.4&&Math.abs(o.Dv-c.Dv)<GAP-.3){const want=c.D-(o.Dv-(GAP-.3)),p0=c.push0!=null?c.push0:c.push,cap=want-p0<.35||RACE.cutF>0?want:p0+Math.max(wdt,1e-4)*(o.st.wreck?60:40);c.push=Math.min(40,Math.max(c.push,Math.min(want,cap)));c.Dv=c.D-c.push}}
     c.lastPlaced=1;placed.push(c)}
   for(const c of live)if(c._off){c.D-=c._off;if(c.Dv!=null)c.Dv-=c._off;c._off=0}
   for(const c of placed)if(c._ru!==undefined){c.u=c._ru;delete c._ru}
@@ -836,7 +848,7 @@ function placeCars(tau,dt,wdt,ffm){
     else u=c.u;
     c.uNow=u;
     const p=trackAt(T,c.Dv,u);c.obj.position.set(p.x,p.y,p.z);
-    let yaw=Math.atan2(p.tx,p.tz),roll=-p.bank,pitch=0;
+    let yaw=Math.atan2(p.tx,p.tz),roll=-p.bank*clamp((T.W/2+.6-u)/1.6,0,1),pitch=0;
     // heading follows lateral motion a little (cars steer when they change lanes)
     if(!ff&&!c.st.pit){const lat=(c.uv||0)*(dt/Math.max(wdt,1e-4)),vf=Math.max(8,c.vS||40);c.steer=lerp(c.steer||0,clamp(Math.atan2(lat,vf),-.1,.1),Math.min(1,wdt*6));yaw+=c.steer}else if(c.st.pit&&c.prevU!=null&&dt>1e-3){const lat=(u-c.prevU)/dt;c.steer=lerp(c.steer||0,clamp(Math.atan2(lat,Math.max(3,c.vS||5)),-.35,.35),Math.min(1,wdt*6));yaw+=c.steer}c.prevU=u;
     let spin=0;const st=c.st;
@@ -1007,20 +1019,24 @@ function tickCrews(dt,tau){
 /* ---------------- cameras ---------------- */
 let cockpit=null,camTV=null,camCut=0,camShotT=0,shotKind='';
 const tvPosts=[];
+let HEAVY=null; // big instanced meshes (crowds, seats) skipped in the small extra views
+function auxRender(cam,rt){if(!HEAVY){HEAVY=[];S.traverse(o=>{if(o.isInstancedMesh&&o.count>200)HEAVY.push(o)})}
+  const au=R.shadowMap.autoUpdate;R.shadowMap.autoUpdate=false;const was=HEAVY.map(o=>o.visible);HEAVY.forEach(o=>o.visible=false);
+  R.setRenderTarget(rt);R.render(S,cam);R.setRenderTarget(null);HEAVY.forEach((o,i)=>o.visible=was[i]);R.shadowMap.autoUpdate=au}
 let MIR=null; // rear-view mirror: a small render of the road behind, mirrored left-right
-function mirrorRT(){if(MIR)return MIR;const rt=new THREE.WebGLRenderTarget(512,128);rt.texture.encoding=THREE.sRGBEncoding;rt.texture.wrapS=THREE.RepeatWrapping;rt.texture.repeat.x=-1;rt.texture.offset.x=1;
+function mirrorRT(){if(MIR)return MIR;const rt=new THREE.WebGLRenderTarget(384,96);rt.texture.encoding=THREE.sRGBEncoding;rt.texture.wrapS=THREE.RepeatWrapping;rt.texture.repeat.x=-1;rt.texture.offset.x=1;
   const cam=new THREE.PerspectiveCamera(24,4,.5,1500);MIR={rt,cam,mat:new THREE.MeshBasicMaterial({map:rt.texture}),k:0};return MIR}
 // NASCAR-style rear-facing camera: a picture-in-picture of the traffic behind the focus car
 let RC=null,rearOn=true;
 function rearCam(seg,info){const el=$('rearcam');const fc=RACE&&RACE.cars&&(RACE.cars[focus]||(info&&info.lead));
-  const on=rearOn&&fc&&!fc.st.out&&seg&&seg.kind!=='ff'&&(shotKind==='cockpit'||shotKind==='chase'||shotKind==='tv')&&!fc.st.stopped;
+  const on=rearOn&&fc&&!fc.st.out&&seg&&seg.kind!=='ff'&&(shotKind==='chase'||shotKind==='tv')&&!fc.st.stopped;
   el.style.display=on?'block':'none';if(!on)return;
-  if(!RC)RC=new THREE.PerspectiveCamera(46,300/84,.4,1500);
-  const e=new THREE.Vector3(0,1.25,-2.75),t=new THREE.Vector3(0,.95,-40);fc.obj.updateMatrixWorld();fc.obj.localToWorld(e);fc.obj.localToWorld(t);RC.position.copy(e);RC.up.set(0,1,0);RC.lookAt(t);
-  const r=el.getBoundingClientRect(),W=R.domElement.clientWidth,H=R.domElement.clientHeight;RC.aspect=r.width/r.height;RC.updateProjectionMatrix();
-  const vis=cockpit&&cockpit.visible;if(vis)cockpit.visible=false;
-  R.setScissorTest(true);R.setScissor(r.left,H-r.bottom,r.width,r.height);R.setViewport(r.left,H-r.bottom,r.width,r.height);R.render(S,RC);R.setScissorTest(false);R.setViewport(0,0,W,H);
-  if(vis)cockpit.visible=true;const d=fc.driver||fc.name||'';$('rcw').textContent='#'+fc.num+' '+String(d).toUpperCase()}
+  if(!RC){RC=new THREE.PerspectiveCamera(46,300/84,.4,900);const rt=new THREE.WebGLRenderTarget(420,118);rt.texture.encoding=THREE.sRGBEncoding;
+    const qs=new THREE.Scene(),qc=new THREE.OrthographicCamera(-1,1,1,-1,0,1);qs.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.MeshBasicMaterial({map:rt.texture,depthTest:false})));RC.userData={rt,qs,qc,k:0}}
+  const r=el.getBoundingClientRect(),W=R.domElement.clientWidth,H=R.domElement.clientHeight,X=RC.userData;
+  if((X.k++)%3===0||camCut){const e=new THREE.Vector3(0,1.25,-2.75),t=new THREE.Vector3(0,.95,-40);fc.obj.updateMatrixWorld();fc.obj.localToWorld(e);fc.obj.localToWorld(t);RC.position.copy(e);RC.up.set(0,1,0);RC.lookAt(t);
+    RC.aspect=r.width/r.height;RC.updateProjectionMatrix();const vis=cockpit&&cockpit.visible;if(vis)cockpit.visible=false;auxRender(RC,X.rt);if(vis)cockpit.visible=true}
+  const ac=R.autoClear;R.autoClear=false;R.setScissorTest(true);R.setScissor(r.left,H-r.bottom,r.width,r.height);R.setViewport(r.left,H-r.bottom,r.width,r.height);R.render(X.qs,X.qc);R.setScissorTest(false);R.setViewport(0,0,W,H);R.autoClear=ac;const d=fc.driver||fc.name||'';$('rcw').textContent='#'+fc.num+' '+String(d).toUpperCase()}
 function buildCockpit(cup){ // real cockpit built in the car's own space (x = left, y = up, z = forward); parented to the focus car
   const g=new THREE.Group(),M=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.75,metalness:.1},o||{}));
   const blk=M(0x0c0d0f,{roughness:.9}),tube=M(0x2a2c30,{roughness:.35,metalness:.7}),pad=M(0x17181b,{roughness:1}),carbon=M(0x16171a,{roughness:.45,metalness:.3});
@@ -1429,8 +1445,8 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min(.1,(now-last)/1
   const fo=fc.obj.position;sun.position.set(fo.x+300,fo.y+500,fo.z+200);sun.target.position.copy(fo);
   if(window.crowdMat&&crowdMat.userData.sh)crowdMat.userData.sh.uniforms.uT.value=now/1000;
   if(T.blimp){const a=now/1000*.012;T.blimp.position.set(Math.cos(a)*T.Rmax*.8,T.Rmax*.35+160,Math.sin(a)*T.Rmax*.8);T.blimp.rotation.y=-a}
-  if(cockpit&&cockpit.visible&&MIR&&cockpit.parent){MIR.k^=1;if(MIR.k){const car=cockpit.parent,U=cockpit.userData,e=U.mirEye.clone(),t=new THREE.Vector3(U.mirEye.x*.3,.9,-60);car.localToWorld(e);car.localToWorld(t);
-      MIR.cam.position.copy(e);MIR.cam.up.set(0,1,0);MIR.cam.lookAt(t);car.visible=false;R.setRenderTarget(MIR.rt);R.render(S,MIR.cam);R.setRenderTarget(null);car.visible=true}}
+  if(cockpit&&cockpit.visible&&MIR&&cockpit.parent){MIR.k=(MIR.k+1)%3;if(MIR.k===0){const car=cockpit.parent,U=cockpit.userData,e=U.mirEye.clone(),t=new THREE.Vector3(U.mirEye.x*.3,.9,-60);car.localToWorld(e);car.localToWorld(t);
+      MIR.cam.position.copy(e);MIR.cam.up.set(0,1,0);MIR.cam.lookAt(t);car.visible=false;auxRender(MIR.cam,MIR.rt);car.visible=true}}
   R.render(S,CAM);
   rearCam(seg,info);
 }

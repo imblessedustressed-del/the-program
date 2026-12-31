@@ -226,7 +226,7 @@ function race(s, trk, E, seed, opts) {
     E.forEach((e, i) => { const two = trk.wear > 1.15 || (trk.wear > .95 && r() < .45); C[i].stopsPlan = two ? 2 : 1; C[i].comp = two ? 'S' : (r() < .7 ? 'M' : 'S'); C[i].comp0 = C[i].comp; C[i].used[C[i].comp] = 1; C[i].f1sets[C[i].comp]--; });
   }
   const deg = { S: .0016, M: .001, H: .0006 }, compPace = { S: -.006, M: 0, H: .005 };
-  let caution = 0, cautionLaps = 0, scType = null, leader = grid[0];
+  let caution = 0, cautionLaps = 0, scType = null, leader = grid[0], dog = null, dogLeft = 0, wasUnder = false;
   const pitLoss = cup ? 18 + base * .2 : 20 + base * .05; // time lost on pit road vs staying out (real-world: ~25-30 s in Cup, ~22 s in F1), plus the stop itself
   const order = () => C.filter(c => !c.out).sort((a, b) => b.lap - a.lap || a.t - b.t);
   let lastLeader = leader, leadChanges = 0;
@@ -272,6 +272,9 @@ function race(s, trk, E, seed, opts) {
     // mechanical failures
     for (const c of C) if (!c.out && r() < (1 - E[c.i].rel) * (cup ? 2.2 : 1.6) / laps) { c.out = L; c.why = cup ? pick2(r, ['Engine', 'Engine', 'Overheating', 'Suspension', 'Transmission']) : pick2(r, ['Power unit', 'Hydraulics', 'Gearbox', 'Power unit', 'Brakes']); ev.push([L, 'dnf', [c.i], E[c.i].name + ' out: ' + c.why.toLowerCase()]); }
     const under = caution > 0;
+    if (under && !wasUnder && cup) { // lucky dog: the highest-running car one lap down at the moment of the caution gets his lap back
+      const o = order(), lt = o[0].t; dog = o.find(c => c.t - lt >= base * .98) || null; dogLeft = dog ? base : 0; }
+    wasUnder = under;
     flags.push(under ? scType : 'G');
     // pit decisions
     for (const c of C) {
@@ -308,10 +311,11 @@ function race(s, trk, E, seed, opts) {
       raw += g() * base * (cup ? .0028 : .0035) * (1.25 - e.cons / 120);
       if (L === 1) raw += base * (cup ? .03 : .06);
       if (cup && trk.type === 'ss' && p > 0 && prevT !== null && c.t - prevT < 1.2) raw -= base * .0045; // the draft
-      if (under) raw = base * (scType === 'VSC' ? 1.35 : 1.55) + p * .001;
+      if (under) { raw = base * (scType === 'VSC' ? 1.35 : cup && trk.type === 'ss' ? 1.75 : 1.55) + p * .001;
+        if (c === dog && dogLeft > 0) { const d = Math.min(dogLeft, base * .45); raw -= d; dogLeft -= d; } } // the free pass drives around to the tail of the field
       let nt = c.t + raw;
       if (prevT !== null) {
-        if (under) nt = Math.max(nt, prevT + (cup ? .28 : .45));
+        if (under) { const sp = cup ? .28 : .45; nt = Math.max(nt, prevT + sp); if (nt - prevT < base * .9 && c !== dog) nt = prevT + sp + (nt - prevT - sp) * .45; } // the field closes up behind the pace car
         else if (nt < prevT + .18) {
           const adv = (prevRaw - raw) / base; let pp = (trk.pass || .4) * clamp(adv / .006, 0, 1.6) * (.55 + e.craft / 200) * (cup && trk.type === 'ss' ? 1.5 : 1);
           if (!cup && trk.pass > .3) pp *= 1.25; // DRS
@@ -325,10 +329,13 @@ function race(s, trk, E, seed, opts) {
     for (const c of C) if (c.out && c.lapT.length < L && c.out === L) c.lapT.push(-1);
     if (under) {
       caution--; if (!caution) { // restart: bunch the field (lead lap cars), lucky dog
-        const o = order(), lt = o[0].t; let lap1 = null;
-        o.forEach((c, p) => { const down = Math.floor((c.t - lt) / (base * 1.4)); if (cup && down >= 1 && lap1 === null) { lap1 = c; } });
-        if (lap1 && cup) { lap1.t -= base * 1.4; ev.push([L, 'luckydog', [lap1.i], E[lap1.i].name + ' gets the free pass']); }
-        const o2 = order(); o2.forEach((c, p) => { const down = Math.max(0, Math.floor((c.t - lt) / (base * 1.4))); c.t = lt + p * (cup ? .22 : .35) + down * base; });
+        const o = order(), lt = o[0].t;
+        if (dog && !dog.out && cup) { if (dogLeft > 0) dog.t -= dogLeft; dogLeft = 0; ev.push([L, 'luckydog', [dog.i], E[dog.i].name + ' gets the free pass back to the lead lap']); }
+        // line up: lead-lap cars in order, then each lap down behind them (the replay keeps every move in the lap times)
+        const o2 = order(); let k = 0, lastDown = 0; o2.forEach((c) => { const down = Math.max(0, Math.floor((c.t - lt) / (base * .98))); if (down !== lastDown) { k = 0; lastDown = down; }
+          const nt = lt + k * (cup ? .22 : .35) + down * base; k++; const li = c.lapT.length - 1; let adj = nt - c.t;
+          if (li >= 0 && c.lapT[li] > 0) { const minLap = base * 1.05; if (c.lapT[li] / 100 + adj < minLap) adj = minLap - c.lapT[li] / 100; c.lapT[li] += Math.round(adj * 100); c.t += adj; } else c.t = nt; });
+        dog = null;
         ev.push([L, 'restart', [], cup ? 'Green flag! Restart on lap ' + (L + 1) : 'Safety car in, racing resumes']);
         cautionLaps++;
       }
