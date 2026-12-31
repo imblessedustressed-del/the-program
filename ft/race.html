@@ -96,6 +96,7 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
 #offpit h4{font-size:20px;font-weight:900;font-style:italic;letter-spacing:2px;margin-bottom:6px}
 #offpit .r{display:flex;align-items:center;gap:8px;padding:3px 0;border-bottom:1px solid #222;font-size:14px}
 #offpit .r .mv{margin-left:auto;font-weight:900}
+.tag.hl{font-size:15px;padding:3px 8px;border:2px solid #ffd100;box-shadow:0 0 12px rgba(255,209,0,.8)}.tag.hl.p2{border-color:#d8dde6;box-shadow:0 0 10px rgba(220,225,235,.7)}.tag.hl.me{border-color:#29e07a;box-shadow:0 0 14px rgba(41,224,122,.9)}.tag.hl:after{content:'';position:absolute;left:50%;bottom:-8px;margin-left:-6px;border:6px solid transparent;border-top-color:inherit}
 .tag{position:absolute;transform:translate(-50%,-100%);pointer-events:none;font-weight:900;font-size:12px;white-space:nowrap;padding:1px 5px 1px 3px;border-radius:3px;box-shadow:0 1px 4px rgba(0,0,0,.6);display:none}
 .tag b{display:inline-block;background:#000;color:#fff;padding:0 4px;margin-right:3px;border-radius:2px}
 .tag.me{outline:2px solid #ffd84a}
@@ -138,10 +139,10 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
 <script src="../tv/stad.js?v=3"></script>
 <script src="../tv/venues.js?v=3"></script>
 <script src="tracks.js?v=3"></script>
-<script src="engine.js?v=12"></script>
+<script src="engine.js?v=13"></script>
 <script>let NIGHT=false;</script>
 <script src="world.js?v=8"></script>
-<script src="cars.js?v=8"></script>
+<script src="cars.js?v=9"></script>
 <script>
 'use strict';
 const SB_URL='https://kvqpzuipvodetdnijmzb.supabase.co',SB_KEY='sb_publishable_wBAMjvvaJjAhC9f1V-2MPw_7WkrDPbO';
@@ -752,7 +753,7 @@ function buildShow(){
       const big=I.kind==='bigone'||I.kind==='crash';const pri=I.kind==='bigone'?10:I.kind==='crash'?9:I.kind==='spin'?6:I.kind==='dnf'?4:3;
       add(I.t0-(big?8:5),I.t0+(big?14:8),'inc',pri,{I})}
     let stage=0;for(const e of RP.ev){
-      if(e[1]==='restart'){const t=leaderLapTime(e[0]);if(t<1e9)add(t-4,t+Math.min(base*.5,18),'restart',10,{lap:e[0]})}
+      if(e[1]==='restart'){const t=leaderLapTime(e[0]);if(t<1e9)add(t-(RACE.cup?Math.min(base*1.15,42):6),t+Math.min(base*.5,18),'restart',10,{lap:e[0]})} // Cup: show the field doubling up behind the pace car through the last corner, then the green
       if(e[1]==='stage'){stage++;const t=leaderLapTime(e[0]);if(t<1e9)add(t-10,t+4,'stage',8,{lap:e[0],n:stage,id:e[2][0]})}
       if(e[1]==='lead'&&e[0]>2&&e[0]<laps-6){const t=leaderLapTime(e[0]);if(t<1e9)add(t-9,t+3,'lead',3,{lap:e[0],id:e[2][0]})}}
     // every pit cycle: caution cycles (the race off pit road) and the stops of my cars are must-see; green cycles too, when time allows
@@ -798,7 +799,7 @@ function wreckOff(c){const st=c.st;if(!st.wreck)return 0;const w=c.warp[st.wreck
 function placeCars(tau,dt,wdt,ffm){
   const L=T.L,list=[],ff=!!ffm; // ff: aerial fast-forward, skip the fine pack logic
   const jump=RACE.lastTau==null||Math.abs(tau-RACE.lastTau)>2;RACE.lastTau=tau;if(jump)RACE.cutF=20;else if(RACE.cutF>0)RACE.cutF--; // a seek or a cut: start the pack fresh, nothing slides across the screen
-  for(const c of RACE.cars){const st=carState(c,tau,c.st||(c.st={}));c.D=st.D;if(jump){c.push=0;c.Dv=c.D;c.uv=0;c.holdT=0}list.push(c)}
+  for(const c of RACE.cars){const st=carState(c,tau,c.st||(c.st={}));const d0=c.D;c.D=st.D;if(jump||d0==null){c.push=0;c.pv=0;c.Dv=c.D;c.uv=0;c.holdT=0;c.vT=c.vS||40}else if(wdt>1e-4)c.vT=lerp(c.vT||40,(c.D-d0)/wdt,Math.min(1,wdt*4));list.push(c)}
   const live=list.filter(c=>!c.st.out&&!c.st.done&&!(c.st.pit&&c.st.pitBlend>=.999));for(const c of live){const k=c.Dv!=null&&c.lastPlaced&&Math.abs(c.D-c.Dv)<400?c.Dv:c.D;c._k=k+(c.st.wreck?14:0)} // a wrecked car is placed first: cars around it must go round or hold back
   live.sort((a,b)=>b._k-a._k); // keep the on-screen order: a car closing in must pull out and pass, it never pops through
   // lapped traffic: compare cars by where they physically are on the track, not by race distance (a car a lap down alongside the leader is right there)
@@ -840,16 +841,22 @@ function placeCars(tau,dt,wdt,ffm){
       // pick the lane where this car fits: draft in line if the gap allows, otherwise pull out and go side by side
       // lanes as offsets from the racing line (on road courses the line itself swings from outside to apex)
       // ovals: fixed lanes; road courses: lanes 2.9 m apart around the racing line, always on the asphalt (never squeezed together)
-      const SP=2.9,base=clamp(line,-half,half),stuck=(c.push||0)>8||placed.some(o=>o.st.wreck&&o.Dv-c.D>-3&&o.Dv-c.D<160),offs=caution&&!stuck?[0]:T.oval?ls.map(x=>x-line):[-2,-1,0,1,2].map(k=>k*SP).filter(x=>Math.abs(base+x)<=half+.01);
+      const SP=2.9,base=clamp(line,-half,half),stuck=(c.push||0)>8||placed.some(o=>o.st.wreck&&o.Dv-c.D>-3&&o.Dv-c.D<160),offs=caution&&!stuck?[0]:T.oval?ls.filter(x=>Math.abs(x)<=half).map(x=>x-line):[-2,-1,0,1,2].map(k=>k*SP).filter(x=>Math.abs(base+x)<=half+.01);
       if(c.offT!=null&&!caution&&!offs.includes(c.offT)&&(T.oval||Math.abs(base+c.offT)<=half))offs.push(c.offT);
       let best=null,bc=1e9,bestOff=0;
-      for(const of of offs){const l=T.oval?line+of:base+of;let push=0,block=0;
+      const LOOK=T.oval?42:30;
+      for(const of of offs){const l=T.oval?line+of:base+of;let push=0,block=0,look=0,draft=0;
         for(const o of nbrs){if(o===c)continue;const pl=placed.includes(o),ou=pl?o.u:(o.prevU!=null?o.prevU:o.u),od=pl?o.Dv:(o.Dv!=null?o.Dv:o.D);if(ou==null)continue;const dd=od-c.D;
           if(o.st.wreck&&pl&&dd>-3&&dd<160&&Math.abs(ou-l)<CW+.6){push=Math.max(push,40+(160-dd));continue} // a wreck ahead: pick a lane around it early
+          if(dd>=9&&dd<LOOK&&!caution&&!ff&&Math.abs(ou-l)<CW+.3){const cl=(c.vT||0)-(o.vT||0);
+            if(cl>.4)look+=(1-dd/LOOK)*Math.min(cl,8)*6; // closing on him in this lane: move over early, pass smoothly
+            else if(T.oval&&dd<16)draft=1} // running his speed right behind: tuck in and draft
           if(dd>9||dd<-6)continue;
           if(pl&&Math.abs(ou-l)<CW)push=Math.max(push,c.D-(od-GAP));
           if(Math.abs(dd)<GAP+.5&&((ou-c.u)*(ou-l)<0||Math.abs(ou-l)<CW)&&Math.abs(l-c.u)>.3)block=1}
-        const cost=block*1e4+Math.max(0,push)*(caution?.2:2.4)+Math.abs(of-(c.offT==null?0:c.offT))*.55+Math.abs(of)*(T.oval?.18:.45);
+        // pack racing: on the big drafting tracks the field runs in three lines (low / middle / high), on other ovals two
+        const prefL=T.oval&&!caution?(T.trk&&T.trk.type==='ss'?[-.38,-.18,.04][c.idx%3]:[-.18,.04][c.idx%2])*T.W:null,pref=prefL==null?0:Math.abs(l-prefL)*(T.trk&&T.trk.type==='ss'?.32:.07);
+        const cost=block*1e4+Math.max(0,push)*(caution?.2:2.4)+look-draft*.8+pref+Math.abs(of-(c.offT==null?0:c.offT))*.55+Math.abs(of)*(T.oval?.18:.45);
         if(cost<bc){bc=cost;best=l;bestOff=of}}
       if(c.offT!=null&&Math.abs(bestOff-c.offT)>.5)c.holdT=1.6+Math.random()*1.2; // commit to the move: no lane flicker
       c.offT=bestOff;want=best}
@@ -864,7 +871,15 @@ function placeCars(tau,dt,wdt,ffm){
       if(lo<=hi){const r=4.5*Math.max(wdt,1e-4);if(c.u>hi){c.u=Math.max(hi,c.u-r);if((c.uv||0)>0)c.uv=0}else if(c.u<lo){c.u=Math.min(lo,c.u+r);if((c.uv||0)<0)c.uv=0}}}
     // never overlap: anything still alongside in this lane holds the car back (smoothly), bumper-to-bumper at worst
     let need=0;for(const o of placed){const dd=o.Dv-c.D;if(o.st.wreck&&dd>0&&dd<40&&Math.abs(o.u-c.u)<CW){need=Math.max(need,c.D-(o.Dv-GAP-1));continue}if(dd>9||dd<-6)continue;const du=Math.abs(o.u-c.u);if(du<CW+.1){const w=clamp((CW+.1-du)/(o.pitT!=null&&tau-o.pitT<4&&tau>=o.pitT?1.6:.45),0,1);need=Math.max(need,(c.D-(o.Dv-GAP))*w)}}
-    need=Math.max(0,need);c.push0=c.push;if(c.st.pit)c.pitT=tau;const rj=c.pitT!=null&&tau-c.pitT<2.5&&tau>=c.pitT;c.push=c.push==null?need:(need>c.push?c.push+Math.min((need-c.push)*Math.min(1,wdt*(rj?6:22)),Math.max(wdt,1e-4)*(RACE.cutF>0?1e4:28)):c.push+(need-c.push)*Math.min(1,wdt*1.2));
+    need=Math.max(0,need);c.push0=c.push;if(c.st.pit)c.pitT=tau;const rj=c.pitT!=null&&tau-c.pitT<2.5&&tau>=c.pitT;
+    // soft look-ahead: a car closing on the one in front in its lane starts easing off before it gets there (no bumper-car stops)
+    let soft=0;if(!ff)for(const o of placed){if(o.st.pit)continue;const dd=o.Dv-c.D;if(dd<=0||dd>GAP+30)continue;if(Math.abs(o.u-c.u)<CW+.1){const cl=Math.max(0,(c.vT||0)-(o.vT||0)),gapNow=dd-(c.push||0);
+      soft=Math.max(soft,c.D-(o.Dv-GAP-cl*cl/(2*7)))}}
+    const tgt=Math.max(need,Math.max(0,soft)),W1=Math.max(wdt,1e-4);
+    if(c.push==null||RACE.cutF>0){c.push=tgt;c.pv=0}
+    else{const h=Math.min(.033,W1),it=Math.ceil(W1/h);for(let q=0;q<it&&q<6;q++){const e=tgt-c.push,K=tgt>c.push?3.2:1.1,A=tgt>c.push?(e>4?14:9):3.5;
+        const a=clamp(K*K*e-2*K*(c.pv||0),-A,A);c.pv=clamp((c.pv||0)+a*h,-7,16);c.push+=c.pv*h}
+      if(c.push<0){c.push=0;if(c.pv<0)c.pv=0}}
     if(c.push>40)c.push=40;c.Dv=c.D-c.push;if(!rj&&c.push<40)for(let pass=0;pass<2;pass++)for(const o of placed){if(Math.abs(o.u-c.u)<CW-.4&&Math.abs(o.Dv-c.Dv)<GAP-.3){const want=c.D-(o.Dv-(GAP-.3)),p0=c.push0!=null?c.push0:c.push,cap=want-p0<.35||RACE.cutF>0?want:p0+Math.max(wdt,1e-4)*(o.st.wreck?60:40);c.push=Math.min(40,Math.max(c.push,Math.min(want,cap)));c.Dv=c.D-c.push}}
     c.lastPlaced=1;placed.push(c)}
   // pull each inside-row car up alongside the car ahead of it (eased, never a jump); fades away once the green is out
@@ -1087,6 +1102,26 @@ function buildCockpit(cup){ // real cockpit built in the car's own space (x = le
   const glove=M(0x1b1c20,{roughness:.9}),arm=M(0x2b2d33,{roughness:.9});
   const hands=(cx,cy,cz,rx,span)=>{const L=[];for(const sd of [1,-1]){const h=new THREE.Mesh(new THREE.SphereGeometry(.045,10,8),glove);h.scale.set(1,1.25,.9);h.position.set(cx+sd*span,cy,cz);g.add(h);L.push(h);
       const sh=new THREE.Vector3(cx+sd*(span+.1),cy-.05,cz-.45);const fa=T1([cx+sd*span,cy-.02,cz-.03],[sh.x,sh.y,sh.z],.042,arm);L.push(fa)}return L};
+  // driver's arms and gloved hands (owner Dec 31: "real looking driver arms with hands"): suit sleeves with a stripe, cuffs,
+  // gloves with a palm, four fingers wrapped round the rim and a thumb; the arms follow the wheel with two-bone IK (elbows bend out)
+  const suitM=M(0x24262b,{roughness:.85}),stripeM=M(0xffd100,{roughness:.7}),gloveM=M(0x0a0a0c,{roughness:.55,metalness:.05}),palmM=M(0x2c2e33,{roughness:.9});g.userData.suitM=suitM;g.userData.stripeM=stripeM;
+  const limb=(r0,r1,m)=>{const geo=new THREE.CylinderGeometry(r1,r0,1,12,1,true);geo.translate(0,.5,0);const me=new THREE.Mesh(geo,m);g.add(me);return me};
+  const joint=(r,m)=>{const me=new THREE.Mesh(new THREE.SphereGeometry(r,12,10),m);g.add(me);return me};
+  const gloveG=(sd,rimR,tube)=>{const hg=new THREE.Group(); // a gloved fist closed round the grip: fist mass, knuckle row, thumb over the top, accent on the back, cuff
+    const fist=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),gloveM);fist.scale.set(tube+.02,.055,tube+.024);fist.position.set(sd*.004,-.004,-.006);hg.add(fist);
+    for(let f=0;f<4;f++){const kn=new THREE.Mesh(new THREE.SphereGeometry(.0135,10,8),gloveM);kn.position.set(sd*(tube*.35),.034-f*.021,tube+.018);hg.add(kn)}
+    const back=new THREE.Mesh(new THREE.SphereGeometry(1,12,10),stripeM);back.scale.set(.012,.04,.026);back.position.set(sd*(tube+.022),0,-.004);hg.add(back);
+    const th=new THREE.Mesh(new THREE.CylinderGeometry(.012,.014,.055,10),gloveM);th.position.set(-sd*.012,.05,.006);th.rotation.z=sd*1.1;hg.add(th);
+    const tt=new THREE.Mesh(new THREE.SphereGeometry(.013,8,6),gloveM);tt.position.set(-sd*.034,.062,.008);hg.add(tt);
+    const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.034,.031,.05,12),M(0x0e0f12,{roughness:.6}));cuff.position.set(sd*.02,-.068,-.03);cuff.rotation.x=.35;cuff.rotation.z=-sd*.25;hg.add(cuff);return hg};
+  const ARM=(sd,sh,wheel,gp,tube)=>{const hand=gloveG(sd,.165,tube);hand.position.copy(gp);wheel.add(hand);
+    return {sd,sh,gp,hand,up:limb(.052,.045,suitM),fore:limb(.045,.036,suitM),st1:limb(.0525,.0455,stripeM),el:joint(.047,suitM),shj:joint(.055,suitM),a:.3,b:.28}};
+  g.userData.armIK=(U)=>{if(!U.arms2)return;const wm=U.wheel.matrix,tmp=new THREE.Vector3(),pole=new THREE.Vector3();
+    for(const A of U.arms2){const W=A.gp.clone().add(new THREE.Vector3(A.sd*.03,-.045,-.05)).applyMatrix4(wm),S0=A.sh;let d=W.distanceTo(S0);const n=W.clone().sub(S0).normalize();d=Math.min(d,(A.a+A.b)*.995);
+      const x=(A.a*A.a-A.b*A.b+d*d)/(2*d),h=Math.sqrt(Math.max(0,A.a*A.a-x*x));pole.set(A.sd*.9,-1,-.2).normalize();pole.sub(tmp.copy(n).multiplyScalar(pole.dot(n))).normalize();
+      const E=S0.clone().add(n.clone().multiplyScalar(x)).add(pole.multiplyScalar(h)),Wc=S0.clone().add(n.clone().multiplyScalar(d));
+      const seg=(m,p0,p1)=>{const dv=p1.clone().sub(p0),len=dv.length();m.position.copy(p0);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dv.normalize());m.scale.set(1,len,1)};
+      seg(A.up,S0,E);seg(A.st1,S0.clone().lerp(E,.15),S0.clone().lerp(E,.55));A.st1.scale.x=A.st1.scale.z=1.02;seg(A.fore,E,Wc);A.el.position.copy(E);A.shj.position.copy(S0)}};
   if(cup){
     const EX=.38;g.userData.eye=new THREE.Vector3(EX,1.1,-.34);g.userData.look=new THREE.Vector3(EX*.6,.98,30);
     // dash top (cowl) from the windshield base back toward the driver, and the dash face
@@ -1121,9 +1156,8 @@ function buildCockpit(cup){ // real cockpit built in the car's own space (x = le
     const rim=new THREE.Mesh(new THREE.TorusGeometry(.165,.021,12,40),M(0x111111,{roughness:.95}));wh.add(rim);
     for(let k=0;k<3;k++){const an=k*Math.PI*2/3-Math.PI/2,sp=new THREE.Mesh(new THREE.BoxGeometry(.16,.03,.012),M(0x8a8d92,{metalness:.8,roughness:.3}));sp.position.set(Math.cos(an)*.09,Math.sin(an)*.09,0);sp.rotation.z=an;wh.add(sp)}
     const hub=new THREE.Mesh(new THREE.CylinderGeometry(.045,.05,.06,14),M(0x3a3c40,{metalness:.7}));hub.rotation.x=Math.PI/2;wh.add(hub);
-    for(const sd of [1,-1]){const h=new THREE.Mesh(new THREE.SphereGeometry(.042,10,8),glove);h.scale.set(1.1,1.3,.9);h.position.set(sd*.17,.02,.0);wh.add(h)}
-    g.userData.arms=[[T1([0,0,0],[0,1,0],.045,arm),new THREE.Vector3(EX+.3,.84,-.32),new THREE.Vector3(.17,.02,0)],[T1([0,0,0],[0,1,0],.045,arm),new THREE.Vector3(EX-.32,.84,-.32),new THREE.Vector3(-.17,.02,0)]];
-    g.userData.wheel=wh;
+    g.userData.wheel=wh;wh.updateMatrix();
+    g.userData.arms2=[ARM(1,new THREE.Vector3(EX+.24,.86,-.36),wh,new THREE.Vector3(.158,.045,0),.021),ARM(-1,new THREE.Vector3(EX-.24,.86,-.36),wh,new THREE.Vector3(-.158,.045,0),.021)];
   } else {
     g.userData.eye=new THREE.Vector3(0,.99,.33);g.userData.look=new THREE.Vector3(0,.82,30);
     // cockpit surround pads and the tub rim either side of the driver
@@ -1133,10 +1167,10 @@ function buildCockpit(cup){ // real cockpit built in the car's own space (x = le
     const wh=new THREE.Group();wh.position.set(0,.8,.66);wh.rotation.x=-.5;g.add(wh);
     const plate=new THREE.Mesh(new THREE.BoxGeometry(.27,.13,.03),carbon);wh.add(plate);
     for(const sd of [1,-1]){const gr=new THREE.Mesh(new THREE.CylinderGeometry(.03,.033,.14,10),M(0x101010,{roughness:1}));gr.position.set(sd*.15,-.005,0);wh.add(gr);
-      const h=new THREE.Mesh(new THREE.SphereGeometry(.043,10,8),glove);h.scale.set(1.1,1.35,1);h.position.set(sd*.155,0,-.025);wh.add(h)}
+}
     const scr=new THREE.Mesh(new THREE.PlaneGeometry(.16,.07),new THREE.MeshBasicMaterial({map:dtex}));scr.position.set(0,.01,-.017);scr.rotation.y=Math.PI;wh.add(scr);
     for(let k=0;k<4;k++){const kn=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.012,10),M([0xd02020,0xffd000,0x2060ff,0xffffff][k]));kn.rotation.x=Math.PI/2;kn.position.set(-.09+k*.06,-.05,-.017);wh.add(kn)}
-    g.userData.arms=[[T1([0,0,0],[0,1,0],.04,arm),new THREE.Vector3(.24,.74,.2),new THREE.Vector3(.155,0,-.025)],[T1([0,0,0],[0,1,0],.04,arm),new THREE.Vector3(-.24,.74,.2),new THREE.Vector3(-.155,0,-.025)]];
+    wh.updateMatrix();g.userData.arms2=[ARM(1,new THREE.Vector3(.21,.76,.18),wh,new THREE.Vector3(.15,.04,0),.032),ARM(-1,new THREE.Vector3(-.21,.76,.18),wh,new THREE.Vector3(-.15,.04,0),.032)];
     for(const sd of [1,-1]){const mf=new THREE.Mesh(new THREE.PlaneGeometry(.13,.06),mirrorRT().mat);mf.position.set(sd*.42,.9,.728);mf.rotation.y=Math.PI+sd*.18;g.add(mf)}g.userData.mirEye=new THREE.Vector3(0,1.0,.3);
     g.userData.wheel=wh;
   }
@@ -1223,7 +1257,7 @@ function updateCamera(dt,tau,seg,info){
     CAM.position.copy(cpos);CAM.up.copy(up);CAM.lookAt(tmpV);
     fov=cup?70:72;camCut=0;CAM.fov=fov;CAM.near=.05;CAM.updateProjectionMatrix();
     {const ci=Math.floor((((D%T.L)+T.L)%T.L)/T.ds)%T.N,tt2=performance.now()/1000;h.wh=lerp(h.wh||0,clamp(-T.curv[ci]*(cup?45:24),-1.6,1.6)+Math.sin(tt2*1.7)*.025+Math.sin(tt2*4.1)*.012,k);
-      if(U.wheel){U.wheel.rotation.z=h.wh;U.wheel.updateMatrix();if(U.arms)for(const [m,sh,gl] of U.arms){const g2=gl.clone().applyMatrix4(U.wheel.matrix);const dv=g2.clone().sub(sh),len=dv.length();m.position.copy(sh).add(g2).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dv.normalize());m.scale.set(1,len,1)}}}
+      if(U.wheel){U.wheel.rotation.z=h.wh;U.wheel.updateMatrix();if(U.armIK)U.armIK(U);if(U.suitM&&fc&&U.suitFor!==fc){U.suitFor=fc;U.suitM.color.set(fc.c1).convertSRGBToLinear();U.stripeM.color.set(fc.c2).convertSRGBToLinear()}}}
     if(U.dash&&tt-U.dash.last>.08){U.dash.last=tt;drawDash(U.dash,fc,cup)}
     return mode}
   if(CAM.near!==.3){CAM.near=.3;CAM.updateProjectionMatrix()}
@@ -1256,8 +1290,8 @@ let AX=null,eng=null,crowdG=null,master=null,pack=null;
 function shaper(k){const n=1024,c=new Float32Array(n);for(let i=0;i<n;i++){const x=i/n*2-1;c[i]=(1+k)*x/(1+k*Math.abs(x))}return c}
 // engine sound from firing pulses: a looped buffer of real combustion pulses (Cup: lumpy cross-plane V8; F1: even, sharp V6 turbo) pitched by rpm
 const EBUF={};
-function engineBuf(cup){if(EBUF[cup])return EBUF[cup];const SR=AX.sampleRate,base=cup?6000:10000,cyc=2/(base/60),n=Math.round(cyc*SR),CY=8,buf=AX.createBuffer(1,n*CY,SR),d=buf.getChannelData(0);
-  const pulses=cup?8:6,amp=cup?[1,.78,1.08,.92,.8,1.12,.88,.83]:[1,.97,1.02,.99,1.01,.98],res=cup?[180,310]:[620,1450],dec=cup?.0032:.0016;
+function engineBuf(cup){if(EBUF[cup])return EBUF[cup];const SR=AX.sampleRate,base=cup?8400:10000,cyc=2/(base/60),n=Math.round(cyc*SR),CY=8,buf=AX.createBuffer(1,n*CY,SR),d=buf.getChannelData(0);
+  const pulses=cup?8:6,amp=cup?[1,.78,1.08,.92,.8,1.12,.88,.83]:[1,.97,1.02,.99,1.01,.98],res=cup?[86,150]:[620,1450],dec=cup?.0052:.0016; // Cup: big low cross-plane V8 rumble (owner Dec 31: 'way deeper')
   let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
   for(let k=0;k<CY;k++)for(let p=0;p<pulses;p++){const jitter=(rnd()-.5)*(cup?.06:.02),t0=Math.round((k+(p+jitter)/pulses)*n),A=amp[p]*(.9+rnd()*.2);
     for(let i=0;i<n*.9&&t0+i<n*CY;i++){const t=i/SR,e=Math.exp(-t/dec)*(1-Math.exp(-t/.0002));d[t0+i]+=A*e*(.6*Math.sin(2*Math.PI*res[0]*t)+.4*Math.sin(2*Math.PI*res[1]*t+1.3)+(rnd()-.5)*.35)}}
@@ -1266,14 +1300,14 @@ function engineBuf(cup){if(EBUF[cup])return EBUF[cup];const SR=AX.sampleRate,bas
 function voice(dest,cup){const E=engineBuf(cup);
   const src=AX.createBufferSource();src.buffer=E.buf;src.loop=true;
   const ws=AX.createWaveShaper();ws.curve=shaper(cup?4:2.2);ws.oversample='2x';
-  const body=AX.createBiquadFilter();body.type='peaking';body.frequency.value=cup?140:420;body.Q.value=1.1;body.gain.value=cup?8:5;
+  const body=AX.createBiquadFilter();body.type='peaking';body.frequency.value=cup?85:420;body.Q.value=cup?.8:1.1;body.gain.value=cup?11:5;
   const f=AX.createBiquadFilter();f.type='lowpass';f.Q.value=.9;
   const g=AX.createGain();g.gain.value=0;src.connect(ws);ws.connect(body);body.connect(f);f.connect(g);g.connect(dest);src.start(0,Math.random()*E.buf.duration);
   let tb=null,tg=null;if(!cup){tb=AX.createOscillator();tb.type='sine';tg=AX.createGain();tg.gain.value=0;tb.connect(tg);tg.connect(dest);tb.start()} // turbo / MGU whistle
   return {src,f,g,tb,tg,cup,base:E.base,lastThr:1,popT:0}}
 function setVoice(v,rpm,thr,vol,now,dop){const r=Math.max(.15,rpm/v.base*(dop||1));
   v.src.playbackRate.setTargetAtTime(r,now,.035);
-  v.f.frequency.setTargetAtTime((v.cup?900:2200)+rpm*(v.cup?.55:.6)*(.35+thr*.65),now,.05);v.g.gain.setTargetAtTime(vol*(.3+thr*.7),now,.06);
+  v.f.frequency.setTargetAtTime((v.cup?420:2200)+rpm*(v.cup?.17:.6)*(.35+thr*.65),now,.05);v.g.gain.setTargetAtTime(vol*(.3+thr*.7),now,.06);
   if(v.tb){v.tb.frequency.setTargetAtTime(2600+rpm*.55*(dop||1),now,.08);v.tg.gain.setTargetAtTime(vol*.018*thr,now,.1)}
   // lifting off: exhaust pops and crackle
   if(v.lastThr>.7&&thr<.4&&vol>.05)v.popT=.7;v.lastThr=thr;if(v.popT>0){v.popT-=.016;if(Math.random()<.18)pop(v,vol)}}
@@ -1391,7 +1425,13 @@ function tagsTick(mode){
   const order=RACE.order||[];const w=innerWidth,h=innerHeight;
   RACE.cars.forEach((c,i)=>{const d=TAGS[i];if(!show||!c.obj.visible||c.st.out){d.style.display='none';return}
     tmpV.copy(c.obj.position);tmpV.y+=3.2;tmpV.project(CAM);if(tmpV.z>1||Math.abs(tmpV.x)>1.05||Math.abs(tmpV.y)>1.05){d.style.display='none';return}
-    const p=order.indexOf(c)+1,txt=`<b>P${p}</b>${c.num}`;if(d._t!==txt){d.innerHTML=txt;d._t=txt}d.style.display='block';d.style.left=((tmpV.x+1)/2*w)+'px';d.style.top=((1-tmpV.y)/2*h)+'px';d.style.zIndex=100-p})}
+    const p=order.indexOf(c)+1,air=mode==='aerial'||mode==='aerialLow',hl=air&&(p<=2||c.human),
+      txt=hl?`<b>${c.human?'YOU · ':''}${p===1?'LEADER':'P'+p}</b>#${c.num} ${String(c.name||'').split(' ').slice(-1)[0].toUpperCase()}`:`<b>P${p}</b>${c.num}`;
+    if(d._t!==txt){d.innerHTML=txt;d._t=txt;d.className='tag'+(c.human?' me':'')+(hl?' hl'+(p===1?' p1':p===2?' p2':''):'')}d.style.display='block';d.style.left=((tmpV.x+1)/2*w)+'px';d.style.top=((1-tmpV.y)/2*h)+'px';d.style.zIndex=hl?300-p:100-p});
+  // blimp view: glowing rings on the track under the leader, 2nd place and my car(s)
+  if(!tagsTick.rings){tagsTick.rings=[0xffd100,0xd8dde6,0x29e07a,0x29e07a].map(col=>{const m=new THREE.Mesh(new THREE.RingGeometry(3.4,4.3,40),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.8,depthWrite:false,side:THREE.DoubleSide}));m.rotation.x=-Math.PI/2;m.renderOrder=5;m.visible=false;S.add(m);return m})}
+  const air=mode==='aerial'||mode==='aerialLow',R4=tagsTick.rings,mine=RACE.cars.filter(c=>c.human&&!c.st.out);
+  [order[0],order[1],mine[0],mine[1]].forEach((c,k)=>{const m=R4[k];m.visible=!!(air&&c&&c.obj.visible&&!c.st.out&&!(k>=2&&(c===order[0]||c===order[1])));if(m.visible){m.position.copy(c.obj.position);m.position.y+=.15;const sc=1+.12*Math.sin(performance.now()/180);m.scale.set(sc,sc,sc)}})}
 
 /* ---------------- HUD ---------------- */
 let l3T=0,spotT=0,lastSpot='',lastSpotT=0,ffShown=false;

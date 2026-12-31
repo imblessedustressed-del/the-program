@@ -286,13 +286,13 @@ function race(s, trk, E, seed, opts) {
         const inv = live.slice(at, at + k).filter(Boolean); const names = [];
         for (const c of inv) { const e = E[c.i]; const sev = r() * (1.15 - (cup && trk.type === 'ss' ? e.ss : e.craft) / 250); if (sev > .62) { c.out = L; c.why = 'Accident'; } else { c.dmg += sev; } names.push(e.name); }
         ev.push([L, big ? 'bigone' : 'crash', inv.map(c => c.i), (big ? 'THE BIG ONE! ' : 'Crash: ') + names.join(', ') + (inv.some(c => c.out) ? ' (' + inv.filter(c => c.out).map(c => E[c.i].name.split(' ').pop()).join(', ') + ' out)' : '')]);
-        if (cup || r() < .65) { caution = cup ? 4 + Math.floor(r() * 3) : 4 + Math.floor(r() * 2); scType = cup ? 'Y' : (k > 1 || r() < .5 ? 'SC' : 'VSC'); }
+        if (cup || r() < .65) { caution = 2; /* owner Dec 31: no caution longer than two laps */ scType = cup ? 'Y' : (k > 1 || r() < .5 ? 'SC' : 'VSC'); }
         else { scType = null; }
       }
       // stage end caution (Cup)
-      if (cup && STG.includes(L - 1) && !caution) { caution = 4; scType = 'Y'; }
+      if (cup && STG.includes(L - 1) && !caution) { caution = 2; scType = 'Y'; }
       // debris / spin cautions (Cup)
-      if (cup && !caution && r() < trk.caut * 1.6 / laps) { caution = 4; scType = 'Y'; const c = order()[Math.floor(r() * N * .8)]; if (c) ev.push([L, 'spin', [c.i], E[c.i].name + ' spins, caution']); }
+      if (cup && !caution && r() < trk.caut * 1.6 / laps) { caution = 2; scType = 'Y'; const c = order()[Math.floor(r() * N * .8)]; if (c) ev.push([L, 'spin', [c.i], E[c.i].name + ' spins, caution']); }
     }
     // mechanical failures
     for (const c of C) if (!c.out && r() < (1 - E[c.i].rel) * (cup ? 2.2 : 1.6) / laps) { c.out = L; c.why = cup ? pick2(r, ['Engine', 'Engine', 'Overheating', 'Suspension', 'Transmission']) : pick2(r, ['Power unit', 'Hydraulics', 'Gearbox', 'Power unit', 'Brakes']); ev.push([L, 'dnf', [c.i], E[c.i].name + ' out: ' + c.why.toLowerCase()]); }
