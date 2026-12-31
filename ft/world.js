@@ -103,7 +103,8 @@ function wStand(G,s0,s1,side,opt){ // side: +1 inside (left of travel), -1 outsi
   const pos=[],idx=[],m=prof.length;st.forEach(q=>{for(const[o,h]of prof)pos.push(q.x+q.nx*o,q.y+h,q.z+q.nz*o)});
   for(let i=0;i<st.length-1;i++)for(let k=0;k<m-1;k++){const a=i*m+k,b=a+m;idx.push(a,b,a+1,b,b+1,a+1)}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();
-  const mesh=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:opt.metal?0x9aa0a6:0x75787f,roughness:opt.metal?.45:.9,metalness:opt.metal?.6:0,side:THREE.DoubleSide}));mesh.receiveShadow=true;G.add(mesh);
+  const seatC=new THREE.Color(opt.seat||(opt.metal?'#8d939b':['#1d4fa8','#c8102e','#1d4fa8','#2a6e3a'][Math.abs(Math.round(s0))%4])).lerp(new THREE.Color('#3c3f46'),opt.metal?0:.55).convertSRGBToLinear().multiplyScalar(opt.metal?.9:.7); // seat rows read in their seat color, like real grandstands
+  const mesh=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:seatC,roughness:opt.metal?.45:.8,metalness:opt.metal?.6:0,side:THREE.DoubleSide}));mesh.receiveShadow=true;G.add(mesh);
   // seat color band on the front wall
   const fw=[];st.forEach(q=>{fw.push([[q.x,q.y-1,q.z],[q.x,q.y+y0+.4,q.z]])});ribbonOpen(G,fw,new THREE.MeshStandardMaterial({color:P,roughness:.6,side:THREE.DoubleSide}));
   // back facade: lit concourse windows in team color band
@@ -144,11 +145,12 @@ function ribbonOpen(G,rows,mat,shadow){const n=rows.length,m=rows[0].length,pos=
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();const me=new THREE.Mesh(g,mat);me.receiveShadow=true;if(shadow)me.castShadow=true;G.add(me);return me}
 function wCrowd(G){ // turn the seat list into people (stadium buildPeople): fans wear team colors, some seats empty
   if(!FANS.length)return;const cap=innerWidth<700?26000:52000;let list=FANS;if(list.length>cap){const k=cap/list.length;list=list.filter(()=>Math.random()<k)}
-  const neu=['#e8e2d6','#26282e','#7c6a58','#b0b4ba','#ffffff','#3a4a66','#c8102e','#1d4fa8','#ffd100','#ff6a13','#2e7d32'].map(c=>new THREE.Color(c));
+  // owner Dec 31: stands more real. Race crowds read as mostly dark/denim/grey/khaki with team-color pops, not confetti
+  const neu=['#22242a','#2b2d33','#33363e','#3a3f4a','#474b54','#5a5e66','#6c7078','#1f3557','#2a3f66','#34485e','#7c6a58','#8b7b63','#a89f8e','#c9c4ba','#e6e2da','#5b2a2a','#2f4a2f','#8a8f98','#c8102e','#1d4fa8','#ffd100','#ff6a13'].map(c=>new THREE.Color(c));
   const mat=new THREE.MeshLambertMaterial();mat.onBeforeCompile=sh=>{sh.uniforms.uT={value:0};mat.userData.sh=sh;sh.vertexShader='uniform float uT;\nattribute float ph;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfloat fd=clamp(1.-(distance((modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz,cameraPosition)-70.)/110.,0.,1.);transformed.y+=fd*max(0.,sin(uT*6.+ph*6.283))*.22*step(.55,fract(ph*7.13));')};
   const ph=list.map(()=>Math.random()),empty=[];
   buildPeople(G,list,mat,i=>{const f=list[i];if(Math.random()>f[4]){empty.push(i);return null}const q=Math.random();
-    const shirt=(q<.18&&f[5]?new THREE.Color(f[5]):neu[Math.floor(Math.random()*neu.length)].clone()).offsetHSL(0,0,(Math.random()-.5)*.12);
+    const shirt=(q<.16&&f[5]?new THREE.Color(f[5]):q<.24&&f[6]?new THREE.Color(f[6]):neu[Math.floor(Math.pow(Math.random(),1.35)*neu.length)].clone()).offsetHSL(0,-.05,(Math.random()-.6)*.1);
     const cap=Math.random()<.35?neu[Math.floor(Math.random()*neu.length)].clone():null;
     return{shirt,skin:SKIN[Math.floor(Math.random()*SKIN.length)],hair:HAIR[Math.floor(Math.random()*HAIR.length)],cap,arms:Math.random()<.1,scale:.92+Math.random()*.14}},ph);
   if(empty.length){const eg=new THREE.BoxGeometry(.5,.42,.45);eg.translate(0,.21,0);const em=new THREE.InstancedMesh(eg,new THREE.MeshStandardMaterial({color:0xffffff,roughness:.6}),empty.length),o=new THREE.Object3D(),col=new THREE.Color();empty.forEach((i,j)=>{const f=list[i];o.position.set(f[0],f[1],f[2]);o.rotation.set(0,f[3],0);o.updateMatrix();em.setMatrixAt(j,o.matrix);col.set(f[7]||'#4a4e57').convertSRGBToLinear();em.setColorAt(j,col)});G.add(em)}
