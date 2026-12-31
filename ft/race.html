@@ -380,6 +380,12 @@ function buildPitRoad(){
   const n=rows.length,pos=[],uv=[],idx=[];rows.forEach((r,i)=>{r.forEach((p,k)=>{pos.push(...p);uv.push(k,i*4/8)})});for(let i=0;i<n-1;i++){const a=i*2;idx.push(a,a+2,a+1,a+2,a+3,a+1)}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
   const me=new THREE.Mesh(g,new THREE.MeshStandardMaterial({map:asp,roughness:.95,side:THREE.DoubleSide}));me.receiveShadow=true;S.add(me);
+  // pit entry and exit lanes: paved, widening off the track into pit road (and back), so cars never cross grass
+  {const mk=(s0,s1,inFrom)=>{const R=[];for(let s=s0;s<=s1+.01;s+=3){const k=clamp((s-s0)/(s1-s0),0,1),e=inFrom?smooth01(k):1-smooth01(k);const a=trackAt(T,s,W/2-.2),b=trackAt(T,s,lerp(W/2+1.5,W/2+21,e));R.push([[a.x,a.y+.055,a.z],[b.x,b.y+.055,b.z]])}
+      const n=R.length,pos=[],uv=[],idx=[];R.forEach((r,i)=>r.forEach((q,k)=>{pos.push(...q);uv.push(k,i*3/8)}));for(let i=0;i<n-1;i++){const a=i*2;idx.push(a,a+2,a+1,a+2,a+3,a+1)}
+      const gg=new THREE.BufferGeometry();gg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));gg.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));gg.setIndex(idx);gg.computeVertexNormals();
+      const lm=new THREE.Mesh(gg,new THREE.MeshStandardMaterial({map:asp,roughness:.95,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1}));lm.receiveShadow=true;S.add(lm)};
+    mk(T.pit.from-140,T.pit.from+2,true);mk(T.pit.to-2,T.pit.to+170,false)}
   if(!T.oval){/* garages come from world.js */}
   // pit wall + garages/team haulers on the infield side
   const wm=new THREE.MeshStandardMaterial({color:0xdedede,roughness:.7}),cols=[0xe10600,0x1d4fa8,0xffc400,0x111111,0x2e7d32,0xff6a13,0x5b2c83];
