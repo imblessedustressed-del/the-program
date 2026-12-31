@@ -231,9 +231,12 @@ function entries(L, s, trk) {
     const chassisCond = ST(s) ? (c.chassis.reduce((a, k) => a + k.cond, 0) / Math.max(1, c.chassis.length)) : 1;
     const perf = cp * .55 + dk * .38 + ccr * .07 - (1 - chassisCond) * 20 - c.dmg * 6 + (t.owner ? 0 : 0);
     const rel = ST(s) ? ENGINE_TIERS[t.engine].rel + t.depts.fab.lvl * .006 + (((MAKES[t.make] || {}).bonus || {}).rel || 0) : (PU.find(p => p.id === t.pu).rel / 100) * .9 + t.depts.rel.lvl * .009 + t.parts.rel * .004;
-    out.push({ tid: t.id, num: c.num, did: d.id, name: d.name, team: t.name, c1: t.c1, c2: t.c2, perf, cons: d.cons, craft: d.craft, agg: d.agg + (t.strat.agg === 'aggressive' ? 15 : t.strat.agg === 'conservative' ? -15 : 0),
+    out.push({ tid: t.id, num: c.num, did: d.id, name: d.name, team: t.name, c1: t.c1, c2: t.c2, perf, owned: !!t.owner, cons: d.cons, craft: d.craft, agg: d.agg + (t.strat.agg === 'aggressive' ? 15 : t.strat.agg === 'conservative' ? -15 : 0),
       tire: d.tire, ss: d.ss, wet: d.wet, crew: crewRating(L, t), rel: clamp(rel, .7, .995), strat: (t.depts.strat || t.depts.data).lvl, pitPlan: t.strat.pit, charter: c.charter, human: !!t.owner, ...carSpons(t) });
   }
+  // F1 newcomer rule (owner Dec 31: "3 seconds behind 22nd... no chance to pass anybody"): like real new teams buying customer
+  // gearbox/suspension/data, a car far below the slowest established team only carries a quarter of that deficit.
+  if (s === 'f1') { const ai = out.filter(e => !e.owned).map(e => e.perf); if (ai.length) { const fl = Math.min(...ai) - 1; for (const e of out) if (e.owned && e.perf < fl) e.perf = fl - (fl - e.perf) * .25; } }
   return out;
 }
 
@@ -251,7 +254,7 @@ function race(s, trk, E, seed, opts) {
   // Cup: spread by standing in the field. F1: an absolute scale like the real grid (front to back ~1.5-2% of a lap, ~1.5 s),
   // so a weak car is a few tenths off the backmarkers instead of three seconds, and setup/form swings a team a few tenths a weekend
   const pace = E.map((e, i) => cup ? base * (1 - spread * clamp((e.perf - mean) / sd + form[i], -3, 3) / 4)
-    : base * (1 - clamp(.00075 * (e.perf - mean) + form[i] * .006, -.025, .03)));
+    : base * (1 - clamp(.0006 * (e.perf - mean) + form[i] * .005, -.022, .025)));
   // qualifying
   const q = E.map((e, i) => ({ i, t: pace[i] * (cup ? .985 : .975) + g() * base * (cup ? .0028 : .004) * (1.3 - e.cons / 100) }));
   q.sort((a, b) => a.t - b.t);
@@ -315,7 +318,7 @@ function race(s, trk, E, seed, opts) {
       if (cup && !caution && r() < trk.caut * 1.6 / laps) { caution = 2; scType = 'Y'; const c = order()[Math.floor(r() * N * .8)]; if (c) ev.push([L, 'spin', [c.i], E[c.i].name + ' spins, caution']); }
     }
     // mechanical failures
-    for (const c of C) if (!c.out && r() < (1 - E[c.i].rel) * (cup ? 2.2 : 1.6) / laps) { c.out = L; c.why = cup ? pick2(r, ['Engine', 'Engine', 'Overheating', 'Suspension', 'Transmission']) : pick2(r, ['Power unit', 'Hydraulics', 'Gearbox', 'Power unit', 'Brakes']); ev.push([L, 'dnf', [c.i], E[c.i].name + ' out: ' + c.why.toLowerCase()]); }
+    for (const c of C) if (!c.out && r() < (1 - E[c.i].rel) * (cup ? 2.2 : .45) / laps) { c.out = L; c.why = cup ? pick2(r, ['Engine', 'Engine', 'Overheating', 'Suspension', 'Transmission']) : pick2(r, ['Power unit', 'Hydraulics', 'Gearbox', 'Power unit', 'Brakes']); ev.push([L, 'dnf', [c.i], E[c.i].name + ' out: ' + c.why.toLowerCase()]); }
     const under = caution > 0;
     if (under && !wasUnder && cup) { // lucky dog: the highest-running car one lap down at the moment of the caution gets his lap back
       const o = order(), lt = o[0].t; dog = o.find(c => c.t - lt >= base * .98) || null; dogLeft = dog ? base : 0; }
@@ -332,14 +335,17 @@ function race(s, trk, E, seed, opts) {
         if (under && caution === (scType === 'Y' ? cautionStart(caution) : -1)) {}
         if (under && c._cautionPit !== cautionLaps && L < laps - 2) {
           // caution strategy: four tires, two (right sides), fuel only or stay out, with the sets left in mind
-          const left = laps - L, pos = order().indexOf(c), fuelShort = c.fuel < left && c.fuel < (trk.fuel || 99) * .7;
-          const stay = e.pitPlan === 'track' ? .55 : e.pitPlan === 'tires' ? .05 : .2;
+          // owner Dec 31 ("I pitted when I didn't need to"): a real crew chief's call under yellow.
+          // Fuel first: if he can't make the finish on this tank he has to stop anyway, so stopping under caution is free track position.
+          // Tires: only when they are actually worn for the laps that are left; leaders protect track position late; the back gambles.
+          const left = laps - L, pos = order().indexOf(c), tank = trk.fuel || 99, life = 70 / Math.max(.2, trk.wear), worn = c.tire / life;
+          const needFuel = c.fuel < left, windowOpen = needFuel && c.fuel < tank * .85 && left - c.fuel < tank * .95; // one stop from here gets him home
+          const th = (e.pitPlan === 'tires' ? .28 : e.pitPlan === 'track' ? .6 : .42) + (pos < 5 ? .12 : pos < 12 ? .05 : -.04) + (left < 25 ? .15 : 0);
           let kind = null;
-          if (c.tire > 12 && r() > stay) kind = c.sets >= 1 ? 'F4' : c.sets >= .5 ? 'F2' : 'FO';
-          if (kind === 'F4' && pos < 12 && (e.pitPlan === 'track' || (left < 40 && r() < .4)) && c.sets >= .5) kind = 'F2'; // track position
-          if (kind === 'F4' && c.sets <= 2 && left > (trk.fuel || 99) * 1.8 && r() < .5) kind = 'F2';                 // save a set for the end
-          if (!kind && fuelShort) kind = 'FO';
-          if (kind === 'FO' && !fuelShort && c.tire < 30) kind = null;
+          if (needFuel && (windowOpen || c.fuel < 12)) kind = worn > .2 && c.sets >= 1 ? 'F4' : worn > .1 && c.sets >= .5 ? 'F2' : 'FO';
+          else if (worn > th && left > 8 && r() < .85) kind = c.sets >= 1 && worn > th + .12 ? 'F4' : c.sets >= .5 ? 'F2' : null;
+          if (kind === 'F4' && c.sets <= 2 && left > tank * 1.8 && worn < .7 && r() < .5) kind = 'F2';                     // save a set for the end
+          if (kind === 'F4' && pos < 8 && left < 40 && e.pitPlan !== 'tires' && worn < .6) kind = 'F2';                    // track position late
           if (kind) pitStop(c, true, kind);
           c._cautionPit = cautionLaps;
         } else if (need && !under) pitStop(c, false, c.sets >= 1 ? 'F4' : c.sets >= .5 ? 'F2' : 'FO');
@@ -432,7 +438,7 @@ function qualify(s, trk, E, seed) {
   const r = rng(seed), g = () => { let u = 0, v = 0; while (!u) u = r(); while (!v) v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
   const cup = ST(s), base = trk.lap, N = E.length, spread = cup ? .014 : .04;
   const pf = E.map(e => e.perf), mean = pf.reduce((a, b) => a + b, 0) / N, sd = Math.sqrt(pf.reduce((a, b) => a + (b - mean) * (b - mean), 0) / N) || 1;
-  const q = E.map((e, i) => { const form = g() * (cup ? .75 : .4), pace = cup ? base * (1 - spread * clamp((e.perf - mean) / sd + form, -3, 3) / 4) : base * (1 - clamp(.00075 * (e.perf - mean) + form * .006, -.025, .03));
+  const q = E.map((e, i) => { const form = g() * (cup ? .75 : .4), pace = cup ? base * (1 - spread * clamp((e.perf - mean) / sd + form, -3, 3) / 4) : base * (1 - clamp(.0006 * (e.perf - mean) + form * .005, -.022, .025));
     return { i, t: pace * (cup ? .985 : .975) + g() * base * (cup ? .0028 : .004) * (1.3 - e.cons / 100) }; }).sort((a, b) => a.t - b.t);
   const cut2 = cup ? 10 : (N >= 20 ? N - 6 : 15), r3 = t => Math.round(t * 1000) / 1000;
   return q.map((x, p) => { const e = E[x.i], ev = base * (cup ? .0012 : .0035); // track evolution: later rounds are quicker

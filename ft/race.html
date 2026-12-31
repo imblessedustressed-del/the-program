@@ -139,7 +139,7 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
 <script src="../tv/stad.js?v=3"></script>
 <script src="../tv/venues.js?v=3"></script>
 <script src="tracks.js?v=4"></script>
-<script src="engine.js?v=14"></script>
+<script src="engine.js?v=15"></script>
 <script>let NIGHT=false;</script>
 <script src="world.js?v=11"></script>
 <script src="cars.js?v=10"></script>
@@ -880,10 +880,10 @@ function placeCars(tau,dt,wdt,ffm){
     need=Math.max(0,need);c.push0=c.push;if(c.st.pit)c.pitT=tau;const rj=c.pitT!=null&&tau-c.pitT<2.5&&tau>=c.pitT;
     // soft look-ahead: a car closing on the one in front in its lane starts easing off before it gets there (no bumper-car stops)
     let soft=0;if(!ff)for(const o of placed){if(o.st.pit)continue;const dd=o.Dv-c.D;if(dd<=0||dd>GAP+30)continue;if(Math.abs(o.u-c.u)<CW+.1){const cl=Math.max(0,(c.vT||0)-(o.vT||0)),gapNow=dd-(c.push||0);
-      soft=Math.max(soft,c.D-(o.Dv-GAP-cl*cl/(2*7)))}}
+      soft=Math.max(soft,c.D-(o.Dv-GAP-(T.oval?0:Math.min(6,(c.vT||0)*.07))-cl*cl/(2*7)))}} // road courses: a small speed cushion, so a train compresses smoothly into a hairpin instead of piling up
     const tgt=Math.max(need,Math.max(0,soft)),W1=Math.max(wdt,1e-4);
     if(c.push==null||RACE.cutF>0){c.push=tgt;c.pv=0}
-    else{const h=Math.min(.033,W1),it=Math.ceil(W1/h);for(let q=0;q<it&&q<6;q++){const e=tgt-c.push,K=tgt>c.push?3.2:1.1,A=tgt>c.push?(e>4?14:9):3.5;
+    else{const h=Math.min(.033,W1),it=Math.ceil(W1/h);for(let q=0;q<it&&q<6;q++){const e=tgt-c.push,K=tgt>c.push?(T.oval?3.2:2.4):(T.oval?1.1:1.4),A=tgt>c.push?(e>4?(T.oval?14:11):(T.oval?9:6)):(T.oval?3.5:4.5); // road courses: gentler, earlier lift so a queue into a hairpin flows
         const a=clamp(K*K*e-2*K*(c.pv||0),-A,A);c.pv=clamp((c.pv||0)+a*h,-7,16);c.push+=c.pv*h}
       if(c.push<0){c.push=0;if(c.pv<0)c.pv=0}}
     if(c.push>40)c.push=40;c.Dv=c.D-c.push;if(!rj&&c.push<40)for(let pass=0;pass<2;pass++)for(const o of placed){if(Math.abs(o.u-c.u)<CW-.4&&Math.abs(o.Dv-c.Dv)<GAP-.3){const want=c.D-(o.Dv-(GAP-.3)),p0=c.push0!=null?c.push0:c.push,cap=want-p0<.35||RACE.cutF>0?want:p0+Math.max(wdt,1e-4)*(o.st.wreck?60:40);c.push=Math.min(40,Math.max(c.push,Math.min(want,cap)));c.Dv=c.D-c.push}}
