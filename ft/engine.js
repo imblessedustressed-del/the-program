@@ -412,7 +412,7 @@ function qualify(s, trk, E, seed) {
   const r = rng(seed), g = () => { let u = 0, v = 0; while (!u) u = r(); while (!v) v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
   const cup = s === 'cup', base = trk.lap, N = E.length, spread = cup ? .014 : .04;
   const pf = E.map(e => e.perf), mean = pf.reduce((a, b) => a + b, 0) / N, sd = Math.sqrt(pf.reduce((a, b) => a + (b - mean) * (b - mean), 0) / N) || 1;
-  const q = E.map((e, i) => { const form = g() * (cup ? .75 : .4), pace = base * (1 - spread * clamp((e.perf - mean) / sd + form, -3, 3) / 4);
+  const q = E.map((e, i) => { const form = g() * (cup ? .75 : .4), pace = cup ? base * (1 - spread * clamp((e.perf - mean) / sd + form, -3, 3) / 4) : base * (1 - clamp(.00075 * (e.perf - mean) + form * .006, -.025, .03));
     return { i, t: pace * (cup ? .985 : .975) + g() * base * (cup ? .0028 : .004) * (1.3 - e.cons / 100) }; }).sort((a, b) => a.t - b.t);
   const cut2 = cup ? 10 : (N >= 20 ? N - 6 : 15), r3 = t => Math.round(t * 1000) / 1000;
   return q.map((x, p) => { const e = E[x.i], ev = base * (cup ? .0012 : .0035); // track evolution: later rounds are quicker
