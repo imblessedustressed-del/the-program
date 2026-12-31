@@ -62,6 +62,8 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
 #cflag.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
 #mini{position:absolute;right:12px;top:110px;width:150px;height:150px;background:rgba(0,0,0,.45);border-radius:8px}
 @media (max-width:640px){#tower{width:168px;font-size:11px}.row{height:18px}.row .g{width:42px;font-size:10px}#lapbox .lap{font-size:24px}#mini{width:96px;height:96px;top:86px}#card h1{font-size:36px}#l3{bottom:110px;min-width:260px}#l3 .b{font-size:14px}}
+#rearcam{position:absolute;right:12px;bottom:232px;width:300px;height:84px;border:2px solid rgba(255,255,255,.85);border-radius:4px;display:none;pointer-events:none;box-shadow:0 2px 10px rgba(0,0,0,.5)}#rearcam span{position:absolute;left:0;top:0;background:#e10600;color:#fff;font:900 10px/1 Arial;padding:3px 6px;letter-spacing:.08em}#rearcam b{position:absolute;right:0;top:0;background:rgba(0,0,0,.65);color:#fff;font:800 10px/1 Arial;padding:3px 6px}
+@media (max-width:640px){#rearcam{width:180px;height:50px;bottom:250px}}
 #tele{position:absolute;right:12px;bottom:58px;display:flex;gap:10px;align-items:flex-end;background:rgba(8,10,14,.78);border-bottom:3px solid var(--tc,#e10600);border-radius:6px 6px 0 0;padding:8px 12px;opacity:0;transition:opacity .4s}
 #tele.on{opacity:1}
 #tele .spd{font-size:40px;font-weight:900;font-style:italic;line-height:.9;font-variant-numeric:tabular-nums;min-width:86px;text-align:right}
@@ -109,6 +111,7 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
   <div id="cflag"></div>
   <div id="l3"><div class="t" id="l3t"></div><div class="b" id="l3b"></div></div>
   <div id="tags"></div>
+  <div id="rearcam"><span>REAR CAM</span><b id="rcw"></b></div>
   <div id="tele"><div><div class="who" id="tw">—</div><div class="spd" id="tspd">0<small id="tunit">MPH</small></div></div><div class="gear" id="tgear">N</div>
     <div class="col"><div class="lbl"><span>RPM</span><span id="trpm">0</span></div><div id="rpm"></div><div class="lbl"><span>TIRES</span><span id="ttire">100%</span></div><div class="bar"><i id="btire"></i></div><div class="lbl"><span>FUEL</span><span id="tfuel">100%</span></div><div class="bar"><i id="bfuel"></i></div></div></div>
   <div id="radio"><i id="radw">CREW CHIEF</i><span id="radt"></span></div>
@@ -1004,6 +1007,20 @@ function tickCrews(dt,tau){
 /* ---------------- cameras ---------------- */
 let cockpit=null,camTV=null,camCut=0,camShotT=0,shotKind='';
 const tvPosts=[];
+let MIR=null; // rear-view mirror: a small render of the road behind, mirrored left-right
+function mirrorRT(){if(MIR)return MIR;const rt=new THREE.WebGLRenderTarget(512,128);rt.texture.encoding=THREE.sRGBEncoding;rt.texture.wrapS=THREE.RepeatWrapping;rt.texture.repeat.x=-1;rt.texture.offset.x=1;
+  const cam=new THREE.PerspectiveCamera(24,4,.5,1500);MIR={rt,cam,mat:new THREE.MeshBasicMaterial({map:rt.texture}),k:0};return MIR}
+// NASCAR-style rear-facing camera: a picture-in-picture of the traffic behind the focus car
+let RC=null,rearOn=true;
+function rearCam(seg,info){const el=$('rearcam');const fc=RACE&&RACE.cars&&(RACE.cars[focus]||(info&&info.lead));
+  const on=rearOn&&fc&&!fc.st.out&&seg&&seg.kind!=='ff'&&(shotKind==='cockpit'||shotKind==='chase'||shotKind==='tv')&&!fc.st.stopped;
+  el.style.display=on?'block':'none';if(!on)return;
+  if(!RC)RC=new THREE.PerspectiveCamera(46,300/84,.4,1500);
+  const e=new THREE.Vector3(0,1.25,-2.75),t=new THREE.Vector3(0,.95,-40);fc.obj.updateMatrixWorld();fc.obj.localToWorld(e);fc.obj.localToWorld(t);RC.position.copy(e);RC.up.set(0,1,0);RC.lookAt(t);
+  const r=el.getBoundingClientRect(),W=R.domElement.clientWidth,H=R.domElement.clientHeight;RC.aspect=r.width/r.height;RC.updateProjectionMatrix();
+  const vis=cockpit&&cockpit.visible;if(vis)cockpit.visible=false;
+  R.setScissorTest(true);R.setScissor(r.left,H-r.bottom,r.width,r.height);R.setViewport(r.left,H-r.bottom,r.width,r.height);R.render(S,RC);R.setScissorTest(false);R.setViewport(0,0,W,H);
+  if(vis)cockpit.visible=true;const d=fc.driver||fc.name||'';$('rcw').textContent='#'+fc.num+' '+String(d).toUpperCase()}
 function buildCockpit(cup){ // real cockpit built in the car's own space (x = left, y = up, z = forward); parented to the focus car
   const g=new THREE.Group(),M=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.75,metalness:.1},o||{}));
   const blk=M(0x0c0d0f,{roughness:.9}),tube=M(0x2a2c30,{roughness:.35,metalness:.7}),pad=M(0x17181b,{roughness:1}),carbon=M(0x16171a,{roughness:.45,metalness:.3});
@@ -1039,7 +1056,7 @@ function buildCockpit(cup){ // real cockpit built in the car's own space (x = le
     const net=new THREE.Mesh(new THREE.PlaneGeometry(1.15,.32),new THREE.MeshBasicMaterial({map:ctex(256,72,(x,w,h)=>{x.clearRect(0,0,w,h);x.strokeStyle='#0d0d0d';x.lineWidth=3;for(let i=-h;i<w+h;i+=14){x.beginPath();x.moveTo(i,0);x.lineTo(i+h,h);x.stroke();x.beginPath();x.moveTo(i+h,0);x.lineTo(i,h);x.stroke()}x.lineWidth=6;x.strokeRect(2,2,w-4,h-4)}),transparent:true,side:THREE.DoubleSide,depthWrite:false}));
     net.position.set(.72,1.13,-.3);net.rotation.y=Math.PI/2;g.add(net);
     // rear-view mirror at the top of the windshield
-    const mir=new THREE.Mesh(new THREE.BoxGeometry(.42,.075,.03),[blk,blk,blk,blk,M(0x9fb2c4,{roughness:.08,metalness:.95}),blk]);mir.position.set(.02,1.2,.47);mir.rotation.x=-.25;g.add(mir);
+    const mir=new THREE.Group();mir.position.set(.08,1.205,.42);mir.rotation.x=-.1;mir.rotation.y=-.1;g.add(mir);{const hou=new THREE.Mesh(new THREE.BoxGeometry(.5,.105,.05),M(0x050505,{roughness:.6}));hou.position.z=.02;mir.add(hou);const gl=new THREE.Mesh(new THREE.PlaneGeometry(.46,.072),mirrorRT().mat);gl.rotation.y=Math.PI;gl.position.z=-.006;mir.add(gl);const arm2=T1([.08,1.26,.44],[.08,1.24,.43],.012,blk)}g.userData.mirEye=new THREE.Vector3(.06,1.2,.3);
     // gauge pod in front of the driver
     const pod=new THREE.Mesh(new THREE.BoxGeometry(.5,.19,.06),carbon);pod.position.set(EX,.925,.5);pod.rotation.x=-.5;g.add(pod);
     const dsp=new THREE.Mesh(new THREE.PlaneGeometry(.44,.165),new THREE.MeshBasicMaterial({map:dtex}));dsp.position.set(EX,.935,.405);dsp.rotation.x=.5;dsp.rotation.y=Math.PI;g.add(dsp);
@@ -1051,7 +1068,7 @@ function buildCockpit(cup){ // real cockpit built in the car's own space (x = le
     for(let k=0;k<3;k++){const an=k*Math.PI*2/3-Math.PI/2,sp=new THREE.Mesh(new THREE.BoxGeometry(.16,.03,.012),M(0x8a8d92,{metalness:.8,roughness:.3}));sp.position.set(Math.cos(an)*.09,Math.sin(an)*.09,0);sp.rotation.z=an;wh.add(sp)}
     const hub=new THREE.Mesh(new THREE.CylinderGeometry(.045,.05,.06,14),M(0x3a3c40,{metalness:.7}));hub.rotation.x=Math.PI/2;wh.add(hub);
     for(const sd of [1,-1]){const h=new THREE.Mesh(new THREE.SphereGeometry(.042,10,8),glove);h.scale.set(1.1,1.3,.9);h.position.set(sd*.17,.02,.0);wh.add(h)}
-    T1([EX+.165,.82,.16],[EX+.3,.84,-.32],.045,arm);T1([EX-.165,.82,.16],[EX-.32,.84,-.32],.045,arm);
+    g.userData.arms=[[T1([0,0,0],[0,1,0],.045,arm),new THREE.Vector3(EX+.3,.84,-.32),new THREE.Vector3(.17,.02,0)],[T1([0,0,0],[0,1,0],.045,arm),new THREE.Vector3(EX-.32,.84,-.32),new THREE.Vector3(-.17,.02,0)]];
     g.userData.wheel=wh;
   } else {
     g.userData.eye=new THREE.Vector3(0,.99,.33);g.userData.look=new THREE.Vector3(0,.82,30);
@@ -1065,7 +1082,8 @@ function buildCockpit(cup){ // real cockpit built in the car's own space (x = le
       const h=new THREE.Mesh(new THREE.SphereGeometry(.043,10,8),glove);h.scale.set(1.1,1.35,1);h.position.set(sd*.155,0,-.025);wh.add(h)}
     const scr=new THREE.Mesh(new THREE.PlaneGeometry(.16,.07),new THREE.MeshBasicMaterial({map:dtex}));scr.position.set(0,.01,-.017);scr.rotation.y=Math.PI;wh.add(scr);
     for(let k=0;k<4;k++){const kn=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.012,10),M([0xd02020,0xffd000,0x2060ff,0xffffff][k]));kn.rotation.x=Math.PI/2;kn.position.set(-.09+k*.06,-.05,-.017);wh.add(kn)}
-    T1([.155,.8,.64],[.24,.74,.2],.04,arm);T1([-.155,.8,.64],[-.24,.74,.2],.04,arm);
+    g.userData.arms=[[T1([0,0,0],[0,1,0],.04,arm),new THREE.Vector3(.24,.74,.2),new THREE.Vector3(.155,0,-.025)],[T1([0,0,0],[0,1,0],.04,arm),new THREE.Vector3(-.24,.74,.2),new THREE.Vector3(-.155,0,-.025)]];
+    for(const sd of [1,-1]){const mf=new THREE.Mesh(new THREE.PlaneGeometry(.13,.06),mirrorRT().mat);mf.position.set(sd*.42,.9,.728);mf.rotation.y=Math.PI+sd*.18;g.add(mf)}g.userData.mirEye=new THREE.Vector3(0,1.0,.3);
     g.userData.wheel=wh;
   }
   g.visible=false;S.add(CAM);return g;
@@ -1148,7 +1166,8 @@ function updateCamera(dt,tau,seg,info){
     const up=new THREE.Vector3(Math.sin(-h.lat*.006),1,0).normalize().applyQuaternion(fc.obj.quaternion);
     CAM.position.copy(cpos);CAM.up.copy(up);CAM.lookAt(tmpV);
     fov=cup?70:72;camCut=0;CAM.fov=fov;CAM.near=.05;CAM.updateProjectionMatrix();
-    {const ci=Math.floor((((D%T.L)+T.L)%T.L)/T.ds)%T.N;h.wh=lerp(h.wh||0,clamp(T.curv[ci]*(cup?45:24),-1.6,1.6),k);if(U.wheel)U.wheel.rotation.z=h.wh}
+    {const ci=Math.floor((((D%T.L)+T.L)%T.L)/T.ds)%T.N,tt2=performance.now()/1000;h.wh=lerp(h.wh||0,clamp(-T.curv[ci]*(cup?45:24),-1.6,1.6)+Math.sin(tt2*1.7)*.025+Math.sin(tt2*4.1)*.012,k);
+      if(U.wheel){U.wheel.rotation.z=h.wh;U.wheel.updateMatrix();if(U.arms)for(const [m,sh,gl] of U.arms){const g2=gl.clone().applyMatrix4(U.wheel.matrix);const dv=g2.clone().sub(sh),len=dv.length();m.position.copy(sh).add(g2).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dv.normalize());m.scale.set(1,len,1)}}}
     if(U.dash&&tt-U.dash.last>.08){U.dash.last=tt;drawDash(U.dash,fc,cup)}
     return mode}
   if(CAM.near!==.3){CAM.near=.3;CAM.updateProjectionMatrix()}
@@ -1407,7 +1426,10 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min(.1,(now-last)/1
   const fo=fc.obj.position;sun.position.set(fo.x+300,fo.y+500,fo.z+200);sun.target.position.copy(fo);
   if(window.crowdMat&&crowdMat.userData.sh)crowdMat.userData.sh.uniforms.uT.value=now/1000;
   if(T.blimp){const a=now/1000*.012;T.blimp.position.set(Math.cos(a)*T.Rmax*.8,T.Rmax*.35+160,Math.sin(a)*T.Rmax*.8);T.blimp.rotation.y=-a}
+  if(cockpit&&cockpit.visible&&MIR&&cockpit.parent){MIR.k^=1;if(MIR.k){const car=cockpit.parent,U=cockpit.userData,e=U.mirEye.clone(),t=new THREE.Vector3(U.mirEye.x*.3,.9,-60);car.localToWorld(e);car.localToWorld(t);
+      MIR.cam.position.copy(e);MIR.cam.up.set(0,1,0);MIR.cam.lookAt(t);car.visible=false;R.setRenderTarget(MIR.rt);R.render(S,MIR.cam);R.setRenderTarget(null);car.visible=true}}
   R.render(S,CAM);
+  rearCam(seg,info);
 }
 
 /* ---------------- controls ---------------- */
