@@ -141,7 +141,7 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
 <script src="tracks.js?v=4"></script>
 <script src="engine.js?v=14"></script>
 <script>let NIGHT=false;</script>
-<script src="world.js?v=9"></script>
+<script src="world.js?v=11"></script>
 <script src="cars.js?v=10"></script>
 <script>
 'use strict';
@@ -383,16 +383,18 @@ function buildTrack(){
 }
 function buildPitRoad(){
   const W=T.W,cupS=T.series==='cup',P=T.oval?Math.min(Math.max(T.L*.2,40*9.2+110),T.L*.55,800):Math.min(Math.max(T.L*.1,11*13+110),T.L*.3,450);
-  // pit wall between the apron and pit road; Cup stalls sit against the wall (over-the-wall crews), F1 boxes against the garages
-  T.pit={from:-P*.45,to:P*.55,box:P*.05,len:P,off:W/2+15,wall:W/2+9.4,fast:cupS?W/2+17.6:W/2+12.8,stall:cupS?W/2+12.3:W/2+18.2,crew:cupS?W/2+8.4:W/2+22.5,vlim:cupS?24.6:22.2};
+  // Cup (owner Dec 31: crews were on the wrong side of the wall): track, apron, fast lane, stalls, PIT WALL, crews + war wagons, garages.
+  // F1: pit wall between the track and pit lane, boxes against the garages.
+  T.pit={from:-P*.45,to:P*.55,box:P*.05,len:P,off:W/2+15,wall:cupS?W/2+19.3:W/2+9.4,fast:cupS?W/2+12.2:W/2+12.8,stall:cupS?W/2+16.4:W/2+18.2,crew:cupS?W/2+20.3:W/2+22.5,vlim:cupS?24.6:22.2};
+  const padIn=W/2+10,padOut=cupS?T.pit.wall-.2:W/2+21;
   const rows=[],asp=ctex(128,64,(g,w,h)=>{noiseFill(g,w,h,'#6d6e70',40,1500);g.fillStyle='#ddd';g.fillRect(0,0,w,3);g.fillStyle='#f6c400';g.fillRect(0,h-4,w,3);for(let x=0;x<w;x+=32){g.fillStyle='#fff';g.fillRect(x,8,2,h-16)}},true);
-  for(let s=T.pit.from;s<=T.pit.to;s+=4){const a=trackAt(T,s,W/2+10),b=trackAt(T,s,W/2+21);rows.push([[a.x,a.y+.06,a.z],[b.x,b.y+.06,b.z]])}
+  for(let s=T.pit.from;s<=T.pit.to;s+=4){const a=trackAt(T,s,padIn),b=trackAt(T,s,padOut);rows.push([[a.x,a.y+.06,a.z],[b.x,b.y+.06,b.z]])}
   // open ribbon
   const n=rows.length,pos=[],uv=[],idx=[];rows.forEach((r,i)=>{r.forEach((p,k)=>{pos.push(...p);uv.push(k,i*4/8)})});for(let i=0;i<n-1;i++){const a=i*2;idx.push(a,a+2,a+1,a+2,a+3,a+1)}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
   const me=new THREE.Mesh(g,new THREE.MeshStandardMaterial({map:asp,roughness:.95,side:THREE.DoubleSide}));me.receiveShadow=true;S.add(me);
   // pit entry and exit lanes: paved, widening off the track into pit road (and back), so cars never cross grass
-  {const mk=(s0,s1,inFrom)=>{const R=[];for(let s=s0;s<=s1+.01;s+=3){const k=clamp((s-s0)/(s1-s0),0,1),e=inFrom?smooth01(k):1-smooth01(k);const a=trackAt(T,s,W/2-.2),b=trackAt(T,s,lerp(W/2+1.5,W/2+21,e));R.push([[a.x,a.y+.055,a.z],[b.x,b.y+.055,b.z]])}
+  {const mk=(s0,s1,inFrom)=>{const R=[];for(let s=s0;s<=s1+.01;s+=3){const k=clamp((s-s0)/(s1-s0),0,1),e=inFrom?smooth01(k):1-smooth01(k);const a=trackAt(T,s,W/2-.2),b=trackAt(T,s,lerp(W/2+1.5,padOut,e));R.push([[a.x,a.y+.055,a.z],[b.x,b.y+.055,b.z]])}
       const n=R.length,pos=[],uv=[],idx=[];R.forEach((r,i)=>r.forEach((q,k)=>{pos.push(...q);uv.push(k,i*3/8)}));for(let i=0;i<n-1;i++){const a=i*2;idx.push(a,a+2,a+1,a+2,a+3,a+1)}
       const gg=new THREE.BufferGeometry();gg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));gg.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));gg.setIndex(idx);gg.computeVertexNormals();
       const lm=new THREE.Mesh(gg,new THREE.MeshStandardMaterial({map:asp,roughness:.95,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1}));lm.receiveShadow=true;S.add(lm)};
@@ -403,8 +405,8 @@ function buildPitRoad(){
   { // pit wall wrapped in made-up sponsor panels on both faces, white cap on top (owner Dec 31: sponsorship signage everywhere)
     const pw=ctex(2048,64,(g,w,h)=>{let x=0,k=3;while(x<w){const t=ADS[k++%ADS.length],cs=[['#fff','#c8102e'],['#111','#ffd100'],['#1d4fa8','#fff'],['#e10600','#fff'],['#f4f4f4','#111'],['#2e7d32','#fff']][k%6];g.font='900 italic 30px Arial';const tw=g.measureText(t).width+44;g.fillStyle=cs[0];g.fillRect(x,6,tw,h-12);g.fillStyle=cs[1];g.fillText(t,x+22,44);g.fillStyle='rgba(0,0,0,.35)';g.fillRect(x+tw-2,6,2,h-12);x+=tw}g.fillStyle='#e8e8e8';g.fillRect(0,0,w,6);g.fillRect(0,h-6,w,6)},true);
     pw.wrapS=THREE.RepeatWrapping;const pm=new THREE.MeshStandardMaterial({map:pw,roughness:.6,side:THREE.DoubleSide,emissive:new THREE.Color(NIGHT?0xffffff:0),emissiveMap:pw,emissiveIntensity:NIGHT?.3:0});
-    for(const u of [W/2+9.15,W/2+9.65]){const rows=[];for(let s=T.pit.from-6;s<=T.pit.to+6;s+=3){const a=trackAt(T,s,u);rows.push([[a.x,a.y,a.z],[a.x,a.y+1.05,a.z]])}const m=ribbonOpen(S,rows,pm);const uv=m.geometry.attributes.uv,fl=u<W/2+9.4?-1:1;for(let i=0;i<uv.count;i++)uv.setX(i,fl*uv.getX(i)*(T.pit.len+12)/90)}
-    const cap=[];for(let s=T.pit.from-6;s<=T.pit.to+6;s+=3){const a=trackAt(T,s,W/2+9.1),b=trackAt(T,s,W/2+9.7);cap.push([[a.x,a.y+1.06,a.z],[b.x,b.y+1.06,b.z]])}ribbonOpen(S,cap,wm)}
+    for(const u of [T.pit.wall-.25,T.pit.wall+.25]){const rows=[];for(let s=T.pit.from-6;s<=T.pit.to+6;s+=3){const a=trackAt(T,s,u);rows.push([[a.x,a.y,a.z],[a.x,a.y+1.05,a.z]])}const m=ribbonOpen(S,rows,pm);const uv=m.geometry.attributes.uv,fl=u>T.pit.wall?-1:1;for(let i=0;i<uv.count;i++)uv.setX(i,fl*uv.getX(i)*(T.pit.len+12)/90)}
+    const cap=[];for(let s=T.pit.from-6;s<=T.pit.to+6;s+=3){const a=trackAt(T,s,T.pit.wall-.3),b=trackAt(T,s,T.pit.wall+.3);cap.push([[a.x,a.y+1.06,a.z],[b.x,b.y+1.06,b.z]])}ribbonOpen(S,cap,wm)}
   if(T.oval)for(let s=T.pit.from+10,k=0;s<=T.pit.to-10;s+=14,k++){const a=trackAt(T,s,W/2+28);const h=new THREE.Mesh(new THREE.BoxGeometry(12,4,4.5),new THREE.MeshStandardMaterial({color:cols[k%cols.length],roughness:.5}));h.position.set(a.x,a.y+2,a.z);h.rotation.y=Math.atan2(a.tx,a.tz)+Math.PI/2;h.castShadow=true;S.add(h)}
 }
 function buildKerbsAndRunoff(){
@@ -889,6 +891,45 @@ function placeCars(tau,dt,wdt,ffm){
   // pull each inside-row car up alongside the car ahead of it (eased, never a jump); fades away once the green is out
   for(const c of live){const r=RS&&RS.get(c);let tg=0;if(r&&r.ahead)tg=clamp(r.ahead.D-c.D,0,18)*clamp(1-Math.abs((c.u||0)-r.u)/1.2,0,1);const cur=c.fo||0,mx=Math.max(wdt,1e-4)*(r?9:3);
     c.fo=RACE.cutF>0?tg:cur+clamp(tg-cur,-mx,mx);if(c.st.pit||c.st.out||ff)c.fo=0;if(c.fo)c.Dv=(c.Dv!=null?c.Dv:c.D)+c.fo}
+  // CAUTION FORMATION (owner Dec 31: "they're bumping around... restart very awkward... everyone two by two"):
+  // under yellow every car gathers into its slot behind the leader (single file, 9 m apart), lapped cars at the tail like the real lineup;
+  // on the last half caution lap the field folds into clean two-wide rows (Cup) and holds them through the green, then eases back to the race.
+  // Deterministic slots, so nobody bumps, drifts or drives through anybody under caution.
+  if(!ff&&tau>0&&RACE.cauP){const cp=RACE.cauP.find(p=>tau>=p.t0-.01&&tau<p.t1+14);
+    if(cp){const inC=tau<cp.t1,since=tau-cp.t0,after=tau-cp.t1,W1=Math.max(wdt,1e-4);
+      // global weight: gathers over the first ~28 s of the caution, holds, then releases ~4-11 s after the green
+      const Wg=inC?Math.min(1,since/28):1-smooth01(clamp((after-4)/7,0,1));
+      for(const c of list){if(c.pendC!==cp){c.pendC=cp;const lc=Math.floor((c.D-(c._off||0))/L);c.pendV=!!c.pits&&[0,1,2,3].some(k=>c.pits[lc+k]!=null);c.pitDone=false}if(c.st.pit)c.pitDone=true}
+      const pend=c=>inC&&c.pendV&&!c.pitDone; // a car about to pit under this yellow stays on its own line until it has pitted
+      const F=live.filter(c=>!c.st.pit&&!c.st.wreck&&!c.st.out&&!c.st.done&&!pend(c)).sort((a,b)=>(b.D-(b._off||0))-(a.D-(a._off||0))); // lineup order = race order (lead lap first, lapped cars at the tail)
+      if(F.length&&Wg>0){const lead=F[0],raw0=lead.Dv!=null?lead.Dv:lead.D,vl=Math.max(0,lead.vT||0);
+        // smoothed anchor: when the leader pits under yellow the next car takes over the point gently (no jump down the field)
+        if(RACE.fA==null||RACE.fAc!==cp){RACE.fA=raw0;RACE.fAc=cp}else{const pr=RACE.fA+vl*W1,e=raw0-pr-Math.round((raw0-pr)/L)*L;RACE.fA=pr+clamp(e,-7*W1,7*W1)}
+        const LD=RACE.fA;RACE.fAt=tau;const SP1=RACE.cup?9:11,SP2=RACE.cup?11:11;
+        const lane=T.oval?-.18*T.W:0,uOut=T.oval?-.27*T.W:-1.7,uIn=T.oval?.06*T.W:1.7;
+        // two-wide from about half a lap before the green (Cup only)
+        const lapT=Math.max(8,L/Math.max(12,lead.vT||25)),dbl=RACE.cup?smooth01(clamp((tau-(cp.t1-lapT*.55))/7,0,1)):0;
+        const wrap=x=>{x=((x%L)+L)%L;return x>L/2?x-L:x};
+        // the two-wide lineup is frozen the moment it forms, so nobody swaps lanes on the way to the green
+        if(dbl>0&&RACE.dblC!==cp){RACE.dblC=cp;RACE.dblMap=new Map();F.forEach((c,k)=>RACE.dblMap.set(c,k))}
+        if(dbl>0)F.forEach(c=>{if(!RACE.dblMap.has(c))RACE.dblMap.set(c,RACE.dblMap.size)});
+        F.forEach((c,i0)=>{c.fw=Math.min(1,(c.fw||0)+W1/(inC&&since<28?28:10)); // a car rejoining from pit road catches the tail over a few seconds
+          const w=Math.min(Wg,c.fw);if(w<=0)return;
+          const sl=dbl>0?RACE.dblMap.get(c):i0,r=lerp(i0*SP1,Math.floor(sl/2)*SP2,dbl),ut=lerp(lane,sl%2?uIn:uOut,dbl);
+          if(c.fr==null)c.fr=r;c.fr+=clamp(r-c.fr,-9*W1,9*W1); // slots move up smoothly when a car ahead peels off to pit road
+          const sd=LD-c.fr,cur=c.Dv!=null?c.Dv:c.D,raw=sd-cur,ref=c.fk==null?0:c.fk,del=raw-Math.round((raw-ref)/L)*L;c.fk=del; // stay on the same lap as last frame
+          // while gathering, cars dropping back pull to the inside, cars catching up run high (nobody drives through anybody)
+          const hw=T.W/2-1.3,rem=del*(1-w),gl=rem<-8?hw:rem>8?-hw:ut;if(c.passT>0)c.passT-=W1;const tu=!inC?ut:c.passT>0?-hw:Math.abs(rem)>8?gl:ut;
+          if(c.fu==null)c.fu=c.u==null?tu:c.u;c.fu+=clamp(tu-c.fu,-2.6*W1,2.6*W1);
+          c.foff=del*w;c.Dv=cur+c.foff;c.u=lerp(c.u==null?c.fu:c.u,c.fu,inC&&(Math.abs(rem)>8||c.passT>0)?1:w); /* a car still moving to its slot goes around the line on its own lane */if(w>.98)c.uv=0;c.push=0;c.pv=0;c.fo=0})}
+        // guard: in the formation nobody sits on top of anybody (front to back, same lane = at least a car length plus a bit behind)
+        if(F.length&&Wg>0&&RACE.fA!=null){const LD=RACE.fA,G2=RACE.cup?6.2:6.6,CWg=(RACE.cup?2.35:2.45)+.1,arr=F.filter(c=>(c.fw||0)>0).map(c=>{let r=LD-c.Dv;r-=Math.round(r/L)*L;return{c,r,k:c.gp!=null?c.gp:r}}).sort((a,b)=>a.k-b.k),done=[]; // keep last frame's order: nobody pops through anybody
+          for(const q of arr){let r=q.r;const want=q.r;for(let pass=0;pass<2;pass++)for(const o of done)if(Math.abs(o.c.u-q.c.u)<CWg&&r>o.r-G2&&r<o.r+G2){if(want<o.r-1)q.c.passT=3;r=o.r+G2}
+            {const e=r-q.r,g0=q.c.gofs||0;q.c.gofs=g0+clamp(e-g0,-4*W1,(e>g0+3?60:20)*W1);if(q.c.gofs<.01)q.c.gofs=0;const dd=q.c.gofs;if(dd){q.c.Dv-=dd;q.c.foff=(q.c.foff||0)-dd;q.r+=dd}}q.c.gp=q.r;done.push(q)}}
+      for(const c of list)if(c.st.pit||c.st.out||c.st.wreck||c.st.done){c.fw=0;c.fk=null;c.fr=null;c.fu=null;c.gp=null;c.gofs=0}}
+    else for(const c of list){c.fw=0;c.fk=null;c.fr=null;c.fu=null;c.gp=null;c.passT=0;c.gofs=0}
+    // a car that leaves the formation (pits, wrecks) lets go of its slot offset gently instead of popping back
+    for(const c of list)if(!c.fw&&c.foff){c.foff-=Math.round(c.foff/L)*L;c.foff*=1-Math.min(1,Math.max(wdt,1e-4)*1.4);if(Math.abs(c.foff)<.05)c.foff=0;if(c.Dv!=null)c.Dv+=c.foff}}
   for(const c of live)if(c._off){c.D-=c._off;if(c.Dv!=null)c.Dv-=c._off;c._off=0}
   for(const c of placed)if(c._ru!==undefined){c.u=c._ru;delete c._ru}
   for(const c of list){if(!placed.includes(c)){c.push=(c.push||0)*(1-Math.min(1,Math.max(wdt,1e-4)*1.2));if(c.st.out||c.st.done||ff)c.push=0;c.Dv=c.D-c.push;c.lastPlaced=0}
@@ -929,7 +970,7 @@ function placeCars(tau,dt,wdt,ffm){
     if(last&&lf>.6){const k=(lf-.6)/.4;pAhead=38+k*k*Math.min(L*.35,600);const pd=(((lead.D+pAhead)%L)+L)%L;
       if(T.pit&&(pd>L+T.pit.from-140||pd<T.pit.to)){const into=clamp((pd>L/2?pd-(L+T.pit.from-140):pd+140)/140,0,1);pU=lerp(T.oval?-T.W*.18:0,T.pit.fast,smooth01(into));if(pd<T.pit.to&&pd>T.pit.from+60)PACE.visible=false}}
     const cs=RACE.cauP&&RACE.cauP.find(p=>tau>=p.t0&&tau<p.t1);if(cs&&tau-cs.t0<5){pAhead+= (5-(tau-cs.t0))*25}} // just out: catching up to the leader
-  if(PACE.visible){const pD=lead.Dv+pAhead,p=trackAt(T,pD,pU!=null?pU:T.oval?-T.W*.18:T.line[Math.floor((((pD)%L+L)%L)/T.ds)%T.N]);PACE.position.set(p.x,p.y,p.z);PACE.rotation.set(0,Math.atan2(p.tx,p.tz),-p.bank,'YXZ');PACE.userData.bar.material.color.setHex(Math.sin(performance.now()/120)>0?0xffb000:0x442200)}
+  if(PACE.visible){const pD=(RACE.fAt===tau&&RACE.fA!=null?RACE.fA+Math.round(((lead.Dv)-RACE.fA)/L)*L:lead.Dv)+pAhead,p=trackAt(T,pD,pU!=null?pU:T.oval?-T.W*.18:T.line[Math.floor((((pD)%L+L)%L)/T.ds)%T.N]);PACE.position.set(p.x,p.y,p.z);PACE.rotation.set(0,Math.atan2(p.tx,p.tz),-p.bank,'YXZ');PACE.userData.bar.material.color.setHex(Math.sin(performance.now()/120)>0?0xffb000:0x442200)}
   return {lead,fl,lapIdx,live};
 }
 // smoke & sparks
@@ -1058,8 +1099,8 @@ function cameraman(withTripod){const m=crewman(new THREE.Color(0x1b1d22),new THR
 function buildAtmosphere(){
   const W=T.W,G=new THREE.Group();S.add(G);const face=(o,p,toward)=>{o.rotation.y=Math.atan2(toward.x-p.x,toward.z-p.z)};
   // camera crews: on pit road (between stalls, crew side), at the start/finish line, and on the infield at the corner exits
-  if(T.pit){const P=T.pit;for(let k=0;k<6;k++){const s=P.from+(P.len)*(k+.5)/6,p=trackAt(T,s,P.crew+(RACE.cup?1.1:-1.5)),q=trackAt(T,s,P.stall);const m=cameraman(k%3===0);m.position.set(p.x,p.y,p.z);face(m,p,q);m.rotation.y+=(k%2?.6:-.6);G.add(m)}}
-  for(let k=0;k<8;k++){const s=T.L*(k+.25)/8,p=trackAt(T,s,W/2+(T.oval?6:7)),q=trackAt(T,s+40,0);if(T.pit&&s>T.pit.from-30&&s<T.pit.to+30)continue;
+  if(T.pit){const P=T.pit,ss=RACE.cars.map(c=>c.stallS).filter(v=>v!=null).sort((a,b)=>a-b),lo=ss.length?ss[0]-9:P.from+8,hi=ss.length?ss[ss.length-1]+9:P.to-8;for(let k=0;k<4;k++){const s=k<2?lo-k*5:hi+(k-2)*5,p=trackAt(T,s,RACE.cup?P.wall+1.3:P.crew-1.5),q=trackAt(T,s+(k<2?20:-20),P.stall);const m=cameraman(k%3===0);m.position.set(p.x,p.y,p.z);face(m,p,q);m.rotation.y+=(k%2?.6:-.6);G.add(m)}}
+  for(let k=0;k<8;k++){const s=T.L*(k+.25)/8,p=trackAt(T,s,W/2+(T.oval?16:14)),q=trackAt(T,s+40,0);if(T.pit&&(s>T.L+T.pit.from-170||s<T.pit.to+190))continue;if(window.wTrackHash&&wTrackHash().near(p.x,p.z,8)<W/2+5)continue;
     const m=cameraman(true);m.position.set(p.x,p.y,p.z);face(m,p,q);G.add(m);
     if(k%2===0){const ph=cameraman(false);ph.position.set(p.x+(q.z-p.z)*.01,p.y,p.z-(q.x-p.x)*.01);ph.position.x+=1.6;face(ph,ph.position,q);G.add(ph)}}
   // scaffold camera towers on the outside of the corners (operator up top)
@@ -1079,7 +1120,7 @@ function buildAtmosphere(){
   for(let k=0;k<14&&nb<10;k++){const s=T.L*(k+.6)/14,inside=k%3===2,u=inside?W/2+(T.oval?40:34):-W/2-(T.oval?16:30),p=trackAt(T,s,u),q=trackAt(T,s,0);
     if(T.pit&&inside&&s>T.pit.from-60&&s<T.pit.to+80)continue;if(th&&th.near(p.x,p.z,14)<W/2+6)continue;
     const g=new THREE.Group();g.position.set(p.x,p.y,p.z);face(g,p,q);G.add(g);const bw=T.oval?16:12,bh=bw*.375,hh=inside?4:(T.oval?11:5);
-    const board=new THREE.Mesh(new THREE.PlaneGeometry(bw,bh),bb(brands[(k*5+3)%brands.length]));board.position.y=hh+bh/2;g.add(board);
+    const board=new THREE.Mesh(new THREE.PlaneGeometry(bw,bh),bb(brands[(k*5+3)%brands.length]));board.position.y=hh+bh/2;g.add(board);const back=new THREE.Mesh(new THREE.PlaneGeometry(bw,bh),bb(brands[(k*5+7)%brands.length]));back.position.set(0,hh+bh/2,-.3);back.rotation.y=Math.PI;g.add(back);
     const frame=new THREE.Mesh(new THREE.BoxGeometry(bw+.3,bh+.3,.25),new THREE.MeshStandardMaterial({color:0x2a2c30}));frame.position.set(0,hh+bh/2,-.16);g.add(frame);
     for(const x of [-bw*.3,bw*.3]){const pp=new THREE.Mesh(new THREE.CylinderGeometry(.25,.3,hh,8),sm);pp.position.set(x,hh/2,-.3);g.add(pp)}nb++}
   // infield grass logo (big made-up sponsor painted on the grass, readable from the main grandstand / blimp)
@@ -1103,13 +1144,13 @@ function buildPitCrews(){
     for(const x of [-2.3,2.3]){const l=new THREE.Mesh(new THREE.PlaneGeometry(.12,7.2),stripe);l.rotation.x=-Math.PI/2;l.position.set(x,.03,0);box.add(l)}
     if(cup){ // pit box number painted on the asphalt where the car stops (crew side), like the real stalls
       const pn=new THREE.Mesh(new THREE.PlaneGeometry(1.5,1.5),new THREE.MeshBasicMaterial({map:ctex(128,128,(x,w,h)=>{x.clearRect(0,0,w,h);x.strokeStyle='#f4f4f4';x.lineWidth=8;x.strokeRect(6,6,w-12,h-12);x.fillStyle=c.c1;x.fillRect(14,14,w-28,h-28);x.fillStyle=c.c2;x.font='900 italic 64px Arial';x.textAlign='center';x.fillText(c.num,w/2,86)}),transparent:true,polygonOffset:true,polygonOffsetFactor:-2}));
-      pn.rotation.x=-Math.PI/2;pn.rotation.z=Math.PI/2*Math.sign(P.crew-P.stall);pn.position.set(Math.sign(P.crew-P.stall)*1.6,.035,4.4);box.add(pn)}
+      pn.rotation.x=-Math.PI/2;pn.rotation.z=-Math.PI/2*Math.sign(P.crew-P.stall);pn.position.set(Math.sign(P.crew-P.stall)*1.6,.035,4.4);box.add(pn)}
     const crewSide=Math.sign(P.crew-P.stall),n=cup?6:10,suit=new THREE.Color(c.c1),helm=new THREE.Color(c.c2);
     const men=[];for(let k=0;k<n;k++){const m=crewman(suit,k%2?helm:new THREE.Color(0xf2f2f2));box.add(m);men.push(m)}
     if(cup){ // war wagon behind the wall: tool box, monitors, awning in team colors
       const ww=new THREE.Group();ww.position.set(P.crew-P.stall+1.4*crewSide,0,0);box.add(ww);buildWarWagon(ww,c,crewSide);
       const sign=new THREE.Mesh(new THREE.PlaneGeometry(1.2,.6),new THREE.MeshBasicMaterial({map:ctex(128,64,(x,w,h)=>{x.fillStyle=c.c1;x.fillRect(0,0,w,h);x.fillStyle=c.c2;x.font='900 italic 44px Arial';x.textAlign='center';x.fillText(c.num,w/2,48)}),side:THREE.DoubleSide}));
-      sign.position.set(-crewSide*.9,4.15,-1.1);sign.rotation.y=Math.PI/2;ww.add(sign);
+      sign.position.set(-crewSide*.9,4.15,-1.1);sign.rotation.y=-crewSide*Math.PI/2;ww.add(sign);
       // pit sign on a pole over the stall
       const ps=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:ctex(64,64,(x,w,h)=>{x.fillStyle=c.c1;x.fillRect(0,0,w,h);x.fillStyle='#fff';x.fillRect(6,6,52,52);x.fillStyle='#111';x.font='900 italic 34px Arial';x.textAlign='center';x.fillText(c.num,32,44)}),side:THREE.DoubleSide}));ps.position.set(P.crew-P.stall+.6*crewSide,4.2,3);box.add(ps)}
     else{ // F1: light gantry over the box
@@ -1284,14 +1325,14 @@ function setupTVPosts(){
   // fan grid so no camera ever sits inside a grandstand
   const grid=new Set();if(typeof FANS!=='undefined')for(const f of FANS)grid.add(Math.floor(f[0]/10)+','+Math.floor(f[2]/10));
   const nearFans=(x,z,r)=>{const R=Math.ceil(r/10);const i0=Math.floor(x/10),j0=Math.floor(z/10);for(let i=-R;i<=R;i++)for(let j=-R;j<=R;j++)if(grid.has((i0+i)+','+(j0+j)))return true;return false};
-  const okSpot=(p)=>!nearFans(p.x,p.z,22)&&(!T.DF||T.DF.d(p.x,p.z)>T.W/2+2.5);
+  const okSpot=(p)=>!nearFans(p.x,p.z,22)&&(!T.DF||T.DF.d(p.x,p.z)>T.W/2+2.5)&&!(T.rvZone&&[[0,0],[25,0],[-25,0],[0,25],[0,-25]].some(([a,b])=>T.rvZone(p.x+a,p.z+b)));
   const n=T.oval?16:22;
   for(let k=0;k<n;k++){const s=k*T.L/n,ci=Math.floor(s/T.ds)%T.N;let pick=null;
     const street=T.trk.type==='street'||['mon','sgp','aze','lvg','mia','sau','mad'].includes(T.trk.id);const opts=T.oval?[[1,7],[1,16],[1,30],[-1,26],[-1,40]]:street?[[T.curv[ci]>0?-1:1,3.5],[T.curv[ci]>0?1:-1,3.5],[1,6],[-1,6]]:[[T.curv[ci]>0?-1:1,15],[T.curv[ci]>0?1:-1,15],[1,26],[-1,26],[1,40],[-1,40]];
     for(const [sd,o] of opts){const p=trackAt(T,s,sd*(T.W/2+o));if(okSpot(p)){pick={s,pos:new THREE.Vector3(p.x,p.y+(T.oval?8:7),p.z)};break}}
     if(pick)tvPosts.push(pick)}
   // start/finish camera (infield side, high, clear of the crowd)
-  let lc=null;for(const o of [6,24,36]){const p=trackAt(T,-30,T.W/2+o);if(okSpot(p)){lc=new THREE.Vector3(p.x,p.y+10,p.z);break}}
+  let lc=null;for(const o of [6,24,36]){const p=trackAt(T,-30,T.W/2+o);if(okSpot(p)){lc=new THREE.Vector3(p.x,p.y+(T.oval?22:10),p.z);break}} // ovals: up on the flag-stand tower so it sees over the infield
   if(!lc){const p=trackAt(T,-30,T.W/2+6);lc=new THREE.Vector3(p.x,p.y+12,p.z)}
   tvPosts.push({s:0,pos:lc,line:true});T.okSpot=okSpot;
 }
@@ -1364,7 +1405,7 @@ function updateCamera(dt,tau,seg,info){
     else if(mode==='aerial'){const a=tau*.0009+.6,r=T.bounds.r*1.05+180;cpos.set(T.bounds.cx+Math.cos(a)*r,T.bounds.r*.62+160,T.bounds.cz+Math.sin(a)*r);clook.set(T.bounds.cx,0,T.bounds.cz);fov=50;lerpK=camCut?1:Math.min(1,dt*.8)}
     else if(mode==='aerialLow'){const D=fc.Dv||fc.D,a=trackAt(T,D-60,-T.W*2.5),b=trackAt(T,D+30,0);cpos.set(a.x,a.y+75,a.z);clook.set(b.x,b.y,b.z);fov=42;lerpK=Math.min(1,dt*2)}
     else if(mode==='orbit'){const a=tau*.35;cpos.set(o.x+Math.cos(a)*14,o.y+4.5,o.z+Math.sin(a)*14);clook.set(o.x,o.y+1,o.z);fov=48}
-    else if(mode==='pitwide'){const P=T.pit,D=fc.Dv!=null?fc.Dv:fc.D;const p=trackAt(T,D-38,P.wall-(cup?5:3));cpos.set(p.x,p.y+11,p.z);clook.set(o.x,o.y+.5,o.z);fov=34;lerpK=Math.min(1,dt*2.5)}
+    else if(mode==='pitwide'){const P=T.pit,D=fc.Dv!=null?fc.Dv:fc.D;const p=trackAt(T,D-38,cup?P.wall+5:P.wall-3);cpos.set(p.x,p.y+11,p.z);clook.set(o.x,o.y+.5,o.z);fov=34;lerpK=Math.min(1,dt*2.5)}
     else if(mode==='crew'){const cr=fc.crew;if(cr){const bx=cr.box;bx.updateMatrixWorld();const sd=cr.side;cpos.set(-sd*4.6,3.4,-7.4);bx.localToWorld(cpos);clook.set(0,.7,.6);bx.localToWorld(clook)}else{cpos.set(o.x+6,o.y+3,o.z+6);clook.copy(o)}fov=44;lerpK=camCut?1:Math.min(1,dt*2.5)}
     if(camCut||!CAM.userData.look){CAM.position.copy(cpos);camFov=fov;camCut=0;CAM.userData.look=clook.clone()}
     else{CAM.position.lerp(cpos,lerpK);camFov+=(fov-camFov)*Math.min(1,dt*3);CAM.userData.look.lerp(clook,Math.min(1,dt*7))}}

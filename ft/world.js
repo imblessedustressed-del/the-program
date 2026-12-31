@@ -47,8 +47,8 @@ function wDistField(E,cell){
 }
 /* ---------- terrain in the stadium style: vertex-colored ground, hills/mountains/snow, ocean or lake ---------- */
 function wTerrain(G,b,DF,E){
-  const seg=180,geo=new THREE.PlaneGeometry(E*2,E*2,seg,seg);geo.rotateX(-Math.PI/2);
-  const p=geo.attributes.position,cols=[],base=new THREE.Color(b.ground),snow=new THREE.Color('#f2f4f7'),rock=new THREE.Color(b.desert?'#a9714a':'#6d6a63'),sand=new THREE.Color('#d8c48f'),mow=new THREE.Color(b.desert?'#b49a6c':'#3f7f2a');
+  const seg=256,geo=new THREE.PlaneGeometry(E*2,E*2,seg,seg);geo.rotateX(-Math.PI/2);
+  const p=geo.attributes.position,cols=[],base=new THREE.Color(b.ground),snow=new THREE.Color('#f2f4f7'),rock=new THREE.Color(b.desert?'#a9714a':'#6d6a63'),sand=new THREE.Color('#d8c48f'),mow=new THREE.Color(b.desert?'#b49a6c':'#3f7f2a'),infieldG=new THREE.Color('#4a8a32'),haze=new THREE.Color('#c3d3e1');
   const seed=(T.trk.id.charCodeAt(0)*7+T.trk.id.length)%17,amp=b.mtn?(b.snow?520:330):b.hills?85:b.desert?16:5;
   const od=new THREE.Vector2(Math.cos(b.odir||0),Math.sin(b.odir||0)),Rt=T.Rmax;
   // the ground next to the circuit follows the circuit's own height (it used to sink under the lake/sea level: 'driving through water')
@@ -59,8 +59,8 @@ function wTerrain(G,b,DF,E){
     if(b.lake&&!T.oval){const lx=x-Math.cos(seed)*(Rt+500),lz=z-Math.sin(seed)*(Rt+500);if(Math.hypot(lx,lz)<380)h=Math.min(h,-6)}
     return h};
   for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),h=H(x,z);p.setY(i,h);const c=base.clone();c.offsetHSL(0,0,noise(x*3,z*3,seed+9)*.06);
-    const d=DF.d(x,z);if(d<260||DF.inside(x,z))c.lerp(mow,.55);
-    if(b.mtn&&h>amp*.25)c.lerp(rock,Math.min(1,(h-amp*.25)/(amp*.3)));if(b.snow&&h>amp*.6)c.lerp(snow,Math.min(1,(h-amp*.6)/(amp*.12)));if(b.ocean){const sp=x*od.x+z*od.y,th=Rt*.55+220;if(sp>th-90&&sp<th+70)c.lerp(sand,.8)}c.convertSRGBToLinear();cols.push(c.r,c.g,c.b)}
+    const d=DF.d(x,z);if(T.oval&&DF.inside(x,z))c.copy(infieldG).offsetHSL(0,0,noise(x*2,z*2,seed+3)*.04);else if(d<260||DF.inside(x,z))c.lerp(mow,.55);
+    if(b.mtn&&h>amp*.25)c.lerp(rock,Math.min(1,(h-amp*.25)/(amp*.3)));if(b.snow&&h>amp*.6)c.lerp(snow,Math.min(1,(h-amp*.6)/(amp*.12)));if(b.ocean){const sp=x*od.x+z*od.y,th=Rt*.55+220;if(sp>th-90&&sp<th+70)c.lerp(sand,.8)}if(!NIGHT){const far=Math.hypot(x,z)-Rt-900;if(far>0)c.lerp(haze,Math.min(.55,far/(E*.9)))}c.convertSRGBToLinear();cols.push(c.r,c.g,c.b)}
   geo.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));geo.computeVertexNormals();
   const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}));m.receiveShadow=true;m.position.y=0;G.add(m);
   if(b.ocean||b.lake){const w=new THREE.Mesh(new THREE.PlaneGeometry(E*2,E*2),new THREE.MeshStandardMaterial({color:b.ocean?0x1d4f73:0x2a5a6e,roughness:.12,metalness:.55}));w.rotation.x=-Math.PI/2;w.position.y=-2.2;G.add(w)}
@@ -68,11 +68,11 @@ function wTerrain(G,b,DF,E){
 }
 /* ---------- lawns: mowed-stripe grass right beside the track (infield of ovals, verges on road courses) ---------- */
 function wLawn(G,b){
-  const street=STREET_IDS.includes(T.trk.id);const stripe=wTex(256,256,(g,w,h)=>{if(street){wNoise(g,w,h,'#9b9a96',40,6000);g.strokeStyle='rgba(0,0,0,.18)';for(let i=0;i<w;i+=32){g.beginPath();g.moveTo(i,0);g.lineTo(i,h);g.stroke();g.beginPath();g.moveTo(0,i);g.lineTo(w,i);g.stroke()}return}wNoise(g,w,h,b.desert&&!T.oval?'#b9a272':'#3f8a2c',40,5000);for(let i=0;i<4;i++){g.fillStyle='rgba(255,255,255,.055)';g.fillRect(0,i*64,w,32)}},true);
+  const street=STREET_IDS.includes(T.trk.id);const stripe=wTex(256,256,(g,w,h)=>{if(street){wNoise(g,w,h,'#9b9a96',40,6000);g.strokeStyle='rgba(0,0,0,.18)';for(let i=0;i<w;i+=32){g.beginPath();g.moveTo(i,0);g.lineTo(i,h);g.stroke();g.beginPath();g.moveTo(0,i);g.lineTo(w,i);g.stroke()}return}wNoise(g,w,h,b.desert&&!T.oval?'#b9a272':'#4a8a32',40,5000);for(let i=0;i<4;i++){g.fillStyle='rgba(255,255,255,.055)';g.fillRect(0,i*64,w,32)}},true);
   if(T.oval){ // infield lawn polygon from the apron's inner edge
     const pts=[];for(let i=0;i<T.N;i+=2){const a=trackAt(T,i*T.ds,T.W/2+10);pts.push(new THREE.Vector2(a.x,-a.z))}
     const sh=new THREE.Shape(pts),g=new THREE.ShapeGeometry(sh,1);g.rotateX(-Math.PI/2);
-    const uv=g.attributes.uv,pp=g.attributes.position;for(let i=0;i<pp.count;i++)uv.setXY(i,pp.getX(i)/40,pp.getZ(i)/40);
+    const uv=g.attributes.uv,pp=g.attributes.position;for(let i=0;i<pp.count;i++){uv.setXY(i,pp.getX(i)/40,pp.getZ(i)/40);if(T.DF)pp.setY(i,T.DF.e(pp.getX(i),pp.getZ(i))+.15)}g.computeVertexNormals();
     stripe.repeat.set(1,1);const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({map:stripe,roughness:1,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:2}));m.position.y=-.2;m.receiveShadow=true;G.add(m);
     if(/^day/.test(T.trk.id)){ // Lake Lloyd in the Daytona infield
       const l=new THREE.Mesh(new THREE.CircleGeometry(T.Rmax*.2,48),new THREE.MeshStandardMaterial({color:0x245f7a,roughness:.1,metalness:.5}));l.scale.set(1.6,.7,1);l.rotation.x=-Math.PI/2;l.position.set(T.Rmax*.15,-.08,T.Rmax*.05);G.add(l)}
@@ -298,8 +298,8 @@ function wScenery(G,b,DF,H,E){
     const tg=new THREE.CylinderGeometry(.5,.7,5,5);tg.translate(0,2.5,0)}
   if(nPalm){const tg=new THREE.CylinderGeometry(.45,.75,18,6);tg.translate(0,9,0);const lg=new THREE.ConeGeometry(7,3,8);lg.translate(0,18.5,0);const pts=[];for(let i=0;i<nPalm;i++){const p=pos(45,E*.6,1);if(p)pts.push([p,.7+rnd()*.6])}
     let a=0,c=0;inst(tg,M2('#7a5a3a'),pts.length,o=>{const q=pts[a++];o.position.set(...q[0]);o.scale.setScalar(q[1]);return 1});inst(lg,M2('#2f6b2a'),pts.length,o=>{const q=pts[c++];o.position.set(...q[0]);o.scale.setScalar(q[1]);o.rotation.y=q[1]*9;return 1})}
-  if(b.desert){const bodyG=new THREE.CylinderGeometry(.78,1,1,9,4);bodyG.translate(0,.5,0);const rockM=M2('#a8643e'),capM=M2('#c98d5e');const B=[];for(let i=0;i<30;i++){const p=pos(900,E,1);if(!p)continue;B.push({x:p[0],z:p[2],y:p[1]-25,w:40+rnd()*150,h:60+rnd()*110,rot:rnd()*6})}
-    const body=new THREE.InstancedMesh(bodyG,rockM,B.length),cap=new THREE.InstancedMesh(bodyG,capM,B.length),o=new THREE.Object3D();B.forEach((q,i)=>{o.position.set(q.x,q.y,q.z);o.rotation.set(0,q.rot,0);o.scale.set(q.w,q.h,q.w*.7);o.updateMatrix();body.setMatrixAt(i,o.matrix);o.position.y=q.y+q.h;o.scale.set(q.w*.79,6,q.w*.55);o.updateMatrix();cap.setMatrixAt(i,o.matrix)});G.add(body,cap)}
+  if(b.desert&&!b.mtn){const bodyG=new THREE.CylinderGeometry(.62,1,1,11,4);bodyG.translate(0,.5,0);const rockM=M2('#a8643e'),capM=M2('#c98d5e');const B=[];for(let i=0;i<30;i++){const p=pos(900,E,1);if(!p)continue;B.push({x:p[0],z:p[2],y:p[1]-45,w:40+rnd()*150,h:60+rnd()*110,rot:rnd()*6})}
+    const body=new THREE.InstancedMesh(bodyG,rockM,B.length),cap=new THREE.InstancedMesh(bodyG,capM,B.length),o=new THREE.Object3D();B.forEach((q,i)=>{o.position.set(q.x,q.y,q.z);o.rotation.set(0,q.rot,0);o.scale.set(q.w,q.h,q.w*.7);o.updateMatrix();body.setMatrixAt(i,o.matrix);o.position.y=q.y+q.h;o.scale.set(q.w*.63,6,q.w*.44);o.updateMatrix();cap.setMatrixAt(i,o.matrix)});G.add(body,cap)}
   if(b.plains&&!b.city){const g=new THREE.CylinderGeometry(4,4,24,10);g.translate(0,12,0);inst(g,M2('#b9bcc0',{metalness:.6,roughness:.4}),22,o=>{const p=pos(500,E,1);if(!p)return 0;o.position.set(...p);o.scale.setScalar(.8+rnd()*.6);return 1});
     const bg=new THREE.BoxGeometry(16,10,26);bg.translate(0,5,0);inst(bg,M2('#8e2a22'),16,o=>{const p=pos(500,E,1);if(!p)return 0;o.position.set(...p);o.rotation.y=rnd()*6;return 1})}
   // city: street circuits get buildings right along the barriers; other cities a skyline on one side
@@ -310,12 +310,28 @@ function wScenery(G,b,DF,H,E){
       sp.push({x:p[0],y:p[1]-1,z:p[2],w:bw,d:bd,h,rot:rnd()*1.5,kind:h>60?'tower':h>22?'mid':'low',style:b.desert?'desert':'cool'})}
     cityBuildings(G,sp,rnd,NIGHT)}
   // RVs, haulers and fan camping in oval infields
-  if(T.oval){const rv=new THREE.BoxGeometry(2.6,3.2,10);rv.translate(0,1.6,0);const im=new THREE.InstancedMesh(rv,new THREE.MeshStandardMaterial({color:0xffffff,roughness:.5}),1200);const o=new THREE.Object3D(),col=new THREE.Color();let k=0;
-    for(let i=0;i<6000&&k<1200;i++){const x=(rnd()*2-1)*T.Rmax,z=(rnd()*2-1)*T.Rmax;if(!DF.inside(x,z)||DF.d(x,z)<T.W/2+48)continue;if(/^day/.test(T.trk.id)&&Math.hypot((x-T.Rmax*.15)/1.6,(z-T.Rmax*.05)/.7)<T.Rmax*.22)continue;
-      const gx=Math.round(x/14)*14,gz=Math.round(z/5)*5;if(rnd()<.25)continue;o.position.set(gx,0,gz);o.rotation.y=Math.PI/2+(rnd()-.5)*.04;o.updateMatrix();im.setMatrixAt(k,o.matrix);col.setHSL(rnd(),.1+rnd()*.4,.55+rnd()*.4);im.setColorAt(k,col);k++}
-    im.count=k;G.add(im);
+  if(T.oval){ // infield RV compound (owner Dec 31: the old pastel boxes covered the whole infield): neat rows on the backstretch side only,
+    // on a paved lot with lanes, white/cream/silver motorhomes with a stripe and a pulled-out awning
+    const o=new THREE.Object3D(),col=new THREE.Color(),p0=trackAt(T,0,0),cx=T.bounds.cx,cz=T.bounds.cz,fx=p0.x-cx,fz=p0.z-cz,fl=Math.hypot(fx,fz)||1;
+    T.rvZone=(x,z)=>ok(x,z,70);
+    const ok=(x,z,m)=>DF.inside(x,z)&&DF.d(x,z)>T.W/2+(m||82)&&((x-cx)*fx+(z-cz)*fz)/fl<-T.Rmax*.08&&!(/^day/.test(T.trk.id)&&Math.hypot((x-T.Rmax*.15)/1.6,(z-T.Rmax*.05)/.7)<T.Rmax*.24);
+    const spots=[];const ax=-fz/fl,az=fx/fl; // rows run parallel to the frontstretch
+    for(let r=-T.Rmax;r<=T.Rmax;r+=16)for(let q=-T.Rmax;q<=T.Rmax;q+=4.2){const x=cx+ax*q-fx/fl*r,z=cz+az*q-fz/fl*r;if(ok(x,z)&&ok(x+ax*6,z+az*6)&&ok(x-ax*6,z-az*6)&&rnd()>.12)spots.push([x,z])}
+    if(spots.length){const lot=[];for(let r=-T.Rmax;r<=T.Rmax;r+=8)for(let q=-T.Rmax;q<=T.Rmax;q+=8){const x=cx+ax*q-fx/fl*r,z=cz+az*q-fz/fl*r;if(ok(x,z,76))lot.push([x,z])}
+      const lotG=new THREE.PlaneGeometry(8.4,8.4);lotG.rotateX(-Math.PI/2);const lm=new THREE.InstancedMesh(lotG,new THREE.MeshStandardMaterial({color:0x5a5c60,roughness:.95}),lot.length);lot.forEach(([x,z],i)=>{o.position.set(x,DF.e(x,z)+.05,z);o.rotation.set(0,Math.atan2(ax,az),0);o.updateMatrix();lm.setMatrixAt(i,o.matrix)});lm.receiveShadow=true;G.add(lm);
+      const yaw=Math.atan2(fx,fz),N=Math.min(spots.length,700);
+      const body=new THREE.BoxGeometry(2.55,3.3,11.5);body.translate(0,1.85,0);const cab=new THREE.BoxGeometry(2.5,1.4,1.2);cab.translate(0,1.0,6.3);
+      const strip=new THREE.BoxGeometry(2.6,.32,11.6);strip.translate(0,1.55,0);const win=new THREE.BoxGeometry(2.62,.62,8.4);win.translate(0,2.65,.6);
+      const awn=new THREE.BoxGeometry(2.4,.06,6.5);awn.translate(-2.4,3.05,.3);
+      const mk=(g,m)=>{const im=new THREE.InstancedMesh(g,m,N);G.add(im);return im};
+      const B=mk(body,new THREE.MeshStandardMaterial({color:0xffffff,roughness:.45,metalness:.15})),C=mk(cab,new THREE.MeshStandardMaterial({color:0x1b1d22,roughness:.3,metalness:.4})),
+        S2=mk(strip,new THREE.MeshStandardMaterial({color:0xffffff,roughness:.5})),Wn=mk(win,new THREE.MeshStandardMaterial({color:0x141a22,roughness:.15,metalness:.6})),A=mk(awn,new THREE.MeshStandardMaterial({color:0xffffff,roughness:.8,side:THREE.DoubleSide}));
+      const bodyC=['#f3f1ec','#ece6d8','#dcdcd8','#c9ccd0','#f7f7f5','#e5ddcc'],strC=['#7a1f1f','#1d3557','#2b2b2b','#8a6d3b','#355f9a','#5b2c83','#a33','#2e5b3a'],awC=['#f4f4f4','#d9cdb0','#1d4fa8','#c8102e','#2e7d32','#ffd100','#ff6a13'];
+      for(let k=0;k<N;k++){const [x,z]=spots[k];o.position.set(x,DF.e(x,z)+.05,z);o.rotation.set(0,yaw+(k%2?Math.PI:0),0);o.updateMatrix();for(const im of [B,C,S2,Wn,A])im.setMatrixAt(k,o.matrix);
+        col.set(bodyC[k%bodyC.length]).convertSRGBToLinear();B.setColorAt(k,col);col.set(strC[(k*7)%strC.length]).convertSRGBToLinear();S2.setColorAt(k,col);col.set(awC[(k*5)%awC.length]).convertSRGBToLinear();A.setColorAt(k,col)}
+      for(const im of [B,C,S2,Wn,A]){im.count=N;im.castShadow=true}}
     // outside camping/parking lots around the speedway
-    const car=new THREE.BoxGeometry(2,1.5,4.4);car.translate(0,.75,0);const cm=new THREE.InstancedMesh(car,new THREE.MeshStandardMaterial({roughness:.4,metalness:.3}),3500);k=0;const pal=['#f2f2f0','#1c1d20','#8d9196','#b5121b','#1d3f8a','#c9c3b4','#2e5b3a'];
+    const car=new THREE.BoxGeometry(2,1.5,4.4);car.translate(0,.75,0);const cm=new THREE.InstancedMesh(car,new THREE.MeshStandardMaterial({roughness:.4,metalness:.3}),3500);let k=0;const pal=['#f2f2f0','#1c1d20','#8d9196','#b5121b','#1d3f8a','#c9c3b4','#2e5b3a'];
     for(let i=0;i<12000&&k<3500;i++){const x=(rnd()*2-1)*(T.Rmax+500),z=(rnd()*2-1)*(T.Rmax+500);const d=DF.d(x,z);if(DF.inside(x,z)||d<140||d>420)continue;const sx=Math.round(x/3)*3,sz=Math.round(z/6)*6;o.position.set(sx,H(sx,sz)+.05,sz);o.rotation.y=0;o.updateMatrix();cm.setMatrixAt(k,o.matrix);col.set(pal[k%pal.length]);cm.setColorAt(k,col);k++}
     cm.count=k;G.add(cm)}
 }
