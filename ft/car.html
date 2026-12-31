@@ -5,11 +5,11 @@
 <canvas id="c"></canvas><div id="tag"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>let NIGHT=false;</script>
-<script src="cars.js?v=9"></script>
+<script src="cars.js?v=10"></script>
 <script>
 // Showroom: one car on a turntable. ?s=cup|f1&num&name&team&c1&c2&spon&sps=a|b|c&make
 const Q=new URLSearchParams(location.search),SER=Q.get('s')||'cup';
-const car={num:Q.get('num')||'00',name:Q.get('name')||'',team:Q.get('team')||'',c1:Q.get('c1')||'#d40000',c2:Q.get('c2')||'#ffffff',spon:Q.get('spon')||'',sps:(Q.get('sps')||'').split('|').filter(Boolean),make:Q.get('make')||''};
+const car={num:Q.get('num')||'00',name:Q.get('name')||'',team:Q.get('team')||'',c1:Q.get('c1')||'#d40000',c2:Q.get('c2')||'#ffffff',spon:Q.get('spon')||'',sps:(Q.get('sps')||'').split('|').filter(Boolean),make:Q.get('make')||'',truck:SER==='trk'};
 document.getElementById('tag').textContent='#'+car.num+' · '+(car.spon||car.team);
 const cv=document.getElementById('c');
 const R=new THREE.WebGLRenderer({canvas:cv,antialias:true});R.setPixelRatio(Math.min(2,devicePixelRatio));R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.1;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;

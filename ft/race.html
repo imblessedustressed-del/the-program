@@ -138,11 +138,11 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="../tv/stad.js?v=3"></script>
 <script src="../tv/venues.js?v=3"></script>
-<script src="tracks.js?v=3"></script>
-<script src="engine.js?v=13"></script>
+<script src="tracks.js?v=4"></script>
+<script src="engine.js?v=14"></script>
 <script>let NIGHT=false;</script>
 <script src="world.js?v=8"></script>
-<script src="cars.js?v=9"></script>
+<script src="cars.js?v=10"></script>
 <script>
 'use strict';
 const SB_URL='https://kvqpzuipvodetdnijmzb.supabase.co',SB_KEY='sb_publishable_wBAMjvvaJjAhC9f1V-2MPw_7WkrDPbO';
@@ -1556,10 +1556,11 @@ function showResults(){
 /* =========================================================================
    LOAD
    ========================================================================= */
+let LAD='cup';const LADN={cup:'CUP SERIES',xs:'NATIONAL SERIES',trk:'TRUCK SERIES',dev:'DEVELOPMENT SERIES',f1:'FORMULA WORLD'};
 async function loadReplay(){
   if(Q.get('race')){const sb=supabase.createClient(SB_URL,SB_KEY);const {data,error}=await sb.from('races').select('rec,replay').eq('id',+Q.get('race')).single();if(error||!data)throw new Error('Race not found');window.REC=data.rec;return data.replay}
   // demo: run the real engine right here on any track
-  const s=Q.get('s')||'cup',tid=Q.get('t')||(s==='cup'?'dayt':'mon');
+  const s=Q.get('s')||'cup',tid=Q.get('t')||(s==='f1'?'mon':'dayt');
   const L=FT.create(+(Q.get('seed')||7));const trk=FT_TRACKS[s].find(x=>x.id===tid)||FT_TRACKS[s][0];
   const E=FT.entries(L,s,trk);const mine=Q.get('me')?+Q.get('me'):null;
   E.forEach((e,i)=>{e.human=mine!=null?e.num===mine:i===((E.length*.4)|0)});
@@ -1571,8 +1572,8 @@ function introCard(){
   const trk=T.trk,cup=RACE.cup;const g=RP.grid.slice(0,6).map((ci,p)=>{const c=RP.cars[ci];return `<span style="display:inline-block;margin:3px 6px;font-weight:700"><b style="background:${c.c1};color:${c.c2};padding:1px 6px;border-radius:2px;font-style:italic">${c.num}</b> ${c.name}</span>`}).join('');
   const me=RACE.cars.filter(c=>c.human).map(c=>`#${c.num} ${c.name} starts P${c.grid+1}`).join(' · ');
   const demo=!Q.get('race');
-  let picker='';if(demo){const s=RP.s;picker=`<div style="margin-top:14px"><select id="ds"><option value="cup"${s==='cup'?' selected':''}>Cup Series</option><option value="f1"${s==='f1'?' selected':''}>Formula World</option></select><select id="dt">${FT_TRACKS[s].map(x=>`<option value="${x.id}"${x.id===trk.id?' selected':''}>${x.name}</option>`).join('')}</select></div>`}
-  $('cardin').innerHTML=`<h2>${cup?'CUP SERIES':'FORMULA WORLD CHAMPIONSHIP'} · ${night?'UNDER THE LIGHTS':'LIVE'}</h2><h1>${trk.name.toUpperCase()}</h1>
+  let picker='';if(demo){const s=LAD;picker=`<div style="margin-top:14px"><select id="ds">${Object.keys(LADN).map(k=>`<option value="${k}"${s===k?' selected':''}>${LADN[k]}</option>`).join('')}</select><select id="dt">${FT_TRACKS[s].map(x=>`<option value="${x.id}"${x.id===trk.id?' selected':''}>${x.name}</option>`).join('')}</select></div>`}
+  $('cardin').innerHTML=`<h2>${LAD==='f1'?'FORMULA WORLD CHAMPIONSHIP':LADN[LAD]} · ${night?'UNDER THE LIGHTS':'LIVE'}</h2><h1>${trk.name.toUpperCase()}</h1>
   <p style="margin-top:10px">${cup?trk.city+', '+trk.st+' · '+trk.len+' miles · '+trk.laps+' laps · '+trk.bank+'° banking':trk.city+', '+trk.country+' · '+trk.km+' km · '+trk.laps+' laps'}</p>
   <p style="margin-top:12px;color:#ffd84a;letter-spacing:2px;font-size:12px">FRONT OF THE FIELD</p><p>${g}</p>${me?`<p style="margin-top:8px;color:#ffd84a">⭐ ${me}</p>`:''}
   <p style="margin-top:10px;font-size:13px;color:#888">Broadcast: the first laps, every crash and restart, every pit cycle and the last five laps live, the rest from above with every car tagged. Or watch the full race, lap by lap.</p>${picker}
@@ -1585,11 +1586,12 @@ function introCard(){
 (async function main(){
   try{
     initGL();sharedGeo();smokeTex=ctex(64,64,(g,w,h)=>{const gr=g.createRadialGradient(w/2,h/2,2,w/2,h/2,w/2);gr.addColorStop(0,'rgba(255,255,255,.9)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,w,h)});
-    RP=await loadReplay();parseFlags();
-    const trk=FT_TRACKS[RP.s].find(x=>x.id===RP.track);T=buildTrackData(RP.s,trk);
-    $('series').textContent=RP.s==='cup'?'CUP SERIES':'FORMULA WORLD';$('trkn').textContent=trk.name;
+    RP=await loadReplay();LAD=RP.s;if(LAD!=='f1')RP.s='cup'; // every stock series (Cup, National, Trucks, Development) races under the Cup rules
+    parseFlags();
+    const trk=FT_TRACKS[LAD].find(x=>x.id===RP.track);T=buildTrackData(RP.s,trk);
+    $('series').textContent=LADN[LAD]||'CUP SERIES';$('trkn').textContent=trk.name;
     buildWorld();buildRace(RP);
-    for(const c of RACE.cars){c.obj=RP.s==='cup'?cupCar(c):f1Car(c);S.add(c.obj);c.st={};if(c.damaged)addDamage(c)}
+    for(const c of RACE.cars){if(LAD==='trk')c.truck=1;c.obj=RP.s==='cup'?cupCar(c):f1Car(c);S.add(c.obj);c.st={};if(c.damaged)addDamage(c)}
     PACE=paceCar(RP.s);cockpit=buildCockpit(RP.s==='cup');setupTVPosts();buildPitCrews();
     myIdx=RACE.cars.findIndex(c=>c.human);focus=myIdx>=0?myIdx:RP.grid[0];
     $('bfoc').innerHTML=RACE.cars.map(c=>`<option value="${c.idx}">${c.human?'⭐ ':''}#${c.num} ${c.name}</option>`).join('');$('bfoc').value=focus;

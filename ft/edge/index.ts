@@ -20,7 +20,7 @@ async function load(k: string) { const { data, error } = await sb.rpc("ft_fetch"
 async function store(k: string, v: number, L: any) { const { data, error } = await sb.rpc("ft_store", { k, old_v: v, d: L }); if (error) throw error; return data as number; }
 async function publish(F: any, L: any, only?: string[]) {
   const ops: any[] = [sb.from("league").upsert({ id: 1, view: F.view(L), updated: new Date().toISOString() })];
-  for (const s of ["cup", "f1"]) {
+  for (const s of (F.SERIES || ["cup", "f1"])) { if (!L[s]) continue;
     ops.push(sb.from("market").upsert({ series: s, data: F.marketView(L, s), updated: new Date().toISOString() }));
     for (const t of L[s].teams) if (t.owner && (!only || only.includes(t.owner))) ops.push(sb.from("team_private").upsert({ team: t.id, owner: t.owner, series: s, data: F.teamDetail(L, s, t), updated: new Date().toISOString() }));
   }

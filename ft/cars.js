@@ -119,13 +119,17 @@ function cupPx(){return (typeof window!=='undefined'&&window.CARTEX)||1024} // t
 const CUP_MAKE={ // per manufacturer: nose height and hood drop, windshield/rear-window stations, roof height, tail lip
   apex:{noseTop:.6,hoodPow:1.5,zW:.98,zR:-1.68,zRT:-.72,zFT:.3,roof:1.3,tail:1.0},
   vanguard:{noseTop:.68,hoodPow:1.9,zW:.9,zR:-1.58,zRT:-.66,zFT:.26,roof:1.31,tail:1.02},
-  titan:{noseTop:.62,hoodPow:1.7,zW:1.0,zR:-1.72,zRT:-.8,zFT:.36,roof:1.29,tail:.99}};
+  titan:{noseTop:.62,hoodPow:1.7,zW:1.0,zR:-1.72,zRT:-.8,zFT:.36,roof:1.29,tail:.99},
+  // Truck Series pickup (owner Dec 31, 2026): tall beltline, blunt nose, cab forward, flat tonneau-covered bed, tailgate
+  truck:{truck:1,noseTop:.8,hoodPow:1.15,zW:1.12,zR:-.42,zRT:-.22,zFT:.62,roof:1.66,tail:1.04,base:1.06}};
 const CUP_WF=1.55,CUP_WR=-1.5,CUP_RA=.45;
 function cupProf(M,z){const L2=CUPL/2;
   let hw=.975-Math.max(0,z-1.95)**2*.32-Math.max(0,-2.15-z)**2*.55;
   hw+=.014*Math.exp(-(((z-CUP_WF)/.35)**2))+.014*Math.exp(-(((z-CUP_WR)/.35)**2));
   let top;
-  if(z>M.zW){const k=Math.min(1,(z-M.zW)/(L2-M.zW));top=.96-Math.pow(k,M.hoodPow)*(.96-M.noseTop)}
+  if(M.truck){hw=.99-Math.max(0,z-2.2)**2*.4-Math.max(0,-2.45-z)**2*.3;hw+=.016*Math.exp(-(((z-CUP_WF)/.35)**2))+.016*Math.exp(-(((z-CUP_WR)/.35)**2));
+    top=z>M.zW?M.base-Math.pow(Math.min(1,(z-M.zW)/(L2-M.zW)),M.hoodPow)*(M.base-M.noseTop):z<-2.4?M.base-(-2.4-z)*.25:M.base}
+  else if(z>M.zW){const k=Math.min(1,(z-M.zW)/(L2-M.zW));top=.96-Math.pow(k,M.hoodPow)*(.96-M.noseTop)}
   else if(z<M.zR){const k=Math.min(1,(M.zR-z)/(M.zR+L2));top=.965+(M.tail-.965)*Math.sqrt(k)}
   else top=.96;
   let bot=.17;if(z>2.2)bot=.17+(z-2.2)*.12;if(z<-2.3)bot=.17+(-2.3-z)*.5;
@@ -138,7 +142,7 @@ function cupSection(p){const h=p.top-p.bot,L=CUP_SEC.map(([f,g])=>new THREE.Vect
 function greenSection(M,z){ // greenhouse cross-section: base on the beltline, side glass leaning in, crowned roof
   const sm=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
   const up=z<M.zRT?sm((z-M.zR)/(M.zRT-M.zR)):z>M.zFT?sm((M.zW-z)/(M.zW-M.zFT)):1;
-  const base=.955,roof=base+(M.roof-base)*Math.pow(up,.8),bw=.79-.05*(1-up),rw=Math.max(.2,.62-.25*(1-up));
+  const base=M.base?M.base-.005:.955,roof=base+(M.roof-base)*Math.pow(up,.8),bw=(M.truck?.9:.79)-.05*(1-up),rw=Math.max(.2,(M.truck?.8:.62)-.25*(1-up));
   const L=[[-bw,base],[-(bw*.55+rw*.45),base+(roof-base)*.55],[-rw,roof-.035],[-rw*.55,roof-.006],[0,roof]].map(([x,y])=>new THREE.Vector3(x,y,0));
   const pts=new THREE.CatmullRomCurve3(L,false,'centripetal').getPoints(10);
   return pts.concat(pts.slice(0,-1).reverse().map(v=>new THREE.Vector3(-v.x,v.y,0)))}
@@ -213,7 +217,7 @@ function cupCapSkin(car,front){const sps=car.sps||[],prim=car.spon||car.team||''
       const L=[prim].concat(sps).slice(0,2);L.forEach((n,i)=>drawLogo(g,n,w*(i+.5)/L.length,h*.34,w/L.length*.86,h*.3))}})}
 function cupCar(car){
   const C=carGeos(),grp=new THREE.Group(),body=new THREE.Group();grp.add(body);
-  const k=makeKey(car.make),G=cupGeo(k),M=G.M;car.makeKey=k;
+  const k=car.truck?'truck':makeKey(car.make),G=cupGeo(k),M=G.M;car.makeKey=k;
   const skinM=paint(car.c1);skinM.color.setRGB(1,1,1);skinM.map=cupSkin(car,k);skinM.side=THREE.DoubleSide;
   const shell=new THREE.Mesh(G.body,skinM);body.add(shell);
   const glM=new THREE.MeshPhysicalMaterial({map:cupGlassSkin(car,k),roughness:.25,metalness:0,clearcoat:1,clearcoatRoughness:.05,envMap:carEnv(),envMapIntensity:.85});
@@ -228,7 +232,7 @@ function cupCar(car){
   for(const x of [-.92,.92]){const sk=new THREE.Mesh(new THREE.BoxGeometry(.08,.08,2.0),C.black);sk.position.set(x,.17,.02);body.add(sk)}
   const sp=new THREE.Mesh(new THREE.BoxGeometry(1.72,.19,.025),C.carbon);sp.position.set(0,M.tail+.08,-2.55);sp.rotation.x=-.28;body.add(sp);
   for(const x of [-.86,.86]){const e=new THREE.Mesh(new THREE.BoxGeometry(.02,.2,.22),C.carbon);e.position.set(x,M.tail+.06,-2.5);body.add(e)}
-  for(const sd of [-1,1]){const mg=new THREE.Group();const arm=new THREE.Mesh(new THREE.BoxGeometry(.12,.025,.03),C.black);arm.position.x=sd*.06;const hd=new THREE.Mesh(new THREE.BoxGeometry(.05,.075,.14),C.black);hd.position.set(sd*.13,0,0);mg.add(arm,hd);mg.position.set(sd*.74,1.06,.72);body.add(mg)}
+  for(const sd of [-1,1]){const mg=new THREE.Group();const arm=new THREE.Mesh(new THREE.BoxGeometry(.12,.025,.03),C.black);arm.position.x=sd*.06;const hd=new THREE.Mesh(new THREE.BoxGeometry(.05,.075,.14),C.black);hd.position.set(sd*.13,0,0);mg.add(arm,hd);mg.position.set(sd*(M.truck?.8:.74),M.truck?1.2:1.06,M.truck?.95:.72);body.add(mg)}
   const naca=new THREE.Mesh(new THREE.BoxGeometry(.2,.012,.3),C.black);naca.position.set(.5,M.roof-.012,.0);body.add(naca);car.cabin.push(naca);
   const pinM=new THREE.MeshStandardMaterial({color:0xc8c8c8,metalness:.8,roughness:.3});
   for(const sd of [-1,1]){const pin=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,.012,10),pinM);pin.position.set(sd*.55,cupProf(M,1.7).top+.004,1.7);body.add(pin)}
