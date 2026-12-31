@@ -4363,9 +4363,14 @@ const pages = {
     // union the stale published 25 back over Bobby's elite-only trim.
     const eliteActs = actBoard.filter(b => { const r = (mine || []).find(x => x.id === b.id); return r && r.stars >= 4; });
     const eliteSaved = actBoard.length && eliteActs.length >= 1 && actBoard.length - eliteActs.length <= 1 && actBoard.every(b => (mine || []).some(x => x.id === b.id));   // full all-elite board counts too (Dec 30)   // Dec 30: one need-fill 3-star must not defeat elite-only (Ramsey + Turner)
-    for (const src of (eliteSaved ? [actBoard] : sources))   // need-fill kid stays; stale published board never unions back for (const b of src) if (!gone.has(b.id) && !seen.has(b.id) && board.length < 25) { board.push(b); seen.add(b.id); }
+    // Need-fill kid stays; stale published board never unions back over an elite board.
+    for (const src of (eliteSaved ? [actBoard] : sources)) {
+      for (const b of src) if (!gone.has(b.id) && !seen.has(b.id) && board.length < 25) { board.push(b); seen.add(b.id); }
+    }
     TEAM.detail.board = board.slice();
-    try { localStorage.setItem('board-' + t.id + '-' + LEAGUE.season, JSON.stringify({ round: LEAGUE.round || 0, list: board })); } catch (e) {}
+    // Never let an empty render erase a saved board cache (Dec 31: a comment
+    // swallowed the merge loop above, board showed 0/25 and cache was wiped).
+    if (board.length || !unionIds.length) try { localStorage.setItem('board-' + t.id + '-' + LEAGUE.season, JSON.stringify({ round: LEAGUE.round || 0, list: board })); } catch (e) {}
     // local cache only -- never save this merged board back as an action: it would
     // overwrite the staff refill server-side (Dec 24 night)
     const keep = {}; for (const p of t.detail.roster) if (p[2] !== 'SR') keep[p[1]] = (keep[p[1]] || 0) + 1;
