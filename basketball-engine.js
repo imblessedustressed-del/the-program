@@ -31,7 +31,7 @@ function makePlayer(r,team,slot,season){
 function createLeague(schools,mySchool,season=1){
  const teams=schools.map((s,i)=>{const bs=basketballStars(s.school,s.division);return{id:i,school:s.school,nickname:s.nickname,conf:s.conference,division:s.division,state:s.state,colors:s.colors||['#123','#fc3'],stars:bs,prestige:bs,w:0,l:0,cw:0,cl:0,pf:0,pa:0,cash:2+bs*2,nil:bs*.7,roster:[]}});
  teams.forEach(t=>{const r=rng('bb'+season+t.school);for(let i=0;i<13;i++)t.roster.push(makePlayer(r,t,i,season));t.roster.sort((a,b)=>b.ovr-a.ovr)});
- const L={version:1,season,round:0,phase:'regular',my:teams.find(t=>t.school===mySchool)?.id??0,teams,results:[],box:null,champion:null,bracket:[],actions:3,plan:{pace:'Fast',defense:'Man'},news:['Season '+season+' tips off. Build it the right way.']};
+ const L={version:1,season,round:0,phase:'regular',my:(function(){const t=teams.find(t=>t.school===mySchool);if(!t)throw new Error('Unknown school: '+mySchool);return t.id})(),confirmedPick:true,mySchool,teams,results:[],box:null,champion:null,bracket:[],actions:3,plan:{pace:'Fast',defense:'Man'},news:['Season '+season+' tips off. Build it the right way.']};
  L.recruits=makeRecruits(L); return L;
 }
 function makeRecruits(L){

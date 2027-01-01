@@ -13,7 +13,7 @@ main{max-width:1180px;margin:0 auto;padding:18px max(4vw,12px) 60px}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}th{font-size:12px;color:var(--mute);font-weight:600}
 .r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.scroll{overflow-x:auto}
 button,select,input{font:inherit;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:9px 12px;min-height:42px}
-button{background:var(--a);color:#fff;border:0;font-weight:600;cursor:pointer;margin:4px}button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}button:disabled{opacity:.5}
+button{background:var(--a);color:#fff;border:0;font-weight:600;cursor:pointer;margin:4px}button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}button.changejob{background:var(--b);color:#000;font-size:17px;padding:12px 16px}button:disabled{opacity:.5}
 label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;vertical-align:middle;border:1px solid #ffffff55}.st{color:#d4a017;white-space:nowrap;letter-spacing:1px}.st .off{opacity:.22}
 .pill{display:inline-block;padding:2px 9px;border-radius:99px;background:var(--line);font-size:12px;margin-left:6px;color:var(--ink)}
@@ -27,6 +27,7 @@ label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}.row{disp
 <script src="basketball-engine.js"></script><script>
 const B=window.ProgramBasketball,KEY='the-program-basketball-v2';let schools=[],L=null,tab='home',query='',prestigeFilter='';
 try{L=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(L&&!L.confirmedPick){localStorage.removeItem(KEY);L=null} // crashed-picker save never chose a team: back to picker, never auto-assign
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const save=()=>localStorage.setItem(KEY,JSON.stringify(L));
 const team=id=>L.teams[id], mine=()=>team(L.my);
@@ -44,16 +45,17 @@ function pick(){
  <select onchange="prestigeFilter=this.value;render()"><option value="">All prestige</option>${[6,5,4,3,2,1].map(n=>`<option value="${n}" ${prestigeFilter==n?'selected':''}>${n}★ basketball</option>`).join('')}</select></div>
  <p class="mute">${list.length} schools</p><div class="grid teamgrid">${list.slice(0,120).map(schoolCard).join('')}</div>${list.length>120?'<p class="mute">Showing first 120 — search or filter to narrow it down.</p>':''}</div>`;
 }
-function start(school){try{L=B.createLeague(schools,school,1);save();tab='home';render();window.scrollTo(0,0)}catch(e){alert('Could not start '+school+': '+e.message)}}
+function start(school){if(!confirm('Take the '+school+' basketball job?'))return;try{L=B.createLeague(schools,school,1);save();tab='home';render();window.scrollTo(0,0)}catch(e){alert('Could not start '+school+': '+e.message)}}
+function resetJob(){if(!confirm('Change job / start over? This clears your basketball team only — football untouched — and returns you to the school picker.'))return;localStorage.removeItem(KEY);L=null;tab='home';query='';prestigeFilter='';render();window.scrollTo(0,0)}
 function sim(n){for(let i=0;i<n;i++){if(L.phase==='offseason')break;B.simRound(L)}save();render()}
 function act(id,kind){if(L.actions<=0)return alert('No recruiting actions left this round — sim to refresh.');const r=L.recruits.find(x=>x.id===id);r[kind]=true;L.actions--;save();render()}
 function render(){
- if(!L||!L.teams||!L.teams[L.my])return pick(); if(Array.isArray(L.box))L.box=null; const t=mine(),rank=B.rankings(L).findIndex(x=>x.id===L.my)+1;
+ if(!L||!L.confirmedPick||!L.teams||!L.teams[L.my]){if(L){localStorage.removeItem(KEY);L=null}return pick();} if(Array.isArray(L.box))L.box=null; const t=mine(),rank=B.rankings(L).findIndex(x=>x.id===L.my)+1;
  const tabs=[['home','My Program'],['roster','Roster'],['schedule','Scores'],['standings','Standings'],['rank','Rankings'],['recruit','Recruiting'],['tourney','Tournament']];
  let body='';
  if(tab==='home')body=`<div class="grid"><div class="card"><h2>${name(t)}</h2><p>${esc(t.nickname)} · ${esc(t.conf)} · ${starsHtml(Math.round(t.prestige))}</p><p><b>${t.w}-${t.l}</b> (${t.cw}-${t.cl} conf) ${rank?'· AP #'+rank:''}</p><p class="mute">Season ${L.season} · ${L.phase==='regular'?'Game day '+(L.round+1)+' of 24':L.phase} · Cash $${t.cash.toFixed(1)}M · NIL $${t.nil.toFixed(1)}M</p>
  <label>Pace <select onchange="L.plan.pace=this.value;save()">${['Slow','Traditional','Fast','Blistering'].map(p=>`<option ${L.plan.pace===p?'selected':''}>${p}</option>`).join('')}</select></label>
- <label>Defense <select onchange="L.plan.defense=this.value;save()">${['Man','Zone','Press'].map(p=>`<option ${L.plan.defense===p?'selected':''}>${p}</option>`).join('')}</select></label></div>
+ <p><button class="changejob" onclick="resetJob()">↩ Change job / Start over — pick a different school</button></p><label>Defense <select onchange="L.plan.defense=this.value;save()">${['Man','Zone','Press'].map(p=>`<option ${L.plan.defense===p?'selected':''}>${p}</option>`).join('')}</select></label></div>
  <div class="card"><h2>League news</h2>${L.news.slice(0,6).map(n=>`<p>${esc(n)}</p>`).join('')}</div></div>${boxHtml()}`;
  if(tab==='roster')body=`<div class="card"><h2>${esc(t.school)} roster</h2><div style="overflow:auto"><table><tr><th>Player</th><th>Pos</th><th>Yr</th><th class=r>OVR</th><th class=r>PPG</th><th class=r>RPG</th><th class=r>APG</th></tr>${t.roster.map(p=>`<tr><td>${esc(p.name)}</td><td>${p.pos}</td><td>${['','FR','SO','JR','SR'][p.yr]}</td><td class=r>${p.ovr}</td><td class=r>${p.stats.gp?(p.stats.pts/p.stats.gp).toFixed(1):'—'}</td><td class=r>${p.stats.gp?(p.stats.reb/p.stats.gp).toFixed(1):'—'}</td><td class=r>${p.stats.gp?(p.stats.ast/p.stats.gp).toFixed(1):'—'}</td></tr>`).join('')}</table></div></div>`;
  if(tab==='schedule')body=`<div class="card"><h2>Latest scores</h2>${L.results.length?L.results.slice(0,40).map(g=>`<p>${name(team(g.away))} <b>${g.as}</b> at ${name(team(g.home))} <b>${g.hs}</b></p>`).join(''):'<p>No games yet — sim a game day.</p>'}</div>${boxHtml()}`;
@@ -63,7 +65,7 @@ function render(){
  if(tab==='tourney')body=`<div class="card"><h2>National tournament</h2>${L.champion!==null&&L.champion!==undefined?`<p>🏆 Champion: <b>${name(team(L.champion))}</b></p>`:L.bracket.length?`<p>${L.bracket.length} teams left</p>${L.bracket.map(s=>`<p>#${s.seed} ${name(team(s.team))}</p>`).join('')}`:'<p>Field sets after 24 game days. Top 64, win six, cut the nets.</p>'}</div>`;
  app.innerHTML=`<h1>🏀 The Program: Basketball</h1><div class="tabs">${tabs.map(x=>`<button class="${tab===x[0]?'on':''}" onclick="tab='${x[0]}';render()">${x[1]}</button>`).join('')}</div>
  <div class="card">${L.phase==='offseason'?`<button onclick="B.offseason(L);save();render()">▶ Start Season ${L.season+1} (sign recruits, age rosters)</button>`:`<button onclick="sim(1)">▶ Sim game day</button><button onclick="sim(6)">Sim 6</button><button onclick="sim(30)">Sim to tournament / champion</button>`}
- <button onclick="if(confirm('Restart basketball only? Football untouched.')){localStorage.removeItem(KEY);L=null;render()}">Restart basketball</button></div>${body}`;
+ <button class="changejob" onclick="resetJob()">↩ Change job / Start over</button></div>${body}`;
 }
 function boxHtml(){if(!L.box||!L.box.homeLine||!L.box.awayLine)return'';const g=L.box,side=(t,line,score)=>`<h3>${name(t)} — ${score}</h3><table><tr><th>Player</th><th class=r>PTS</th><th class=r>REB</th><th class=r>AST</th></tr>${line.map(p=>`<tr><td>${esc(p.name)} ${p.pos}</td><td class=r>${p.pts}</td><td class=r>${p.reb}</td><td class=r>${p.ast}</td></tr>`).join('')}</table>`;
  return `<div class="card"><h2>Box score</h2><div class="grid"><div>${side(team(g.away),g.awayLine,g.as)}</div><div>${side(team(g.home),g.homeLine,g.hs)}</div></div></div>`}
