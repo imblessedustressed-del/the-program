@@ -1,23 +1,48 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>The Program — Basketball</title><style>
-body{margin:0;background:#07111f;color:#f4f6fb;font:16px system-ui}nav{background:#0b1b33;padding:12px;display:flex;gap:14px;flex-wrap:wrap;position:sticky;top:0}nav a{color:#fff;text-decoration:none;font-weight:700}.logo{color:#ffd24a}main{max-width:1180px;margin:auto;padding:16px}.card{background:#101f38;border:1px solid #ffffff22;border-radius:14px;padding:16px;margin:12px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}button,select,input{background:#ffd24a;color:#111;border:0;border-radius:9px;padding:10px 13px;font-weight:700;margin:4px}select,input{background:#fff}table{width:100%;border-collapse:collapse}td,th{padding:7px;border-bottom:1px solid #ffffff1c;text-align:left}.r{text-align:right}.mute{color:#aebbd2}.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px}.tabs button{background:#1c3155;color:#fff}.tabs button.on{background:#ffd24a;color:#111}h1{font-size:34px;margin:6px 0}@media(max-width:700px){main{padding:10px}table{font-size:13px}}
+<title>The Program — Basketball</title><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet"><style>
+:root{color-scheme:dark;--a:#2b6cb0;--b:#c9a227;--bg:#000;--card:#111;--ink:#f2f2f2;--mute:#9a9a9a;--line:#262626;--win:#4ade80;--loss:#f87171}
+*{box-sizing:border-box;min-width:0}body{margin:0;color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;background:radial-gradient(ellipse 55% 32% at 8% -4%,#fff6d81f,transparent 60%),radial-gradient(ellipse 55% 32% at 92% -4%,#fff6d81f,transparent 60%),repeating-linear-gradient(90deg,transparent 0 118px,#ffffff07 118px 120px),linear-gradient(180deg,#0a1626 0,#050b07 42%,#000 100%);background-attachment:fixed}
+h1,h2,h3,.num{font-family:Oswald,Impact,sans-serif;font-weight:700;line-height:1.1;margin:0 0 10px}h1{font-size:clamp(32px,5vw,52px)}h2{font-size:24px}h3{font-size:18px}
+a{color:inherit}.mute{color:var(--mute);font-size:14px}
+nav{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:10px max(4vw,12px);background:#000;border-bottom:1px solid #222;color:#fff;position:sticky;top:0;z-index:5}
+nav .logo{font:700 20px Oswald;margin-right:12px;letter-spacing:.5px;color:var(--b);text-decoration:none}nav a{padding:8px 10px;border-radius:8px;text-decoration:none;font-weight:600;font-size:15px}nav a.on,nav a:hover{background:#333}
+main{max-width:1180px;margin:0 auto;padding:18px max(4vw,12px) 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px;overflow-wrap:break-word}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}.grid.teamgrid{grid-template-columns:repeat(3,minmax(0,1fr))}@media(max-width:760px){.grid.teamgrid{grid-template-columns:1fr}}
+.hero{color:#fff;border-radius:16px;padding:22px;margin-bottom:16px;position:relative;overflow:hidden;background:linear-gradient(135deg,#0b1b33,#13294b 55%,#000);border:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}th{font-size:12px;color:var(--mute);font-weight:600}
+.r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.scroll{overflow-x:auto}
+button,select,input{font:inherit;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:9px 12px;min-height:42px}
+button{background:var(--a);color:#fff;border:0;font-weight:600;cursor:pointer;margin:4px}button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}button:disabled{opacity:.5}
+label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;vertical-align:middle;border:1px solid #ffffff55}.st{color:#d4a017;white-space:nowrap;letter-spacing:1px}.st .off{opacity:.22}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;background:var(--line);font-size:12px;margin-left:6px;color:var(--ink)}
+.schoolcard{display:block;width:100%;text-align:left;background:#161616;border:1px solid var(--line);border-radius:12px;padding:14px;margin:0;color:var(--ink)}
+.schoolcard:hover{border-color:#3a3a3a;background:#1b1b1b}.schoolcard .nm{font-family:Oswald,Impact,sans-serif;font-size:19px;font-weight:700}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:12px}.tabs button{background:transparent;border:1px solid var(--line);color:var(--ink)}.tabs button.on{background:#333;color:#fff}
+@media(max-width:700px){main{padding:12px 10px 90px}.card{padding:14px;border-radius:12px}.grid{grid-template-columns:1fr}nav{gap:2px;padding:8px}nav a{padding:8px 7px;font-size:14px}button{min-height:48px}table{font-size:13px}h2{font-size:20px}.hero{padding:16px}}
 </style></head><body>
 <nav><a class="logo" href="index.html">THE PROGRAM</a><a href="index.html">🏈 Football</a><a href="basketball.html">🏀 Basketball</a><span class="mute">⚾ Baseball next</span></nav>
 <main id="app">Loading basketball…</main>
 <script src="basketball-engine.js"></script><script>
-const B=window.ProgramBasketball,KEY='the-program-basketball-v1';let schools=[],L=null,tab='home',query='';
+const B=window.ProgramBasketball,KEY='the-program-basketball-v2';let schools=[],L=null,tab='home',query='',prestigeFilter='';
 try{L=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const save=()=>localStorage.setItem(KEY,JSON.stringify(L));
 const team=id=>L.teams[id], mine=()=>team(L.my);
 const name=t=>`<span class="dot" style="background:${esc(t.colors[0])}"></span>${esc(t.school)}`;
+const starsHtml=n=>`<span class="st">${'★'.repeat(n)}<span class="off">${'★'.repeat(Math.max(0,6-n))}</span></span>`;
+const bbStars=s=>B.basketballStars(s.school,s.division);
+const schoolCard=s=>`<button class="schoolcard" onclick="start('${esc(s.school).replace(/'/g,"\\'")}')"><span class="dot" style="background:${esc((s.colors||['#333'])[0])}"></span><span class="nm">${esc(s.school)}</span> ${starsHtml(bbStars(s))}<br><span class="mute">${esc(s.nickname)} · ${esc(s.conference)}</span></button>`;
 async function boot(){schools=await(await fetch('data/schools.json',{cache:'no-cache'})).json();render()}
 function pick(){
- const bottom=[...schools].sort((a,b)=>(a.stars-b.stars)||a.school.localeCompare(b.school)).slice(0,12);
- const list=schools.filter(s=>!query||s.school.toLowerCase().includes(query)).slice(0,80);
- app.innerHTML=`<h1>🏀 Build a basketball program</h1><p>Pick any of ${schools.length} schools. Start at the bottom and earn your way up — recruiting, portal-era NIL, rankings, a 64-team tournament. Separate from football; your football program is untouched.</p>
- <div class="card"><h2>Start from the bottom</h2>${bottom.map(s=>`<button onclick="start('${esc(s.school).replace(/'/g,"\\'")}')">${esc(s.school)} ${'★'.repeat(s.stars)}</button>`).join('')}</div>
- <div class="card"><input placeholder="Search schools" value="${esc(query)}" oninput="query=this.value.toLowerCase();render()"> ${list.map(s=>`<button onclick="start('${esc(s.school).replace(/'/g,"\\'")}')">${esc(s.school)} ${'★'.repeat(s.stars)}</button>`).join('')}</div>`;
+ const bottom=[...schools].filter(s=>bbStars(s)===1).sort((a,b)=>a.school.localeCompare(b.school)).slice(0,12);
+ const list=schools.filter(s=>(!query||s.school.toLowerCase().includes(query)||s.conference.toLowerCase().includes(query))&&(!prestigeFilter||bbStars(s)===+prestigeFilter)).sort((a,b)=>bbStars(b)-bbStars(a)||a.school.localeCompare(b.school));
+ app.innerHTML=`<div class="hero"><h1>🏀 Build a basketball program</h1><p>Pick any of ${schools.length} schools. Basketball prestige, not football — North Carolina, Kentucky, Duke, Kansas, UConn and UCLA are the blue bloods. Start at the bottom and earn your way up: recruiting, NIL, rankings, a 64-team tournament. Separate from football; your football program is untouched.</p></div>
+ <div class="card"><h2>Start from the bottom</h2><p class="mute">True 1★ basketball programs. The climb is real.</p><div class="grid teamgrid">${bottom.map(schoolCard).join('')}</div></div>
+ <div class="card"><h2>All schools</h2><div class="row"><input placeholder="Search school or conference" value="${esc(query)}" oninput="query=this.value.toLowerCase();render()" style="flex:1;min-width:220px">
+ <select onchange="prestigeFilter=this.value;render()"><option value="">All prestige</option>${[6,5,4,3,2,1].map(n=>`<option value="${n}" ${prestigeFilter==n?'selected':''}>${n}★ basketball</option>`).join('')}</select></div>
+ <p class="mute">${list.length} schools</p><div class="grid teamgrid">${list.slice(0,120).map(schoolCard).join('')}</div>${list.length>120?'<p class="mute">Showing first 120 — search or filter to narrow it down.</p>':''}</div>`;
 }
 function start(school){L=B.createLeague(schools,school,1);save();tab='home';render()}
 function sim(n){for(let i=0;i<n;i++){if(L.phase==='offseason')break;B.simRound(L)}save();render()}
@@ -26,7 +51,7 @@ function render(){
  if(!L)return pick(); const t=mine(),rank=B.rankings(L).findIndex(x=>x.id===L.my)+1;
  const tabs=[['home','My Program'],['roster','Roster'],['schedule','Scores'],['standings','Standings'],['rank','Rankings'],['recruit','Recruiting'],['tourney','Tournament']];
  let body='';
- if(tab==='home')body=`<div class="grid"><div class="card"><h2>${name(t)}</h2><p>${esc(t.nickname)} · ${esc(t.conf)} · ${'★'.repeat(Math.round(t.prestige))}</p><p><b>${t.w}-${t.l}</b> (${t.cw}-${t.cl} conf) ${rank?'· AP #'+rank:''}</p><p class="mute">Season ${L.season} · ${L.phase==='regular'?'Game day '+(L.round+1)+' of 24':L.phase} · Cash $${t.cash.toFixed(1)}M · NIL $${t.nil.toFixed(1)}M</p>
+ if(tab==='home')body=`<div class="grid"><div class="card"><h2>${name(t)}</h2><p>${esc(t.nickname)} · ${esc(t.conf)} · ${starsHtml(Math.round(t.prestige))}</p><p><b>${t.w}-${t.l}</b> (${t.cw}-${t.cl} conf) ${rank?'· AP #'+rank:''}</p><p class="mute">Season ${L.season} · ${L.phase==='regular'?'Game day '+(L.round+1)+' of 24':L.phase} · Cash $${t.cash.toFixed(1)}M · NIL $${t.nil.toFixed(1)}M</p>
  <label>Pace <select onchange="L.plan.pace=this.value;save()">${['Slow','Traditional','Fast','Blistering'].map(p=>`<option ${L.plan.pace===p?'selected':''}>${p}</option>`).join('')}</select></label>
  <label>Defense <select onchange="L.plan.defense=this.value;save()">${['Man','Zone','Press'].map(p=>`<option ${L.plan.defense===p?'selected':''}>${p}</option>`).join('')}</select></label></div>
  <div class="card"><h2>League news</h2>${L.news.slice(0,6).map(n=>`<p>${esc(n)}</p>`).join('')}</div></div>${boxHtml()}`;

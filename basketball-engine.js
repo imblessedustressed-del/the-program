@@ -7,6 +7,20 @@ const POS=['PG','SG','SF','PF','C'];
 function hash(s){let h=2166136261;for(let i=0;i<String(s).length;i++){h^=String(s).charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
 function rng(seed){let a=hash(seed)||1;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+
+/* Basketball prestige — NOT football stars. 6=blue-blood elite, 1=true bottom. */
+const BB6=new Set(['North Carolina','Kentucky','Duke','Kansas','UConn','UCLA']);
+const BB5=new Set(['Arizona','Michigan State','Indiana','Louisville','Villanova','Purdue','Houston','Baylor','Florida','Tennessee','Alabama','Auburn','Illinois','Iowa State','Michigan','Ohio State','Virginia','Arkansas']);
+const BB4=new Set(['Texas','Oklahoma State','Kansas State','Iowa','Texas Tech','Oregon','USC','Notre Dame','LSU','Memphis','San Diego State','BYU','Cincinnati','West Virginia','Utah','Colorado','Miami','Florida State','NC State','Wake Forest','Pittsburgh','Georgia Tech','Clemson','South Carolina','Missouri','Texas A&M','Mississippi State','Ole Miss','Vanderbilt','Minnesota','Nebraska','Northwestern','Rutgers','Stanford','California','Washington','TCU','SMU','New Mexico','UNLV','Nevada','Utah State','Boise State','Dayton','Butler','Georgetown','Syracuse','Wisconsin','Maryland','Xavier','Creighton','Marquette','Gonzaga','Saint Mary\'s','VCU','Temple','Saint Louis','Loyola Chicago']);
+const BB3=new Set(['Oklahoma','Georgia','Penn State','Virginia Tech','Boston College','Davidson','Richmond','Princeton','Yale','Harvard','Penn','Wofford','Furman','Chattanooga','Northern Iowa','Illinois State','Stephen F. Austin','Murray State','Belmont','Drake','Bradley','Ohio','Toledo','Akron','Kent State','Buffalo','New Mexico State','Grand Canyon','Liberty','Winthrop','Vermont','Yale','Colgate','Bucknell','Lehigh','Holy Cross','Lafayette','Army','Navy','Air Force','North Dakota State','South Dakota State','Montana','Weber State','UC Davis','UC Irvine','Hawaii','Tulane','South Florida','North Texas','UAB','Western Kentucky','Middle Tennessee','Louisiana Tech','Marshall','Old Dominion','James Madison','Appalachian State','Coastal Carolina','Georgia State','Texas State','Louisiana','Troy','South Alabama','Georgia Southern','East Carolina','Charlotte','Florida Atlantic','UTSA','Rice','Tulsa','Wyoming','Colorado State','Fresno State','San Jose State','Washington State','Oregon State','Arizona State','Utah Valley','Abilene Christian','Tarleton State','Samford','East Tennessee State','UNC Greensboro','William & Mary','Towson','Hofstra','Northeastern','Stony Brook','Monmouth','Drexel','Elon','North Carolina A&T','Howard','Norfolk State','Morgan State','Jackson State','Grambling State','Southern','Prairie View A&M','Texas Southern','Alcorn State','Florida A&M','Bethune-Cookman','South Carolina State','North Carolina Central','Tennessee State','Morehead State','Eastern Kentucky','Austin Peay','SIU','Southern Illinois','Indiana State','Valparaiso','Milwaukee','Wright State','Oakland','Northern Kentucky','Youngstown State','Robert Morris','Duquesne','St. Bonaventure','Rhode Island','Fordham','George Mason','George Washington','La Salle','Saint Joseph\'s']);
+const BB1=new Set(['Chicago State','Mississippi Valley State','Delaware State','Alabama A&M','Arkansas-Pine Bluff','Houston Christian','Incarnate Word','East Texas A&M','Lindenwood','Mercyhurst','Stonehill','New Haven','West Florida','Stetson','Marist','Wagner','Central Connecticut','Charleston Southern','Presbyterian','Campbell','Bryant','LIU','Sacred Heart','Merrimack','The Citadel','VMI','Western Illinois','Tennessee Tech','FIU','UTEP','UMass']);
+const BB2=new Set(['UCF','East Carolina','Coastal Carolina','Jacksonville State','Louisiana','San Jose State','Georgia State','Delaware','Kent State','Bowling Green','Sam Houston','Kennesaw State','Ball State','Miami (OH)','South Alabama','Sacramento State','Florida Atlantic','Akron','Texas State','Marshall','Louisiana Tech','Middle Tennessee','Central Michigan','Old Dominion','Charlotte','Nevada','Louisiana-Monroe','Utah State','FIU','UAB','Rice','Tulsa','Eastern Michigan','Buffalo','Western Michigan','UMass','UTEP','NIU','Troy','Missouri State']);
+function basketballStars(school,division){
+ if(BB6.has(school))return 6; if(BB5.has(school))return 5; if(BB4.has(school))return 4;
+ if(BB1.has(school))return 1; if(BB2.has(school))return 2; if(BB3.has(school))return 3;
+ return division==='FBS'?3:2;
+}
+
 function playerName(r){return FIRST[Math.floor(r()*FIRST.length)]+' '+LAST[Math.floor(r()*LAST.length)]}
 function makePlayer(r,team,slot,season){
  const pos=POS[slot%5], base=57+team.stars*3.2+(slot<5?6:slot<10?1:-5), ovr=Math.round(clamp(base+(r()*14-7),45,94));
@@ -15,7 +29,7 @@ function makePlayer(r,team,slot,season){
  pass:clamp(ovr+Math.round(r()*12-6)+(pos==='PG'?7:0),40,97),stats:{gp:0,pts:0,reb:0,ast:0,stl:0,blk:0}};
 }
 function createLeague(schools,mySchool,season=1){
- const teams=schools.map((s,i)=>({id:i,school:s.school,nickname:s.nickname,conf:s.conference,division:s.division,state:s.state,colors:s.colors||['#123','#fc3'],stars:s.stars||2,prestige:s.stars||2,w:0,l:0,cw:0,cl:0,pf:0,pa:0,cash:2+(s.stars||2)*2,nil:(s.stars||2)*.7,roster:[]}));
+ const teams=schools.map((s,i)=>{const bs=basketballStars(s.school,s.division);return{id:i,school:s.school,nickname:s.nickname,conf:s.conference,division:s.division,state:s.state,colors:s.colors||['#123','#fc3'],stars:bs,prestige:bs,w:0,l:0,cw:0,cl:0,pf:0,pa:0,cash:2+bs*2,nil:bs*.7,roster:[]}});
  teams.forEach(t=>{const r=rng('bb'+season+t.school);for(let i=0;i<13;i++)t.roster.push(makePlayer(r,t,i,season));t.roster.sort((a,b)=>b.ovr-a.ovr)});
  const L={version:1,season,round:0,phase:'regular',my:teams.find(t=>t.school===mySchool)?.id??0,teams,results:[],box:[],champion:null,bracket:[],actions:3,plan:{pace:'Fast',defense:'Man'},news:['Season '+season+' tips off. Build it the right way.']};
  L.recruits=makeRecruits(L); return L;
@@ -73,10 +87,11 @@ function simRound(L){
  } else if(L.phase==='tournament'){simTournamentRound(L)}
  return L;
 }
-function rankings(L){return [...L.teams].sort((a,b)=>(b.w-a.w)||(teamRating(b)-teamRating(a))||((b.pf-b.pa)-(a.pf-a.pa))).slice(0,25)}
+function powerScore(t){return (t.w-t.l)*1.15+teamRating(t)+t.prestige*1.6+((t.pf-t.pa)/Math.max(1,t.w+t.l))*.18}
+function rankings(L){return [...L.teams].sort((a,b)=>powerScore(b)-powerScore(a)).slice(0,25)}
 function startTournament(L){
  if(L.phase==='tournament')return; L.phase='tournament';
- const field=[...L.teams].sort((a,b)=>(b.w-a.w)||(teamRating(b)-teamRating(a))).slice(0,64);
+ const field=[...L.teams].sort((a,b)=>powerScore(b)-powerScore(a)).slice(0,64);
  L.bracket=field.map((t,i)=>({seed:i+1,team:t.id}));
  L.news.unshift('🏆 The 64-team national tournament field is set. Win six and cut the nets.');
 }
@@ -103,6 +118,6 @@ function offseason(L){
  L.season++;L.round=0;L.phase='regular';L.results=[];L.box=null;L.bracket=[];L.champion=null;L.actions=3;L.recruits=makeRecruits(L);
  L.news.unshift('Season '+L.season+': rosters turned over, recruits signed, everybody 0-0.');return L;
 }
-const api={createLeague,simRound,rankings,teamRating,offseason,startTournament};
+const api={createLeague,simRound,rankings,teamRating,offseason,startTournament,basketballStars};
 if(typeof module!=='undefined')module.exports=api; root.ProgramBasketball=api;
 })(typeof window!=='undefined'?window:globalThis);
