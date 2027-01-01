@@ -112,6 +112,7 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
   <div id="cflag"></div>
   <div id="l3"><div class="t" id="l3t"></div><div class="b" id="l3b"></div></div>
   <div id="tags"></div>
+  <div id="cfade" style="position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:6;transition:none"></div>
   <div id="rearcam"><span>REAR CAM</span><b id="rcw"></b></div>
   <div id="tele"><div><div class="who" id="tw">—</div><div class="spd" id="tspd">0<small id="tunit">MPH</small></div></div><div class="gear" id="tgear">N</div>
     <div class="col"><div class="lbl"><span>RPM</span><span id="trpm">0</span></div><div id="rpm"></div><div class="lbl"><span>TIRES</span><span id="ttire">100%</span></div><div class="bar"><i id="btire"></i></div><div class="lbl"><span>FUEL</span><span id="tfuel">100%</span></div><div class="bar"><i id="bfuel"></i></div></div></div>
@@ -588,7 +589,7 @@ function buildRace(rp){
     (rp.stops[i]||[]).forEach(([lap,svc])=>{const und=(rp.flags||'')[lap]&&(rp.flags||'')[lap]!=='G';const loss=(und?pl*(cup?.35:.5):pl)+svc;
       const k=Math.min(lap+1,Math.max(0,nLap-1));lossAt[k]=(lossAt[k]||0)+loss});
     for(let k=0;k<lt.length;k++){if(lt[k]<0){outLap=k+1;break}t+=lt[k]/100+(lossAt[k]||0);cum.push(t)}
-    const pits={},pkind={},pwork={};(rp.stops[i]||[]).forEach(([lap,svc,kind,svc0,why])=>{pits[lap]=svc;pkind[lap]=kind||(cup?'F4':'');if(svc0&&why)pwork[lap]=[svc0,why]});
+    const pits={},pkind={},pwork={};(rp.stops[i]||[]).forEach(([lap,svc,kind,svc0,why])=>{pits[lap]=svc;pkind[lap]=kind||(cup?'F4':'');if(svc0&&why)pwork[lap]=[svc0,why];else if(cup){const cap=kind==='F2'?7:kind==='FO'?4.5:12.5;if(svc>cap+2)pwork[lap]=[cap,svc-cap>5?'lw':'fc']}});
     return {...c,idx:i,grid:gridPos[i],cum,outLap,pits,pkind,pwork,comp0:rp.comp0?rp.comp0[i]:'M',lapt:lt,fin:rp.fin.findIndex(f=>f[0]===i),warp:{},pw:[],stopLog:[]};
   });
   RACE={cars,cup,N};
@@ -897,13 +898,13 @@ function placeCars(tau,dt,wdt,ffm){
   // under yellow every car gathers into its slot behind the leader (single file, 9 m apart), lapped cars at the tail like the real lineup;
   // on the last half caution lap the field folds into clean two-wide rows (Cup) and holds them through the green, then eases back to the race.
   // Deterministic slots, so nobody bumps, drifts or drives through anybody under caution.
-  if(!ff&&tau>0&&RACE.cauP){const cp=RACE.cauP.find(p=>tau>=p.t0-.01&&tau<p.t1+14);
+  if(!ff&&tau>0&&RACE.cauP){const cp=RACE.cauP.find(p=>tau>=p.t0-.01&&tau<p.t1+45);
     if(cp){const inC=tau<cp.t1,since=tau-cp.t0,after=tau-cp.t1,W1=Math.max(wdt,1e-4);
       // global weight: gathers over the first ~28 s of the caution, holds, then releases ~4-11 s after the green
-      const Wg=inC?Math.min(1,since/28):1-smooth01(clamp((after-4)/7,0,1));
+      const GS=7,rel=!inC&&after>3,Wg=inC?(since<GS?0:1):(rel&&RACE.relC===cp&&RACE.relDone)?0:1; // after the green each car eases from his row back to his real spot at passing speed, never a jump
       for(const c of list){if(c.pendC!==cp){c.pendC=cp;const lc=Math.floor((c.D-(c._off||0))/L);c.pendV=!!c.pits&&[0,1,2,3].some(k=>c.pits[lc+k]!=null);c.pitDone=false}if(c.st.pit)c.pitDone=true}
       const pend=c=>inC&&c.pendV&&!c.pitDone; // a car about to pit under this yellow stays on its own line until it has pitted
-      const F=live.filter(c=>!c.st.pit&&!c.st.wreck&&!c.st.out&&!c.st.done&&!pend(c)).sort((a,b)=>(b.D-(b._off||0))-(a.D-(a._off||0))); // lineup order = race order (lead lap first, lapped cars at the tail)
+      const F=live.filter(c=>!c.st.pit&&!c.st.wreck&&!c.st.out&&!c.st.done&&!pend(c)&&c.cum[c.cum.length-1]>cp.t1+20&&!(c.outLap&&c.outT<cp.t1+20)) /* a car that retires under this yellow never joins the line */.sort((a,b)=>(b.D-(b._off||0))-(a.D-(a._off||0))); // lineup order = race order (lead lap first, lapped cars at the tail)
       if(F.length&&Wg>0){const lead=F[0],raw0=lead.Dv!=null?lead.Dv:lead.D,vl=Math.max(0,lead.vT||0);
         // smoothed anchor: when the leader pits under yellow the next car takes over the point gently (no jump down the field)
         if(RACE.fA==null||RACE.fAc!==cp){RACE.fA=raw0;RACE.fAc=cp}else{const pr=RACE.fA+vl*W1,e=raw0-pr-Math.round((raw0-pr)/L)*L;RACE.fA=pr+clamp(e,-7*W1,7*W1)}
@@ -915,23 +916,29 @@ function placeCars(tau,dt,wdt,ffm){
         // the two-wide lineup is frozen the moment it forms, so nobody swaps lanes on the way to the green
         if(dbl>0&&RACE.dblC!==cp){RACE.dblC=cp;RACE.dblMap=new Map();F.forEach((c,k)=>RACE.dblMap.set(c,k))}
         if(dbl>0)F.forEach(c=>{if(!RACE.dblMap.has(c))RACE.dblMap.set(c,RACE.dblMap.size)});
-        F.forEach((c,i0)=>{c.fw=Math.min(1,(c.fw||0)+W1/(inC&&since<28?28:10)); // a car rejoining from pit road catches the tail over a few seconds
+        let relMax=0;if(!rel&&RACE.relC!==cp)for(const c of list)c.relOff=null;
+        const snap=inC&&since>=GS&&RACE.snapC!==cp;if(snap)RACE.snapC=cp; // TV cuts away after the wreck and comes back with the field already single file behind the pace car
+        F.forEach((c,i0)=>{c.fw=snap?1:Math.min(1,(c.fw||0)+W1/10);if(snap){c.fr=null;c.fu=null;c.fk=null;c.gp=null;c.gofs=0;c.passT=0;c.u=null;c.uF=null} // a car rejoining from pit road catches the tail over a few seconds
           const w=Math.min(Wg,c.fw);if(w<=0)return;
           const sl=dbl>0?RACE.dblMap.get(c):i0,r=lerp(i0*SP1,Math.floor(sl/2)*SP2,dbl),ut=lerp(lane,sl%2?uIn:uOut,dbl);
           if(c.fr==null)c.fr=r;c.fr+=clamp(r-c.fr,-9*W1,9*W1); // slots move up smoothly when a car ahead peels off to pit road
           const sd=LD-c.fr,cur=c.Dv!=null?c.Dv:c.D,raw=sd-cur,ref=c.fk==null?0:c.fk,del=raw-Math.round((raw-ref)/L)*L;c.fk=del; // stay on the same lap as last frame
           // while gathering, cars dropping back pull to the inside, cars catching up run high (nobody drives through anybody)
-          const hw=T.W/2-1.3,rem=del*(1-w),gl=rem<-8?hw:rem>8?-hw:ut;if(c.passT>0)c.passT-=W1;const tu=!inC?ut:c.passT>0?-hw:Math.abs(rem)>8?gl:ut;
+          const hw=T.W/2-1.3,rem=rel?(c.relOff||0):del*(1-w),gl=rem<-8?hw:rem>8?-hw:ut;if(c.passT>0)c.passT-=W1;const tu=!inC&&!rel?ut:c.passT>0?(c.passU!=null?c.passU:-hw):Math.abs(rem)>8?gl:ut;
           if(c.fu==null)c.fu=c.u==null?tu:c.u;c.fu+=clamp(tu-c.fu,-2.6*W1,2.6*W1);
-          c.foff=del*w;c.Dv=cur+c.foff;c.u=lerp(c.u==null?c.fu:c.u,c.fu,inC&&(Math.abs(rem)>8||c.passT>0)?1:w); /* a car still moving to its slot goes around the line on its own lane */if(w>.98)c.uv=0;c.push=0;c.pv=0;c.fo=0})}
+          if(rel){if(c.relOff==null)c.relOff=del*w;else{const a=Math.abs(c.relOff),st=Math.min(a,Math.min(4.5,1+.2*a)*W1);c.relOff-=Math.sign(c.relOff)*st}relMax=Math.max(relMax,Math.abs(c.relOff),c.gofs||0);c.foff=c.relOff}else c.foff=del*w;c.Dv=cur+c.foff;{const u0=c.u==null?c.fu:c.u;c.u=lerp(u0,c.fu,(inC||rel)&&(Math.abs(rem)>8||c.passT>0)?1:rel?(RACE.relC===cp&&RACE.relST!=null?1-smooth01((tau-RACE.relST)/5):1):w);if(rel){const pu=c.uF!=null?c.uF:c.u;c.u=pu+clamp(c.u-pu,-2.8*W1,2.8*W1)}c.uF=c.u} /* a car still moving to its slot goes around the line on its own lane */if(w>.98)c.uv=0;c.push=0;c.pv=0;c.fo=0});if(rel){if(RACE.relC!==cp){RACE.relC=cp;RACE.relST=null}if(relMax<1&&after>6&&RACE.relST==null)RACE.relST=tau;if(relMax>=3)RACE.relST=null;RACE.relDone=RACE.relST!=null&&tau-RACE.relST>6}}
         // guard: in the formation nobody sits on top of anybody (front to back, same lane = at least a car length plus a bit behind)
         if(F.length&&Wg>0&&RACE.fA!=null){const LD=RACE.fA,G2=RACE.cup?6.2:6.6,CWg=(RACE.cup?2.35:2.45)+.1,arr=F.filter(c=>(c.fw||0)>0).map(c=>{let r=LD-c.Dv;r-=Math.round(r/L)*L;return{c,r,k:c.gp!=null?c.gp:r}}).sort((a,b)=>a.k-b.k),done=[]; // keep last frame's order: nobody pops through anybody
-          for(const q of arr){let r=q.r;const want=q.r;for(let pass=0;pass<2;pass++)for(const o of done)if(Math.abs(o.c.u-q.c.u)<CWg&&r>o.r-G2&&r<o.r+G2){if(want<o.r-1)q.c.passT=3;r=o.r+G2}
+          for(const q of arr){let r=q.r;const want=q.r;for(let pass=0;pass<2;pass++)for(const o of done)if(Math.abs(o.c.u-q.c.u)<CWg&&r<o.r+G2){if(want<o.r-1&&(inC||rel)){q.c.passT=3;q.c.passU=clamp(o.c.u+(o.c.u<-1?3.3:-3.3),-(T.W/2-1.3),T.W/2-1.3)}r=o.r+G2} /* behind him last frame = behind him now, unless he pulls out to pass */
             {const e=r-q.r,g0=q.c.gofs||0;q.c.gofs=g0+clamp(e-g0,-4*W1,(e>g0+3?60:20)*W1);if(q.c.gofs<.01)q.c.gofs=0;const dd=q.c.gofs;if(dd){q.c.Dv-=dd;q.c.foff=(q.c.foff||0)-dd;q.r+=dd}}q.c.gp=q.r;done.push(q)}}
+      let pk=0;const PO=live.filter(c=>pend(c)&&!c.st.pit&&!c.st.wreck).sort((a,b)=>(b.D-(b._off||0))-(a.D-(a._off||0)));for(const c of PO)c.pk=c.pk!=null?c.pk:(pk++)%2;
+      for(const c of live){if(pend(c)&&!c.st.pit&&!c.st.wreck){const tg=T.oval?(c.pk?.38:.14)*T.W:T.W*(c.pk?.3:.1),p0=c.pu!=null?c.pu:c.u!=null?c.u:tg;c.pu=p0+clamp(tg-p0,-2.5*W1,2.5*W1);c.u=c.pu;if(c._ru!==undefined)c._ru=c.pu}else{c.pu=null;c.pk=null}} // cars coming to pit road drop to the inside lane, out of the line
+      RACE.towAt=inC&&since>=GS?cp:null;if(inC&&since>=GS)for(const c of list)if(c.st.wreck===3){c.u=T.W/2+2.6;if(c._ru!==undefined)c._ru=c.u} // after the cut: a car that refires limps around on the apron, a dead car is already on the hook
+      if(Wg<=0)for(const c of list){c.fw=0;c.fk=null;c.fr=null;c.fu=null;c.gp=null;c.passT=0;c.gofs=0;c.uF=null} // released: whatever offset is left eases away below
       for(const c of list)if(c.st.pit||c.st.out||c.st.wreck||c.st.done){c.fw=0;c.fk=null;c.fr=null;c.fu=null;c.gp=null;c.gofs=0}}
-    else for(const c of list){c.fw=0;c.fk=null;c.fr=null;c.fu=null;c.gp=null;c.passT=0;c.gofs=0}
+    else for(const c of list){c.fw=0;c.fk=null;c.fr=null;c.fu=null;c.gp=null;c.passT=0;c.gofs=0;c.uF=null}
     // a car that leaves the formation (pits, wrecks) lets go of its slot offset gently instead of popping back
-    for(const c of list)if(!c.fw&&c.foff){c.foff-=Math.round(c.foff/L)*L;c.foff*=1-Math.min(1,Math.max(wdt,1e-4)*1.4);if(Math.abs(c.foff)<.05)c.foff=0;if(c.Dv!=null)c.Dv+=c.foff}}
+    for(const c of list)if(!c.fw&&c.foff){c.foff-=Math.round(c.foff/L)*L;c.foff=Math.abs(c.foff)>1?c.foff-Math.sign(c.foff)*Math.min(Math.abs(c.foff)-.5,Math.max(wdt,1e-4)*Math.min(6,1.2+Math.abs(c.foff)*.35)):c.foff*(1-Math.min(1,Math.max(wdt,1e-4)*1.4));if(Math.abs(c.foff)<.05)c.foff=0;if(c.Dv!=null)c.Dv+=c.foff}}
   for(const c of live)if(c._off){c.D-=c._off;if(c.Dv!=null)c.Dv-=c._off;c._off=0}
   for(const c of placed)if(c._ru!==undefined){c.u=c._ru;delete c._ru}
   for(const c of list){if(!placed.includes(c)){c.push=(c.push||0)*(1-Math.min(1,Math.max(wdt,1e-4)*1.2));if(c.st.out||c.st.done||ff)c.push=0;c.Dv=c.D-c.push;c.lastPlaced=0}
@@ -961,7 +968,7 @@ function placeCars(tau,dt,wdt,ffm){
     // speed for wheel spin, telemetry and sound (smoothed, per real second)
     let v=c.prevD!=null&&dt>2e-3&&playing?(c.D-c.prevD)/dt:(c.v||0);if(Math.abs(v)>130||!isFinite(v))v=c.v||0;c.v=v;c.vS=c.vS==null?v:c.vS+(v-c.vS)*Math.min(1,Math.max(wdt,.016)*4);c.prevD=c.D;
     if(c.wheels)for(const w of c.wheels)w.children[0].rotation.x+=v*dt/0.36*(playing?1:0);
-    c.obj.visible=!(st.out&&tau-c.outT>45)&&!(st.done&&tau-RACE.winT>40);
+    c.obj.visible=!(st.out&&tau-c.outT>45)&&!(st.done&&tau-RACE.winT>40)&&!(RACE.towAt&&st.wreck===2)&&!(RACE.towAt&&st.out);
   }
   const lead=RACE.lead;
   const lapIdx=Math.max(0,Math.floor(lead.D/L));const fl=flagAt(tau);
@@ -1648,6 +1655,7 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min(.1,(now-last)/1
     $('bfoc').value=focus}}
   const simDt=playing?dt*speed*seg.rate:0;
   const info=placeCars(tau,Math.max(simDt,1e-4),Math.max(1e-4,playing?dt*Math.min(speed,3):0),seg.kind==='ff');
+  {let fa=0;if(seg.kind!=='ff'&&RACE.cauP){const cp=RACE.cauP.find(p=>tau>=p.t0&&tau<p.t1);if(cp){const x=Math.abs(tau-cp.t0-7);if(x<.7)fa=1-x/.7}}const el=$('cfade');if(el&&el._a!==fa){el._a=fa;el.style.opacity=fa.toFixed(2)}}
   const mode=updateCamera(dt,tau,seg,info);
   eventsTick(prevTau,tau,seg,info);prevTau=tau;
   tickFx(playing?dt*speed:0);tickCrews(playing?dt*Math.min(speed,4):0,tau);
