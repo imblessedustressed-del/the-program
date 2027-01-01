@@ -120,8 +120,8 @@ async function loadAll(){
   MINE={};if(USER){const {data}=await sb.from('team_private').select('series,data').eq('owner',USER.id);(data||[]).forEach(r=>MINE[r.series]=r.data)}
   render();
 }
-function setSeries(s){SER=s;localStorage.ftSeries=s;document.body.className=s;$('tCup').classList.toggle('on',s!=='f1');$('tF1').classList.toggle('on',s==='f1');render()}
-$('tCup').onclick=()=>setSeries('cup');$('tF1').onclick=()=>setSeries('f1');
+function setSeries(s){if(!['cup','xs','trk','dev','f1'].includes(s))s='cup';SER=s;localStorage.ftSeries=s;document.body.className=s==='f1'?'f1':'cup '+s;document.querySelectorAll('[data-ser]').forEach(b=>b.classList.toggle('on',b.dataset.ser===s));render()}
+document.querySelectorAll('[data-ser]').forEach(b=>b.onclick=()=>setSeries(b.dataset.ser));
 function openAuth(signin){$('auth').style.display='flex';mode=signin?'in':'up';$('authT').textContent=signin?'Sign in':'Sign up — it\'s free';$('aGo').textContent=signin?'Sign in':'Create account';$('aSwap').textContent=signin?'New here? Sign up':'I have an account';$('aName').parentElement;$('aName').style.display=$('aName').previousElementSibling.style.display=signin?'none':''}
 let mode='up';$('aSwap').onclick=()=>openAuth(mode==='up');
 $('aGo').onclick=async()=>{const e=$('aEmail').value.trim(),p=$('aPass').value;$('aMsg').textContent='…';
