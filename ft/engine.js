@@ -286,14 +286,15 @@ function race(s, trk, E, seed, opts) {
     return want; };
   const pitStop = (c, under, kind) => {
     const e = E[c.i]; const cr = e.crew; kind = kind || (cup ? 'F4' : '');
-    let svc = cup ? 10 + (100 - cr) / 14 + Math.abs(g()) * .6 : 2.05 + (100 - cr) / 45 + Math.abs(g()) * .25;
-    if (cup && kind === 'F2') svc = 5.6 + (100 - cr) / 22 + Math.abs(g()) * .4; else if (cup && kind === 'FO') svc = 3.6 + (100 - cr) / 40 + Math.abs(g()) * .3;
-    let note = null;
-    if (r() < (100 - cr) / (cup ? 520 : 900)) { const bad = r(); if (bad < .45) { svc += cup ? 6 : 4; note = cup ? 'loose wheel, back to the pits' : 'slow stop, wheel gun problem'; } else if (bad < .75) { c.pen += cup ? (under ? 0 : 1) : 5; note = cup ? 'speeding on pit road, pass-through' : '5-second penalty, unsafe release'; } else { svc += 3; note = 'fuel can stuck'; } }
+    // real Next Gen stops: 4 tires ~9-11 s (elite crews under 9.5), right side ~5.5-6.5, fuel only ~3.5-4
+    let svc = cup ? 8.7 + (100 - cr) / 20 + Math.abs(g()) * .45 : 2.05 + (100 - cr) / 45 + Math.abs(g()) * .25;
+    if (cup && kind === 'F2') svc = 5.0 + (100 - cr) / 30 + Math.abs(g()) * .3; else if (cup && kind === 'FO') svc = 3.2 + (100 - cr) / 50 + Math.abs(g()) * .25;
+    let note = null, svc0 = svc, why = '';
+    if (r() < (100 - cr) / (cup ? 520 : 900)) { const bad = r(); if (bad < .45) { svc += cup ? 3.2 + r() * 1.3 : 2.5 + r() * 1.5; note = cup ? 'the crew caught a loose wheel and hit it again' : 'slow stop, wheel gun problem'; why = cup ? 'lw' : 'wg'; } else if (bad < .75) { c.pen += cup ? (under ? 0 : 1) : 5; note = cup ? 'speeding on pit road, pass-through' : '5-second penalty, unsafe release'; } else if (cup) { svc += 1.6 + r(); note = 'fuel can slow to seat'; why = 'fc'; } }
     c.t += (under ? (cup ? pitLoss * .35 : pitLoss * .5) : pitLoss) + svc; c.fuel = trk.fuel || 99; c.pits++; c.dmg = Math.max(0, c.dmg - (kind === 'FO' ? .05 : .15));
     if (cup) { if (kind === 'F4') { c.tire = 0; c.sets -= 1; } else if (kind === 'F2') { c.tire = Math.round(c.tire * .45); c.sets -= .5; } }
     else { kind = pickF1(c, laps - c.lap); c.comp = kind; c.used[kind] = 1; c.f1sets[kind] = Math.max(0, c.f1sets[kind] - 1); c.tire = 0; }
-    c.stops.push([c.lap, Math.round(svc * 10) / 10, kind]); if (note) ev.push([c.lap, 'pit', [c.i], E[c.i].name + ': ' + note]);
+    c.stops.push(why ? [c.lap, Math.round(svc * 10) / 10, kind, Math.round(svc0 * 10) / 10, why] : [c.lap, Math.round(svc * 10) / 10, kind]); if (note) ev.push([c.lap, 'pit', [c.i], E[c.i].name + ': ' + note]);
     if (cup && c.sets <= 0 && !c._outOfSets) { c._outOfSets = 1; ev.push([c.lap, 'tires', [c.i], E[c.i].name + ' is out of fresh tires']); }
   };
   for (let L = 1; L <= laps; L++) {
