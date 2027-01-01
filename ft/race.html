@@ -140,9 +140,9 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
 <script src="../tv/stad.js?v=3"></script>
 <script src="../tv/venues.js?v=3"></script>
 <script src="tracks.js?v=4"></script>
-<script src="engine.js?v=16"></script>
+<script src="engine.js?v=17"></script>
 <script>let NIGHT=false;</script>
-<script src="world.js?v=11"></script>
+<script src="world.js?v=12"></script>
 <script src="cars.js?v=10"></script>
 <script>
 'use strict';
@@ -840,6 +840,8 @@ function placeCars(tau,dt,wdt,ffm){
       let need=0;if(!c.st.stopped)for(const o of placed){const dd=o.Dv-c.D;if(dd>GAP*3+4||dd<-4)continue;if(Math.abs(o.u-real)<CW){const ci=Math.floor(((c.D%L)+L)%L/T.ds)%T.N,sq=clamp(1-real*(T.curv[ci]||0),.3,1.6);need=Math.max(need,c.D-(o.Dv-(GAP+.6)/sq))}}
       const pr=Math.min(1,Math.max(wdt,1e-4)*(need>(c.push||0)?12:1.2));c.push=(c.push||0)+Math.min((need-(c.push||0))*pr,Math.max(wdt,1e-4)*(RACE.cutF>0?1e4:30));if(c.push<0)c.push=0;c.Dv=c.D-c.push;c.lastPlaced=1;const save=c.u;c.u=real;placed.push(c);c._ru=save;continue}
     const i=Math.floor((((c.D%L)+L)%L)/T.ds)%T.N,line=T.oval?-.18*T.W:T.line[i];
+    if(!T.oval&&!T.tightA){T.tightA=new Uint8Array(T.N);const ah=Math.ceil(70/T.ds),bh=Math.ceil(20/T.ds);for(let q=0;q<T.N;q++){let m=0;for(let k=-bh;k<=ah;k++)m=Math.max(m,Math.abs(T.curv[((q+k)%T.N+T.N)%T.N]||0));T.tightA[q]=m>1/42?1:0}}
+    const tight=!T.oval&&T.tightA[i]; // hairpins and tight street corners: single file, nobody goes round the outside three-wide
     if(c.u==null)c.u=c.st.lane!=null?c.st.lane*(T.oval?.2:.17)*T.W:line;
     let want=null;
     if(c.holdT>0){for(const o of placed)if(o.st.wreck){const dd=o.Dv-c.D;if(dd>-3&&dd<160&&Math.abs(o.u-c.u)<CW+.6){c.holdT=0;break}}}
@@ -851,7 +853,7 @@ function placeCars(tau,dt,wdt,ffm){
       // pick the lane where this car fits: draft in line if the gap allows, otherwise pull out and go side by side
       // lanes as offsets from the racing line (on road courses the line itself swings from outside to apex)
       // ovals: fixed lanes; road courses: lanes 2.9 m apart around the racing line, always on the asphalt (never squeezed together)
-      const SP=2.9,base=clamp(line,-half,half),stuck=(c.push||0)>8||placed.some(o=>o.st.wreck&&o.Dv-c.D>-3&&o.Dv-c.D<160),offs=caution&&!stuck?[0]:T.oval?ls.filter(x=>Math.abs(x)<=half).map(x=>x-line):[-2,-1,0,1,2].map(k=>k*SP).filter(x=>Math.abs(base+x)<=half+.01);
+      const SP=2.9,base=clamp(line,-half,half),stuck=(c.push||0)>8||placed.some(o=>o.st.wreck&&o.Dv-c.D>-3&&o.Dv-c.D<160),offs=(caution||tight)&&!stuck?[0]:T.oval?ls.filter(x=>Math.abs(x)<=half).map(x=>x-line):[-2,-1,0,1,2].map(k=>k*SP).filter(x=>Math.abs(base+x)<=half+.01);
       if(c.offT!=null&&!caution&&!offs.includes(c.offT)&&(T.oval||Math.abs(base+c.offT)<=half))offs.push(c.offT);
       let best=null,bc=1e9,bestOff=0;
       const LOOK=T.oval?42:30;
@@ -881,7 +883,7 @@ function placeCars(tau,dt,wdt,ffm){
         if(ou>=pu)hi=Math.min(hi,ou-CW-.06);else lo=Math.max(lo,ou+CW+.06)}
       if(lo<=hi){const r=4.5*Math.max(wdt,1e-4);if(c.u>hi){c.u=Math.max(hi,c.u-r);if((c.uv||0)>0)c.uv=0}else if(c.u<lo){c.u=Math.min(lo,c.u+r);if((c.uv||0)<0)c.uv=0}}}
     // never overlap: anything still alongside in this lane holds the car back (smoothly), bumper-to-bumper at worst
-    const GE=GAP/clamp(1-c.u*(T.curv[i]||0),.6,1.4); // bumper-to-bumper spacing measured where the car actually runs: the inside of a tight turn is shorter than the center line
+    let GE=GAP;if(!ff){const a0=trackAt(T,c.D,c.u),a1=trackAt(T,c.D+GAP+1,c.u),b0=trackAt(T,c.D,0),b1=trackAt(T,c.D+GAP+1,0);const sq=Math.hypot(a1.x-a0.x,a1.z-a0.z)/Math.max(.1,Math.hypot(b1.x-b0.x,b1.z-b0.z));GE=GAP/clamp(sq,.35,1.6)} // bumper-to-bumper spacing measured where the car actually runs: the inside of a tight turn is shorter than the center line
     let need=0;for(const o of placed){const dd=o.Dv-c.D;if(o.st.wreck&&dd>0&&dd<40&&Math.abs(o.u-c.u)<CW){need=Math.max(need,c.D-(o.Dv-GE-1));continue}if(dd>9||dd<-6)continue;const du=Math.abs(o.u-c.u);if(du<CW+.1){const w=clamp((CW+.1-du)/(o.pitT!=null&&tau-o.pitT<4&&tau>=o.pitT?1.6:.45),0,1);need=Math.max(need,(c.D-(o.Dv-GE))*w)}}
     need=Math.max(0,need);c.push0=c.push;if(c.st.pit)c.pitT=tau;const rj=c.pitT!=null&&tau-c.pitT<2.5&&tau>=c.pitT;
     // soft look-ahead: a car closing on the one in front in its lane starts easing off before it gets there (no bumper-car stops)
@@ -892,7 +894,8 @@ function placeCars(tau,dt,wdt,ffm){
     else{const h=Math.min(.033,W1),it=Math.ceil(W1/h);for(let q=0;q<it&&q<6;q++){const e=tgt-c.push,K=tgt>c.push?(T.oval?3.2:2.4):(T.oval?1.1:1.4),A=tgt>c.push?(e>4?(T.oval?14:11):(T.oval?9:6)):(T.oval?3.5:4.5); // road courses: gentler, earlier lift so a queue into a hairpin flows
         const a=clamp(K*K*e-2*K*(c.pv||0),-A,A);c.pv=clamp((c.pv||0)+a*h,-7,16);c.push+=c.pv*h}
       if(c.push<0){c.push=0;if(c.pv<0)c.pv=0}}
-    if(c.push>90)c.push=90;c.Dv=c.D-c.push;if(!rj)for(let pass=0;pass<2;pass++)for(const o of placed){if(Math.abs(o.u-c.u)<CW-.4&&Math.abs(o.Dv-c.Dv)<GE-.3){const want=c.D-(o.Dv-(GE-.3)),p0=c.push0!=null?c.push0:c.push,cap=want-p0<.35||RACE.cutF>0?want:p0+Math.max(wdt,1e-4)*(o.st.wreck?60:40);c.push=Math.min(90,Math.max(c.push,Math.min(want,cap)));c.Dv=c.D-c.push}}
+    if(c.push>90)c.push=90;c.Dv=c.D-c.push;const pg0=c.push;if(!rj)for(let pass=0;pass<2;pass++)for(const o of placed){if(Math.abs(o.u-c.u)<CW-.4&&Math.abs(o.Dv-c.Dv)<GE-.3){const want=c.D-(o.Dv-(GE-.3)),p0=c.push0!=null?c.push0:c.push,cap=want-p0<.35||RACE.cutF>0?want:p0+Math.max(wdt,1e-4)*(o.st.wreck?60:40);c.push=Math.min(90,Math.max(c.push,Math.min(want,cap)));c.Dv=c.D-c.push}}
+    if(c.push>pg0+.01&&(c.pv||0)<0)c.pv=0; // held back by the car ahead: stop easing off, or he'd bounce straight back into him next frame
     c.lastPlaced=1;placed.push(c)}
   // pull each inside-row car up alongside the car ahead of it (eased, never a jump); fades away once the green is out
   for(const c of live){const r=RS&&RS.get(c);let tg=0;if(r&&r.ahead)tg=clamp(r.ahead.D-c.D,0,18)*clamp(1-Math.abs((c.u||0)-r.u)/1.2,0,1);const cur=c.fo||0,mx=Math.max(wdt,1e-4)*(r?9:3);
@@ -1409,7 +1412,11 @@ function updateCamera(dt,tau,seg,info){
   if(CAM.near!==.3){CAM.near=.3;CAM.updateProjectionMatrix()}
   CAM.up.set(0,1,0);
   if(mode==='chase'){ // locked to the track behind the car: no lag, no jitter
-    const D=fc.Dv!=null?fc.Dv:fc.D,u=fc.uNow||0;const a=trackAt(T,D-10.5,u*.85);cpos.set(a.x,a.y+3.1,a.z);const b=trackAt(T,D+16,u);clook.set(b.x,b.y+.9,b.z);fov=60;
+    const D=fc.Dv!=null?fc.Dv:fc.D,u=fc.uNow||0;
+    // tight corners (hairpins, street circuits): the camera rises and looks at the car, so it never stares into the barrier or a building
+    let km=0;for(let x=-12;x<=18;x+=3){const ci=Math.floor((((D+x)%T.L)+T.L)%T.L/T.ds)%T.N;km=Math.max(km,Math.abs(T.curv[ci]||0))}
+    const tt=T.oval?0:clamp((km-1/140)/(1/28-1/140),0,1);CAM.userData.ct=CAM.userData.ct==null||camCut?tt:lerp(CAM.userData.ct,tt,Math.min(1,dt*2.5));const ct=CAM.userData.ct;
+    const a=trackAt(T,D-lerp(10.5,8,ct),u*lerp(.85,.5,ct));cpos.set(a.x,a.y+lerp(3.1,7,ct),a.z);const b=trackAt(T,D+lerp(16,2,ct),u*(1-ct));clook.set(b.x,b.y+.9-.6*ct,b.z);fov=lerp(60,66,ct);
     if(fc.st.wreck||fc.st.out){cpos.set(o.x-6,o.y+4,o.z-6)}
     CAM.position.copy(cpos);if(!CAM.userData.look)CAM.userData.look=clook.clone();CAM.userData.look.copy(clook);camFov=fov;camCut=0}
   else{

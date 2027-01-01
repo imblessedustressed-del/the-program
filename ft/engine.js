@@ -319,7 +319,7 @@ function race(s, trk, E, seed, opts) {
       if (cup && !caution && r() < trk.caut * 1.6 / laps) { caution = 2; scType = 'Y'; const c = order()[Math.floor(r() * N * .8)]; if (c) ev.push([L, 'spin', [c.i], E[c.i].name + ' spins, caution']); }
     }
     // mechanical failures
-    for (const c of C) if (!c.out && r() < (1 - E[c.i].rel) * (cup ? 2.2 : .45) / laps) { c.out = L; c.why = cup ? pick2(r, ['Engine', 'Engine', 'Overheating', 'Suspension', 'Transmission']) : pick2(r, ['Power unit', 'Hydraulics', 'Gearbox', 'Power unit', 'Brakes']); ev.push([L, 'dnf', [c.i], E[c.i].name + ' out: ' + c.why.toLowerCase()]); }
+    for (const c of C) if (!c.out && r() < (cup ? .02 + (1 - E[c.i].rel) * .45 : .01 + (1 - E[c.i].rel) * .25) / laps) { c.out = L; c.why = cup ? pick2(r, ['Engine', 'Engine', 'Overheating', 'Suspension', 'Transmission']) : pick2(r, ['Power unit', 'Hydraulics', 'Gearbox', 'Power unit', 'Brakes']); ev.push([L, 'dnf', [c.i], E[c.i].name + ' out: ' + c.why.toLowerCase()]); }
     const under = caution > 0;
     if (under && !wasUnder && cup) { // lucky dog: the highest-running car one lap down at the moment of the caution gets his lap back
       const o = order(), lt = o[0].t; dog = o.find(c => c.t - lt >= base * .98) || null; dogLeft = dog ? base : 0; }

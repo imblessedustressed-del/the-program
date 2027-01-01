@@ -181,6 +181,7 @@ function wPitBuildings(G,cfg){ // garages / paddock along pit lane with team col
   const f1=T.series==='f1';const gw=f1?11:9,depth=f1?16:10,h=f1?7:5;
   const tex=wTex(256,128,(x,W,Hh)=>{x.fillStyle='#e9eaec';x.fillRect(0,0,W,Hh);x.fillStyle='#2a2d33';x.fillRect(16,40,W-32,Hh-40);x.fillStyle='#4b4f57';for(let yy=46;yy<Hh;yy+=8)x.fillRect(16,yy,W-32,2)},false);
   let k=0;for(let s=T.pit.from+6;s<T.pit.to-6;s+=gw+.6,k++){const a=trackAt(T,s,T.pit.off+(f1?9:10)+depth/2),c=cols[k%cols.length];
+    {const th=wTrackHash(),own=T.pit.off+(f1?9:10);let bad=false;for(const [du,ds] of [[0,-gw/2],[0,gw/2],[depth/2,-gw/2],[depth/2,gw/2],[-depth/2,0]]){const q=trackAt(T,s+ds,T.pit.off+(f1?9:10)+depth/2+du);if(th.near(q.x,q.z,T.W)<Math.min(own,T.W/2+3)){bad=true;break}}if(bad)continue} // never on top of another part of the track (street circuits fold back on themselves)
     const roof=new THREE.MeshStandardMaterial({color:0xcfd2d6,roughness:.5}),door=new THREE.MeshStandardMaterial({map:tex,roughness:.6}),band=new THREE.MeshStandardMaterial({color:c,roughness:.4,emissive:new THREE.Color(NIGHT?c:'#000'),emissiveIntensity:NIGHT?.3:0});
     const g=new THREE.Mesh(new THREE.BoxGeometry(gw,h,depth),[roof,roof,roof,roof,door,band]);g.position.set(a.x,a.y+h/2,a.z);g.rotation.y=Math.atan2(a.tx,a.tz)+Math.PI/2;g.castShadow=true;g.receiveShadow=true;
     // face the door toward pit lane
@@ -189,6 +190,7 @@ function wPitBuildings(G,cfg){ // garages / paddock along pit lane with team col
     const a=trackAt(T,(T.pit.from+T.pit.to)/2,T.pit.off+9+depth+12),b0=trackAt(T,T.pit.from,0),b1=trackAt(T,T.pit.to,0);const len=Math.hypot(b0.x-b1.x,b0.z-b1.z)*.9;
     const glass=wTex(512,64,(x,W,Hh)=>{x.fillStyle='#16222e';x.fillRect(0,0,W,Hh);for(let k=0;k<W;k+=20){x.fillStyle=NIGHT?'#ffe9b0':'#7fa3c4';x.fillRect(k+2,6,16,Hh-12)}},true);glass.repeat.set(len/30,1);
     const gm=new THREE.MeshStandardMaterial({map:glass,emissiveMap:glass,emissive:new THREE.Color(NIGHT?0xffffff:0x1a2a3a),emissiveIntensity:NIGHT?.7:.2,metalness:.5,roughness:.1});const wm=new THREE.MeshStandardMaterial({color:0xf2f2f2});
+    {const th=wTrackHash();for(let f=0;f<=1;f+=.05){const q=trackAt(T,T.pit.from+(T.pit.to-T.pit.from)*f,T.pit.off+9+depth+12);if(th.near(q.x,q.z,T.W)<T.W/2+9)return}}
     const pb=new THREE.Mesh(new THREE.BoxGeometry(len,12,14),[wm,wm,wm,wm,gm,gm]);pb.position.set(a.x,a.y+6+h,a.z);pb.rotation.y=Math.atan2(b0.x-b1.x,b0.z-b1.z)+Math.PI/2;pb.castShadow=true;G.add(pb)}
 }
 function wBlimp(G){const g=new THREE.Group();const body=new THREE.Mesh(new THREE.SphereGeometry(1,24,16),new THREE.MeshStandardMaterial({color:0xf2f2f2,roughness:.4}));body.scale.set(9,9,30);g.add(body);
