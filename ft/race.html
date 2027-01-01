@@ -261,8 +261,9 @@ function buildTrackData(series,trk){
   const vc=cs.map((c,i)=>{const R=Math.max(1/Math.max(Math.abs(c),1e-5),f1?11:14);const th=bank[i],sn=Math.sin(th),co=Math.cos(th);
     let geff=(sn+mu*co)/Math.max(.05,co-mu*sn); // banked-turn limit in g
     let v2=R*g9*geff;if(kDF){const d=1-R*g9*kDF;v2=d<=.02?1e9:R*g9*mu/d}
+    else{let v=Math.sqrt(v2);for(let it=0;it<4;it++){const m=oval?clamp(1.14-.0028*v,.88,1.1):clamp(1.5-.006*v,.8,1.3);geff=(sn+m*co)/Math.max(.05,co-m*sn);v=Math.sqrt(R*g9*geff)}v2=v*v} // stock cars: grip fades with speed (real corner speeds: Bristol ~110, intermediates ~175 mph mid-corner)
     return Math.min(vTop,Math.sqrt(v2))});
-  const acc=v=>f1?Math.max(1.5,11.5*(1-(v/vTop)**2)):Math.max(1,(oval?6.2:7.2)*(1-(v/vTop)**2)),brk=v=>f1?20+v*v*.0034:(11.5+v*v*.0006);
+  const acc=v=>f1?Math.max(1.5,11.5*(1-(v/vTop)**2)):Math.max(.8,(oval?4.6:6)*(1-(v/vTop)**2)),brk=v=>f1?20+v*v*.0034:(11.5+v*v*.0006);
   let vs=vc.slice();
   for(let pass=0;pass<2;pass++){for(let i=1;i<=N;i++){const a=(i-1)%N,b=i%N;const lim=Math.sqrt(vs[a]*vs[a]+2*acc(vs[a])*ds);if(vs[b]>lim)vs[b]=lim}}
   for(let pass=0;pass<2;pass++){for(let i=N-1;i>=-1;i--){const a=((i+1)%N+N)%N,b=(i%N+N)%N;const lim=Math.sqrt(vs[a]*vs[a]+2*brk(vs[a])*ds);if(vs[b]>lim)vs[b]=lim}}
@@ -1578,7 +1579,9 @@ function tagsTick(mode){
 let l3T=0,spotT=0,lastSpot='',lastSpotT=0,ffShown=false;
 function lower3(t,b,secs){$('l3t').textContent=t;$('l3b').textContent=b;$('l3').classList.add('on');l3T=secs||5}
 function spotter(txt,voice){$('spott').textContent=txt;$('spot').style.opacity=1;spotT=2.6;if(voice)say('spot',txt)}
-function fmtGap(c,lead){if(c.st.out)return '<span class="out">OUT</span>';const dl=lead.D-c.D;if(c===lead)return 'LEADER';
+function stopsBy(c){const lp=Math.floor(c.D/T.L);let n=0;for(const k in c.pits)if(+k<lp)n++;return n}
+function fmtGap(c,lead){if(c.st.out)return '<span class="out">OUT</span>';let dl=lead.D-c.D;if(c===lead)return 'LEADER';
+  {const ex=stopsBy(c)-stopsBy(lead);if(ex>0)dl-=ex*(RACE.cup?18+RP.base*.2+10:20+RP.base*.05+2.5)*(T.L/RP.base)} // a car that has pitted and the leader hasn't yet isn't really a lap down
   if(dl>T.L*.98)return '-'+Math.floor(dl/T.L+.02)+(Math.floor(dl/T.L+.02)>1?' LAPS':' LAP');const v=RACE.cup?T.L/RP.base:T.L/RP.base;return '+'+(dl/v).toFixed(3)}
 let towerSig='';
 function updateHud(tau,info,mode){
