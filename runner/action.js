@@ -115,7 +115,7 @@ const publishAll = async (skipMain = false) => {
     const heal67 = peek0.season === 2 && peek0.round === 4 && !peek0.healDec24;
     const healDec26 = peek0.season === 2 && peek0.round === 9 && !peek0.healDec26Games;   // Dec 26: round 9 standings/polls in, game rows missing
     const healGames = peek0.round >= 0 && (peek0.gamesHealOk || 0) < peek0.season * 100 + peek0.round + (peek0.phase === 'post' && peek0.pday >= 1 && peek0.pday <= 4 ? peek0.pday : 0);   // + postseason night rows (Dec 29 night: Day 1 rows lost)   // Dec 29: latest round's rows not verified complete (finale flips phase to post, heal must still fire)
-    if ((peek0.pendingGames && peek0.pendingGames.length) || peek0.publishPending || heal67 || healDec26 || healGames || !peek0.repFixDec30 || !peek0.deleteCoachPenisJan2) {   // Jan 2: Coach Penis profile deletion applies on a heal tick, no game day/slot consumed   // Dec 30: reputation recompute must apply on a heal tick, not wait for the 8 PM game (slot check below would skip it)
+    if ((peek0.pendingGames && peek0.pendingGames.length) || peek0.publishPending || heal67 || healDec26 || healGames || !peek0.repFixDec30 || !peek0.deleteCoachPenisJan2Heal) {   // Jan 2: Coach Penis profile deletion applies on a heal tick, no game day/slot consumed; Heal marker (not the purge flag) gates this -- it is set below only after the edge apply phase has actually removed him, so a stale-bundle tick retries instead of marking done   // Dec 30: reputation recompute must apply on a heal tick, not wait for the 8 PM game (slot check below would skip it)
       console.log('heal publish only: pending', (peek0.pendingGames || []).length, 'publishPending', !!peek0.publishPending, 'heal67', heal67, 'healGames', healGames, 'season', peek0.season, 'round', peek0.round);
       await edge('?publish=1&auto=1');   // apply phase (preserves pendingGames)
       // GitHub-side full load so deferred migrations (Perfection schedule,
@@ -128,8 +128,10 @@ const publishAll = async (skipMain = false) => {
       const q0 = t => { const c = { select() { return c }, eq() { return c }, neq() { return c }, in() { return c }, order() { return c }, limit() { return c }, is() { return c }, or() { return c }, not() { return c }, gte() { return c }, lt() { return c }, maybeSingle() { return c },
         insert() { return c }, upsert() { return c }, update() { return c }, delete() { return c }, then(res) { res({ data: t === 'managers' ? MGRS0 : [], error: null }) } }; return c; };
       const db0 = { from: q0, rpc: async (n, a) => n === 'runner_state_get' ? { data: state0, error: null } : n === 'runner_state_put' ? (saved0 = a.body, { data: null, error: null }) : { data: null, error: null } };
-      console.log('migrateOnly', JSON.stringify(await RUNNER.run(db0, { migrateOnly: true })).slice(0, 300));
+      const coachStillThere = MGRS0.some(m => m.name === 'Coach Penis');   // snapshot BEFORE migrateOnly: its mock purge splices this same array, which would fake an absent result
+      console.log('migrateOnly', JSON.stringify(await RUNNER.run(db0, { migrateOnly: true })).slice(0, 300), 'coachPenisStillThereAfterApply', coachStillThere);
       if (saved0) { const S0 = JSON.parse(saved0); S0.healDec24 = 1; S0.publishPending = 1;
+        if (!coachStillThere) S0.deleteCoachPenisJan2Heal = 1; else console.log('Coach Penis still in managers after apply (stale edge bundle?); heal marker left unset, next tick retries');
         try { await store(JSON.stringify(S0)); } catch (e) { console.log('heal store failed, publishing anyway (next run re-heals):', e.message); } }   // #68: a timed-out heal store must not block publishAll -- ticker/standings heal is the point
       await publishAll();
       if(healGames && peek0.round===0){try{const S1=JSON.parse(await rpc('runner_fetch',{k:K}));S1.gamesHealOk=Math.max(S1.gamesHealOk||0,peek0.season*100);await store(JSON.stringify(S1));console.log('gamesHealOk marked for season setup',S1.gamesHealOk);}catch(e){console.log('gamesHealOk mark failed, heal retries next tick',e.message);}} return console.log('heal publish complete, no game day played');

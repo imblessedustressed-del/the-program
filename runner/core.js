@@ -244,7 +244,13 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
   // no Coach Penis in this game"): one-time guarded purge of the exact name
   // only, before welcome/reputation/policy so nothing pays or resurrects.
   // Team returns to a computer AD; all per-AD state entries cleared.
-  if (doActs && !L.deleteCoachPenisJan2) {
+  // Jan 2 follow-up: purge by PRESENCE, not by flag. The heal tick's
+  // GitHub-side migrateOnly run uses a mock db whose delete/update calls are
+  // swallowed, yet it saves state -- if the edge apply phase ran a stale
+  // cached bundle (raw cache ~5 min) that same tick, the flag saved with the
+  // managers row intact and a flag-gated purge could never fire again.
+  // Presence-gated is idempotent: real-db runs delete, mock runs no-op.
+  if (doActs && (mgrs || []).some(m => m.name === 'Coach Penis')) {
     L.deleteCoachPenisJan2 = 1;
     for (const m of [...(mgrs || [])]) {
       if (m.name !== 'Coach Penis') continue;
