@@ -115,7 +115,7 @@ const publishAll = async (skipMain = false) => {
     const heal67 = peek0.season === 2 && peek0.round === 4 && !peek0.healDec24;
     const healDec26 = peek0.season === 2 && peek0.round === 9 && !peek0.healDec26Games;   // Dec 26: round 9 standings/polls in, game rows missing
     const healGames = peek0.round >= 0 && (peek0.gamesHealOk || 0) < peek0.season * 100 + peek0.round + (peek0.phase === 'post' && peek0.pday >= 1 && peek0.pday <= 4 ? peek0.pday : 0);   // + postseason night rows (Dec 29 night: Day 1 rows lost)   // Dec 29: latest round's rows not verified complete (finale flips phase to post, heal must still fire)
-    if ((peek0.pendingGames && peek0.pendingGames.length) || peek0.publishPending || heal67 || healDec26 || healGames || !peek0.repFixDec30) {   // Dec 30: reputation recompute must apply on a heal tick, not wait for the 8 PM game (slot check below would skip it)
+    if ((peek0.pendingGames && peek0.pendingGames.length) || peek0.publishPending || heal67 || healDec26 || healGames || !peek0.repFixDec30 || !peek0.deleteCoachPenisJan2) {   // Jan 2: Coach Penis profile deletion applies on a heal tick, no game day/slot consumed   // Dec 30: reputation recompute must apply on a heal tick, not wait for the 8 PM game (slot check below would skip it)
       console.log('heal publish only: pending', (peek0.pendingGames || []).length, 'publishPending', !!peek0.publishPending, 'heal67', heal67, 'healGames', healGames, 'season', peek0.season, 'round', peek0.round);
       await edge('?publish=1&auto=1');   // apply phase (preserves pendingGames)
       // GitHub-side full load so deferred migrations (Perfection schedule,

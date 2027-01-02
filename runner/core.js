@@ -240,6 +240,24 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
   const byTeam = new Map((mgrs || []).filter(m => m.team != null).map(m => [m.team, m]));
   for (const t of L.teams) t.human = byTeam.has(t.i) ? 1 : 0;
   const doActs = !publish || phase === 'apply';   // declared before first use below (TDZ crash, run #66 publish)
+  // Jan 2, 2027 commissioner order (Bobby: "delete that profile there ain't
+  // no Coach Penis in this game"): one-time guarded purge of the exact name
+  // only, before welcome/reputation/policy so nothing pays or resurrects.
+  // Team returns to a computer AD; all per-AD state entries cleared.
+  if (doActs && !L.deleteCoachPenisJan2) {
+    L.deleteCoachPenisJan2 = 1;
+    for (const m of [...(mgrs || [])]) {
+      if (m.name !== 'Coach Penis') continue;
+      if (m.team != null && L.teams[m.team]) { byTeam.delete(m.team); L.teams[m.team].human = 0;
+        delete L.teams[m.team].delegate; delete L.teams[m.team].autoDelegate;
+        await db.from('teams').update({ manager: null }).eq('id', m.team); }
+      await db.from('managers').delete().eq('user_id', m.user_id);
+      const i = mgrs.indexOf(m); if (i >= 0) mgrs.splice(i, 1);
+      for (const k of ['lastSeen','firstSeen','welcomePkg','welcomeSeen','teamSince','repLift','heisVotes']) if (L[k]) delete L[k][m.user_id];
+      (L._purgedJan2 = L._purgedJan2 || []).push(m.user_id);
+      note.push('deleted AD profile Coach Penis (commissioner order Jan 2)');
+    }
+  }
   // Dec 30, 2026 reputation standing fix (Bobby: still F after two years).
   // One-time retroactive recompute from credited history on the new standing
   // scale (ad.js repRecompute); runs on any invocation before the slot check
@@ -374,6 +392,7 @@ async function run(db, { init = false, publish = false, auto = false, repoll = f
     const { data: dmRows } = await db.from('dms').select('sender,at').order('id', { ascending: false }).limit(500);
     for (const d of dmRows || []) touchSeen(d.sender, d.at); } catch (e) { /* activity merge is best-effort; heartbeat still counts */ }
   for (const a of (acts || []).filter(a => a.payload && a.payload.seen)) await db.from('actions').update({ status: 'done', result: 'seen' }).eq('id', a.id);
+  for (const uid of L._purgedJan2 || []) for (const k of ['lastSeen','firstSeen','welcomePkg','welcomeSeen','teamSince','repLift','heisVotes']) if (L[k]) delete L[k][uid];   // Jan 2 purge: heartbeat merge above must not resurrect entries
   // One-time commissioner cleanup (Bobby, Dec 24, 2026, 7:48 AM Central:
   // "None of them have logged in delete them all"). Runs inside the Thu 8 AM
   // run, AFTER the activity merge above, so anyone with a heartbeat, pending
