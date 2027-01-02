@@ -291,7 +291,7 @@ function race(s, trk, E, seed, opts) {
     if (cup && kind === 'F2') svc = 5.0 + (100 - cr) / 30 + Math.abs(g()) * .3; else if (cup && kind === 'FO') svc = 3.2 + (100 - cr) / 50 + Math.abs(g()) * .25;
     let note = null, svc0 = svc, why = '';
     if (r() < (100 - cr) / (cup ? 520 : 900)) { const bad = r(); if (bad < .45) { svc += cup ? 3.2 + r() * 1.3 : 2.5 + r() * 1.5; note = cup ? 'the crew caught a loose wheel and hit it again' : 'slow stop, wheel gun problem'; why = cup ? 'lw' : 'wg'; } else if (bad < .75) { c.pen += cup ? (under ? 0 : 1) : 5; note = cup ? 'speeding on pit road, pass-through' : '5-second penalty, unsafe release'; } else if (cup) { svc += 1.6 + r(); note = 'fuel can slow to seat'; why = 'fc'; } }
-    c.t += (under ? (cup ? pitLoss * .35 : pitLoss * .5) : pitLoss) + svc; c.fuel = trk.fuel || 99; c.pits++; c.dmg = Math.max(0, c.dmg - (kind === 'FO' ? .05 : .15));
+    c.t += (under ? (cup ? pitLoss * .35 : pitLoss * .5) : pitLoss) + svc; c.fuel = trk.fuel || 99; c.saving = false; c.pits++; c.dmg = Math.max(0, c.dmg - (kind === 'FO' ? .05 : .15));
     if (cup) { if (kind === 'F4') { c.tire = 0; c.sets -= 1; } else if (kind === 'F2') { c.tire = Math.round(c.tire * .45); c.sets -= .5; } }
     else { kind = pickF1(c, laps - c.lap); c.comp = kind; c.used[kind] = 1; c.f1sets[kind] = Math.max(0, c.f1sets[kind] - 1); c.tire = 0; }
     c.stops.push(why ? [c.lap, Math.round(svc * 10) / 10, kind, Math.round(svc0 * 10) / 10, why] : [c.lap, Math.round(svc * 10) / 10, kind]); if (note) ev.push([c.lap, 'pit', [c.i], E[c.i].name + ': ' + note]);
@@ -332,7 +332,9 @@ function race(s, trk, E, seed, opts) {
     for (const c of C) {
       if (c.out) continue; const e = E[c.i];
       if (cup) {
-        const need = c.fuel <= 1 || (c.tire > 70 / Math.max(.2, trk.wear) && !under) ;
+        { const left = laps - L, tank = trk.fuel || 99; // owner Jan 2 2027 ("everyone pitted on the final lap at Talladega"): a car a few laps short at the end saves fuel and stretches it, nobody pits for fuel with the checkered flag in sight
+          if (!c.saving && c.fuel < left && left - c.fuel <= Math.max(3, Math.round(tank * .12))) { c.saving = true; c.fuel = left + 1; } }
+        const need = (c.fuel <= 1 && laps - L > c.fuel) || (c.tire > 70 / Math.max(.2, trk.wear) && !under && laps - L > 8) ;
         if (under && caution === (scType === 'Y' ? cautionStart(caution) : -1)) {}
         if (under && c._cautionPit !== cautionLaps && L < laps - 2) {
           // caution strategy: four tires, two (right sides), fuel only or stay out, with the sets left in mind
@@ -365,6 +367,7 @@ function race(s, trk, E, seed, opts) {
       if (cup) { const life = 70 / Math.max(.2, trk.wear); if (c.tire > life) raw *= 1 + .0011 * Math.max(.2, trk.wear) * (c.tire - life); } // worn-out tires (no sets left) fall off hard
       raw += g() * base * (cup ? .0028 : .0035) * (1.25 - e.cons / 120);
       if (L === 1) raw += base * (cup ? .03 : .06);
+      if (c.saving && !under) raw *= 1.008; // lifting early to save fuel
       if (cup && trk.type === 'ss' && p > 0 && prevT !== null && c.t - prevT < 1.2) raw -= base * .0045; // the draft
       if (under) { raw = base * (scType === 'VSC' ? 1.35 : cup ? (trk.type === 'ss' ? 2.4 : 2.3) : 1.55) + p * .001; // behind the pace car (~75-85 mph at Daytona, ~40 mph at Martinsville)
         if (c === dog && dogLeft > 0) { const d = Math.min(dogLeft, base * .45); raw -= d; dogLeft -= d; } } // the free pass drives around to the tail of the field
